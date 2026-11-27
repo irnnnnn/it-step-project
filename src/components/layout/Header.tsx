@@ -71,7 +71,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
           <Button
             type="button"
             size="sm"
-            onClick={() => onNavigate('/recipes')}
+            onClick={() => onNavigate('/cook')}
             className="hidden lg:inline-flex"
           >
             Що приготувати?
@@ -127,7 +127,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
                   type="button"
                   className="w-full"
                   onClick={() => {
-                    onNavigate('/recipes');
+                    onNavigate('/cook');
                     setMobileMenuOpen(false);
                   }}
                 >

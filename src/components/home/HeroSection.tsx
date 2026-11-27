@@ -33,7 +33,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps) {
             <Button
               type="button"
               size="lg"
-              onClick={() => onNavigate('/recipes')}
+              onClick={() => onNavigate('/cook')}
             >
               {HERO_CONTENT.primaryCta}
             </Button>

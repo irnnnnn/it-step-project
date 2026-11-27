@@ -5,11 +5,11 @@ import { Button } from '@/src/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/ui/card';
 
 interface PlaceholderPageProps {
-  route: Exclude<AppRoute, '/'>;
+  route: Exclude<AppRoute, '/' | '/cook'>;
   onNavigate: (route: AppRoute) => void;
 }
 
-function SectionIcon({ route }: { route: Exclude<AppRoute, '/'> }) {
+function SectionIcon({ route }: { route: Exclude<AppRoute, '/' | '/cook'> }) {
   switch (route) {
     case '/pantry':
       return <ShoppingBasket className="h-6 w-6" aria-hidden="true" />;

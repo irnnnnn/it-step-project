@@ -1,4 +1,4 @@
-export type AppRoute = '/' | '/pantry' | '/recipes' | '/shopping-list';
+export type AppRoute = '/' | '/cook' | '/pantry' | '/recipes' | '/shopping-list';
 
 export interface NavItem {
   label: string;
@@ -40,7 +40,7 @@ export interface DemoRecipe {
 }
 
 export interface PlaceholderSectionInfo {
-  route: Exclude<AppRoute, '/'>;
+  route: Exclude<AppRoute, '/' | '/cook'>;
   title: string;
   subtitle: string;
   plannedFeatures: string[];

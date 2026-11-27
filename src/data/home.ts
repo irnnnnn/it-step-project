@@ -6,7 +6,7 @@ import type {
   PlaceholderSectionInfo,
 } from '@/src/types/navigation';
 
-export const BRAND_NAME = 'Що приготувати?';
+export const BRAND_NAME = 'Смакота';
 
 export const BRAND_SHORT_DESCRIPTION =
   'Сучасний помічник для домашньої кухні, що перетворює звичайні продукти з вашого холодильника на теплі й натхненні страви щодня.';
@@ -233,7 +233,7 @@ export const WASTE_BANNER_CONTENT = {
 };
 
 export const PLACEHOLDER_PAGES: Record<
-  Exclude<AppRoute, '/'>,
+  Exclude<AppRoute, '/' | '/cook'>,
   PlaceholderSectionInfo
 > = {
   '/pantry': {

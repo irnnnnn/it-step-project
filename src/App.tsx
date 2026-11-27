@@ -3,9 +3,16 @@ import type { AppRoute } from '@/src/types/navigation';
 import { Header } from '@/src/components/layout/Header';
 import { Footer } from '@/src/components/layout/Footer';
 import { HomePage } from '@/src/pages/HomePage';
+import { CookPlannerPage } from '@/src/pages/CookPlannerPage';
 import { PlaceholderPage } from '@/src/pages/PlaceholderPage';
 
-const VALID_ROUTES: AppRoute[] = ['/', '/pantry', '/recipes', '/shopping-list'];
+const VALID_ROUTES: AppRoute[] = [
+  '/',
+  '/cook',
+  '/pantry',
+  '/recipes',
+  '/shopping-list',
+];
 
 function resolveRoute(pathname: string): AppRoute {
   const normalized = pathname.replace(/\/+$/, '') || '/';
@@ -43,17 +50,21 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const renderMainContent = () => {
+    if (currentRoute === '/') {
+      return <HomePage onNavigate={navigate} />;
+    }
+    if (currentRoute === '/cook') {
+      return <CookPlannerPage onNavigate={navigate} />;
+    }
+    return <PlaceholderPage route={currentRoute} onNavigate={navigate} />;
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-[#FDFCFA] text-[#222B24]">
       <Header currentRoute={currentRoute} onNavigate={navigate} />
 
-      <main className="flex-1">
-        {currentRoute === '/' ? (
-          <HomePage onNavigate={navigate} />
-        ) : (
-          <PlaceholderPage route={currentRoute} onNavigate={navigate} />
-        )}
-      </main>
+      <main className="flex-1">{renderMainContent()}</main>
 
       <Footer onNavigate={navigate} />
     </div>
