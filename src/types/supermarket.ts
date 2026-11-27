@@ -10,9 +10,12 @@ export type SupermarketId =
 export type ProductCategory =
   | 'Усі'
   | 'Овочі та зелень'
-  | 'М’ясо та птиця'
-  | 'Бакалія'
-  | 'Молочні продукти';
+  | 'Фрукти та ягоди'
+  | 'М’ясо, птиця та риба'
+  | 'Молочні продукти та яйця'
+  | 'Хліб та випічка'
+  | 'Бакалія та крупи'
+  | 'Олії, соуси та спеції';
 
 export interface SupermarketProduct {
   id: string;
@@ -20,9 +23,8 @@ export interface SupermarketProduct {
   unit: string;
   category: Exclude<ProductCategory, 'Усі'>;
   priceUah: number;
-  tags?: string[];
   allergens?: AllergenId[];
-  pantryMatchId?: string;
+  pantryMatchId: string;
 }
 
 export interface SupermarketInfo {

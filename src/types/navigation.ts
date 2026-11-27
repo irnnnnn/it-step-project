@@ -16,6 +16,7 @@ export interface HowItWorksStep {
 export interface RecipeIngredient {
   name: string;
   amount: string;
+  pantryId?: string;
 }
 
 export interface RecipeStep {
@@ -24,9 +25,16 @@ export interface RecipeStep {
   instruction: string;
 }
 
+export interface RecipeNutrition {
+  kcal: number;
+  proteinG: number;
+  fatG: number;
+  carbsG: number;
+}
+
 export interface DemoRecipe {
   id: string;
-  category: 'Сніданок' | 'Обід' | 'Вечеря';
+  category: 'Сніданок' | 'Обід' | 'Вечеря' | 'Перекус';
   title: string;
   imageSrc: string;
   imageAlt: string;
@@ -34,14 +42,8 @@ export interface DemoRecipe {
   columnClassName: string;
   cookingTimeMinutes: number;
   servingsLabel: string;
+  nutrition: RecipeNutrition;
   shortDescription: string;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
-}
-
-export interface PlaceholderSectionInfo {
-  route: Exclude<AppRoute, '/' | '/cook'>;
-  title: string;
-  subtitle: string;
-  plannedFeatures: string[];
 }

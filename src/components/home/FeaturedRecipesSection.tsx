@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Clock, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Clock, Flame, Users } from 'lucide-react';
 import { DEMO_RECIPES } from '@/src/data/home';
 import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
@@ -30,7 +30,7 @@ export function FeaturedRecipesSection({
               Натхнення на сьогодні
             </h2>
             <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-[#5C695F] sm:text-base">
-              Оберіть страву, щоб відкрити докладний покроковий рецепт та перелік інгредієнтів.
+              Оберіть страву, щоб відкрити покроковий рецепт, точне КБЖУ та перелік інгредієнтів.
             </p>
           </div>
 
@@ -57,7 +57,7 @@ export function FeaturedRecipesSection({
                 type="button"
                 onClick={() => onSelectRecipe(recipe)}
                 aria-label={`Відкрити покроковий рецепт: ${recipe.title}`}
-                className="block w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] rounded-2xl"
+                className="block w-full rounded-2xl text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
               >
                 <FoodImage
                   src={recipe.imageSrc}
@@ -79,17 +79,24 @@ export function FeaturedRecipesSection({
                   </p>
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E3EAE4] pt-3.5 text-[13px] font-medium text-[#5C695F] tabular-nums">
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="inline-flex items-center gap-1">
                         <Clock className="h-4 w-4 text-[#568362]" aria-hidden="true" />
                         <span>{recipe.cookingTimeMinutes} хв</span>
                       </span>
                       <span aria-hidden="true" className="text-[#C2D1C5]">
                         ·
                       </span>
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1">
                         <Users className="h-4 w-4 text-[#568362]" aria-hidden="true" />
                         <span>{recipe.servingsLabel}</span>
+                      </span>
+                      <span aria-hidden="true" className="text-[#C2D1C5]">
+                        ·
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Flame className="h-4 w-4 text-[#568362]" aria-hidden="true" />
+                        <span>{recipe.nutrition.kcal} ккал</span>
                       </span>
                     </div>
 

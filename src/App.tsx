@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppRoute } from '@/src/types/navigation';
+import { CartProvider } from '@/src/context/CartContext';
 import { Header } from '@/src/components/layout/Header';
 import { Footer } from '@/src/components/layout/Footer';
 import { HomePage } from '@/src/pages/HomePage';
 import { CookPlannerPage } from '@/src/pages/CookPlannerPage';
-import { PlaceholderPage } from '@/src/pages/PlaceholderPage';
+import { PantryPage } from '@/src/pages/PantryPage';
+import { RecipesPage } from '@/src/pages/RecipesPage';
+import { ShoppingListPage } from '@/src/pages/ShoppingListPage';
 
 const VALID_ROUTES: AppRoute[] = [
   '/',
@@ -51,22 +54,29 @@ export default function App() {
   }, []);
 
   const renderMainContent = () => {
-    if (currentRoute === '/') {
-      return <HomePage onNavigate={navigate} />;
+    switch (currentRoute) {
+      case '/':
+        return <HomePage onNavigate={navigate} />;
+      case '/cook':
+        return <CookPlannerPage onNavigate={navigate} />;
+      case '/pantry':
+        return <PantryPage onNavigate={navigate} />;
+      case '/recipes':
+        return <RecipesPage onNavigate={navigate} />;
+      case '/shopping-list':
+        return <ShoppingListPage onNavigate={navigate} />;
     }
-    if (currentRoute === '/cook') {
-      return <CookPlannerPage onNavigate={navigate} />;
-    }
-    return <PlaceholderPage route={currentRoute} onNavigate={navigate} />;
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FDFCFA] text-[#222B24]">
-      <Header currentRoute={currentRoute} onNavigate={navigate} />
+    <CartProvider>
+      <div className="flex min-h-screen flex-col bg-[#FDFCFA] text-[#222B24]">
+        <Header currentRoute={currentRoute} onNavigate={navigate} />
 
-      <main className="flex-1">{renderMainContent()}</main>
+        <main className="flex-1">{renderMainContent()}</main>
 
-      <Footer onNavigate={navigate} />
-    </div>
+        <Footer onNavigate={navigate} />
+      </div>
+    </CartProvider>
   );
 }

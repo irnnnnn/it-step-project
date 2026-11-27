@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Clock, Users } from 'lucide-react';
+import { Check, Clock, Flame, Users } from 'lucide-react';
 import type { DemoRecipe } from '@/src/types/navigation';
 import {
   Dialog,
@@ -64,7 +64,7 @@ export function RecipeStepsDialog({
                 {recipe.shortDescription}
               </DialogDescription>
 
-              <div className="mt-5 flex items-center gap-3 text-sm font-medium text-[#5C695F] tabular-nums">
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm font-medium text-[#5C695F] tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-[#568362]" aria-hidden="true" />
                   <span>{recipe.cookingTimeMinutes} хв</span>
@@ -76,7 +76,41 @@ export function RecipeStepsDialog({
                   <Users className="h-4 w-4 text-[#568362]" aria-hidden="true" />
                   <span>{recipe.servingsLabel}</span>
                 </span>
+                <span aria-hidden="true" className="text-[#C2D1C5]">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="h-4 w-4 text-[#568362]" aria-hidden="true" />
+                  <span>{recipe.nutrition.kcal} ккал / порція</span>
+                </span>
               </div>
+
+              <dl className="mt-4 grid grid-cols-4 gap-2 border-t border-[#E3EAE4] pt-3.5 text-center tabular-nums">
+                <div>
+                  <dt className="text-[11px] font-medium text-[#5C695F]">Калорії</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24]">
+                    {recipe.nutrition.kcal} ккал
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium text-[#5C695F]">Білки</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24]">
+                    {recipe.nutrition.proteinG} г
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium text-[#5C695F]">Жири</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24]">
+                    {recipe.nutrition.fatG} г
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium text-[#5C695F]">Вуглеводи</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24]">
+                    {recipe.nutrition.carbsG} г
+                  </dd>
+                </div>
+              </dl>
             </div>
           </div>
 
@@ -119,7 +153,7 @@ export function RecipeStepsDialog({
                         type="button"
                         onClick={() => toggleStep(step.stepNumber)}
                         aria-pressed={isDone}
-                        className="flex w-full items-start gap-3.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] rounded-xl"
+                        className="flex w-full items-start gap-3.5 rounded-xl text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
                       >
                         <span
                           className={cn(

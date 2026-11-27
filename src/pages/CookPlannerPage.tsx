@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   Minus,
   Moon,
   Plus,
+  RotateCcw,
   Store,
   User,
   Users,
@@ -22,6 +23,7 @@ import {
   MEAL_OPTIONS,
   WEEK_DAYS,
 } from '@/src/data/planner';
+import { useCart } from '@/src/context/CartContext';
 import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import type {
   AllergenId,
@@ -80,23 +82,31 @@ function MealIcon({ id }: { id: MealTypeId }) {
   }
 }
 
-const PLANNER_STEPS: { id: PlannerStepId; shortTitle: string }[] = [
-  { id: 'supermarket', shortTitle: '1. Супермаркет' },
-  { id: 'diners', shortTitle: '2. Хто їсть' },
-  { id: 'schedule', shortTitle: '3. Прийоми та дні' },
-  { id: 'kitchen', shortTitle: '4. На кухні' },
-  { id: 'diet', shortTitle: '5. Стиль харчування' },
-  { id: 'vibes', shortTitle: '6. Що підходить' },
-  { id: 'allergies', shortTitle: '7. Алергії' },
-  { id: 'dislikes', shortTitle: '8. Не подобається' },
-  { id: 'pantry', shortTitle: '9. Вдома' },
-  { id: 'budget', shortTitle: '10. Бюджет' },
-  { id: 'summary', shortTitle: '11. Підсумок' },
+const PLANNER_STEPS: { id: PlannerStepId; title: string }[] = [
+  { id: 'supermarket', title: 'Вибір супермаркету' },
+  { id: 'diners', title: 'Хто буде їсти' },
+  { id: 'schedule', title: 'Прийоми їжі та дні' },
+  { id: 'kitchen', title: 'Техніка на кухні' },
+  { id: 'diet', title: 'Стиль харчування' },
+  { id: 'vibes', title: 'Вподобання страв' },
+  { id: 'allergies', title: 'Алергени' },
+  { id: 'dislikes', title: 'Нелюблені продукти' },
+  { id: 'pantry', title: 'Продукти вдома' },
+  { id: 'budget', title: 'Бюджет на тиждень' },
+  { id: 'summary', title: 'Рецепти та список покупок' },
 ];
 
 export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   const [activeStep, setActiveStep] = useState<PlannerStepId>('supermarket');
-  const [selectedStoreId, setSelectedStoreId] = useState<SupermarketId | null>(null);
+  const {
+    selectedStoreId,
+    setSelectedStoreId,
+    selectedStore,
+    pantryIds,
+    togglePantryId,
+    setPantryIds,
+  } = useCart();
+
   const [diners, setDiners] = useState<DinersState>({ adults: 2, children: 0 });
   const [selectedMeals, setSelectedMeals] = useState<MealTypeId[]>([
     'lunch',
@@ -116,17 +126,15 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   ]);
   const [selectedAllergens, setSelectedAllergens] = useState<AllergenId[]>([]);
   const [selectedDislikes, setSelectedDislikes] = useState<DislikedFoodId[]>([]);
-  const [selectedPantryIds, setSelectedPantryIds] = useState<string[]>([
-    'onion',
-    'oil',
-  ]);
-  const [weeklyBudget, setWeeklyBudget] = useState<number>(4500);
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [weeklyBudget, setWeeklyBudget] = useState<number>(3500);
   const [activeRecipe, setActiveRecipe] = useState<DemoRecipe | null>(null);
 
-  const selectedStore = useMemo(
-    () => SUPERMARKETS.find((store) => store.id === selectedStoreId) ?? null,
-    [selectedStoreId]
+  const currentStepIndex = PLANNER_STEPS.findIndex(
+    (step) => step.id === activeStep
+  );
+  const currentStepMeta = PLANNER_STEPS[currentStepIndex] ?? PLANNER_STEPS[0];
+  const progressPercent = Math.round(
+    ((currentStepIndex + 1) / PLANNER_STEPS.length) * 100
   );
 
   const goToStep = (step: PlannerStepId) => {
@@ -136,7 +144,6 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
 
   const handleSelectStore = (storeId: SupermarketId) => {
     setSelectedStoreId(storeId);
-    setSelectedProductIds([]);
   };
 
   const updateDiners = (key: keyof DinersState, delta: number) => {
@@ -166,8 +173,8 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-      <div className="flex flex-col gap-6 border-b border-[#E3EAE4] pb-7">
-        <div>
+      <div className="flex flex-col gap-5 border-b border-[#E3EAE4] pb-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => onNavigate('/')}
@@ -177,36 +184,49 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
             <span>На головну</span>
           </button>
 
-          <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#222B24] sm:text-4xl">
-            Що приготувати?
-          </h1>
+          {currentStepIndex > 0 && (
+            <button
+              type="button"
+              onClick={() => goToStep('supermarket')}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C695F] transition-colors hover:text-[#568362] cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Почати опитування знову</span>
+            </button>
+          )}
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Кроки планування страв"
-          className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#E3EAE4] bg-[#EDF4EE]/65 p-1.5"
-        >
-          {PLANNER_STEPS.map((step) => {
-            const isActive = activeStep === step.id;
-            return (
-              <button
-                key={step.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => goToStep(step.id)}
-                className={cn(
-                  'whitespace-nowrap shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-[13px]',
-                  isActive
-                    ? 'bg-[#568362] text-white'
-                    : 'text-[#5C695F] hover:bg-[#FDFCFA] hover:text-[#222B24]'
-                )}
-              >
-                {step.shortTitle}
-              </button>
-            );
-          })}
+        <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#222B24] sm:text-4xl">
+          Що приготувати?
+        </h1>
+
+        <div className="space-y-2.5 pt-1">
+          <div className="flex items-center justify-between gap-4 text-sm">
+            <span className="font-medium text-[#222B24] tabular-nums">
+              Крок {currentStepIndex + 1} із {PLANNER_STEPS.length}
+              <span aria-hidden="true" className="mx-2 text-[#C2D1C5]">
+                ·
+              </span>
+              <span className="text-[#568362]">{currentStepMeta.title}</span>
+            </span>
+            <span className="font-semibold tabular-nums text-[#568362]">
+              {progressPercent}%
+            </span>
+          </div>
+
+          <div
+            role="progressbar"
+            aria-label="Прогрес проходження опитування"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressPercent}
+            className="h-2.5 w-full overflow-hidden rounded-full bg-[#EDF4EE]"
+          >
+            <div
+              className="h-full rounded-full bg-[#568362] transition-all duration-300 ease-out"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
         </div>
       </div>
 
@@ -217,7 +237,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               Який супермаркет ви обираєте?
             </h2>
             <p className="mt-2 text-[15px] text-[#5C695F]">
-              Оберіть мережу супермаркетів, щоб наприкінці підтягнути її актуальний асортимент і ціни під ваш бюджет.
+              Оберіть мережу супермаркетів — за її орієнтовними актуальними цінами ми підрахуємо вартість продуктів, яких бракує для рецептів, точно під ваш бюджет.
             </p>
 
             <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
@@ -263,7 +283,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               <Store className="h-4 w-4 text-[#568362]" aria-hidden="true" />
               {selectedStore ? (
                 <span>
-                  Обраний супермаркет: <strong>{selectedStore.name}</strong>
+                  Обраний супермаркет: <strong>{selectedStore.name}</strong> (розрахунок за актуальними цінами мережі)
                 </span>
               ) : (
                 <span className="text-[#5C695F]">
@@ -769,11 +789,9 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
 
       {activeStep === 'pantry' && (
         <HomePantryStep
-          selectedPantryIds={selectedPantryIds}
-          onTogglePantryItem={(id) =>
-            toggleItem(selectedPantryIds, setSelectedPantryIds, id)
-          }
-          onClearPantry={() => setSelectedPantryIds([])}
+          selectedPantryIds={pantryIds}
+          onTogglePantryItem={togglePantryId}
+          onClearPantry={() => setPantryIds([])}
           onBack={() => goToStep('dislikes')}
           onNext={() => goToStep('budget')}
         />
@@ -786,7 +804,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           diners={diners}
           daysCount={selectedDays.length}
           mealsCount={selectedMeals.length}
-          pantryCount={selectedPantryIds.length}
+          pantryCount={pantryIds.length}
           onBack={() => goToStep('pantry')}
           onCalculate={() => goToStep('summary')}
         />
@@ -803,16 +821,13 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           selectedVibes={selectedVibes}
           selectedAllergens={selectedAllergens}
           selectedDislikes={selectedDislikes}
-          selectedPantryIds={selectedPantryIds}
+          selectedPantryIds={pantryIds}
           weeklyBudget={weeklyBudget}
-          selectedProductIds={selectedProductIds}
-          onToggleProduct={(id) =>
-            toggleItem(selectedProductIds, setSelectedProductIds, id)
-          }
-          onAutoPickWithinBudget={setSelectedProductIds}
           onSelectRecipe={setActiveRecipe}
           onGoToStoreStep={() => goToStep('supermarket')}
           onBackToBudget={() => goToStep('budget')}
+          onBackToPantry={() => goToStep('pantry')}
+          onOpenShoppingList={() => onNavigate('/shopping-list')}
         />
       )}
 

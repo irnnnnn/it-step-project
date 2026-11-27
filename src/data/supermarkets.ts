@@ -1,138 +1,170 @@
-import type { ProductCategory, SupermarketInfo } from '@/src/types/supermarket';
+import type {
+  SupermarketId,
+  SupermarketInfo,
+  SupermarketProduct,
+} from '@/src/types/supermarket';
 
-export const PRODUCT_CATEGORIES: ProductCategory[] = [
-  'Усі',
-  'Овочі та зелень',
-  'М’ясо та птиця',
-  'Бакалія',
-  'Молочні продукти',
-];
+/**
+ * Орієнтовні актуальні роздрібні ціни в українських супермаркетах (листопад 2026)
+ * для точного розрахунку бюджету та списку покупок під рецепти.
+ */
+function buildPriceCatalog(
+  prefix: string,
+  priceMultiplier: number,
+  overrides: Partial<Record<string, { name?: string; price?: number; unit?: string }>> = {}
+): SupermarketProduct[] {
+  const baseItems: Array<Omit<SupermarketProduct, 'id'>> = [
+    // Овочі та зелень
+    { name: 'Картопля біла відбірна', unit: '1 кг', category: 'Овочі та зелень', priceUah: 17.5, pantryMatchId: 'potato' },
+    { name: 'Буряк столовий', unit: '1 кг', category: 'Овочі та зелень', priceUah: 13.9, pantryMatchId: 'beetroot' },
+    { name: 'Морква столова', unit: '1 кг', category: 'Овочі та зелень', priceUah: 15.5, pantryMatchId: 'carrot' },
+    { name: 'Цибуля ріпчаста жовта', unit: '1 кг', category: 'Овочі та зелень', priceUah: 15.9, pantryMatchId: 'onion' },
+    { name: 'Капуста білоголова', unit: '1 кг', category: 'Овочі та зелень', priceUah: 16.5, pantryMatchId: 'cabbage' },
+    { name: 'Помідори тепличні червоні', unit: '500 г', category: 'Овочі та зелень', priceUah: 45.0, pantryMatchId: 'tomato' },
+    { name: 'Огірки свіжі тепличні', unit: '500 г', category: 'Овочі та зелень', priceUah: 59.0, pantryMatchId: 'cucumber' },
+    { name: 'Кабачки свіжі', unit: '1 кг', category: 'Овочі та зелень', priceUah: 68.0, pantryMatchId: 'zucchini' },
+    { name: 'Перець солодкий болгарський', unit: '500 г', category: 'Овочі та зелень', priceUah: 64.0, pantryMatchId: 'pepper' },
+    { name: 'Часник свіжий', unit: '150 г', category: 'Овочі та зелень', priceUah: 24.5, pantryMatchId: 'garlic' },
+    { name: 'Гарбуз мускатний', unit: '1 кг', category: 'Овочі та зелень', priceUah: 26.0, pantryMatchId: 'pumpkin' },
+    { name: 'Кріп і петрушка свіжі', unit: '100 г', category: 'Овочі та зелень', priceUah: 28.0, pantryMatchId: 'herbs' },
+
+    // Фрукти та ягоди
+    { name: 'Яблука українські відбірні', unit: '1 кг', category: 'Фрукти та ягоди', priceUah: 34.9, pantryMatchId: 'apples' },
+    { name: 'Банани стиглі', unit: '1 кг', category: 'Фрукти та ягоди', priceUah: 64.9, pantryMatchId: 'bananas' },
+    { name: 'Лимон свіжий', unit: '250 г', category: 'Фрукти та ягоди', priceUah: 24.5, pantryMatchId: 'lemon' },
+    { name: 'Ягоди заморожені (мікс)', unit: '300 г', category: 'Фрукти та ягоди', priceUah: 89.0, pantryMatchId: 'berries' },
+
+    // М’ясо, птиця та риба
+    { name: 'Філе куряче охолоджене', unit: '1 кг', category: 'М’ясо, птиця та риба', priceUah: 234.0, pantryMatchId: 'chicken_fillet' },
+    { name: 'Стегно куряче без кістки', unit: '1 кг', category: 'М’ясо, птиця та риба', priceUah: 189.0, pantryMatchId: 'chicken_thigh' },
+    { name: 'Свинина лопатка без кістки', unit: '1 кг', category: 'М’ясо, птиця та риба', priceUah: 224.0, pantryMatchId: 'pork' },
+    { name: 'Яловичина на кістці / ребра', unit: '1 кг', category: 'М’ясо, птиця та риба', priceUah: 298.0, pantryMatchId: 'beef' },
+    { name: 'Філе індички охолоджене', unit: '600 г', category: 'М’ясо, птиця та риба', priceUah: 174.0, pantryMatchId: 'turkey' },
+    { name: 'Фарш домашній (свинина + яловичина)', unit: '500 г', category: 'М’ясо, птиця та риба', priceUah: 129.0, pantryMatchId: 'minced_meat' },
+    { name: 'Бекон / сало до засмажки', unit: '200 г', category: 'М’ясо, птиця та риба', priceUah: 68.0, pantryMatchId: 'bacon_salo' },
+    { name: 'Філе хека заморожене', unit: '800 г', category: 'М’ясо, птиця та риба', priceUah: 158.0, allergens: ['fish'], pantryMatchId: 'fish' },
+
+    // Молочні продукти та яйця
+    { name: 'Яйця курячі С1', unit: '10 шт.', category: 'Молочні продукти та яйця', priceUah: 61.9, allergens: ['eggs'], pantryMatchId: 'eggs' },
+    { name: 'Молоко пастеризоване 2,5%', unit: '900 мл', category: 'Молочні продукти та яйця', priceUah: 43.5, allergens: ['dairy'], pantryMatchId: 'milk' },
+    { name: 'Сметана 15%', unit: '350 г', category: 'Молочні продукти та яйця', priceUah: 38.9, allergens: ['dairy'], pantryMatchId: 'sour_cream' },
+    { name: 'Сир кисломолочний 9%', unit: '350 г', category: 'Молочні продукти та яйця', priceUah: 64.5, allergens: ['dairy'], pantryMatchId: 'cottage_cheese' },
+    { name: 'Сир твердий 45%', unit: '200 г', category: 'Молочні продукти та яйця', priceUah: 52.0, allergens: ['dairy'], pantryMatchId: 'hard_cheese' },
+    { name: 'Масло вершкове 82,5%', unit: '180 г', category: 'Молочні продукти та яйця', priceUah: 86.0, allergens: ['dairy'], pantryMatchId: 'butter' },
+
+    // Хліб та випічка
+    { name: 'Хліб пшеничний нарізний', unit: '500 г', category: 'Хліб та випічка', priceUah: 28.5, allergens: ['gluten'], pantryMatchId: 'white_bread' },
+    { name: 'Хліб житній заварний', unit: '400 г', category: 'Хліб та випічка', priceUah: 32.0, allergens: ['gluten'], pantryMatchId: 'rye_bread' },
+    { name: 'Лаваш вірменський тонкий', unit: '240 г', category: 'Хліб та випічка', priceUah: 29.5, allergens: ['gluten'], pantryMatchId: 'lavash' },
+
+    // Бакалія та крупи
+    { name: 'Рис довгозернистий', unit: '1 кг', category: 'Бакалія та крупи', priceUah: 58.5, pantryMatchId: 'rice' },
+    { name: 'Крупа гречана ядриця', unit: '1 кг', category: 'Бакалія та крупи', priceUah: 69.9, pantryMatchId: 'buckwheat' },
+    { name: 'Макарони з твердих сортів', unit: '500 г', category: 'Бакалія та крупи', priceUah: 29.5, allergens: ['gluten'], pantryMatchId: 'pasta' },
+    { name: 'Борошно пшеничне в/ґ', unit: '1 кг', category: 'Бакалія та крупи', priceUah: 27.5, allergens: ['gluten'], pantryMatchId: 'flour' },
+
+    // Олії, соуси та спеції
+    { name: 'Олія соняшникова рафінована', unit: '850 мл', category: 'Олії, соуси та спеції', priceUah: 79.9, pantryMatchId: 'oil' },
+    { name: 'Томатна паста 25%', unit: '480 г', category: 'Олії, соуси та спеції', priceUah: 58.5, pantryMatchId: 'tomato_paste' },
+  ];
+
+  return baseItems.map((item, idx) => {
+    const custom = overrides[item.pantryMatchId];
+    const rawPrice = custom?.price ?? item.priceUah * priceMultiplier;
+    const roundedPrice = Math.round(rawPrice * 10) / 10;
+
+    return {
+      ...item,
+      id: `${prefix}-${idx + 1}`,
+      name: custom?.name ?? item.name,
+      unit: custom?.unit ?? item.unit,
+      priceUah: roundedPrice,
+    };
+  });
+}
 
 export const SUPERMARKETS: SupermarketInfo[] = [
   {
     id: 'atb',
     name: 'АТБ',
-    tagline: 'Вигідні ціни щодня',
-    products: [
-      { id: 'atb-1', name: 'Буряк столовий', unit: '1 кг', category: 'Овочі та зелень', priceUah: 19.9, pantryMatchId: 'beetroot' },
-      { id: 'atb-2', name: 'Картопля біла відбірна', unit: '1 кг', category: 'Овочі та зелень', priceUah: 28.5, pantryMatchId: 'potato' },
-      { id: 'atb-3', name: 'Капуста білоголова', unit: '1 кг', category: 'Овочі та зелень', priceUah: 24.9, pantryMatchId: 'cabbage' },
-      { id: 'atb-4', name: 'Морква мита', unit: '1 кг', category: 'Овочі та зелень', priceUah: 22.4, pantryMatchId: 'carrot' },
-      { id: 'atb-5', name: 'Цибуля ріпчаста', unit: '1 кг', category: 'Овочі та зелень', priceUah: 18.9, pantryMatchId: 'onion' },
-      { id: 'atb-6', name: 'Кабачки свіжі', unit: '1 кг', category: 'Овочі та зелень', priceUah: 49.9, pantryMatchId: 'zucchini' },
-      { id: 'atb-7', name: 'Філе куряче охолоджене', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 169.0, pantryMatchId: 'chicken_fillet' },
-      { id: 'atb-8', name: 'Свинина лопатка без кістки', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 184.0, pantryMatchId: 'pork' },
-      { id: 'atb-9', name: 'Рис довгозернистий «Розумний вибір»', unit: '1 кг', category: 'Бакалія', priceUah: 46.9, pantryMatchId: 'rice' },
-      { id: 'atb-10', name: 'Томатна паста 25%', unit: '480 г', category: 'Бакалія', priceUah: 58.5, pantryMatchId: 'tomato_paste' },
-      { id: 'atb-11', name: 'Сметана 15% «Своя Лінія»', unit: '350 г', category: 'Молочні продукти', priceUah: 39.9, allergens: ['dairy'], pantryMatchId: 'sour_cream' },
-      { id: 'atb-12', name: 'Кріп та петрушка свіжі', unit: '100 г', category: 'Овочі та зелень', priceUah: 24.5, pantryMatchId: 'herbs' },
-      { id: 'atb-13', name: 'Яйця курячі С1', unit: '10 шт.', category: 'Молочні продукти', priceUah: 54.9, allergens: ['eggs'], pantryMatchId: 'eggs' },
-      { id: 'atb-14', name: 'Макарони з твердих сортів', unit: '500 г', category: 'Бакалія', priceUah: 36.5, allergens: ['gluten'], pantryMatchId: 'pasta' },
-    ],
+    tagline: 'Вигідні базові ціни щодня',
+    products: buildPriceCatalog('atb', 0.96, {
+      buckwheat: { name: 'Гречка «Розумний вибір»', price: 79.9 },
+      eggs: { name: 'Яйця «Своя лінія» С1', price: 61.9 },
+      milk: { name: 'Молоко «Щоденний збір» 2,5%', price: 42.9 },
+      chicken_fillet: { name: 'Філе куряче охолоджене', price: 244.0 },
+      oil: { name: 'Олія «Своя лінія» рафінована', price: 76.5 },
+    }),
   },
   {
     id: 'silpo',
     name: 'Сільпо',
-    tagline: 'Крафтові та фермерські продукти',
-    products: [
-      { id: 'silpo-1', name: 'Буряк молодий фермерський', unit: '1 кг', category: 'Овочі та зелень', priceUah: 26.9, pantryMatchId: 'beetroot' },
-      { id: 'silpo-2', name: 'Картопля рожева до запікання', unit: '1 кг', category: 'Овочі та зелень', priceUah: 34.0, pantryMatchId: 'potato' },
-      { id: 'silpo-3', name: 'Перець солодкий червоний', unit: '1 кг', category: 'Овочі та зелень', priceUah: 119.0, pantryMatchId: 'pepper' },
-      { id: 'silpo-4', name: 'Томати чері на гілці', unit: '250 г', category: 'Овочі та зелень', priceUah: 69.9, pantryMatchId: 'tomato' },
-      { id: 'silpo-5', name: 'Морква солодка «Лавка Традицій»', unit: '1 кг', category: 'Овочі та зелень', priceUah: 31.5, pantryMatchId: 'carrot' },
-      { id: 'silpo-6', name: 'Яловичина на кістці для бульйону', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 229.0, pantryMatchId: 'beef' },
-      { id: 'silpo-7', name: 'Стегно куряче без кістки', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 179.0, pantryMatchId: 'chicken_thigh' },
-      { id: 'silpo-8', name: 'Рис басматі «Премія»', unit: '800 г', category: 'Бакалія', priceUah: 74.9, pantryMatchId: 'rice' },
-      { id: 'silpo-9', name: 'Томати пелаті у власному соку', unit: '400 г', category: 'Бакалія', priceUah: 64.0, pantryMatchId: 'tomato_paste' },
-      { id: 'silpo-10', name: 'Сметана 20% фермерська', unit: '350 г', category: 'Молочні продукти', priceUah: 52.5, allergens: ['dairy'], pantryMatchId: 'sour_cream' },
-      { id: 'silpo-11', name: 'Сир кисломолочний 9%', unit: '350 г', category: 'Молочні продукти', priceUah: 68.0, allergens: ['dairy'], pantryMatchId: 'cottage_cheese' },
-      { id: 'silpo-12', name: 'Зелень мікс (кріп, петрушка)', unit: '100 г', category: 'Овочі та зелень', priceUah: 32.0, pantryMatchId: 'herbs' },
-    ],
+    tagline: 'Свіжі продукти та власна випічка',
+    products: buildPriceCatalog('silpo', 1.03, {
+      buckwheat: { name: 'Крупа гречана «Премія»', price: 59.9 },
+      eggs: { name: 'Яйця С1 «Від доброї курки»', price: 54.9 },
+      milk: { name: 'Молоко «Премія» 2,5%', price: 39.9 },
+      chicken_fillet: { name: 'Філе куряче «Наша Ряба»', price: 229.0 },
+      rye_bread: { name: 'Хліб житній з «Лавки Традицій»', price: 38.0 },
+    }),
   },
   {
     id: 'varus',
     name: 'VARUS',
-    tagline: 'Різноманіття щодня',
-    products: [
-      { id: 'varus-1', name: 'Буряк вітчизняний', unit: '1 кг', category: 'Овочі та зелень', priceUah: 21.5, pantryMatchId: 'beetroot' },
-      { id: 'varus-2', name: 'Картопля столова мита', unit: '1 кг', category: 'Овочі та зелень', priceUah: 31.0, pantryMatchId: 'potato' },
-      { id: 'varus-3', name: 'Капуста рання білоголова', unit: '1 кг', category: 'Овочі та зелень', priceUah: 27.9, pantryMatchId: 'cabbage' },
-      { id: 'varus-4', name: 'Кабачок цукіні', unit: '1 кг', category: 'Овочі та зелень', priceUah: 54.0, pantryMatchId: 'zucchini' },
-      { id: 'varus-5', name: 'Солодкий перець мікс', unit: '500 г', category: 'Овочі та зелень', priceUah: 62.0, pantryMatchId: 'pepper' },
-      { id: 'varus-6', name: 'Філе стегна куряче', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 172.0, pantryMatchId: 'chicken_fillet' },
-      { id: 'varus-7', name: 'Яловича грудинка', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 215.0, pantryMatchId: 'beef' },
-      { id: 'varus-8', name: 'Рис довгозернистий пропарений «Varto»', unit: '1 кг', category: 'Бакалія', priceUah: 53.9, pantryMatchId: 'rice' },
-      { id: 'varus-9', name: 'Олія соняшникова рафінована', unit: '850 мл', category: 'Бакалія', priceUah: 61.5, pantryMatchId: 'oil' },
-      { id: 'varus-10', name: 'Сметана 15% «Молокія»', unit: '300 г', category: 'Молочні продукти', priceUah: 44.9, allergens: ['dairy'], pantryMatchId: 'sour_cream' },
-      { id: 'varus-11', name: 'Часник свіжий', unit: '200 г', category: 'Овочі та зелень', priceUah: 29.9, pantryMatchId: 'garlic' },
-    ],
+    tagline: 'Сімейні закупівлі за чесними цінами',
+    products: buildPriceCatalog('varus', 1.0, {
+      potato: { name: 'Картопля українська мита', price: 17.9 },
+      pasta: { name: 'Макарони «Varto» тверді сорти', price: 28.9 },
+    }),
   },
   {
     id: 'fozzy',
     name: 'Fozzy',
-    tagline: 'Оптові ціни для всієї родини',
-    products: [
-      { id: 'fozzy-1', name: 'Картопля фасована сітка', unit: '2.5 кг', category: 'Овочі та зелень', priceUah: 67.5, pantryMatchId: 'potato' },
-      { id: 'fozzy-2', name: 'Морква велика для плову', unit: '1 кг', category: 'Овочі та зелень', priceUah: 23.9, pantryMatchId: 'carrot' },
-      { id: 'fozzy-3', name: 'Буряк столовий сітка', unit: '1.5 кг', category: 'Овочі та зелень', priceUah: 29.0, pantryMatchId: 'beetroot' },
-      { id: 'fozzy-4', name: 'Цибуля жовта суха', unit: '1 кг', category: 'Овочі та зелень', priceUah: 19.5, pantryMatchId: 'onion' },
-      { id: 'fozzy-5', name: 'Свинячий ошийок охолоджений', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 198.0, pantryMatchId: 'pork' },
-      { id: 'fozzy-6', name: 'Філе куряче сімейна упаковка', unit: '1.5 кг', category: 'М’ясо та птиця', priceUah: 245.0, pantryMatchId: 'chicken_fillet' },
-      { id: 'fozzy-7', name: 'Рис узбецький до плову', unit: '1 кг', category: 'Бакалія', priceUah: 79.0, pantryMatchId: 'rice' },
-      { id: 'fozzy-8', name: 'Паста томатна густа', unit: '720 г', category: 'Бакалія', priceUah: 74.0, pantryMatchId: 'tomato_paste' },
-      { id: 'fozzy-9', name: 'Олія оливкова Extra Virgin', unit: '500 мл', category: 'Бакалія', priceUah: 215.0, pantryMatchId: 'oil' },
-      { id: 'fozzy-10', name: 'Сметана 20% сімейна', unit: '400 г', category: 'Молочні продукти', priceUah: 49.0, allergens: ['dairy'], pantryMatchId: 'sour_cream' },
-    ],
+    tagline: 'Оптові й дрібнооптові ціни для родини',
+    products: buildPriceCatalog('fozzy', 0.94, {
+      rice: { name: 'Рис довгозернистий Fozzy', price: 54.9 },
+      pork: { name: 'Свинина лопатка охолоджена', price: 214.0 },
+    }),
   },
   {
     id: 'tavria',
     name: 'Таврія В',
-    tagline: 'Якість і свіжість поруч',
-    products: [
-      { id: 'tavria-1', name: 'Буряк червоний добірний', unit: '1 кг', category: 'Овочі та зелень', priceUah: 22.9, pantryMatchId: 'beetroot' },
-      { id: 'tavria-2', name: 'Картопля молода', unit: '1 кг', category: 'Овочі та зелень', priceUah: 32.5, pantryMatchId: 'potato' },
-      { id: 'tavria-3', name: 'Томати рожеві салатні', unit: '1 кг', category: 'Овочі та зелень', priceUah: 78.0, pantryMatchId: 'tomato' },
-      { id: 'tavria-4', name: 'Капуста білоголова', unit: '1 кг', category: 'Овочі та зелень', priceUah: 25.5, pantryMatchId: 'cabbage' },
-      { id: 'tavria-5', name: 'Кабачки молоді', unit: '1 кг', category: 'Овочі та зелень', priceUah: 52.0, pantryMatchId: 'zucchini' },
-      { id: 'tavria-6', name: 'Яловичина лопатка охолоджена', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 235.0, pantryMatchId: 'beef' },
-      { id: 'tavria-7', name: 'Куряче філе «Наша Ряба»', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 176.0, pantryMatchId: 'chicken_fillet' },
-      { id: 'tavria-8', name: 'Рис довгозернистий «Суббота»', unit: '1 кг', category: 'Бакалія', priceUah: 51.9, pantryMatchId: 'rice' },
-      { id: 'tavria-9', name: 'Томатна паста «Чумак»', unit: '350 г', category: 'Бакалія', priceUah: 49.5, pantryMatchId: 'tomato_paste' },
-      { id: 'tavria-10', name: 'Сметана 15% «Галичина»', unit: '300 г', category: 'Молочні продукти', priceUah: 43.0, allergens: ['dairy'], pantryMatchId: 'sour_cream' },
-    ],
+    tagline: 'Свіжі овочі, м’ясо та домашні товари',
+    products: buildPriceCatalog('tavria', 1.01, {
+      tomato: { name: 'Помідори салатні свіжі', price: 46.5 },
+      sour_cream: { name: 'Сметана 15% фермерська', price: 39.5 },
+    }),
   },
   {
     id: 'kopiyka',
     name: 'Копійка',
-    tagline: 'Зручний магазин біля дому',
-    products: [
-      { id: 'kopiyka-1', name: 'Картопля столова', unit: '1 кг', category: 'Овочі та зелень', priceUah: 29.0, pantryMatchId: 'potato' },
-      { id: 'kopiyka-2', name: 'Буряк столовий', unit: '1 кг', category: 'Овочі та зелень', priceUah: 20.5, pantryMatchId: 'beetroot' },
-      { id: 'kopiyka-3', name: 'Морква свіжа', unit: '1 кг', category: 'Овочі та зелень', priceUah: 23.0, pantryMatchId: 'carrot' },
-      { id: 'kopiyka-4', name: 'Цибуля ріпчаста', unit: '1 кг', category: 'Овочі та зелень', priceUah: 19.5, pantryMatchId: 'onion' },
-      { id: 'kopiyka-5', name: 'Перець болгарський', unit: '500 г', category: 'Овочі та зелень', priceUah: 59.0, pantryMatchId: 'pepper' },
-      { id: 'kopiyka-6', name: 'Свинина м’якоть для плову', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 189.0, pantryMatchId: 'pork' },
-      { id: 'kopiyka-7', name: 'Гомілка куряча', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 119.0, pantryMatchId: 'chicken_thigh' },
-      { id: 'kopiyka-8', name: 'Рис круглозернистий', unit: '900 г', category: 'Бакалія', priceUah: 47.5, pantryMatchId: 'rice' },
-      { id: 'kopiyka-9', name: 'Томатна паста 25%', unit: '270 г', category: 'Бакалія', priceUah: 36.9, pantryMatchId: 'tomato_paste' },
-      { id: 'kopiyka-10', name: 'Сметана 15%', unit: '350 г', category: 'Молочні продукти', priceUah: 41.5, allergens: ['dairy'], pantryMatchId: 'sour_cream' },
-    ],
+    tagline: 'Зручні покупки поруч із домом',
+    products: buildPriceCatalog('kopiyka', 0.99, {
+      potato: { name: 'Картопля столова', price: 16.9 },
+      carrot: { name: 'Морква свіжа', price: 14.9 },
+    }),
   },
   {
     id: 'metro',
-    name: 'Metro',
-    tagline: 'Професійний вибір і великі формати',
-    products: [
-      { id: 'metro-1', name: 'Картопля для варіння та рагу', unit: '2 кг', category: 'Овочі та зелень', priceUah: 56.0, pantryMatchId: 'potato' },
-      { id: 'metro-2', name: 'Морква мита калібрована', unit: '1 кг', category: 'Овочі та зелень', priceUah: 27.5, pantryMatchId: 'carrot' },
-      { id: 'metro-3', name: 'Буряк солодкий сортовий', unit: '1 кг', category: 'Овочі та зелень', priceUah: 24.0, pantryMatchId: 'beetroot' },
-      { id: 'metro-4', name: 'Томати сливовидні', unit: '1 кг', category: 'Овочі та зелень', priceUah: 72.0, pantryMatchId: 'tomato' },
-      { id: 'metro-5', name: 'Яловичина тазостегнова частина', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 248.0, pantryMatchId: 'beef' },
-      { id: 'metro-6', name: 'Філе куряче Metro Chef', unit: '1 кг', category: 'М’ясо та птиця', priceUah: 165.0, pantryMatchId: 'chicken_fillet' },
-      { id: 'metro-7', name: 'Рис басматі Metro Chef', unit: '2 кг', category: 'Бакалія', priceUah: 168.0, pantryMatchId: 'rice' },
-      { id: 'metro-8', name: 'Томати подрібнені Mutti', unit: '400 г', category: 'Бакалія', priceUah: 72.0, pantryMatchId: 'tomato_paste' },
-      { id: 'metro-9', name: 'Макарони Barilla Spaghetti', unit: '500 г', category: 'Бакалія', priceUah: 68.0, allergens: ['gluten'], pantryMatchId: 'pasta' },
-      { id: 'metro-10', name: 'Сметана 20% Aro', unit: '400 г', category: 'Молочні продукти', priceUah: 46.5, allergens: ['dairy'], pantryMatchId: 'sour_cream' },
-    ],
+    name: 'METRO',
+    tagline: 'Великі упаковки та вигідний чек',
+    products: buildPriceCatalog('metro', 0.93, {
+      oil: { name: 'Олія соняшникова Metro Chef', price: 74.9 },
+      chicken_fillet: { name: 'Філе куряче Metro Chef', price: 224.0 },
+      cheese: { name: 'Сир твердий «Гауда» 45%', price: 49.5 },
+    }),
   },
 ];
+
+export function getStoreById(storeId: SupermarketId | null): SupermarketInfo | null {
+  if (!storeId) return null;
+  return SUPERMARKETS.find((store) => store.id === storeId) ?? null;
+}
+
+export function getStoreProductByPantryId(
+  store: SupermarketInfo | null,
+  pantryId: string
+): SupermarketProduct | undefined {
+  if (!store) return undefined;
+  return store.products.find((product) => product.pantryMatchId === pantryId);
+}

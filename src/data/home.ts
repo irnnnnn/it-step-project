@@ -1,9 +1,7 @@
 import type {
-  AppRoute,
   DemoRecipe,
   HowItWorksStep,
   NavItem,
-  PlaceholderSectionInfo,
 } from '@/src/types/navigation';
 
 export const BRAND_NAME = 'Смакота';
@@ -22,13 +20,13 @@ export const HERO_CONTENT = {
   headlineLead: 'Смачні ідеї',
   headlineAccent: 'з того, що є вдома',
   description:
-    'Не знаєш, що приготувати? Знайди нові рецепти зі звичних продуктів та готуй із задоволенням',
+    'Не знаєш, що приготувати? Знайди нові рецепти зі звичних продуктів, переглянь КБЖУ та сплануй бюджет без зайвих витрат',
   primaryCta: 'Що приготувати?',
   secondaryCta: 'Переглянути рецепти',
   imageSrc: '/src/assets/images/editorial_hero_dish_1795555066340.jpg',
   imageAlt:
     'Апетитна домашня страва із запеченим курячим філе, сезонними овочами, томатами чері та свіжою зеленню на керамічній тарілці',
-  imageNotes: ['Просто', 'Смачно', 'Без зайвих покупок'],
+  imageNotes: ['Просто', 'З КБЖУ', 'Під ваш бюджет'],
 };
 
 export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
@@ -45,7 +43,7 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
     number: '02',
     title: 'Обери рецепт',
     description:
-      'Знаходь страви під свій настрій, вільний час та інгредієнти, які вже чекають на кухні.',
+      'Знаходь страви під свій настрій, час приготування, КБЖУ та наявні вдома інгредієнти.',
     iconName: 'search',
   },
   {
@@ -53,7 +51,7 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
     number: '03',
     title: 'Приготуй страву',
     description:
-      'Готуй за зрозумілими кроками з задоволенням і без зайвих походів до супермаркету.',
+      'Готуй за зрозумілими кроками та точно плануй докупку в улюбленому супермаркеті під бюджет.',
     iconName: 'utensils',
   },
 ];
@@ -70,17 +68,18 @@ export const DEMO_RECIPES: DemoRecipe[] = [
     columnClassName: 'lg:col-span-4',
     cookingTimeMinutes: 60,
     servingsLabel: '6 порцій',
+    nutrition: { kcal: 245, proteinG: 14, fatG: 11, carbsG: 23 },
     shortDescription:
       'Наваристий, ароматний борщ зі стиглим буряком, капустою, картоплею та свіжим кропом.',
     ingredients: [
-      { name: 'Яловичина або свинина на кістці', amount: '500 г' },
-      { name: 'Буряк середній', amount: '2 шт.' },
-      { name: 'Картопля', amount: '4 шт.' },
-      { name: 'Білоголова капуста', amount: '300 г' },
-      { name: 'Морква та цибуля', amount: 'по 1 шт.' },
-      { name: 'Томатна паста', amount: '2 ст. л.' },
-      { name: 'Часник, кріп, лавровий лист', amount: 'до смаку' },
-      { name: 'Сметана для подачі', amount: 'за бажанням' },
+      { name: 'Яловичина на кістці', amount: '500 г', pantryId: 'beef' },
+      { name: 'Буряк середній', amount: '2 шт.', pantryId: 'beetroot' },
+      { name: 'Картопля', amount: '4 шт.', pantryId: 'potato' },
+      { name: 'Білоголова капуста', amount: '300 г', pantryId: 'cabbage' },
+      { name: 'Морква та цибуля', amount: 'по 1 шт.', pantryId: 'carrot' },
+      { name: 'Томатна паста', amount: '2 ст. л.', pantryId: 'tomato_paste' },
+      { name: 'Часник, кріп, лавровий лист', amount: 'до смаку', pantryId: 'garlic' },
+      { name: 'Сметана для подачі', amount: 'за бажанням', pantryId: 'sour_cream' },
     ],
     steps: [
       {
@@ -126,15 +125,16 @@ export const DEMO_RECIPES: DemoRecipe[] = [
     columnClassName: 'lg:col-span-4 lg:mt-10',
     cookingTimeMinutes: 35,
     servingsLabel: '4 порції',
+    nutrition: { kcal: 165, proteinG: 4, fatG: 6, carbsG: 24 },
     shortDescription:
       'Легка, барвиста страва з ніжних тушкованих овочів у томатному соусі зі свіжою зеленню.',
     ingredients: [
-      { name: 'Картопля', amount: '400 г' },
-      { name: 'Кабачок або цукіні', amount: '1 шт.' },
-      { name: 'Солодкий перець', amount: '2 шт.' },
-      { name: 'Морква та цибуля', amount: 'по 1 шт.' },
-      { name: 'Помідори або томати у власному соку', amount: '250 г' },
-      { name: 'Олія, часник, петрушка', amount: 'до смаку' },
+      { name: 'Картопля', amount: '400 г', pantryId: 'potato' },
+      { name: 'Кабачок або цукіні', amount: '1 шт.', pantryId: 'zucchini' },
+      { name: 'Солодкий перець', amount: '2 шт.', pantryId: 'pepper' },
+      { name: 'Морква та цибуля', amount: 'по 1 шт.', pantryId: 'carrot' },
+      { name: 'Помідори стиглі', amount: '250 г', pantryId: 'tomato' },
+      { name: 'Олія, часник, петрушка', amount: 'до смаку', pantryId: 'oil' },
     ],
     steps: [
       {
@@ -180,15 +180,16 @@ export const DEMO_RECIPES: DemoRecipe[] = [
     columnClassName: 'lg:col-span-4 lg:mt-4',
     cookingTimeMinutes: 50,
     servingsLabel: '5 порцій',
+    nutrition: { kcal: 410, proteinG: 21, fatG: 16, carbsG: 45 },
     shortDescription:
       'Розсипчастий рис із соковитим м’ясом, солодкою морквою, зірою та цілим запеченим часником.',
     ingredients: [
-      { name: 'Довгозернистий рис', amount: '400 г' },
-      { name: 'Свинина, яловичина або куряче стегно', amount: '500 г' },
-      { name: 'Морква', amount: '2 великі шт.' },
-      { name: 'Цибуля ріпчаста', amount: '2 шт.' },
-      { name: 'Голівка часнику', amount: '1 шт.' },
-      { name: 'Зіра, куркума, барбарис, сіль', amount: 'до смаку' },
+      { name: 'Довгозернистий рис', amount: '400 г', pantryId: 'rice' },
+      { name: 'Свинина лопатка', amount: '500 г', pantryId: 'pork' },
+      { name: 'Морква', amount: '2 великі шт.', pantryId: 'carrot' },
+      { name: 'Цибуля ріпчаста', amount: '2 шт.', pantryId: 'onion' },
+      { name: 'Голівка часнику', amount: '1 шт.', pantryId: 'garlic' },
+      { name: 'Олія та спеції (зіра, куркума)', amount: 'до смаку', pantryId: 'oil' },
     ],
     steps: [
       {
@@ -230,43 +231,4 @@ export const WASTE_BANNER_CONTENT = {
   description:
     'Коли готуєш із того, що вже є вдома, продукти не псуються в холодильнику, вечеря планується швидше, а сімейний бюджет витрачається ощадливіше.',
   ctaLabel: 'Додати свої продукти',
-};
-
-export const PLACEHOLDER_PAGES: Record<
-  Exclude<AppRoute, '/' | '/cook'>,
-  PlaceholderSectionInfo
-> = {
-  '/pantry': {
-    route: '/pantry',
-    title: 'Мої продукти',
-    subtitle:
-      'У цьому розділі можна буде додавати, впорядковувати та оновлювати перелік продуктів, які вже є на вашій кухні.',
-    plannedFeatures: [
-      'Швидке додавання інгредієнтів за категоріями: овочі, крупи, молочне, спеції.',
-      'Зручне редагування залишків продуктів після приготування страви.',
-      'Автоматичне врахування ваших запасів під час пошуку ідей у каталозі.',
-    ],
-  },
-  '/recipes': {
-    route: '/recipes',
-    title: 'Рецепти',
-    subtitle:
-      'Тут з’явиться повний каталог домашніх страв із підбором за наявними продуктами, часом приготування та категоріями.',
-    plannedFeatures: [
-      'Добірки для сніданку, обіду, вечері та швидких перекусів.',
-      'Відображення інгредієнтів, які вже є вдома, та тих, що варто докупити.',
-      'Спокійний покроковий режим читання рецепта під час готування.',
-    ],
-  },
-  '/shopping-list': {
-    route: '/shopping-list',
-    title: 'Список покупок',
-    subtitle:
-      'Цей розділ допоможе легко складати акуратний список покупок для страв, де не вистачає одного чи двох інгредієнтів.',
-    plannedFeatures: [
-      'Додавання відсутніх продуктів із картки рецепта в один клік.',
-      'Позначення вже куплених товарів безпосередньо зі смартфона.',
-      'Зручне групування продуктів за відділами супермаркету.',
-    ],
-  },
 };

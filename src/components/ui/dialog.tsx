@@ -39,7 +39,7 @@ const DialogContent = React.forwardRef<
     >
       {children}
       <DialogPrimitive.Close
-        aria-label="Закрити рецепт"
+        aria-label="Закрити вікно"
         className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E3EAE4] bg-[#FDFCFA] text-[#5C695F] transition-colors hover:bg-[#EDF4EE] hover:text-[#222B24] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
       >
         <X className="h-5 w-5" />

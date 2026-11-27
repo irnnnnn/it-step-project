@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Menu, UtensilsCrossed } from 'lucide-react';
 import { BRAND_NAME, NAV_ITEMS } from '@/src/data/home';
+import { useCart } from '@/src/context/CartContext';
 import type { AppRoute } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
 import {
@@ -20,6 +21,12 @@ interface HeaderProps {
 
 export function Header({ currentRoute, onNavigate }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { totalItemsCount } = useCart();
+
+  const formatNavLabel = (href: AppRoute, label: string) =>
+    href === '/shopping-list' && totalItemsCount > 0
+      ? `${label} (${totalItemsCount})`
+      : label;
 
   const handleLinkClick = (
     event: React.MouseEvent<HTMLAnchorElement>,
@@ -55,13 +62,13 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
                 onClick={(e) => handleLinkClick(e, item.href)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'relative py-1.5 text-[15px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] rounded-sm',
+                  'relative py-1.5 text-[15px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] rounded-sm tabular-nums',
                   isActive
                     ? 'text-[#222B24] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#568362]'
                     : 'text-[#5C695F] hover:text-[#222B24]'
                 )}
               >
-                {item.label}
+                {formatNavLabel(item.href, item.label)}
               </a>
             );
           })}
@@ -109,13 +116,13 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
                         onClick={(e) => handleLinkClick(e, item.href)}
                         aria-current={isActive ? 'page' : undefined}
                         className={cn(
-                          'flex min-h-[44px] items-center rounded-xl px-4 py-2.5 text-[15px] font-medium transition-colors',
+                          'flex min-h-[44px] items-center rounded-xl px-4 py-2.5 text-[15px] font-medium transition-colors tabular-nums',
                           isActive
                             ? 'bg-[#EDF4EE] text-[#222B24] font-semibold'
                             : 'text-[#5C695F] hover:bg-[#EDF4EE]/65 hover:text-[#222B24]'
                         )}
                       >
-                        {item.label}
+                        {formatNavLabel(item.href, item.label)}
                       </a>
                     );
                   })}
