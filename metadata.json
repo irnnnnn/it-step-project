@@ -1,0 +1,6 @@
+{
+  "name": "Що приготувати?",
+  "description": "Затишний україномовний сервіс для пошуку домашніх рецептів із продуктів, що вже є вдома.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
