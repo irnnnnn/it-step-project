@@ -29,13 +29,15 @@ export function HeroSection({ onNavigate }: HeroSectionProps) {
             {HERO_CONTENT.description}
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-5">
+          <div className="mt-9 flex flex-wrap items-center gap-6">
             <Button
               type="button"
-              size="lg"
+              size="xl"
               onClick={() => onNavigate('/cook')}
+              className="shadow-[0_14px_30px_-10px_rgba(86,131,98,0.55)] hover:shadow-[0_18px_36px_-10px_rgba(72,114,83,0.65)]"
             >
-              {HERO_CONTENT.primaryCta}
+              <span>{HERO_CONTENT.primaryCta}</span>
+              <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </Button>
 
             <button

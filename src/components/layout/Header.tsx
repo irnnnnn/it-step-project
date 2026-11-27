@@ -77,9 +77,9 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
         <div className="flex items-center gap-3 shrink-0">
           <Button
             type="button"
-            size="sm"
+            size="default"
             onClick={() => onNavigate('/cook')}
-            className="hidden lg:inline-flex"
+            className="hidden md:inline-flex px-5 shadow-[0_6px_18px_-6px_rgba(86,131,98,0.45)]"
           >
             Що приготувати?
           </Button>
@@ -132,7 +132,8 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
               <div className="border-t border-[#E3EAE4] pt-5">
                 <Button
                   type="button"
-                  className="w-full"
+                  size="lg"
+                  className="w-full shadow-[0_10px_24px_-8px_rgba(86,131,98,0.45)]"
                   onClick={() => {
                     onNavigate('/cook');
                     setMobileMenuOpen(false);
