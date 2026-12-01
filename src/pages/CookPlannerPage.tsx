@@ -279,8 +279,8 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                 </h2>
                 <p className="mt-2 text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
                   {t(
-                    'Оберіть мережу супермаркетів — за її орієнтовними актуальними цінами ми підрахуємо вартість продуктів, яких бракує для рецептів, точно під ваш бюджет.',
-                    'Choose a grocery chain — we will use its estimated retail prices to calculate missing ingredients precisely within your budget.'
+                    'Оберіть мережу супермаркетів, щоб оцінити вартість продуктів, яких бракує для рецептів.',
+                    'Choose a grocery chain to estimate the cost of the ingredients you still need.'
                   )}
                 </p>
 
@@ -333,8 +333,8 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                       {t('Обраний супермаркет:', 'Selected supermarket:')}{' '}
                       <strong>{localizedSelectedStore.name}</strong>{' '}
                       {t(
-                        '(розрахунок за актуальними цінами мережі)',
-                        '(calculated with store prices)'
+                        '(за довідковими цінами)',
+                        '(using estimated prices)'
                       )}
                     </span>
                   ) : (

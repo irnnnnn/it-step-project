@@ -1,15 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import type { AppRoute } from '@/src/types/navigation';
 import { CartProvider } from '@/src/context/CartContext';
-import { SettingsProvider } from '@/src/context/SettingsContext';
+import { SettingsProvider, useSettings } from '@/src/context/SettingsContext';
 import { Header } from '@/src/components/layout/Header';
 import { Footer } from '@/src/components/layout/Footer';
 import { HomePage } from '@/src/pages/HomePage';
-import { CookPlannerPage } from '@/src/pages/CookPlannerPage';
-import { PantryPage } from '@/src/pages/PantryPage';
-import { RecipesPage } from '@/src/pages/RecipesPage';
 import { ShoppingListPage } from '@/src/pages/ShoppingListPage';
+
+const CookPlannerPage = lazy(() =>
+  import('@/src/pages/CookPlannerPage').then(({ CookPlannerPage }) => ({ default: CookPlannerPage }))
+);
+const PantryPage = lazy(() =>
+  import('@/src/pages/PantryPage').then(({ PantryPage }) => ({ default: PantryPage }))
+);
+const RecipesPage = lazy(() =>
+  import('@/src/pages/RecipesPage').then(({ RecipesPage }) => ({ default: RecipesPage }))
+);
+
+function PageLoading() {
+  const { t } = useSettings();
+  return (
+    <p role="status" className="mx-auto max-w-[1200px] px-4 py-10 text-sm text-[#5C695F] dark:text-[#A9B8AC] sm:px-6">
+      {t('Завантаження…', 'Loading…')}
+    </p>
+  );
+}
 
 const VALID_ROUTES: AppRoute[] = [
   '/',
@@ -77,7 +93,9 @@ export default function App() {
           <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
             <Header currentRoute={currentRoute} onNavigate={navigate} />
 
-            <main className="flex-1">{renderMainContent()}</main>
+            <main className="flex-1">
+              <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>
+            </main>
 
             <Footer onNavigate={navigate} />
           </div>

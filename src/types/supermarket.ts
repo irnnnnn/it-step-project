@@ -20,6 +20,7 @@ export type ProductCategory =
 export interface SupermarketProduct {
   id: string;
   name: string;
+  nameEn?: string;
   unit: string;
   category: Exclude<ProductCategory, 'Усі'>;
   priceUah: number;
@@ -146,11 +147,13 @@ export type HomePantryCategoryId =
   | 'fruits'
   | 'bread'
   | 'dairy'
-  | 'pantry';
+  | 'pantry'
+  | 'seasonings';
 
 export interface HomePantryItem {
   id: string;
   label: string;
+  labelEn?: string;
   category: HomePantryCategoryId;
 }
 

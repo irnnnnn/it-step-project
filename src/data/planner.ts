@@ -1,3 +1,4 @@
+import { ADDITIONAL_PRODUCTS } from '@/src/data/products';
 import type {
   AllergenOption,
   DietStyleOption,
@@ -193,6 +194,7 @@ export const HOME_PANTRY_CATEGORIES: HomePantryCategory[] = [
   { id: 'bread', label: 'Хліб та випічка' },
   { id: 'dairy', label: 'Молочні продукти та яйця' },
   { id: 'pantry', label: 'Крупи, макарони та бакалія' },
+  { id: 'seasonings', label: 'Олії, соуси та спеції' },
 ];
 
 export const HOME_PANTRY_ITEMS: HomePantryItem[] = [
@@ -244,6 +246,7 @@ export const HOME_PANTRY_ITEMS: HomePantryItem[] = [
   { id: 'buckwheat', label: 'Гречка', category: 'pantry' },
   { id: 'pasta', label: 'Макарони', category: 'pantry' },
   { id: 'flour', label: 'Борошно', category: 'pantry' },
-  { id: 'oil', label: 'Олія соняшникова / оливкова', category: 'pantry' },
-  { id: 'tomato_paste', label: 'Томатна паста', category: 'pantry' },
+  { id: 'oil', label: 'Олія соняшникова', category: 'seasonings' },
+  { id: 'tomato_paste', label: 'Томатна паста', category: 'seasonings' },
+  ...ADDITIONAL_PRODUCTS,
 ];

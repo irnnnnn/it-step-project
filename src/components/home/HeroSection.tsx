@@ -90,6 +90,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps) {
         >
           <div className="group">
             <FoodImage
+              loading="eager"
               src={content.imageSrc}
               alt={content.imageAlt}
               aspectClassName="aspect-[4/3]"

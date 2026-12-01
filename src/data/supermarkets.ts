@@ -1,3 +1,4 @@
+import { additionalStoreProducts } from '@/src/data/products';
 import type {
   SupermarketId,
   SupermarketInfo,
@@ -5,8 +6,7 @@ import type {
 } from '@/src/types/supermarket';
 
 /**
- * Орієнтовні актуальні роздрібні ціни в українських супермаркетах (листопад 2026)
- * для точного розрахунку бюджету та списку покупок під рецепти.
+ * Довідкові ціни за упаковку для оцінки бюджету та списку покупок.
  */
 function buildPriceCatalog(
   prefix: string,
@@ -68,7 +68,7 @@ function buildPriceCatalog(
     { name: 'Томатна паста 25%', unit: '480 г', category: 'Олії, соуси та спеції', priceUah: 58.5, pantryMatchId: 'tomato_paste' },
   ];
 
-  return baseItems.map((item, idx) => {
+  const currentProducts = baseItems.map((item, idx) => {
     const custom = overrides[item.pantryMatchId];
     const rawPrice = custom?.price ?? item.priceUah * priceMultiplier;
     const roundedPrice = Math.round(rawPrice * 10) / 10;
@@ -81,6 +81,8 @@ function buildPriceCatalog(
       priceUah: roundedPrice,
     };
   });
+
+  return [...currentProducts, ...additionalStoreProducts(prefix, priceMultiplier)];
 }
 
 export const SUPERMARKETS: SupermarketInfo[] = [

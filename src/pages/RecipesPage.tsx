@@ -34,6 +34,7 @@ const MEAL_FILTERS: MealFilter[] = [
   'Вечеря',
   'Перекус',
 ];
+const RECIPE_PAGE_SIZE = 24;
 
 interface RecipesPageProps {
   onNavigate: (route: AppRoute) => void;
@@ -46,6 +47,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const [dietFilter, setDietFilter] = useState<DietStyleId>('no_limits');
   const [sortByPantry, setSortByPantry] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(RECIPE_PAGE_SIZE);
   const [activeRecipe, setActiveRecipe] = useState<DemoRecipe | null>(null);
 
   const getFilterLabel = (cat: MealFilter) => {
@@ -58,6 +60,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
 
   const filteredRecipes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const available = new Set(pantryIds);
 
     const list = PLANNER_RECIPES.filter((recipe) => {
       if (mealFilter !== 'Усі' && recipe.category !== mealFilter) {
@@ -79,9 +82,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
         enRecipe.ingredients.some((i) => i.name.toLowerCase().includes(q));
       return inTitle || inDesc || inIng;
     }).map((recipe) => {
-      const pantryHits = recipe.pantryIds.filter((id) =>
-        pantryIds.includes(id)
-      ).length;
+      const pantryHits = recipe.pantryIds.filter((id) => available.has(id)).length;
       return { recipe, pantryHits };
     });
 
@@ -141,7 +142,11 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
               <button
                 key={cat}
                 type="button"
-                onClick={() => setMealFilter(cat)}
+                onClick={() => {
+                  setMealFilter(cat);
+                  setVisibleCount(RECIPE_PAGE_SIZE);
+                }}
+                aria-pressed={mealFilter === cat}
                 className={cn(
                   'whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer',
                   mealFilter === cat
@@ -162,7 +167,10 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setVisibleCount(RECIPE_PAGE_SIZE);
+              }}
               placeholder={t(
                 'Пошук за стравою чи продуктом...',
                 'Search by dish or ingredient...'
@@ -182,7 +190,11 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
               <button
                 key={diet.id}
                 type="button"
-                onClick={() => setDietFilter(diet.id)}
+                onClick={() => {
+                  setDietFilter(diet.id);
+                  setVisibleCount(RECIPE_PAGE_SIZE);
+                }}
+                aria-pressed={dietFilter === diet.id}
                 className={cn(
                   'whitespace-nowrap shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                   dietFilter === diet.id
@@ -197,7 +209,10 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
 
           <button
             type="button"
-            onClick={() => setSortByPantry((prev) => !prev)}
+            onClick={() => {
+              setSortByPantry((prev) => !prev);
+              setVisibleCount(RECIPE_PAGE_SIZE);
+            }}
             className="text-xs font-semibold text-[#568362] dark:text-[#82B38E] hover:text-[#487253] dark:hover:text-[#9AC9A6] cursor-pointer"
           >
             {sortByPantry
@@ -210,9 +225,16 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
         </div>
       </div>
 
+      <p className="mt-4 text-sm text-[#5C695F] dark:text-[#A9B8AC]" role="status">
+        {t(
+          `Показано ${Math.min(visibleCount, filteredRecipes.length)} із ${filteredRecipes.length} рецептів`,
+          `Showing ${Math.min(visibleCount, filteredRecipes.length)} of ${filteredRecipes.length} recipes`
+        )}
+      </p>
+
       {filteredRecipes.length > 0 ? (
         <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {filteredRecipes.map(({ recipe, pantryHits }) => {
+          {filteredRecipes.slice(0, visibleCount).map(({ recipe, pantryHits }) => {
             const localized = localizeRecipe(recipe, language);
             return (
               <motion.article
@@ -238,8 +260,8 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                       {pantryHits > 0 && (
                         <span className="normal-case font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                           {language === 'uk'
-                            ? `Удома є ${pantryHits} з ${localized.ingredients.length}`
-                            : `At home: ${pantryHits} of ${localized.ingredients.length}`}
+                            ? `Удома є ${pantryHits} з ${recipe.pantryIds.length}`
+                            : `At home: ${pantryHits} of ${recipe.pantryIds.length}`}
                         </span>
                       )}
                     </div>
@@ -310,6 +332,18 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
               'Try selecting “All” or adjusting your search query.'
             )}
           </p>
+        </div>
+      )}
+
+      {visibleCount < filteredRecipes.length && (
+        <div className="mt-8 flex justify-center">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setVisibleCount((count) => count + RECIPE_PAGE_SIZE)}
+          >
+            {t('Показати більше рецептів', 'Show more recipes')}
+          </Button>
         </div>
       )}
 

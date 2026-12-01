@@ -6,6 +6,7 @@ import {
   ListChecks,
   Minus,
   Plus,
+  Search,
   Sparkles,
   Store,
   Trash2,
@@ -40,6 +41,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
   } = useCart();
 
   const [quickAddProductId, setQuickAddProductId] = useState('');
+  const [productQuery, setProductQuery] = useState('');
   const [copied, setCopied] = useState(false);
 
   const formatPrice = (val: number) =>
@@ -47,14 +49,28 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
       ? `${val.toFixed(2).replace('.', ',')} ₴`
       : `${val.toFixed(2)} UAH`;
 
-  const localizedStores = SUPERMARKETS.map((s) => localizeStore(s, language));
+  const localizedStores = useMemo(
+    () => SUPERMARKETS.map((s) => localizeStore(s, language)),
+    [language]
+  );
   const rawActiveStore = selectedStore ?? SUPERMARKETS[0];
-  const activeStore = localizeStore(rawActiveStore, language);
+  const activeStore = localizedStores.find((store) => store.id === rawActiveStore.id)
+    ?? localizedStores[0];
 
   const availableToQuickAdd = useMemo(() => {
     const inListIds = new Set(cartItems.map((item) => item.product.id));
-    return activeStore.products.filter((p) => !inListIds.has(p.id));
-  }, [activeStore, cartItems]);
+    return rawActiveStore.products.filter((product) => !inListIds.has(product.id));
+  }, [rawActiveStore, cartItems]);
+
+  const normalizedQuery = productQuery.trim().toLowerCase();
+  const matchingProducts = availableToQuickAdd
+    .filter((product) =>
+      product.name.toLowerCase().includes(normalizedQuery) ||
+      localizeProduct(product, 'en').name.toLowerCase().includes(normalizedQuery)
+    )
+    .map((product) => localizeProduct(product, language));
+  const selectedQuickProduct = matchingProducts.find((product) => product.id === quickAddProductId)
+    ?? matchingProducts[0];
 
   const boughtCount = cartItems.filter((item) => item.checked).length;
 
@@ -62,7 +78,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     if (!selectedStoreId) {
       setSelectedStoreId(activeStore.id);
     }
-    const targetId = quickAddProductId || availableToQuickAdd[0]?.id;
+    const targetId = selectedQuickProduct?.id;
     if (targetId) {
       addItem(targetId);
       setQuickAddProductId('');
@@ -108,8 +124,8 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
             {t(
-              'Інгредієнти, яких бракує до вибраних рецептів, з актуальними орієнтовними цінами в супермаркеті. Можна порівняти загальну вартість кошика між мережами.',
-              'Missing recipe ingredients priced with current retail estimates. Switch supermarket chains below to compare total basket costs.'
+              'Інгредієнти, яких бракує для вибраних рецептів. Перемикайте мережі, щоб порівняти орієнтовну вартість кошика.',
+              'Ingredients missing from your pantry. Switch grocery chains to compare estimated basket costs.'
             )}
           </p>
         </div>
@@ -349,21 +365,38 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
               </h3>
               <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                 {language === 'uk'
-                  ? `Оберіть продукт, щоб додати його з актуальною ціною в ${activeStore.name}.`
-                  : `Pick an ingredient to add it with current ${activeStore.name} pricing.`}
+                  ? `Оберіть продукт з орієнтовною ціною для ${activeStore.name}.`
+                  : `Choose an ingredient with an estimated price for ${activeStore.name}.`}
               </p>
 
               <div className="mt-4 space-y-3">
-                <select
-                  value={quickAddProductId || availableToQuickAdd[0]?.id}
-                  onChange={(e) => setQuickAddProductId(e.target.value)}
-                  aria-label={t(
-                    'Обрати продукт для додавання у список покупок',
-                    'Choose item to add to shopping list'
-                  )}
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#5C695F] dark:text-[#A9B8AC]" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={productQuery}
+                    onChange={(event) => setProductQuery(event.target.value)}
+                    aria-label={t('Пошук продукту для покупок', 'Search shopping products')}
+                    placeholder={t('Знайти продукт...', 'Search ingredient...')}
+                    className="h-11 w-full rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] pl-10 pr-4 text-sm text-[#222B24] dark:text-[#F1F5F1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
+                  />
+                </div>
+                {matchingProducts.length === 0 && (
+                  <p className="text-xs text-[#5C695F] dark:text-[#A9B8AC]" role="status">
+                    {t('Продуктів за цим запитом не знайдено.', 'No products match this search.')}
+                  </p>
+                )}
+                {matchingProducts.length > 0 && (
+                  <select
+                    value={selectedQuickProduct?.id ?? ''}
+                    onChange={(e) => setQuickAddProductId(e.target.value)}
+                    aria-label={t(
+                      'Обрати продукт для додавання у список покупок',
+                      'Choose item to add to shopping list'
+                    )}
                   className="h-11 w-full rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] px-3 text-sm text-[#222B24] dark:text-[#F1F5F1] focus:border-[#568362] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
                 >
-                  {availableToQuickAdd.map((prod) => (
+                  {matchingProducts.map((prod) => (
                     <option
                       key={prod.id}
                       value={prod.id}
@@ -373,12 +406,14 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                     </option>
                   ))}
                 </select>
+                )}
 
                 <Button
                   type="button"
                   variant="secondary"
                   className="w-full"
                   onClick={handleQuickAdd}
+                  disabled={!selectedQuickProduct}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>{t('Додати у список', 'Add to list')}</span>

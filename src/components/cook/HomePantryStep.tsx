@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Apple,
   ArrowLeft,
@@ -7,6 +8,8 @@ import {
   Check,
   Croissant,
   Milk,
+  Search,
+  Soup,
   Wheat,
 } from 'lucide-react';
 import { HOME_PANTRY_CATEGORIES, HOME_PANTRY_ITEMS } from '@/src/data/planner';
@@ -33,6 +36,8 @@ function CategoryIcon({ id }: { id: HomePantryCategoryId }) {
       return <Milk className="h-5 w-5" aria-hidden="true" />;
     case 'pantry':
       return <Wheat className="h-5 w-5" aria-hidden="true" />;
+    case 'seasonings':
+      return <Soup className="h-5 w-5" aria-hidden="true" />;
   }
 }
 
@@ -52,6 +57,12 @@ export function HomePantryStep({
   onNext,
 }: HomePantryStepProps) {
   const { language, t } = useSettings();
+  const [query, setQuery] = useState('');
+  const normalizedQuery = query.trim().toLowerCase();
+  const matchingItems = HOME_PANTRY_ITEMS.filter((item) =>
+    item.label.toLowerCase().includes(normalizedQuery) ||
+    localizePantryItem(item, 'en').label.toLowerCase().includes(normalizedQuery)
+  );
 
   return (
     <div className="mt-10 space-y-10">
@@ -80,12 +91,32 @@ export function HomePantryStep({
         </button>
       </div>
 
+      <div className="relative max-w-sm">
+        <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#5C695F] dark:text-[#A9B8AC]" aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label={t('Пошук продуктів у планувальнику', 'Search pantry items in the planner')}
+          placeholder={t('Знайти продукт...', 'Search ingredient...')}
+          className="h-11 w-full rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] pl-10 pr-4 text-sm text-[#222B24] dark:text-[#F1F5F1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
+        />
+      </div>
+
+      {matchingItems.length === 0 && (
+        <p className="text-sm text-[#5C695F] dark:text-[#A9B8AC]" role="status">
+          {t('Продуктів за цим запитом не знайдено.', 'No ingredients match this search.')}
+        </p>
+      )}
+
       <div className="space-y-8">
         {HOME_PANTRY_CATEGORIES.map((rawCategory) => {
           const category = localizePantryCategory(rawCategory, language);
-          const items = HOME_PANTRY_ITEMS.filter(
+          const items = matchingItems.filter(
             (item) => item.category === category.id
           ).map((item) => localizePantryItem(item, language));
+
+          if (items.length === 0) return null;
 
           return (
             <div

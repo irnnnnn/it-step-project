@@ -430,7 +430,7 @@ export function SummaryStep({
         return false;
       }
       if (!q) return true;
-      const localized = localizeRecipe(recipe, language);
+      const localized = localizeRecipe(recipe, 'en');
       const matchesTitle =
         recipe.title.toLowerCase().includes(q) ||
         localized.title.toLowerCase().includes(q);
@@ -439,7 +439,7 @@ export function SummaryStep({
         localized.ingredients.some((i) => i.name.toLowerCase().includes(q));
       return matchesTitle || matchesIng;
     });
-  }, [matchedRecipes, recipeFilter, plannedRecipeIds, recipeSearch, language]);
+  }, [matchedRecipes, recipeFilter, plannedRecipeIds, recipeSearch]);
 
   if (!selectedStore) {
     return (
@@ -806,8 +806,8 @@ export function SummaryStep({
                           <span className="normal-case font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                             {pantryHits > 0
                               ? language === 'uk'
-                                ? `Є вдома: ${pantryHits} з ${localized.ingredients.length}`
-                                : `At home: ${pantryHits} of ${localized.ingredients.length}`
+                                ? `Є вдома: ${pantryHits} з ${recipe.pantryIds.length}`
+                                : `At home: ${pantryHits} of ${recipe.pantryIds.length}`
                               : t('Усе потрібно докупити', 'Needs store run')}
                           </span>
                         </div>
