@@ -7,6 +7,7 @@ interface FoodImageProps {
   alt: string;
   className?: string;
   aspectClassName?: string;
+  loading?: 'eager' | 'lazy';
 }
 
 export function FoodImage({
@@ -14,10 +15,11 @@ export function FoodImage({
   alt,
   className,
   aspectClassName = 'aspect-[4/3]',
+  loading = 'lazy',
 }: FoodImageProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string>();
 
-  if (hasError || !src) {
+  if (!src || failedSrc === src) {
     return (
       <div
         role="img"
@@ -50,7 +52,9 @@ export function FoodImage({
         src={src}
         alt={alt}
         referrerPolicy="no-referrer"
-        onError={() => setHasError(true)}
+        loading={loading}
+        decoding="async"
+        onError={() => setFailedSrc(src)}
         className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]"
       />
     </div>

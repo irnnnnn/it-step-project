@@ -1,0 +1,6301 @@
+[
+  {
+    "id": "ukrainian-borscht",
+    "category": "Обід",
+    "title": "Український домашній борщ",
+    "imageSrc": "/src/assets/images/recipe_ukrainian_borscht_1795555483773.jpg",
+    "imageAlt": "Насичений український борщ у керамічній мисці зі сметаною та кропом",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 105,
+    "servingsLabel": "6 порцій",
+    "nutrition": {
+      "kcal": 245,
+      "proteinG": 14,
+      "fatG": 11,
+      "carbsG": 23
+    },
+    "shortDescription": "Наваристий, ароматний борщ зі стиглим буряком, капустою, картоплею та свіжим кропом.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "balanced",
+      "gluten_free"
+    ],
+    "vibes": [
+      "home_classic",
+      "one_pan"
+    ],
+    "allergens": [
+      "dairy"
+    ],
+    "dislikableIngredients": [
+      "beetroot",
+      "garlic",
+      "onion"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "beef",
+      "beetroot",
+      "potato",
+      "carrot",
+      "onion",
+      "cabbage",
+      "tomato_paste",
+      "garlic",
+      "dill",
+      "bay_leaf",
+      "oil",
+      "vinegar",
+      "salt",
+      "black_pepper",
+      "sour_cream"
+    ],
+    "ingredients": [
+      {
+        "name": "Яловичина на кістці",
+        "amount": "500 г",
+        "pantryId": "beef"
+      },
+      {
+        "name": "Вода",
+        "amount": "2,5 л"
+      },
+      {
+        "name": "Буряк",
+        "amount": "300 г",
+        "pantryId": "beetroot"
+      },
+      {
+        "name": "Картопля",
+        "amount": "400 г",
+        "pantryId": "potato"
+      },
+      {
+        "name": "Морква",
+        "amount": "120 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "120 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Капуста",
+        "amount": "300 г",
+        "pantryId": "cabbage"
+      },
+      {
+        "name": "Томатна паста",
+        "amount": "40 г",
+        "pantryId": "tomato_paste"
+      },
+      {
+        "name": "Часник",
+        "amount": "3 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Кріп",
+        "amount": "15 г",
+        "pantryId": "dill"
+      },
+      {
+        "name": "Лавровий лист",
+        "amount": "2 шт.",
+        "pantryId": "bay_leaf"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "2 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Яблучний оцет",
+        "amount": "1 ст. л.",
+        "pantryId": "vinegar"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      },
+      {
+        "name": "Сметана",
+        "amount": "100 г",
+        "pantryId": "sour_cream"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Залийте яловичину водою. Доведіть до кипіння, зніміть піну й варіть на слабкому вогні з лавровим листом приблизно 60 хвилин, доки м’ясо легко відділятиметься від кістки.",
+        "title": "Зваріть бульйон"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Наріжте картоплю кубиками 2 см і нашаткуйте капусту. Натріть буряк та моркву окремо, а цибулю наріжте дрібним кубиком.",
+        "title": "Наріжте овочі"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Пасеруйте цибулю й моркву на олії 5 хвилин. Додайте буряк, томатну пасту, оцет і 100 мл бульйону. Тушкуйте 12 хвилин під кришкою.",
+        "title": "Приготуйте засмажку"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Дістаньте м’ясо й лавровий лист. Покладіть картоплю в бульйон, варіть 8 хвилин, тоді додайте капусту й варіть 5 хвилин.",
+        "title": "Зваріть картоплю й капусту"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Зніміть м’ясо з кістки та наріжте. Поверніть його разом із засмажкою, додайте сіль і перець та тихо кип’ятіть ще 5 хвилин.",
+        "title": "Зберіть борщ"
+      },
+      {
+        "stepNumber": "06",
+        "instruction": "Вимкніть вогонь, всипте подрібнені часник та кріп і залиште під кришкою на 10 хвилин. Подавайте зі сметаною.",
+        "title": "Дайте настоятися"
+      }
+    ],
+    "english": {
+      "title": "Traditional Ukrainian Borscht",
+      "imageAlt": "Rich ruby Ukrainian borscht in a ceramic bowl with sour cream, dill, and rye bread",
+      "servingsLabel": "6 servings",
+      "shortDescription": "Rich, aromatic borscht simmered with sweet beetroot, cabbage, tender potatoes, and fresh dill.",
+      "ingredients": [
+        {
+          "name": "Bone-in beef",
+          "amount": "500 g",
+          "pantryId": "beef"
+        },
+        {
+          "name": "Water",
+          "amount": "2.5 L"
+        },
+        {
+          "name": "Beetroot",
+          "amount": "300 g",
+          "pantryId": "beetroot"
+        },
+        {
+          "name": "Potatoes",
+          "amount": "400 g",
+          "pantryId": "potato"
+        },
+        {
+          "name": "Carrots",
+          "amount": "120 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onions",
+          "amount": "120 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Cabbage",
+          "amount": "300 g",
+          "pantryId": "cabbage"
+        },
+        {
+          "name": "Tomato paste",
+          "amount": "40 g",
+          "pantryId": "tomato_paste"
+        },
+        {
+          "name": "Garlic",
+          "amount": "3 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Dill",
+          "amount": "15 g",
+          "pantryId": "dill"
+        },
+        {
+          "name": "Bay leaves",
+          "amount": "2 pcs",
+          "pantryId": "bay_leaf"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Apple cider vinegar",
+          "amount": "1 tbsp",
+          "pantryId": "vinegar"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        },
+        {
+          "name": "Sour cream",
+          "amount": "100 g",
+          "pantryId": "sour_cream"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cover the beef with water. Bring to a boil, skim off the foam and simmer over low heat with the bay leaf for about 60 minutes, until the meat comes away from the bone easily.",
+          "title": "Simmer the stock"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Cut the potatoes into 2 cm cubes and shred the cabbage. Grate the beets and carrots separately, and cut the onion into small cubes.",
+          "title": "Prep the vegetables"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Saute onions and carrots in oil for 5 minutes. Add the beets, tomato paste, vinegar and 100 ml of broth. Simmer for 12 minutes under the lid.",
+          "title": "Sauté the vegetables"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Remove the meat and bay leaf. Put the potatoes in the broth, cook for 8 minutes, then add the cabbage and cook for 5 minutes.",
+          "title": "Cook the potatoes and cabbage"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Remove the meat from the bone and slice. Return it with the roast, add salt and pepper and simmer gently for another 5 minutes.",
+          "title": "Assemble the borscht"
+        },
+        {
+          "stepNumber": "06",
+          "instruction": "Turn off the heat, add chopped garlic and dill and leave under the lid for 10 minutes. Serve with sour cream.",
+          "title": "Rest and serve"
+        }
+      ]
+    }
+  },
+  {
+    "id": "vegetable-ragout",
+    "category": "Вечеря",
+    "title": "Рагу з овочів у томатному соусі",
+    "imageSrc": "/src/assets/images/recipe_vegetable_ragout_1795555484614.jpg",
+    "imageAlt": "Тушковане овочеве рагу з картоплею, кабачком, перцем і свіжою петрушкою",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 40,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 165,
+      "proteinG": 4,
+      "fatG": 6,
+      "carbsG": 24
+    },
+    "shortDescription": "Легка, барвиста страва з ніжних тушкованих овочів у томатному соусі зі свіжою зеленню.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "vegan",
+      "vegetarian",
+      "fasting",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "fresh_veggies",
+      "one_pan",
+      "home_classic"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "bell_pepper",
+      "garlic",
+      "onion",
+      "zucchini"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "potato",
+      "zucchini",
+      "pepper",
+      "carrot",
+      "onion",
+      "tomato",
+      "oil",
+      "garlic",
+      "parsley",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Картопля",
+        "amount": "400 г",
+        "pantryId": "potato"
+      },
+      {
+        "name": "Кабачок",
+        "amount": "250 г",
+        "pantryId": "zucchini"
+      },
+      {
+        "name": "Солодкий перець",
+        "amount": "200 г",
+        "pantryId": "pepper"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "100 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Помідори",
+        "amount": "250 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "2 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Петрушка",
+        "amount": "10 г",
+        "pantryId": "parsley"
+      },
+      {
+        "name": "Вода",
+        "amount": "100 мл"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Наріжте картоплю й моркву кубиками 1,5 см, а цибулю дрібніше. Кабачок, перець і помідори наріжте кубиками та тримайте окремо.",
+        "title": "Наріжте продукти"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Розігрійте олію в сотейнику на середньому вогні. Пасеруйте цибулю й моркву 5 хвилин, перемішуючи.",
+        "title": "Пасеруйте цибулю й моркву"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Додайте картоплю, перець і воду. Посоліть і тушкуйте під кришкою 12 хвилин, доки картопля почне м’якшати.",
+        "title": "Додайте картоплю й перець"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Додайте кабачок і помідори. Готуйте ще 10 хвилин без кришки, щоб зайва рідина випарувалась, а картопля легко проколювалась виделкою.",
+        "title": "Додайте кабачок і томати"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Вимкніть вогонь. Додайте дрібно нарізані часник, петрушку й чорний перець, перемішайте та подавайте.",
+        "title": "Заправте часником"
+      }
+    ],
+    "english": {
+      "title": "Hearty Tomato Vegetable Ragout",
+      "imageAlt": "Braised vegetable ragout with potatoes, zucchini, bell peppers, and fresh parsley",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Light, colorful braised vegetables simmered in a bright tomato sauce with fresh garden herbs.",
+      "ingredients": [
+        {
+          "name": "Potatoes",
+          "amount": "400 g",
+          "pantryId": "potato"
+        },
+        {
+          "name": "Zucchini",
+          "amount": "250 g",
+          "pantryId": "zucchini"
+        },
+        {
+          "name": "Sweet pepper",
+          "amount": "200 g",
+          "pantryId": "pepper"
+        },
+        {
+          "name": "Carrots",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onions",
+          "amount": "100 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Tomatoes",
+          "amount": "250 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Parsley",
+          "amount": "10 g",
+          "pantryId": "parsley"
+        },
+        {
+          "name": "Water",
+          "amount": "100 mL"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cut the potatoes and carrots into 1.5 cm cubes, and the onion smaller. Dice the zucchini, peppers and tomatoes and keep them separate.",
+          "title": "Chop the vegetables"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Heat the oil in a saucepan over medium heat. Saute onions and carrots for 5 minutes, stirring.",
+          "title": "Sauté the onion and carrots"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Add potatoes, pepper and water. Add salt and simmer covered for 12 minutes until the potatoes begin to soften.",
+          "title": "Cook the potatoes and pepper"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Add zucchini and tomatoes. Cook for another 10 minutes without the lid, so that the excess liquid evaporates and the potatoes are easily pierced with a fork.",
+          "title": "Add the courgette and tomatoes"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Turn off the fire. Add finely chopped garlic, parsley and black pepper, stir and serve.",
+          "title": "Finish with garlic"
+        }
+      ]
+    }
+  },
+  {
+    "id": "homemade-plov",
+    "category": "Обід",
+    "title": "Ароматний домашній плов",
+    "imageSrc": "/src/assets/images/recipe_homemade_plov_1795555485035.jpg",
+    "imageAlt": "Розсипчастий золотистий плов із м’ясом, морквою, часником та зеленню",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 70,
+    "servingsLabel": "5 порцій",
+    "nutrition": {
+      "kcal": 410,
+      "proteinG": 21,
+      "fatG": 16,
+      "carbsG": 45
+    },
+    "shortDescription": "Розсипчастий рис із соковитим м’ясом, солодкою морквою, зірою та цілим запеченим часником.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "home_classic",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "garlic",
+      "onion"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "rice",
+      "pork",
+      "carrot",
+      "onion",
+      "garlic",
+      "oil",
+      "cumin",
+      "turmeric",
+      "salt"
+    ],
+    "ingredients": [
+      {
+        "name": "Довгозернистий рис",
+        "amount": "400 г",
+        "pantryId": "rice"
+      },
+      {
+        "name": "Свиняча лопатка",
+        "amount": "500 г",
+        "pantryId": "pork"
+      },
+      {
+        "name": "Морква",
+        "amount": "280 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "220 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Часник",
+        "amount": "1 голівка",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "60 мл",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Зіра",
+        "amount": "1 ч. л.",
+        "pantryId": "cumin"
+      },
+      {
+        "name": "Куркума",
+        "amount": "½ ч. л.",
+        "pantryId": "turmeric"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Гаряча вода",
+        "amount": "600 мл"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Промийте рис у кількох водах і залиште в прохолодній воді на 15 хвилин. Наріжте свинину шматками 3 см, моркву соломкою, цибулю півкільцями.",
+        "title": "Промийте рис"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Розігрійте олію в казані. Обсмажте свинину на сильному вогні 6–8 хвилин і додайте цибулю ще на 4 хвилини.",
+        "title": "Підрум’яньте свинину"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Додайте моркву, зіру, куркуму та сіль. Помішуйте 5 хвилин, влийте 200 мл гарячої води й тушкуйте 15 хвилин.",
+        "title": "Приготуйте зірвак"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Злийте воду з рису. Розподіліть крупу поверх м’яса без перемішування, заглибте промиту цілу голівку часнику і влийте решту гарячої води.",
+        "title": "Закладіть рис"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Доведіть до слабкого кипіння. Накрийте та готуйте 18–20 хвилин, доки рідина вбереться й рис стане м’яким.",
+        "title": "Доведіть рис до готовності"
+      },
+      {
+        "stepNumber": "06",
+        "instruction": "Вимкніть вогонь і залиште плов під кришкою на 10 хвилин. Вийміть часник і розпушіть рис виделкою.",
+        "title": "Залиште плов під кришкою"
+      }
+    ],
+    "english": {
+      "title": "Fragrant Homemade Plov",
+      "imageAlt": "Fluffy golden plov with tender pork, julienned carrots, roasted garlic, and herbs",
+      "servingsLabel": "5 servings",
+      "shortDescription": "Fluffy long-grain rice cooked with seared pork, sweet carrots, cumin, and a whole garlic bulb.",
+      "ingredients": [
+        {
+          "name": "Long-grain rice",
+          "amount": "400 g",
+          "pantryId": "rice"
+        },
+        {
+          "name": "Pork shoulder",
+          "amount": "500 g",
+          "pantryId": "pork"
+        },
+        {
+          "name": "Carrots",
+          "amount": "280 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onions",
+          "amount": "220 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Garlic",
+          "amount": "1 head",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "60 mL",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Cumin",
+          "amount": "1 tsp",
+          "pantryId": "cumin"
+        },
+        {
+          "name": "Turmeric",
+          "amount": "½ tsp",
+          "pantryId": "turmeric"
+        },
+        {
+          "name": "Salt",
+          "amount": "1½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Hot water",
+          "amount": "600 mL"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Wash the rice in several waters and leave in cool water for 15 minutes. Cut pork into 3 cm pieces, carrots into strips, onions into half rings.",
+          "title": "Rinse the rice"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Heat the oil in a cauldron. Fry the pork over high heat for 6-8 minutes and add the onion for another 4 minutes.",
+          "title": "Brown the pork"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Add carrots, cumin, turmeric and salt. Stir for 5 minutes, pour 200 ml of hot water and simmer for 15 minutes.",
+          "title": "Simmer the meat and spices"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Drain the water from the rice. Spread the grits on top of the meat without stirring, bury the washed whole head of garlic and pour the rest of the hot water.",
+          "title": "Add the rice"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Bring to a gentle boil. Cover and cook for 18 to 20 minutes, until the liquid is absorbed and the rice is tender.",
+          "title": "Cook the rice"
+        },
+        {
+          "stepNumber": "06",
+          "instruction": "Turn off the heat and leave the pilaf covered for 10 minutes. Remove the garlic and fluff the rice with a fork.",
+          "title": "Rest the plov"
+        }
+      ]
+    }
+  },
+  {
+    "id": "herb-chicken-veggies",
+    "category": "Вечеря",
+    "title": "Куряче філе з запеченими овочами та зеленню",
+    "imageSrc": "/src/assets/images/editorial_hero_dish_1795555066340.jpg",
+    "imageAlt": "Запечене куряче філе з травами, томатами чері та овочами",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 40,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 285,
+      "proteinG": 34,
+      "fatG": 11,
+      "carbsG": 12
+    },
+    "shortDescription": "Куряче філе з чебрецем, кабачками, морквою та помідорами чері на одному деку.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "garlic",
+      "onion",
+      "zucchini"
+    ],
+    "appliances": [
+      "oven"
+    ],
+    "pantryIds": [
+      "chicken_fillet",
+      "zucchini",
+      "tomato",
+      "carrot",
+      "olive_oil",
+      "garlic",
+      "thyme",
+      "lemon",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Куряче філе",
+        "amount": "600 г",
+        "pantryId": "chicken_fillet"
+      },
+      {
+        "name": "Кабачок",
+        "amount": "250 г",
+        "pantryId": "zucchini"
+      },
+      {
+        "name": "Помідори чері",
+        "amount": "250 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Морква",
+        "amount": "200 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Оливкова олія",
+        "amount": "2 ст. л.",
+        "pantryId": "olive_oil"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Чебрець",
+        "amount": "1 ч. л.",
+        "pantryId": "thyme"
+      },
+      {
+        "name": "Лимон",
+        "amount": "½ шт.",
+        "pantryId": "lemon"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¾ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Нагрійте духовку до 215 °C. Моркву наріжте тонкими брусочками, а кабачок грубшими півкружальцями.",
+        "title": "Підготуйте овочі"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Перемішайте моркву з половиною олії та дрібкою солі. Розкладіть на деку і запікайте 8 хвилин.",
+        "title": "Почніть із моркви"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Промокніть філе, розділіть товсті частини вздовж і змастіть рештою олії, часником, чебрецем, сіллю та перцем.",
+        "title": "Приправте курку"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Додайте до моркви курку, кабачок і помідори. Запікайте 16–22 хвилини, поки центр найтовстішого шматка курки не досягне 74 °C.",
+        "title": "Запечіть усе разом"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Дайте курці відпочити 5 хвилин. Збризніть страву лимонним соком і подавайте з овочами.",
+        "title": "Заправте лимоном"
+      }
+    ],
+    "english": {
+      "title": "Herb-Roasted Chicken with Vegetables",
+      "imageAlt": "Herb-roasted chicken breast fillet with zucchini, tomatoes, and fresh parsley",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Chicken fillet with thyme, zucchini, carrots and cherry tomatoes roasted on one tray.",
+      "ingredients": [
+        {
+          "name": "Chicken fillet",
+          "amount": "600 g",
+          "pantryId": "chicken_fillet"
+        },
+        {
+          "name": "Zucchini",
+          "amount": "250 g",
+          "pantryId": "zucchini"
+        },
+        {
+          "name": "Cherry tomatoes",
+          "amount": "250 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Carrots",
+          "amount": "200 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "olive_oil"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Thyme",
+          "amount": "1 tsp",
+          "pantryId": "thyme"
+        },
+        {
+          "name": "Lemon",
+          "amount": "½ pcs",
+          "pantryId": "lemon"
+        },
+        {
+          "name": "Salt",
+          "amount": "¾ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Preheat the oven to 215 °C. Cut the carrot into thin bars, and the zucchini into coarser semicircles.",
+          "title": "Prep the vegetables"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Toss the carrots with half the oil and a pinch of salt. Spread on a baking sheet and bake for 8 minutes.",
+          "title": "Start the carrots"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Pat the fillets dry, split the thick parts lengthwise and brush with the remaining oil, garlic, thyme, salt and pepper.",
+          "title": "Season the chicken"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Add the chicken, zucchini and tomatoes to the carrots. Bake for 16-22 minutes, until the center of the thickest piece of chicken reaches 74°C.",
+          "title": "Roast on one tray"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Let the chicken rest for 5 minutes. Sprinkle the dish with lemon juice and serve with vegetables.",
+          "title": "Finish with lemon"
+        }
+      ]
+    }
+  },
+  {
+    "id": "breakfast-syrnyky",
+    "category": "Сніданок",
+    "title": "Ніжні сирники з ягодами та сметаною",
+    "imageSrc": "/src/assets/images/editorial_breakfast_syrnyky_1795555067128.jpg",
+    "imageAlt": "Золотисті домашні сирники зі сметаною та свіжими ягодами",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 30,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 315,
+      "proteinG": 20,
+      "fatG": 14,
+      "carbsG": 27
+    },
+    "shortDescription": "Рум’яні сирники з кисломолочного сиру зі сметаною та ягодами.",
+    "meals": [
+      "breakfast",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "high_protein",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "home_classic"
+    ],
+    "allergens": [
+      "dairy",
+      "eggs",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "raisins"
+    ],
+    "appliances": [
+      "stove",
+      "airfryer"
+    ],
+    "pantryIds": [
+      "cottage_cheese",
+      "eggs",
+      "flour",
+      "sugar",
+      "salt",
+      "butter",
+      "oil",
+      "sour_cream",
+      "berries"
+    ],
+    "ingredients": [
+      {
+        "name": "Кисломолочний сир 9%",
+        "amount": "400 г",
+        "pantryId": "cottage_cheese"
+      },
+      {
+        "name": "Яйця",
+        "amount": "1 шт.",
+        "pantryId": "eggs"
+      },
+      {
+        "name": "Борошно для тіста",
+        "amount": "45 г",
+        "pantryId": "flour"
+      },
+      {
+        "name": "Борошно для обкачування",
+        "amount": "20 г",
+        "pantryId": "flour"
+      },
+      {
+        "name": "Цукор",
+        "amount": "25 г",
+        "pantryId": "sugar"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 дрібка",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Вершкове масло",
+        "amount": "20 г",
+        "pantryId": "butter"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ч. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Сметана",
+        "amount": "80 г",
+        "pantryId": "sour_cream"
+      },
+      {
+        "name": "Ягоди (свіжі або заморожені)",
+        "amount": "100 г",
+        "pantryId": "berries"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Відтисніть зайву сироватку із сиру в ситі. Розімніть сир виделкою, розбиваючи великі грудочки.",
+        "title": "Підготуйте сир"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Змішайте сир, яйце, цукор, сіль і 45 г борошна. Залиште на 5 хвилин, щоб тісто стало щільнішим.",
+        "title": "Замісіть тісто"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Поділіть масу на 8 частин. На присипаній борошном дошці сформуйте кружечки завтовшки приблизно 2 см.",
+        "title": "Сформуйте сирники"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Нагрійте масло й олію на середньому вогні. Смажте партіями по 3–4 хвилини з кожного боку до рум’яної скоринки й пропеченої середини.",
+        "title": "Обсмажте партіями"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Викладіть на паперовий рушник на хвилину. Подавайте теплими зі сметаною і ягодами.",
+        "title": "Подайте зі сметаною"
+      }
+    ],
+    "english": {
+      "title": "Tender Cottage Cheese Syrnyky with Berries",
+      "imageAlt": "Golden homemade syrnyky pancakes with sour cream and fresh berries",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Golden curd-cheese pancakes served with sour cream and berries.",
+      "ingredients": [
+        {
+          "name": "9% curd cheese",
+          "amount": "400 g",
+          "pantryId": "cottage_cheese"
+        },
+        {
+          "name": "Eggs",
+          "amount": "1 pc",
+          "pantryId": "eggs"
+        },
+        {
+          "name": "Flour for the dough",
+          "amount": "45 g",
+          "pantryId": "flour"
+        },
+        {
+          "name": "Flour for dusting",
+          "amount": "20 g",
+          "pantryId": "flour"
+        },
+        {
+          "name": "Sugar",
+          "amount": "25 g",
+          "pantryId": "sugar"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 pinch",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Butter",
+          "amount": "20 g",
+          "pantryId": "butter"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Sour cream",
+          "amount": "80 g",
+          "pantryId": "sour_cream"
+        },
+        {
+          "name": "Berries (fresh or frozen)",
+          "amount": "100 g",
+          "pantryId": "berries"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Squeeze the excess whey from the cheese in a sieve. Mash the cheese with a fork, breaking up large lumps.",
+          "title": "Drain the curds"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Mix cottage cheese, egg, sugar, salt and 45 g of flour. Leave for 5 minutes so that the dough becomes thicker.",
+          "title": "Mix the dough"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Divide the mass into 8 parts. On a floured board, form circles about 2 cm thick.",
+          "title": "Shape the pancakes"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Heat butter and oil over medium heat. Fry in batches for 3-4 minutes on each side until browned and cooked in the middle.",
+          "title": "Fry in batches"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Place on a paper towel for a minute. Serve warm with sour cream and berries.",
+          "title": "Serve with sour cream"
+        }
+      ]
+    }
+  },
+  {
+    "id": "pumpkin-cream-soup",
+    "category": "Обід",
+    "title": "Оксамитовий крем-суп із гарбуза та моркви",
+    "imageSrc": "/src/assets/images/editorial_lunch_soup_1795555067277.jpg",
+    "imageAlt": "Теплий гарбузовий крем-суп у глиняній мисці з грінками",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 45,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 145,
+      "proteinG": 3,
+      "fatG": 6,
+      "carbsG": 20
+    },
+    "shortDescription": "Ніжний гарбузовий крем-суп із вершками та хрусткими житніми грінками.",
+    "meals": [
+      "lunch",
+      "dinner",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies",
+      "one_pan"
+    ],
+    "allergens": [
+      "dairy",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "garlic",
+      "onion"
+    ],
+    "appliances": [
+      "stove",
+      "blender"
+    ],
+    "pantryIds": [
+      "pumpkin",
+      "carrot",
+      "onion",
+      "garlic",
+      "oil",
+      "stock",
+      "cream",
+      "rye_bread",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Очищений гарбуз",
+        "amount": "600 г",
+        "pantryId": "pumpkin"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "100 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "2 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Овочевий бульйон",
+        "amount": "600 мл",
+        "pantryId": "stock"
+      },
+      {
+        "name": "Вершки 15%",
+        "amount": "100 мл",
+        "pantryId": "cream"
+      },
+      {
+        "name": "Житній хліб",
+        "amount": "2 скибки",
+        "pantryId": "rye_bread"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Наріжте гарбуз і моркву кубиками 2 см. Цибулю та часник дрібно посічіть.",
+        "title": "Наріжте гарбуз і моркву"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Прогрійте половину олії в каструлі. Пасеруйте цибулю й моркву 5 хвилин, а часник додайте на останню хвилину.",
+        "title": "Пасеруйте овочі"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Додайте гарбуз і бульйон. Доведіть до кипіння та варіть під кришкою 18–22 хвилини, поки гарбуз не стане м’яким.",
+        "title": "Зваріть гарбуз"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Наріжте хліб кубиками й підсмажте в решті олії 5 хвилин, часто перемішуючи.",
+        "title": "Зробіть грінки"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Зніміть суп із вогню й обережно перебийте занурювальним блендером. Додайте вершки, сіль і перець, коротко прогрійте без кипіння та подавайте з грінками.",
+        "title": "Перебийте з вершками"
+      }
+    ],
+    "english": {
+      "title": "Velvety Pumpkin & Carrot Cream Soup",
+      "imageAlt": "Warm pumpkin cream soup in a clay bowl served with toasted rye croutons",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Smooth pumpkin soup with cream and crisp rye croutons.",
+      "ingredients": [
+        {
+          "name": "Peeled pumpkin",
+          "amount": "600 g",
+          "pantryId": "pumpkin"
+        },
+        {
+          "name": "Carrots",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onions",
+          "amount": "100 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Vegetable stock",
+          "amount": "600 mL",
+          "pantryId": "stock"
+        },
+        {
+          "name": "15% cream",
+          "amount": "100 mL",
+          "pantryId": "cream"
+        },
+        {
+          "name": "Rye bread",
+          "amount": "2 slices",
+          "pantryId": "rye_bread"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cut the pumpkin and carrot into 2 cm cubes. Finely chop the onion and garlic.",
+          "title": "Chop the pumpkin and carrot"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Heat half the oil in a pan. Sauté the onion and carrot for 5 minutes, and add the garlic at the last minute.",
+          "title": "Sauté the vegetables"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Add pumpkin and broth. Bring to a boil and cook, covered, for 18-22 minutes, until the pumpkin is tender.",
+          "title": "Simmer the pumpkin"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Cut the bread into cubes and fry in the remaining oil for 5 minutes, stirring often.",
+          "title": "Toast the croutons"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Remove the soup from the heat and gently puree with an immersion blender. Add cream, salt and pepper, heat briefly without boiling and serve with croutons.",
+          "title": "Blend and finish with cream"
+        }
+      ]
+    }
+  },
+  {
+    "id": "tomato-basil-pasta",
+    "category": "Вечеря",
+    "title": "Паста з томатами, часником та зеленню",
+    "imageSrc": "/src/assets/images/editorial_dinner_pasta_1795555068197.jpg",
+    "imageAlt": "Домашня паста з томатами, часником та свіжою зеленню",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 30,
+    "servingsLabel": "2 порції",
+    "nutrition": {
+      "kcal": 365,
+      "proteinG": 11,
+      "fatG": 10,
+      "carbsG": 57
+    },
+    "shortDescription": "Спагеті в соусі зі стиглих помідорів, з базиліком і тертим пармезаном.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies"
+    ],
+    "allergens": [
+      "dairy",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "garlic"
+    ],
+    "appliances": [
+      "stove",
+      "microwave"
+    ],
+    "pantryIds": [
+      "pasta",
+      "tomato",
+      "garlic",
+      "olive_oil",
+      "basil",
+      "parmesan",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Спагеті",
+        "amount": "250 г",
+        "pantryId": "pasta"
+      },
+      {
+        "name": "Помідори",
+        "amount": "450 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Оливкова олія",
+        "amount": "2 ст. л.",
+        "pantryId": "olive_oil"
+      },
+      {
+        "name": "Базилік",
+        "amount": "15 г",
+        "pantryId": "basil"
+      },
+      {
+        "name": "Пармезан",
+        "amount": "25 г",
+        "pantryId": "parmesan"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Закип’ятіть підсолену воду. Покладіть спагеті й варіть на хвилину менше, ніж указано на упаковці.",
+        "title": "Відваріть спагеті"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Наріжте помідори кубиками, тонко наріжте часник і відокремте листя базиліку від стебел.",
+        "title": "Підготуйте помідори й базилік"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "У широкій сковороді прогрійте олію й часник 30 секунд. Додайте помідори і тушкуйте 10–12 хвилин на середньому вогні до густого соусу.",
+        "title": "Тушкуйте соус"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Збережіть пів склянки води з-під пасти. Перекладіть спагеті в соус і перемішуйте хвилину, додаючи воду ложками до шовковистої консистенції.",
+        "title": "З’єднайте пасту із соусом"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Зніміть сковороду з вогню, додайте базилік і чорний перець. Подавайте з тертим пармезаном.",
+        "title": "Додайте базилік і сир"
+      }
+    ],
+    "english": {
+      "title": "Garlic & Herb Tomato Pasta",
+      "imageAlt": "Homemade pasta tossed with fresh tomatoes, garlic, and garden herbs",
+      "servingsLabel": "2 servings",
+      "shortDescription": "Spaghetti in a ripe tomato sauce with fresh basil and grated parmesan.",
+      "ingredients": [
+        {
+          "name": "Spaghetti",
+          "amount": "250 g",
+          "pantryId": "pasta"
+        },
+        {
+          "name": "Tomatoes",
+          "amount": "450 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "olive_oil"
+        },
+        {
+          "name": "Basil",
+          "amount": "15 g",
+          "pantryId": "basil"
+        },
+        {
+          "name": "Parmesan",
+          "amount": "25 g",
+          "pantryId": "parmesan"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Boil salted water. Add the spaghetti and cook for a minute less than indicated on the package.",
+          "title": "Cook the spaghetti"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Dice the tomatoes, thinly slice the garlic and separate the basil leaves from the stems.",
+          "title": "Prep the tomatoes and basil"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "In a wide pan, heat the oil and garlic for 30 seconds. Add the tomatoes and simmer for 10-12 minutes over medium heat until the sauce is thick.",
+          "title": "Simmer the sauce"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Save half a cup of water from under the pasta. Transfer the spaghetti to the sauce and stir for a minute, adding water by spoonfuls to a silky consistency.",
+          "title": "Toss the pasta and sauce"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Remove the pan from the heat, add the basil and black pepper. Serve with grated parmesan.",
+          "title": "Finish with basil and cheese"
+        }
+      ]
+    }
+  },
+  {
+    "id": "roasted-chicken-potatoes",
+    "category": "Вечеря",
+    "title": "Запечена картопля з курячим філе та часником",
+    "imageSrc": "/src/assets/images/recipe_roasted_chicken_potatoes_1795554592208.jpg",
+    "imageAlt": "Запечене куряче філе з рум’яною картоплею та часником",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 50,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 345,
+      "proteinG": 29,
+      "fatG": 12,
+      "carbsG": 30
+    },
+    "shortDescription": "Куряче філе й рум’яна картопля з часником і чебрецем, запечені на одному деку.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "home_classic",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "garlic"
+    ],
+    "appliances": [
+      "oven"
+    ],
+    "pantryIds": [
+      "potato",
+      "chicken_fillet",
+      "garlic",
+      "oil",
+      "paprika",
+      "thyme",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Картопля",
+        "amount": "700 г",
+        "pantryId": "potato"
+      },
+      {
+        "name": "Куряче філе",
+        "amount": "550 г",
+        "pantryId": "chicken_fillet"
+      },
+      {
+        "name": "Часник",
+        "amount": "4 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "2 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Паприка солодка",
+        "amount": "1 ч. л.",
+        "pantryId": "paprika"
+      },
+      {
+        "name": "Чебрець",
+        "amount": "1 ч. л.",
+        "pantryId": "thyme"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Нагрійте духовку до 215 °C. Картоплю наріжте часточками 2–3 см і добре обсушіть.",
+        "title": "Підготуйте картоплю"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Перемішайте картоплю з половиною олії, паприкою та частиною солі. Розкладіть в один шар і запікайте 18 хвилин.",
+        "title": "Почніть запікати картоплю"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Промокніть куряче філе. Вирівняйте товщину, змастіть рештою олії, натріть часником, чебрецем, сіллю та перцем.",
+        "title": "Приправте філе"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Переверніть картоплю і покладіть курку на деко. Запікайте 15–20 хвилин, до 74 °C у центрі філе та рум’яних країв картоплі.",
+        "title": "Додайте курку"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Перекладіть курку на дошку на 5 хвилин. Наріжте поперек волокон і подавайте з картоплею.",
+        "title": "Дайте курці відпочити"
+      }
+    ],
+    "english": {
+      "title": "One-Pan Garlic Chicken & Roasted Potatoes",
+      "imageAlt": "Roasted chicken fillet with crispy golden potatoes and garlic",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Roasted chicken fillet and golden potatoes with garlic and thyme on one tray.",
+      "ingredients": [
+        {
+          "name": "Potatoes",
+          "amount": "700 g",
+          "pantryId": "potato"
+        },
+        {
+          "name": "Chicken fillet",
+          "amount": "550 g",
+          "pantryId": "chicken_fillet"
+        },
+        {
+          "name": "Garlic",
+          "amount": "4 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Sweet paprika",
+          "amount": "1 tsp",
+          "pantryId": "paprika"
+        },
+        {
+          "name": "Thyme",
+          "amount": "1 tsp",
+          "pantryId": "thyme"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Preheat the oven to 215 °C. Cut the potatoes into 2–3 cm slices and dry them well.",
+          "title": "Prep the potatoes"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Mix the potatoes with half the oil, paprika and part of the salt. Spread in one layer and bake for 18 minutes.",
+          "title": "Start roasting the potatoes"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Dip the chicken fillet. Even out the thickness, brush with the remaining oil, rub with garlic, thyme, salt and pepper.",
+          "title": "Season the chicken"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Turn the potatoes over and place the chicken on the baking sheet. Bake for 15-20 minutes, up to 74°C in the center of the fillets and brown the edges of the potatoes.",
+          "title": "Add the chicken"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Transfer the chicken to a board for 5 minutes. Cut across the grain and serve with potatoes.",
+          "title": "Rest the chicken"
+        }
+      ]
+    }
+  },
+  {
+    "id": "baked-hake-lemon",
+    "category": "Вечеря",
+    "title": "Запечене філе хека з лимоном та томатами",
+    "imageSrc": "/src/assets/images/recipe_baked_fish_lemon_1795807983012.jpg",
+    "imageAlt": "Запечене біле філе риби з лимоном, томатами чері та кропом",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 30,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 215,
+      "proteinG": 27,
+      "fatG": 9,
+      "carbsG": 5
+    },
+    "shortDescription": "Легка, дієтична та багата на білок рибна страва без вуглеводів для кето й щоденного меню.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies",
+      "one_pan"
+    ],
+    "allergens": [
+      "fish"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "oven"
+    ],
+    "pantryIds": [
+      "fish",
+      "lemon",
+      "tomato",
+      "dill",
+      "olive_oil",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Філе хека",
+        "amount": "600 г",
+        "pantryId": "fish"
+      },
+      {
+        "name": "Лимон",
+        "amount": "½ шт.",
+        "pantryId": "lemon"
+      },
+      {
+        "name": "Помідори",
+        "amount": "200 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Кріп",
+        "amount": "15 г",
+        "pantryId": "dill"
+      },
+      {
+        "name": "Оливкова олія",
+        "amount": "1½ ст. л.",
+        "pantryId": "olive_oil"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Розморожене в холодильнику філе ретельно промокніть. Нагрійте духовку до 190 °C і змастіть форму частиною олії.",
+        "title": "Обсушіть філе"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Розкладіть на дні нарізані кружальцями помідори. Перевірте філе на дрібні кістки.",
+        "title": "Викладіть помідори"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Приправте філе сіллю та перцем, викладіть на помідори. Полийте рештою олії й додайте тонкі скибки лимона.",
+        "title": "Приправте хек"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Запікайте 14–18 хвилин. М’якоть має легко розділятися виделкою, а температура у найтовстішій частині досягти 63 °C.",
+        "title": "Запечіть рибу"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Залиште рибу у формі 2 хвилини, присипте кропом і подавайте разом із помідорами та соком.",
+        "title": "Додайте кріп"
+      }
+    ],
+    "english": {
+      "title": "Lemon-Baked Hake with Tomatoes",
+      "imageAlt": "Baked white fish fillet with fresh lemon slices, cherry tomatoes, and dill",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Light, protein-packed white fish baked with lemon and cherry tomatoes — ideal for keto menus.",
+      "ingredients": [
+        {
+          "name": "Hake fillets",
+          "amount": "600 g",
+          "pantryId": "fish"
+        },
+        {
+          "name": "Lemon",
+          "amount": "½ pcs",
+          "pantryId": "lemon"
+        },
+        {
+          "name": "Tomatoes",
+          "amount": "200 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Dill",
+          "amount": "15 g",
+          "pantryId": "dill"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1½ tbsp",
+          "pantryId": "olive_oil"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Thoroughly wet the fillet thawed in the refrigerator. Preheat the oven to 190 °C and grease the mold with some oil.",
+          "title": "Dry the fillets"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Spread the sliced ​​tomatoes on the bottom. Check the fillet for small bones.",
+          "title": "Layer the tomatoes"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Season the fillet with salt and pepper, place on top of the tomatoes. Drizzle with the remaining oil and add thin slices of lemon.",
+          "title": "Season the hake"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Bake for 14-18 minutes. The flesh should come apart easily with a fork and the temperature in the thickest part should reach 63 °C.",
+          "title": "Bake the fish"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Leave the fish in the form for 2 minutes, sprinkle with dill and serve with tomatoes and juice.",
+          "title": "Finish with dill"
+        }
+      ]
+    }
+  },
+  {
+    "id": "buckwheat-meatballs",
+    "category": "Обід",
+    "title": "Гречка з курячими тюфтельками в томаті",
+    "imageSrc": "/src/assets/images/recipe_buckwheat_meatballs_1795807983619.jpg",
+    "imageAlt": "Розсипчаста гречка з соковитими курячими тюфтельками у томатному соусі",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 50,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 380,
+      "proteinG": 26,
+      "fatG": 13,
+      "carbsG": 39
+    },
+    "shortDescription": "Улюблене ситне поєднання гречаної каші та ніжних домашніх тюфтельок у підливі.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "home_classic",
+      "one_pan"
+    ],
+    "allergens": [
+      "eggs"
+    ],
+    "dislikableIngredients": [
+      "onion"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "buckwheat",
+      "minced_meat",
+      "onion",
+      "carrot",
+      "eggs",
+      "tomato_paste",
+      "oil",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Гречка",
+        "amount": "250 г",
+        "pantryId": "buckwheat"
+      },
+      {
+        "name": "Фарш",
+        "amount": "450 г",
+        "pantryId": "minced_meat"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "120 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Яйця",
+        "amount": "1 шт.",
+        "pantryId": "eggs"
+      },
+      {
+        "name": "Томатна паста",
+        "amount": "35 г",
+        "pantryId": "tomato_paste"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Вода",
+        "amount": "700 мл"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Промийте гречку. Залийте 500 мл води, злегка посоліть і варіть під кришкою 15–18 хвилин.",
+        "title": "Зваріть гречку"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Дрібно наріжте цибулю, натріть моркву. Половину цибулі змішайте з фаршем, яйцем, перцем і частиною солі.",
+        "title": "Змішайте фарш"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Вологими руками скачайте 12 тюфтельок. У глибокій сковороді підрум’яньте їх в олії 4 хвилини та перекладіть на тарілку.",
+        "title": "Підрум’яньте тюфтельки"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Пасеруйте решту цибулі й моркву 5 хвилин. Додайте томатну пасту та 200 мл води, доведіть до кипіння.",
+        "title": "Зробіть томатний соус"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Поверніть тюфтельки в соус і тушкуйте під кришкою 12–15 хвилин до 71 °C усередині. Подавайте разом із гречкою.",
+        "title": "Тушкуйте в соусі"
+      }
+    ],
+    "english": {
+      "title": "Buckwheat with Meatballs in Tomato Sauce",
+      "imageAlt": "Fluffy buckwheat groats with tender chicken meatballs in rich tomato gravy",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Beloved comfort pairing of nutty roasted buckwheat and tender meatballs simmered in tomato gravy.",
+      "ingredients": [
+        {
+          "name": "Buckwheat",
+          "amount": "250 g",
+          "pantryId": "buckwheat"
+        },
+        {
+          "name": "Minced meat",
+          "amount": "450 g",
+          "pantryId": "minced_meat"
+        },
+        {
+          "name": "Onions",
+          "amount": "120 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Carrots",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Eggs",
+          "amount": "1 pc",
+          "pantryId": "eggs"
+        },
+        {
+          "name": "Tomato paste",
+          "amount": "35 g",
+          "pantryId": "tomato_paste"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Water",
+          "amount": "700 mL"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Wash the buckwheat. Pour 500 ml of water, add a little salt and cook covered for 15-18 minutes.",
+          "title": "Cook the buckwheat"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Finely chop the onion, grate the carrot. Mix half of the onion with minced meat, egg, pepper and some salt.",
+          "title": "Mix the mince"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Roll out 12 meatballs with wet hands. In a deep frying pan, brown them in oil for 4 minutes and transfer to a plate.",
+          "title": "Brown the meatballs"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Sauté the remaining onions and carrots for 5 minutes. Add tomato paste and 200 ml of water, bring to a boil.",
+          "title": "Make the tomato sauce"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Return the meatballs to the sauce and simmer, covered, for 12-15 minutes to 71°C internally. Serve with buckwheat.",
+          "title": "Simmer in the sauce"
+        }
+      ]
+    }
+  },
+  {
+    "id": "shakshuka-skillet",
+    "category": "Сніданок",
+    "title": "Шакшука з томатами, перцем і зеленню",
+    "imageSrc": "/src/assets/images/recipe_shakshuka_eggs_1795807984066.jpg",
+    "imageAlt": "Яйця, запечені в соковитому томатному соусі з перцем на сковороді",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 30,
+    "servingsLabel": "2 порції",
+    "nutrition": {
+      "kcal": 270,
+      "proteinG": 15,
+      "fatG": 17,
+      "carbsG": 14
+    },
+    "shortDescription": "Яйця в густому томатному соусі з солодким перцем, зірою та паприкою.",
+    "meals": [
+      "breakfast",
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "high_protein",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies",
+      "one_pan"
+    ],
+    "allergens": [
+      "eggs",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "bell_pepper",
+      "garlic",
+      "onion"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "eggs",
+      "tomato",
+      "pepper",
+      "onion",
+      "garlic",
+      "olive_oil",
+      "paprika",
+      "cumin",
+      "parsley",
+      "salt",
+      "white_bread"
+    ],
+    "ingredients": [
+      {
+        "name": "Яйця",
+        "amount": "4 шт.",
+        "pantryId": "eggs"
+      },
+      {
+        "name": "Помідори",
+        "amount": "400 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Солодкий перець",
+        "amount": "150 г",
+        "pantryId": "pepper"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "100 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Оливкова олія",
+        "amount": "1 ст. л.",
+        "pantryId": "olive_oil"
+      },
+      {
+        "name": "Паприка солодка",
+        "amount": "1 ч. л.",
+        "pantryId": "paprika"
+      },
+      {
+        "name": "Зіра",
+        "amount": "½ ч. л.",
+        "pantryId": "cumin"
+      },
+      {
+        "name": "Петрушка",
+        "amount": "10 г",
+        "pantryId": "parsley"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Хліб пшеничний",
+        "amount": "2 скибки",
+        "pantryId": "white_bread"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Подрібніть цибулю, перець, помідори й часник. Розігрійте олію у широкій сковороді.",
+        "title": "Наріжте овочі"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Пасеруйте цибулю й перець 6 хвилин. Додайте часник, зіру та паприку й перемішуйте ще 30 секунд.",
+        "title": "Приготуйте основу"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Додайте помідори та сіль. Тушкуйте без кришки 8–10 хвилин, доки випарується зайва рідина.",
+        "title": "Згустіть томатний соус"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Зробіть 4 заглиблення і вбийте по яйцю в кожне. Накрийте та готуйте 5–8 хвилин до повного схоплення білків і жовтків.",
+        "title": "Додайте яйця"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Зніміть з вогню та присипте петрушкою. Подавайте в сковороді з хлібом для соусу.",
+        "title": "Додайте петрушку"
+      }
+    ],
+    "english": {
+      "title": "Tomato & Bell Pepper Skillet Shakshuka",
+      "imageAlt": "Poached eggs nestled in rich spiced tomato and pepper skillet sauce",
+      "servingsLabel": "2 servings",
+      "shortDescription": "Eggs cooked in a thick tomato and sweet-pepper sauce with cumin and paprika.",
+      "ingredients": [
+        {
+          "name": "Eggs",
+          "amount": "4 pcs",
+          "pantryId": "eggs"
+        },
+        {
+          "name": "Tomatoes",
+          "amount": "400 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Sweet pepper",
+          "amount": "150 g",
+          "pantryId": "pepper"
+        },
+        {
+          "name": "Onions",
+          "amount": "100 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tbsp",
+          "pantryId": "olive_oil"
+        },
+        {
+          "name": "Sweet paprika",
+          "amount": "1 tsp",
+          "pantryId": "paprika"
+        },
+        {
+          "name": "Cumin",
+          "amount": "½ tsp",
+          "pantryId": "cumin"
+        },
+        {
+          "name": "Parsley",
+          "amount": "10 g",
+          "pantryId": "parsley"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Wheat bread",
+          "amount": "2 slices",
+          "pantryId": "white_bread"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Chop the onion, pepper, tomatoes and garlic. Heat the oil in a wide pan.",
+          "title": "Chop the vegetables"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Saute onions and peppers for 6 minutes. Add the garlic, cumin and paprika and stir for another 30 seconds.",
+          "title": "Sauté the aromatics"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Add tomatoes and salt. Simmer uncovered for 8-10 minutes until excess liquid has evaporated.",
+          "title": "Reduce the tomato sauce"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Make 4 indentations and drive an egg into each. Cover and cook for 5-8 minutes until the whites and yolks are completely set.",
+          "title": "Cook the eggs"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Remove from heat and sprinkle with parsley. Serve in a pan with bread for the sauce.",
+          "title": "Finish with parsley"
+        }
+      ]
+    }
+  },
+  {
+    "id": "greek-fresh-salad",
+    "category": "Перекус",
+    "title": "Свіжий овочевий салат із сиром та олією",
+    "imageSrc": "/src/assets/images/recipe_fresh_veggie_salad_1795807985368.jpg",
+    "imageAlt": "Свіжий салат з огірків, помідорів, солодкого перцю та кубиків сиру",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 15,
+    "servingsLabel": "2 порції",
+    "nutrition": {
+      "kcal": 195,
+      "proteinG": 8,
+      "fatG": 14,
+      "carbsG": 9
+    },
+    "shortDescription": "Грецький салат із помідорами, огірками, фетою, оливками та орегано.",
+    "meals": [
+      "breakfast",
+      "lunch",
+      "dinner",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "vegetarian",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies"
+    ],
+    "allergens": [
+      "dairy"
+    ],
+    "dislikableIngredients": [
+      "bell_pepper",
+      "olives",
+      "onion"
+    ],
+    "appliances": [
+      "stove",
+      "oven",
+      "microwave",
+      "airfryer",
+      "blender",
+      "multicooker"
+    ],
+    "pantryIds": [
+      "cucumber",
+      "tomato",
+      "pepper",
+      "red_onion",
+      "feta",
+      "olives",
+      "olive_oil",
+      "vinegar",
+      "oregano",
+      "salt"
+    ],
+    "ingredients": [
+      {
+        "name": "Огірки",
+        "amount": "250 г",
+        "pantryId": "cucumber"
+      },
+      {
+        "name": "Помідори",
+        "amount": "300 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Зелений солодкий перець",
+        "amount": "150 г",
+        "pantryId": "pepper"
+      },
+      {
+        "name": "Червона цибуля",
+        "amount": "50 г",
+        "pantryId": "red_onion"
+      },
+      {
+        "name": "Фета",
+        "amount": "120 г",
+        "pantryId": "feta"
+      },
+      {
+        "name": "Оливки каламата",
+        "amount": "70 г",
+        "pantryId": "olives"
+      },
+      {
+        "name": "Оливкова олія",
+        "amount": "2 ст. л.",
+        "pantryId": "olive_oil"
+      },
+      {
+        "name": "Червоний винний оцет",
+        "amount": "1 ст. л.",
+        "pantryId": "vinegar"
+      },
+      {
+        "name": "Орегано",
+        "amount": "½ ч. л.",
+        "pantryId": "oregano"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 дрібка",
+        "pantryId": "salt"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Вимийте та обсушіть овочі. Наріжте огірок і помідори великими шматками.",
+        "title": "Наріжте помідори й огірок"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Наріжте перець півкільцями, а червону цибулю тонкими пір’їнами. За бажанням промийте цибулю холодною водою й обсушіть.",
+        "title": "Підготуйте перець і цибулю"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Збийте виделкою олію з оцтом, орегано й дрібкою солі.",
+        "title": "Збийте заправку"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Перемішайте овочі з оливками та заправкою. Спробуйте перед тим, як додавати сіль, бо фета й оливки вже солоні.",
+        "title": "Заправте овочі"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Викладіть фету великими шматками поверх салату та подавайте одразу.",
+        "title": "Додайте фету"
+      }
+    ],
+    "english": {
+      "title": "Crisp Garden Salad with Cheese & Oil",
+      "imageAlt": "Fresh salad of cucumbers, tomatoes, bell pepper, and cubed cheese",
+      "servingsLabel": "2 servings",
+      "shortDescription": "Greek salad with tomatoes, cucumbers, feta, olives and oregano.",
+      "ingredients": [
+        {
+          "name": "Cucumbers",
+          "amount": "250 g",
+          "pantryId": "cucumber"
+        },
+        {
+          "name": "Tomatoes",
+          "amount": "300 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Green bell pepper",
+          "amount": "150 g",
+          "pantryId": "pepper"
+        },
+        {
+          "name": "Red onion",
+          "amount": "50 g",
+          "pantryId": "red_onion"
+        },
+        {
+          "name": "Feta",
+          "amount": "120 g",
+          "pantryId": "feta"
+        },
+        {
+          "name": "Kalamata olives",
+          "amount": "70 g",
+          "pantryId": "olives"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "olive_oil"
+        },
+        {
+          "name": "Red wine vinegar",
+          "amount": "1 tbsp",
+          "pantryId": "vinegar"
+        },
+        {
+          "name": "Oregano",
+          "amount": "½ tsp",
+          "pantryId": "oregano"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 pinch",
+          "pantryId": "salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Wash and dry the vegetables. Cut the cucumber and tomatoes into large pieces.",
+          "title": "Cut the tomatoes and cucumber"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Cut the pepper into half rings, and the red onion into thin feathers. If desired, rinse the onion with cold water and pat dry.",
+          "title": "Slice the pepper and onion"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Whisk the oil with the vinegar, oregano and a pinch of salt with a fork.",
+          "title": "Whisk the dressing"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Mix vegetables with olives and dressing. Taste before adding salt, as the feta and olives are already salty.",
+          "title": "Dress the vegetables"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Spread the feta in large pieces on top of the salad and serve immediately.",
+          "title": "Top with feta"
+        }
+      ]
+    }
+  },
+  {
+    "id": "crispy-chicken-lavash",
+    "category": "Перекус",
+    "title": "Хрусткий рол у лаваші з куркою та овочами",
+    "imageSrc": "/src/assets/images/recipe_lavash_roll_1795807984960.jpg",
+    "imageAlt": "Золотистий підсмажений лаваш із куркою, сиром і свіжим огірком",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 30,
+    "servingsLabel": "2 порції",
+    "nutrition": {
+      "kcal": 390,
+      "proteinG": 31,
+      "fatG": 14,
+      "carbsG": 34
+    },
+    "shortDescription": "Швидкий ситний обід чи перекус із підрум’яненого лаваша, курятини, сиру та свіжих овочів.",
+    "meals": [
+      "breakfast",
+      "lunch",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "high_protein",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies",
+      "one_pan"
+    ],
+    "allergens": [
+      "dairy",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "garlic"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "lavash",
+      "chicken_fillet",
+      "cucumber",
+      "tomato",
+      "hard_cheese",
+      "sour_cream",
+      "garlic",
+      "oil",
+      "paprika",
+      "salt"
+    ],
+    "ingredients": [
+      {
+        "name": "Лаваш",
+        "amount": "1 великий лист",
+        "pantryId": "lavash"
+      },
+      {
+        "name": "Куряче філе",
+        "amount": "250 г",
+        "pantryId": "chicken_fillet"
+      },
+      {
+        "name": "Огірки",
+        "amount": "120 г",
+        "pantryId": "cucumber"
+      },
+      {
+        "name": "Помідори",
+        "amount": "120 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Твердий сир",
+        "amount": "60 г",
+        "pantryId": "hard_cheese"
+      },
+      {
+        "name": "Сметана",
+        "amount": "45 г",
+        "pantryId": "sour_cream"
+      },
+      {
+        "name": "Часник",
+        "amount": "1 зубчик",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ч. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Паприка солодка",
+        "amount": "½ ч. л.",
+        "pantryId": "paprika"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¼ ч. л.",
+        "pantryId": "salt"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Наріжте курку тонкими смужками, змішайте з олією, паприкою й сіллю.",
+        "title": "Приправте курку"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Обсмажте курку на добре розігрітій сковороді 6–8 хвилин, до 74 °C у центрі. Дайте їй трохи охолонути.",
+        "title": "Обсмажте філе"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Змішайте сметану з тертим часником. Наріжте огірок соломкою, помідор тонкими скибками, натріть сир.",
+        "title": "Підготуйте соус та овочі"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Поділіть лаваш навпіл. Розподіліть соус, овочі, сир і курку, залишаючи 3 см вільного краю. Підігніть боки та згорніть.",
+        "title": "Згорніть лаваш"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Підсмажте рулети на сухій сковороді швом донизу 2–3 хвилини на бік. Розріжте навпіл і подавайте.",
+        "title": "Підрум’яньте рулети"
+      }
+    ],
+    "english": {
+      "title": "Crispy Chicken & Veggie Lavash Wrap",
+      "imageAlt": "Golden toasted lavash wrap filled with seared chicken, cheese, and fresh cucumber",
+      "servingsLabel": "2 servings",
+      "shortDescription": "Quick high-protein lunch or snack made from crisp toasted lavash, chicken, cheese, and fresh veggies.",
+      "ingredients": [
+        {
+          "name": "Lavash flatbread",
+          "amount": "1 large sheet",
+          "pantryId": "lavash"
+        },
+        {
+          "name": "Chicken fillet",
+          "amount": "250 g",
+          "pantryId": "chicken_fillet"
+        },
+        {
+          "name": "Cucumbers",
+          "amount": "120 g",
+          "pantryId": "cucumber"
+        },
+        {
+          "name": "Tomatoes",
+          "amount": "120 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Hard cheese",
+          "amount": "60 g",
+          "pantryId": "hard_cheese"
+        },
+        {
+          "name": "Sour cream",
+          "amount": "45 g",
+          "pantryId": "sour_cream"
+        },
+        {
+          "name": "Garlic",
+          "amount": "1 clove",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Sweet paprika",
+          "amount": "½ tsp",
+          "pantryId": "paprika"
+        },
+        {
+          "name": "Salt",
+          "amount": "¼ tsp",
+          "pantryId": "salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cut the chicken into thin strips, mix with oil, paprika and salt.",
+          "title": "Season the chicken"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Sear the chicken in a well-heated pan for 6-8 minutes, to 74°C in the center. Let it cool down a bit.",
+          "title": "Sear the fillet"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Mix sour cream with grated garlic. Cut the cucumber into strips, the tomato into thin slices, grate the cheese.",
+          "title": "Prep the sauce and vegetables"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Divide pita bread in half. Spread the sauce, vegetables, cheese and chicken, leaving a 3 cm free edge. Fold the sides and fold.",
+          "title": "Roll the lavash"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Fry the rolls in a dry pan, seam side down, for 2-3 minutes per side. Cut in half and serve.",
+          "title": "Toast the wraps"
+        }
+      ]
+    }
+  },
+  {
+    "id": "oatmeal-banana-berries",
+    "category": "Сніданок",
+    "title": "Молочна каша з бананом та ягодами",
+    "imageSrc": "/src/assets/images/recipe_oatmeal_banana_berries_1795807985799.jpg",
+    "imageAlt": "Тепла ранкова каша з карамелізованим бананом та свіжими ягодами",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 18,
+    "servingsLabel": "2 порції",
+    "nutrition": {
+      "kcal": 295,
+      "proteinG": 9,
+      "fatG": 8,
+      "carbsG": 48
+    },
+    "shortDescription": "Вівсяна каша на молоці з розім’ятим бананом, ягодами й маслом.",
+    "meals": [
+      "breakfast",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "one_pan"
+    ],
+    "allergens": [
+      "dairy",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "raisins"
+    ],
+    "appliances": [
+      "stove",
+      "microwave",
+      "multicooker"
+    ],
+    "pantryIds": [
+      "oats",
+      "milk",
+      "bananas",
+      "berries",
+      "butter",
+      "salt"
+    ],
+    "ingredients": [
+      {
+        "name": "Вівсяні пластівці",
+        "amount": "120 г",
+        "pantryId": "oats"
+      },
+      {
+        "name": "Молоко",
+        "amount": "350 мл",
+        "pantryId": "milk"
+      },
+      {
+        "name": "Вода",
+        "amount": "100 мл"
+      },
+      {
+        "name": "Банани",
+        "amount": "1 шт.",
+        "pantryId": "bananas"
+      },
+      {
+        "name": "Ягоди (свіжі або заморожені)",
+        "amount": "100 г",
+        "pantryId": "berries"
+      },
+      {
+        "name": "Вершкове масло",
+        "amount": "15 г",
+        "pantryId": "butter"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 дрібка",
+        "pantryId": "salt"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "У сотейнику нагрійте молоко з водою і сіллю, поки по краях не з’являться бульбашки.",
+        "title": "Нагрійте молоко"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Всипте вівсяні пластівці й перемішайте. Варіть на слабкому вогні 7–9 хвилин, час від часу помішуючи.",
+        "title": "Зваріть пластівці"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Розімніть половину банана виделкою, а решту наріжте кружальцями.",
+        "title": "Підготуйте банан"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Додайте розім’ятий банан, масло та половину ягід. Готуйте ще 2–3 хвилини, щоб ягоди прогрілися, а каша загусла.",
+        "title": "Додайте масло й ягоди"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Розкладіть кашу по мисках. Додайте кружальця банана й решту ягід та подавайте теплою.",
+        "title": "Розкладіть по мисках"
+      }
+    ],
+    "english": {
+      "title": "Creamy Milk Porridge with Banana & Berries",
+      "imageAlt": "Warm morning porridge topped with caramelized banana slices and berries",
+      "servingsLabel": "2 servings",
+      "shortDescription": "Milk oatmeal with mashed banana, berries and a little butter.",
+      "ingredients": [
+        {
+          "name": "Rolled oats",
+          "amount": "120 g",
+          "pantryId": "oats"
+        },
+        {
+          "name": "Milk",
+          "amount": "350 mL",
+          "pantryId": "milk"
+        },
+        {
+          "name": "Water",
+          "amount": "100 mL"
+        },
+        {
+          "name": "Bananas",
+          "amount": "1 pc",
+          "pantryId": "bananas"
+        },
+        {
+          "name": "Berries (fresh or frozen)",
+          "amount": "100 g",
+          "pantryId": "berries"
+        },
+        {
+          "name": "Butter",
+          "amount": "15 g",
+          "pantryId": "butter"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 pinch",
+          "pantryId": "salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "In a saucepan, heat milk with water and salt until bubbles appear around the edges.",
+          "title": "Heat the milk"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Pour in the oatmeal and mix. Cook over low heat for 7-9 minutes, stirring occasionally.",
+          "title": "Cook the oats"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Mash half of the banana with a fork, and cut the rest into circles.",
+          "title": "Prep the banana"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Add the mashed banana, butter and half of the berries. Cook for another 2-3 minutes so that the berries warm up and the porridge thickens.",
+          "title": "Stir in butter and berries"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Spread the porridge in bowls. Add banana slices and remaining berries and serve warm.",
+          "title": "Serve in bowls"
+        }
+      ]
+    }
+  },
+  {
+    "id": "turkey-stirfry-pepper",
+    "category": "Вечеря",
+    "title": "Індичка на сковороді з солодким перцем і морквою",
+    "imageSrc": "/src/assets/images/recipes/turkey-stirfry-pepper.webp",
+    "imageAlt": "Індичка на сковороді з солодким перцем і морквою",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 27,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 255,
+      "proteinG": 32,
+      "fatG": 9,
+      "carbsG": 10
+    },
+    "shortDescription": "Швидка фітнес-вечеря з індички та соковитого болгарського перцю на одній сковороді.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "bell_pepper",
+      "garlic",
+      "onion"
+    ],
+    "appliances": [
+      "stove",
+      "multicooker"
+    ],
+    "pantryIds": [
+      "turkey",
+      "pepper",
+      "carrot",
+      "onion",
+      "garlic",
+      "oil",
+      "paprika",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Індичка",
+        "amount": "500 г",
+        "pantryId": "turkey"
+      },
+      {
+        "name": "Солодкий перець",
+        "amount": "300 г",
+        "pantryId": "pepper"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "100 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "2 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Паприка солодка",
+        "amount": "½ ч. л.",
+        "pantryId": "paprika"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Промокніть індичку і наріжте її смужками поперек волокон. Посоліть та приправте паприкою й перцем.",
+        "title": "Наріжте індичку"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Наріжте перець і моркву тонкою соломкою, цибулю півкільцями, а часник дрібно посічіть.",
+        "title": "Підготуйте овочі"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Обсмажте індичку в половині олії на сильному вогні 5–7 хвилин, до 74 °C у центрі, та перекладіть на тарілку.",
+        "title": "Підрум’яньте індичку"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "У решті олії обсмажте цибулю й моркву 3 хвилини, додайте перець ще на 3 хвилини, а часник на останні 30 секунд.",
+        "title": "Швидко обсмажте овочі"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Поверніть індичку в сковороду. Перемішуйте приблизно хвилину, щоб інгредієнти прогрілись, і подавайте.",
+        "title": "Змішайте й прогрійте"
+      }
+    ],
+    "english": {
+      "title": "Skillet Turkey with Sweet Peppers & Carrots",
+      "imageAlt": "Skillet Turkey with Sweet Peppers & Carrots",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Lean high-protein weeknight stir-fry in one skillet with crisp bell peppers and carrots.",
+      "ingredients": [
+        {
+          "name": "Turkey",
+          "amount": "500 g",
+          "pantryId": "turkey"
+        },
+        {
+          "name": "Sweet pepper",
+          "amount": "300 g",
+          "pantryId": "pepper"
+        },
+        {
+          "name": "Carrots",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onions",
+          "amount": "100 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Sweet paprika",
+          "amount": "½ tsp",
+          "pantryId": "paprika"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Soak the turkey and cut it into strips across the grain. Salt and season with paprika and pepper.",
+          "title": "Slice the turkey"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Cut the pepper and carrot into thin strips, the onion into half rings, and finely chop the garlic.",
+          "title": "Prep the vegetables"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Fry the turkey in half the oil over a high heat for 5-7 minutes, to 74°C in the center, and transfer to a plate.",
+          "title": "Sear the turkey"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "In the remaining oil, fry the onion and carrot for 3 minutes, add the pepper for another 3 minutes and the garlic for the last 30 seconds.",
+          "title": "Stir-fry the vegetables"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Return the turkey to the pan. Stir for about a minute to warm the ingredients and serve.",
+          "title": "Toss and warm through"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "pork-cabbage-stew",
+    "category": "Обід",
+    "title": "Тушкована капуста зі свининою та томатом",
+    "imageSrc": "/src/assets/images/recipes/pork-cabbage-stew.webp",
+    "imageAlt": "Тушкована капуста зі свининою та томатом",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 60,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 330,
+      "proteinG": 19,
+      "fatG": 22,
+      "carbsG": 14
+    },
+    "shortDescription": "Класична українська домашня страва: ніжна тушкована капуста зі шматочками свинини.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "home_classic",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "onion",
+      "pork_fat"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "cabbage",
+      "pork",
+      "carrot",
+      "onion",
+      "tomato_paste",
+      "oil",
+      "bay_leaf",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Капуста",
+        "amount": "700 г",
+        "pantryId": "cabbage"
+      },
+      {
+        "name": "Свиняча лопатка",
+        "amount": "400 г",
+        "pantryId": "pork"
+      },
+      {
+        "name": "Морква",
+        "amount": "110 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "120 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Томатна паста",
+        "amount": "35 г",
+        "pantryId": "tomato_paste"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Вода",
+        "amount": "180 мл"
+      },
+      {
+        "name": "Лавровий лист",
+        "amount": "1 шт.",
+        "pantryId": "bay_leaf"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¾ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Наріжте свинину кубиками 2 см. Нашаткуйте капусту, натріть моркву й дрібно наріжте цибулю.",
+        "title": "Наріжте м’ясо й капусту"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "У сотейнику розігрійте олію. Підрум’яньте м’ясо 6–8 хвилин, додаючи шматки партіями за потреби.",
+        "title": "Підрум’яньте свинину"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Додайте цибулю та моркву на 5 хвилин. Вмішайте томатну пасту й прогрійте ще хвилину.",
+        "title": "Зробіть томатну основу"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Покладіть капусту, влийте воду, додайте лавровий лист, сіль та перець. Тушкуйте під кришкою 30–35 хвилин, періодично перемішуючи.",
+        "title": "Тушкуйте під кришкою"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Коли свинина й капуста стануть м’якими, зніміть кришку на кілька хвилин, якщо лишилося забагато рідини. Вийміть лавровий лист і подавайте.",
+        "title": "Випаріть зайву рідину"
+      }
+    ],
+    "english": {
+      "title": "Braised Cabbage with Pork & Tomato",
+      "imageAlt": "Braised Cabbage with Pork & Tomato",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Classic Ukrainian home-style comfort dish of slow-braised cabbage and tender pork shoulder.",
+      "ingredients": [
+        {
+          "name": "Cabbage",
+          "amount": "700 g",
+          "pantryId": "cabbage"
+        },
+        {
+          "name": "Pork shoulder",
+          "amount": "400 g",
+          "pantryId": "pork"
+        },
+        {
+          "name": "Carrots",
+          "amount": "110 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onions",
+          "amount": "120 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Tomato paste",
+          "amount": "35 g",
+          "pantryId": "tomato_paste"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Water",
+          "amount": "180 mL"
+        },
+        {
+          "name": "Bay leaves",
+          "amount": "1 pc",
+          "pantryId": "bay_leaf"
+        },
+        {
+          "name": "Salt",
+          "amount": "¾ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cut the pork into 2 cm cubes. Shred the cabbage, grate the carrot and finely chop the onion.",
+          "title": "Chop the pork and cabbage"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Heat the oil in a saucepan. Brown the meat for 6-8 minutes, adding pieces in batches as needed.",
+          "title": "Brown the pork"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Add onions and carrots for 5 minutes. Stir in the tomato paste and heat for another minute.",
+          "title": "Sauté the tomato base"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Put cabbage, pour water, add bay leaf, salt and pepper. Simmer covered for 30-35 minutes, stirring occasionally.",
+          "title": "Cover and simmer"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "When the pork and cabbage are tender, remove the lid for a few minutes if there is too much liquid left. Remove the bay leaf and serve.",
+          "title": "Reduce excess liquid"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "airfryer-chicken-thighs",
+    "category": "Вечеря",
+    "title": "Хрусткі курячі стегна в аерогрилі з паприкою",
+    "imageSrc": "/src/assets/images/recipes/airfryer-chicken-thighs.webp",
+    "imageAlt": "Хрусткі курячі стегна в аерогрилі з паприкою",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 35,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 325,
+      "proteinG": 28,
+      "fatG": 21,
+      "carbsG": 4
+    },
+    "shortDescription": "Підрум’янені в аерогрилі курячі стегна з хрусткою шкіркою, паприкою та часником.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "high_protein",
+      "gluten_free"
+    ],
+    "vibes": [
+      "quick_simple",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "garlic"
+    ],
+    "appliances": [
+      "airfryer"
+    ],
+    "pantryIds": [
+      "chicken_thigh",
+      "garlic",
+      "oil",
+      "paprika",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Курячі стегна зі шкірою",
+        "amount": "700 г",
+        "pantryId": "chicken_thigh"
+      },
+      {
+        "name": "Часник",
+        "amount": "3 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Паприка солодка",
+        "amount": "1 ч. л.",
+        "pantryId": "paprika"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¾ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Промокніть стегна паперовим рушником. Нагрійте аерогриль до 190 °C.",
+        "title": "Розігрійте аерогриль"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Змішайте олію, натертий часник, паприку, сіль і перець. Натріть стегна з усіх боків.",
+        "title": "Натріть стегенця спеціями"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Розкладіть шматки в кошику в один шар шкірою донизу. Готуйте при 190 °C приблизно 12 хвилин.",
+        "title": "Почніть шкірою донизу"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Переверніть шкірою догори та готуйте ще 10–13 хвилин. Перевірте 74 °C біля кістки, не торкаючись її термометром.",
+        "title": "Переверніть і допечіть"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Дайте м’ясу відпочити 5 хвилин перед подачею, щоб не втратити сік.",
+        "title": "Дайте м’ясу відпочити"
+      }
+    ],
+    "english": {
+      "title": "Crispy Air-Fryer Paprika Chicken Thighs",
+      "imageAlt": "Crispy Air-Fryer Paprika Chicken Thighs",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Air-fried chicken thighs with crisp skin, paprika and garlic.",
+      "ingredients": [
+        {
+          "name": "Skin-on chicken thighs",
+          "amount": "700 g",
+          "pantryId": "chicken_thigh"
+        },
+        {
+          "name": "Garlic",
+          "amount": "3 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Sweet paprika",
+          "amount": "1 tsp",
+          "pantryId": "paprika"
+        },
+        {
+          "name": "Salt",
+          "amount": "¾ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Pat your thighs dry with a paper towel. Heat the air grill to 190 °C.",
+          "title": "Preheat the air fryer"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Mix oil, grated garlic, paprika, salt and pepper. Rub the thighs on all sides.",
+          "title": "Season the thighs"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Arrange the pieces in the basket in a single layer, skin side down. Cook at 190 °C for about 12 minutes.",
+          "title": "Start skin-side down"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Turn skin side up and cook for another 10-13 minutes. Check 74 °C near the bone without touching it with a thermometer.",
+          "title": "Flip and finish cooking"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Let the meat rest for 5 minutes before serving to avoid losing the juices.",
+          "title": "Rest the chicken"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "potato-bacon-skillet",
+    "category": "Вечеря",
+    "title": "Смажена картопля з беконом, цибулею та кропом",
+    "imageSrc": "/src/assets/images/recipes/potato-bacon-skillet.webp",
+    "imageAlt": "Смажена картопля з беконом, цибулею та кропом",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 35,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 395,
+      "proteinG": 11,
+      "fatG": 22,
+      "carbsG": 37
+    },
+    "shortDescription": "Ситий домашній класик із золотистою скоринкою, ароматним часником і свіжим кропом.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "gluten_free"
+    ],
+    "vibes": [
+      "home_classic",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "garlic",
+      "onion",
+      "pork_fat"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "potato",
+      "bacon_salo",
+      "onion",
+      "garlic",
+      "dill",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Картопля",
+        "amount": "700 г",
+        "pantryId": "potato"
+      },
+      {
+        "name": "Копчений бекон",
+        "amount": "150 г",
+        "pantryId": "bacon_salo"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "100 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Кріп",
+        "amount": "10 г",
+        "pantryId": "dill"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¼ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      },
+      {
+        "name": "Вода",
+        "amount": "1 л"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Наріжте картоплю кубиками 2 см. Відваріть у воді 6–7 хвилин і дайте обсохнути в друшляку.",
+        "title": "Приваріть картоплю"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Наріжте бекон маленькими шматочками. Почніть смажити на холодній сковороді й готуйте 5 хвилин, доки витопиться жир.",
+        "title": "Витопіть жир із бекону"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Перекладіть бекон на тарілку. На витопленому жирі обсмажте картоплю одним шаром 10–12 хвилин, час від часу перевертаючи.",
+        "title": "Підсмажте картоплю"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Додайте нарізану цибулю ще на 4 хвилини. Наприкінці вмішайте часник, бекон і перець та скуштуйте перед досолюванням.",
+        "title": "Поверніть бекон"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Присипте нарізаним кропом і подавайте, поки краї картоплі хрусткі.",
+        "title": "Додайте кріп"
+      }
+    ],
+    "english": {
+      "title": "Country-Style Fried Potatoes with Bacon & Dill",
+      "imageAlt": "Country-Style Fried Potatoes with Bacon & Dill",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Golden crisp skillet potatoes tossed with smoky bacon, sweet onions, and fresh garden dill.",
+      "ingredients": [
+        {
+          "name": "Potatoes",
+          "amount": "700 g",
+          "pantryId": "potato"
+        },
+        {
+          "name": "Smoked bacon",
+          "amount": "150 g",
+          "pantryId": "bacon_salo"
+        },
+        {
+          "name": "Onions",
+          "amount": "100 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Dill",
+          "amount": "10 g",
+          "pantryId": "dill"
+        },
+        {
+          "name": "Salt",
+          "amount": "¼ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        },
+        {
+          "name": "Water",
+          "amount": "1 L"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cut the potatoes into 2 cm cubes. Boil them in water for 6-7 minutes and let them dry in a colander.",
+          "title": "Parboil the potatoes"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Cut the bacon into small pieces. Start frying in a cold pan and cook for 5 minutes until the fat has rendered.",
+          "title": "Render the bacon"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Transfer the bacon to a plate. In the melted fat, fry the potatoes in one layer for 10-12 minutes, turning occasionally.",
+          "title": "Crisp the potatoes"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Add chopped onion for another 4 minutes. At the end, stir in the garlic, bacon and pepper and taste before adding salt.",
+          "title": "Return the bacon"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Sprinkle with chopped dill and serve while the edges of the potatoes are crisp.",
+          "title": "Finish with dill"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "cheese-omelette-herbs",
+    "category": "Сніданок",
+    "title": "Пишний омлет із сиром, молоком і помідорами",
+    "imageSrc": "/src/assets/images/recipes/cheese-omelette-herbs.webp",
+    "imageAlt": "Пишний омлет із сиром, молоком і помідорами",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 15,
+    "servingsLabel": "2 порції",
+    "nutrition": {
+      "kcal": 310,
+      "proteinG": 20,
+      "fatG": 23,
+      "carbsG": 5
+    },
+    "shortDescription": "Складений навпіл омлет із розплавленим сиром та свіжою петрушкою.",
+    "meals": [
+      "breakfast"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "vegetarian",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "one_pan"
+    ],
+    "allergens": [
+      "dairy",
+      "eggs"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "stove",
+      "microwave"
+    ],
+    "pantryIds": [
+      "eggs",
+      "milk",
+      "hard_cheese",
+      "butter",
+      "parsley",
+      "tomato",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Яйця",
+        "amount": "4 шт.",
+        "pantryId": "eggs"
+      },
+      {
+        "name": "Молоко",
+        "amount": "60 мл",
+        "pantryId": "milk"
+      },
+      {
+        "name": "Твердий сир",
+        "amount": "60 г",
+        "pantryId": "hard_cheese"
+      },
+      {
+        "name": "Вершкове масло",
+        "amount": "15 г",
+        "pantryId": "butter"
+      },
+      {
+        "name": "Петрушка",
+        "amount": "10 г",
+        "pantryId": "parsley"
+      },
+      {
+        "name": "Помідори",
+        "amount": "120 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¼ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "1 дрібка",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Натріть сир, посічіть петрушку, наріжте помідор для подачі.",
+        "title": "Приготуйте начинку"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Злегка збийте яйця з молоком, сіллю та перцем до однорідного кольору.",
+        "title": "Збийте яйця"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Розтопіть половину масла на помірному вогні. Влийте половину суміші й лопаткою відсувайте краї, даючи рідкій частині стекти на дно.",
+        "title": "Підсмажте основу"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Коли поверхня майже схопиться, додайте половину сиру й петрушки. Складіть навпіл і потримайте під кришкою 1–2 хвилини до готовності яєць.",
+        "title": "Наповніть і складіть"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Повторіть із рештою продуктів. Подавайте кожен омлет зі свіжими помідорами.",
+        "title": "Приготуйте другу порцію"
+      }
+    ],
+    "english": {
+      "title": "Fluffy Cheese & Tomato Herb Omelette",
+      "imageAlt": "Fluffy Cheese & Tomato Herb Omelette",
+      "servingsLabel": "2 servings",
+      "shortDescription": "A folded omelette filled with melted cheese and fresh parsley.",
+      "ingredients": [
+        {
+          "name": "Eggs",
+          "amount": "4 pcs",
+          "pantryId": "eggs"
+        },
+        {
+          "name": "Milk",
+          "amount": "60 mL",
+          "pantryId": "milk"
+        },
+        {
+          "name": "Hard cheese",
+          "amount": "60 g",
+          "pantryId": "hard_cheese"
+        },
+        {
+          "name": "Butter",
+          "amount": "15 g",
+          "pantryId": "butter"
+        },
+        {
+          "name": "Parsley",
+          "amount": "10 g",
+          "pantryId": "parsley"
+        },
+        {
+          "name": "Tomatoes",
+          "amount": "120 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Salt",
+          "amount": "¼ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "1 pinch",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Grate the cheese, chop the parsley, slice the tomato to serve.",
+          "title": "Prep the filling"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Lightly beat the eggs with milk, salt and pepper until smooth.",
+          "title": "Whisk the eggs"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Melt half of the butter over medium heat. Pour in half of the mixture and use a spatula to push the edges away, allowing the liquid to drain to the bottom.",
+          "title": "Cook the base"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "When the surface is almost set, add half the cheese and parsley. Fold in half and keep covered for 1-2 minutes until the eggs are ready.",
+          "title": "Fill and fold"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Repeat with the rest of the products. Serve each omelet with fresh tomatoes.",
+          "title": "Cook the second omelette"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "vegan-buckwheat-veggies",
+    "category": "Обід",
+    "title": "Гречка по-купецьки з овочами (пісна)",
+    "imageSrc": "/src/assets/images/recipes/vegan-buckwheat-veggies.webp",
+    "imageAlt": "Гречка по-купецьки з овочами (пісна)",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 35,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 280,
+      "proteinG": 9,
+      "fatG": 7,
+      "carbsG": 46
+    },
+    "shortDescription": "Гречка з морквою, солодким перцем та томатною пастою в одному сотейнику.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "vegan",
+      "vegetarian",
+      "fasting",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "bell_pepper",
+      "onion"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "buckwheat",
+      "carrot",
+      "onion",
+      "pepper",
+      "tomato_paste",
+      "oil",
+      "parsley",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Гречка",
+        "amount": "250 г",
+        "pantryId": "buckwheat"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "100 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Солодкий перець",
+        "amount": "150 г",
+        "pantryId": "pepper"
+      },
+      {
+        "name": "Томатна паста",
+        "amount": "25 г",
+        "pantryId": "tomato_paste"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1½ ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Петрушка",
+        "amount": "10 г",
+        "pantryId": "parsley"
+      },
+      {
+        "name": "Вода",
+        "amount": "550 мл"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Промийте гречку і дайте воді стекти. Цибулю, моркву й перець наріжте невеликими кубиками.",
+        "title": "Промийте гречку"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Розігрійте олію в сотейнику. Пасеруйте цибулю та моркву 5 хвилин, додайте перець ще на 3 хвилини.",
+        "title": "Пасеруйте овочі"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Вмішайте томатну пасту й прогрійте хвилину. Всипте гречку, влийте воду та додайте сіль.",
+        "title": "Додайте крупу"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Доведіть до кипіння, зменште вогонь і готуйте під кришкою 15–18 хвилин, доки гречка вбере рідину.",
+        "title": "Варіть під кришкою"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Залиште на 5 хвилин під кришкою, тоді розпушіть виделкою і додайте перець та петрушку.",
+        "title": "Дайте настоятися"
+      }
+    ],
+    "english": {
+      "title": "Merchant-Style Vegetable Buckwheat",
+      "imageAlt": "Merchant-Style Vegetable Buckwheat",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Buckwheat with carrots, sweet pepper and tomato paste cooked in one pan.",
+      "ingredients": [
+        {
+          "name": "Buckwheat",
+          "amount": "250 g",
+          "pantryId": "buckwheat"
+        },
+        {
+          "name": "Carrots",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onions",
+          "amount": "100 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Sweet pepper",
+          "amount": "150 g",
+          "pantryId": "pepper"
+        },
+        {
+          "name": "Tomato paste",
+          "amount": "25 g",
+          "pantryId": "tomato_paste"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1½ tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Parsley",
+          "amount": "10 g",
+          "pantryId": "parsley"
+        },
+        {
+          "name": "Water",
+          "amount": "550 mL"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Wash the buckwheat and let the water drain. Cut the onion, carrot and pepper into small cubes.",
+          "title": "Rinse the buckwheat"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Heat the oil in a saucepan. Saute onions and carrots for 5 minutes, add pepper for another 3 minutes.",
+          "title": "Sauté the vegetables"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Stir in the tomato paste and heat for a minute. Pour buckwheat, pour water and add salt.",
+          "title": "Add the grain"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Bring to a boil, reduce heat and cook, covered, for 15-18 minutes, until the buckwheat has absorbed the liquid.",
+          "title": "Cover and simmer"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Leave for 5 minutes under the lid, then fluff with a fork and add pepper and parsley.",
+          "title": "Rest and fluff"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "pasta-creamy-chicken",
+    "category": "Вечеря",
+    "title": "Паста у сметанному соусі з куркою та сиром",
+    "imageSrc": "/src/assets/images/recipes/pasta-creamy-chicken.webp",
+    "imageAlt": "Паста у сметанному соусі з куркою та сиром",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 35,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 460,
+      "proteinG": 28,
+      "fatG": 18,
+      "carbsG": 46
+    },
+    "shortDescription": "Пене з обсмаженою куркою та ніжним сметанно-сирним соусом.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "high_protein",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "home_classic"
+    ],
+    "allergens": [
+      "dairy",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "garlic"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "pasta",
+      "chicken_fillet",
+      "sour_cream",
+      "hard_cheese",
+      "garlic",
+      "oil",
+      "parsley",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Пене",
+        "amount": "300 г",
+        "pantryId": "pasta"
+      },
+      {
+        "name": "Куряче філе",
+        "amount": "350 г",
+        "pantryId": "chicken_fillet"
+      },
+      {
+        "name": "Сметана 15%",
+        "amount": "150 г",
+        "pantryId": "sour_cream"
+      },
+      {
+        "name": "Твердий сир",
+        "amount": "70 г",
+        "pantryId": "hard_cheese"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Петрушка",
+        "amount": "10 г",
+        "pantryId": "parsley"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Зваріть пене в підсоленій воді до стану аль денте. Перед зливанням збережіть 150 мл води з каструлі.",
+        "title": "Відваріть пене"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Наріжте філе кубиками 2 см, обсушіть і приправте перцем. Натріть сир та дрібно наріжте часник.",
+        "title": "Підготуйте філе й сир"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Обсмажте курку в олії 7–9 хвилин, до 74 °C усередині. Додайте часник на 30 секунд і зменште вогонь.",
+        "title": "Підрум’яньте курку"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Змішайте сметану із 75 мл води з-під пасти. Влийте до курки й прогрійте без кипіння, потім вмішайте сир.",
+        "title": "Приготуйте соус"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Додайте пене і перемішайте. За потреби розведіть рештою відвару, присипте петрушкою й одразу подавайте.",
+        "title": "З’єднайте з пастою"
+      }
+    ],
+    "english": {
+      "title": "Creamy Sour-Cream Chicken & Cheese Pasta",
+      "imageAlt": "Creamy Sour-Cream Chicken & Cheese Pasta",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Penne with pan-seared chicken and a smooth sour-cream and cheese sauce.",
+      "ingredients": [
+        {
+          "name": "Penne",
+          "amount": "300 g",
+          "pantryId": "pasta"
+        },
+        {
+          "name": "Chicken fillet",
+          "amount": "350 g",
+          "pantryId": "chicken_fillet"
+        },
+        {
+          "name": "15% soured cream",
+          "amount": "150 g",
+          "pantryId": "sour_cream"
+        },
+        {
+          "name": "Hard cheese",
+          "amount": "70 g",
+          "pantryId": "hard_cheese"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Parsley",
+          "amount": "10 g",
+          "pantryId": "parsley"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cook the penne in salted water until al dente. Save 150 ml of water from the pan before draining.",
+          "title": "Cook the penne"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Cut the fillet into 2 cm cubes, pat dry and season with pepper. Grate the cheese and finely chop the garlic.",
+          "title": "Prep the chicken and cheese"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Fry the chicken in the oil for 7-9 minutes, until the internal temperature is 74 °C. Add garlic for 30 seconds and reduce heat.",
+          "title": "Sear the chicken"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Mix sour cream with 75 ml of water from under the pasta. Pour into the chicken and heat through without boiling, then stir in the cheese.",
+          "title": "Make the sauce"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Add foam and mix. If necessary, dilute with the remaining broth, sprinkle with parsley and serve immediately.",
+          "title": "Toss with the pasta"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "cottage-cheese-apple-bake",
+    "category": "Сніданок",
+    "title": "Сирна запіканка з яблуками без борошна",
+    "imageSrc": "/src/assets/images/recipes/cottage-cheese-apple-bake.webp",
+    "imageAlt": "Сирна запіканка з яблуками без борошна",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 65,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 245,
+      "proteinG": 19,
+      "fatG": 11,
+      "carbsG": 18
+    },
+    "shortDescription": "Сирна запіканка з яблуками, манною крупою й корицею.",
+    "meals": [
+      "breakfast",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "high_protein",
+      "balanced"
+    ],
+    "vibes": [
+      "home_classic",
+      "one_pan"
+    ],
+    "allergens": [
+      "dairy",
+      "eggs",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "raisins"
+    ],
+    "appliances": [
+      "oven"
+    ],
+    "pantryIds": [
+      "cottage_cheese",
+      "eggs",
+      "apples",
+      "sour_cream",
+      "semolina",
+      "sugar",
+      "butter",
+      "cinnamon",
+      "salt"
+    ],
+    "ingredients": [
+      {
+        "name": "Кисломолочний сир",
+        "amount": "500 г",
+        "pantryId": "cottage_cheese"
+      },
+      {
+        "name": "Яйця",
+        "amount": "2 шт.",
+        "pantryId": "eggs"
+      },
+      {
+        "name": "Яблука",
+        "amount": "250 г",
+        "pantryId": "apples"
+      },
+      {
+        "name": "Сметана",
+        "amount": "60 г",
+        "pantryId": "sour_cream"
+      },
+      {
+        "name": "Манна крупа",
+        "amount": "45 г",
+        "pantryId": "semolina"
+      },
+      {
+        "name": "Цукор",
+        "amount": "45 г",
+        "pantryId": "sugar"
+      },
+      {
+        "name": "Вершкове масло",
+        "amount": "10 г",
+        "pantryId": "butter"
+      },
+      {
+        "name": "Кориця",
+        "amount": "½ ч. л.",
+        "pantryId": "cinnamon"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 дрібка",
+        "pantryId": "salt"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Розігрійте духовку до 175 °C. Змастіть маслом форму приблизно 18 × 18 см.",
+        "title": "Розігрійте духовку"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Розімніть сир, змішайте з яйцями, сметаною, цукром, манкою та сіллю. Залиште масу на 10 хвилин.",
+        "title": "Змішайте сирну основу"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Видаліть серцевини яблук і наріжте м’якоть кубиками 1 см. Змішайте з корицею і додайте до сиру.",
+        "title": "Додайте яблука"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Розподіліть масу у формі. Випікайте 35–45 хвилин, доки верх зарум’яниться, а середина схопиться.",
+        "title": "Запечіть"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Залиште запіканку на 10 хвилин у формі, тоді наріжте квадратами.",
+        "title": "Охолодіть у формі"
+      }
+    ],
+    "english": {
+      "title": "Flourless Cottage Cheese & Apple Bake",
+      "imageAlt": "Flourless Cottage Cheese & Apple Bake",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Baked curd-cheese casserole with apples, semolina and cinnamon.",
+      "ingredients": [
+        {
+          "name": "Cottage cheese",
+          "amount": "500 g",
+          "pantryId": "cottage_cheese"
+        },
+        {
+          "name": "Eggs",
+          "amount": "2 pcs",
+          "pantryId": "eggs"
+        },
+        {
+          "name": "Apples",
+          "amount": "250 g",
+          "pantryId": "apples"
+        },
+        {
+          "name": "Sour cream",
+          "amount": "60 g",
+          "pantryId": "sour_cream"
+        },
+        {
+          "name": "Semolina",
+          "amount": "45 g",
+          "pantryId": "semolina"
+        },
+        {
+          "name": "Sugar",
+          "amount": "45 g",
+          "pantryId": "sugar"
+        },
+        {
+          "name": "Butter",
+          "amount": "10 g",
+          "pantryId": "butter"
+        },
+        {
+          "name": "Cinnamon",
+          "amount": "½ tsp",
+          "pantryId": "cinnamon"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 pinch",
+          "pantryId": "salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Preheat the oven to 175 °C. Grease an approximately 18 x 18 cm pan with oil.",
+          "title": "Preheat the oven"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Mash the cheese, mix with eggs, sour cream, sugar, semolina and salt. Leave the mass for 10 minutes.",
+          "title": "Mix the curd base"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Core the apples and cut the flesh into 1 cm cubes. Mix with cinnamon and add to the cheese.",
+          "title": "Add the apples"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Distribute the mass in the form. Bake for 35-45 minutes, until the top is golden brown and the center is set.",
+          "title": "Bake the casserole"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Leave the casserole for 10 minutes in the form, then cut into squares.",
+          "title": "Rest in the pan"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "zucchini-fritters",
+    "category": "Сніданок",
+    "title": "Хрусткі кабачкові оладки зі сметаною та кропом",
+    "imageSrc": "/src/assets/images/recipes/zucchini-fritters.webp",
+    "imageAlt": "Хрусткі кабачкові оладки зі сметаною та кропом",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 30,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 220,
+      "proteinG": 8,
+      "fatG": 11,
+      "carbsG": 22
+    },
+    "shortDescription": "Рум’яні кабачкові оладки зі сметанним соусом, кропом і часником.",
+    "meals": [
+      "breakfast",
+      "lunch",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies",
+      "home_classic"
+    ],
+    "allergens": [
+      "dairy",
+      "eggs",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "garlic",
+      "zucchini"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "zucchini",
+      "eggs",
+      "flour",
+      "oil",
+      "sour_cream",
+      "dill",
+      "garlic",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Кабачок",
+        "amount": "500 г",
+        "pantryId": "zucchini"
+      },
+      {
+        "name": "Яйця",
+        "amount": "1 шт.",
+        "pantryId": "eggs"
+      },
+      {
+        "name": "Борошно",
+        "amount": "50 г",
+        "pantryId": "flour"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "2 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Сметана",
+        "amount": "90 г",
+        "pantryId": "sour_cream"
+      },
+      {
+        "name": "Кріп",
+        "amount": "12 г",
+        "pantryId": "dill"
+      },
+      {
+        "name": "Часник",
+        "amount": "1 зубчик",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Натріть кабачки на великій тертці. Змішайте з сіллю, зачекайте 8 хвилин і добре відтисніть сік.",
+        "title": "Відтисніть кабачки"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Додайте яйце, борошно, половину подрібненого кропу та перець. Перемішайте до однорідності.",
+        "title": "Змішайте тісто"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Розігрійте тонкий шар олії. Викладайте масу по столовій ложці й злегка притискайте, формуючи пласкі оладки.",
+        "title": "Сформуйте оладки"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Смажте на середньому вогні по 3–4 хвилини з кожного боку. Перекладайте на решітку або паперовий рушник.",
+        "title": "Обсмажте з обох боків"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Для соусу змішайте сметану, тертий часник і решту кропу. Подавайте оладки теплими.",
+        "title": "Зробіть соус"
+      }
+    ],
+    "english": {
+      "title": "Crispy Zucchini Fritters with Sour Cream",
+      "imageAlt": "Crispy Zucchini Fritters with Sour Cream",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Golden zucchini fritters with a sour cream, dill and garlic dip.",
+      "ingredients": [
+        {
+          "name": "Zucchini",
+          "amount": "500 g",
+          "pantryId": "zucchini"
+        },
+        {
+          "name": "Eggs",
+          "amount": "1 pc",
+          "pantryId": "eggs"
+        },
+        {
+          "name": "Flour",
+          "amount": "50 g",
+          "pantryId": "flour"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Sour cream",
+          "amount": "90 g",
+          "pantryId": "sour_cream"
+        },
+        {
+          "name": "Dill",
+          "amount": "12 g",
+          "pantryId": "dill"
+        },
+        {
+          "name": "Garlic",
+          "amount": "1 clove",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Grate the zucchini on a large grater. Mix with salt, wait 8 minutes and squeeze the juice well.",
+          "title": "Drain the courgettes"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Add the egg, flour, half of the chopped dill and pepper. Mix until smooth.",
+          "title": "Mix the batter"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Heat a thin layer of oil. Spread the mass on a tablespoon and press lightly, forming flat fritters.",
+          "title": "Shape the fritters"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Fry on medium heat for 3-4 minutes on each side. Transfer to a wire rack or paper towel.",
+          "title": "Fry both sides"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "For the sauce, mix the sour cream, grated garlic and the remaining dill. Serve the fritters warm.",
+          "title": "Make the dip"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "beef-goulash-puree",
+    "category": "Обід",
+    "title": "Гуляш із яловичини з картопляним пюре",
+    "imageSrc": "/src/assets/images/recipes/beef-goulash-puree.webp",
+    "imageAlt": "Гуляш із яловичини з картопляним пюре",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 105,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 425,
+      "proteinG": 27,
+      "fatG": 18,
+      "carbsG": 38
+    },
+    "shortDescription": "Ароматна томлена яловичина в томатній підливі з ніжним вершковим пюре.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "allergens": [
+      "dairy"
+    ],
+    "dislikableIngredients": [
+      "onion"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "beef",
+      "potato",
+      "onion",
+      "tomato_paste",
+      "stock",
+      "oil",
+      "paprika",
+      "bay_leaf",
+      "butter",
+      "milk",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Яловича лопатка",
+        "amount": "500 г",
+        "pantryId": "beef"
+      },
+      {
+        "name": "Картопля",
+        "amount": "700 г",
+        "pantryId": "potato"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "150 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Томатна паста",
+        "amount": "35 г",
+        "pantryId": "tomato_paste"
+      },
+      {
+        "name": "Яловичий бульйон",
+        "amount": "350 мл",
+        "pantryId": "stock"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Паприка солодка",
+        "amount": "2 ч. л.",
+        "pantryId": "paprika"
+      },
+      {
+        "name": "Лавровий лист",
+        "amount": "1 шт.",
+        "pantryId": "bay_leaf"
+      },
+      {
+        "name": "Вершкове масло",
+        "amount": "35 г",
+        "pantryId": "butter"
+      },
+      {
+        "name": "Молоко",
+        "amount": "120 мл",
+        "pantryId": "milk"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      },
+      {
+        "name": "Вода",
+        "amount": "1 л"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Наріжте яловичину шматками 3 см та обсушіть. Обсмажте партіями в олії, доки краї не підрум’яняться.",
+        "title": "Підрум’яньте яловичину"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "У тій самій каструлі пасеруйте нарізану цибулю 6 хвилин. Додайте томатну пасту й паприку та прогрійте близько хвилини.",
+        "title": "Приготуйте основу"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Поверніть м’ясо, влийте бульйон, додайте лавровий лист та перець. Тушкуйте 65–75 хвилин на слабкому вогні, до м’якості м’яса.",
+        "title": "Тушкуйте м’ясо"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "За 25 хвилин до кінця наріжте картоплю, залийте водою і варіть 18–20 хвилин. Злийте воду й дайте картоплі обсохнути у гарячій каструлі.",
+        "title": "Відваріть картоплю"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Розімніть картоплю з маслом, гарячим молоком і частиною солі. Вийміть лавровий лист із гуляшу, досоліть і подавайте з пюре.",
+        "title": "Зробіть пюре і подавайте"
+      }
+    ],
+    "english": {
+      "title": "Slow-Braised Beef Goulash with Mash",
+      "imageAlt": "Slow-Braised Beef Goulash with Mash",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Melt-in-your-mouth braised beef simmered in tomato gravy alongside buttery potato mash.",
+      "ingredients": [
+        {
+          "name": "Beef chuck",
+          "amount": "500 g",
+          "pantryId": "beef"
+        },
+        {
+          "name": "Potatoes",
+          "amount": "700 g",
+          "pantryId": "potato"
+        },
+        {
+          "name": "Onions",
+          "amount": "150 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Tomato paste",
+          "amount": "35 g",
+          "pantryId": "tomato_paste"
+        },
+        {
+          "name": "Beef stock",
+          "amount": "350 mL",
+          "pantryId": "stock"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Sweet paprika",
+          "amount": "2 tsp",
+          "pantryId": "paprika"
+        },
+        {
+          "name": "Bay leaves",
+          "amount": "1 pc",
+          "pantryId": "bay_leaf"
+        },
+        {
+          "name": "Butter",
+          "amount": "35 g",
+          "pantryId": "butter"
+        },
+        {
+          "name": "Milk",
+          "amount": "120 mL",
+          "pantryId": "milk"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        },
+        {
+          "name": "Water",
+          "amount": "1 L"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cut the beef into 3 cm pieces and pat dry. Fry in batches in oil until the edges are browned.",
+          "title": "Brown the beef"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "In the same pan, saute the chopped onion for 6 minutes. Add tomato paste and paprika and heat for about a minute.",
+          "title": "Sauté the base"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Turn the meat over, pour in the broth, add the bay leaf and pepper. Simmer for 65-75 minutes over low heat, until the meat is tender.",
+          "title": "Simmer the beef"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "25 minutes before the end, cut the potatoes, cover with water and cook for 18-20 minutes. Drain the water and let the potatoes dry in a hot pan.",
+          "title": "Boil the potatoes"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Mash the potatoes with butter, hot milk and some salt. Remove the bay leaf from the goulash, add salt and serve with puree.",
+          "title": "Mash and serve"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "banana-berry-smoothie",
+    "category": "Перекус",
+    "title": "Ягідно-банановий смузі на молоці",
+    "imageSrc": "/src/assets/images/recipes/banana-berry-smoothie.webp",
+    "imageAlt": "Ягідно-банановий смузі на молоці",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 10,
+    "servingsLabel": "2 порції",
+    "nutrition": {
+      "kcal": 165,
+      "proteinG": 5,
+      "fatG": 3,
+      "carbsG": 30
+    },
+    "shortDescription": "Холодний смузі з банана, ягід, молока та натурального йогурту.",
+    "meals": [
+      "breakfast",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies"
+    ],
+    "allergens": [
+      "dairy"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "blender"
+    ],
+    "pantryIds": [
+      "bananas",
+      "berries",
+      "milk",
+      "yogurt"
+    ],
+    "ingredients": [
+      {
+        "name": "Банани",
+        "amount": "2 шт.",
+        "pantryId": "bananas"
+      },
+      {
+        "name": "Ягоди (свіжі або заморожені)",
+        "amount": "150 г",
+        "pantryId": "berries"
+      },
+      {
+        "name": "Молоко",
+        "amount": "300 мл",
+        "pantryId": "milk"
+      },
+      {
+        "name": "Йогурт натуральний",
+        "amount": "80 г",
+        "pantryId": "yogurt"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Промийте свіжі ягоди й дайте воді стекти. Заморожені ягоди використовуйте згідно з інструкцією на упаковці.",
+        "title": "Підготуйте ягоди"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Очистіть банани та наріжте шматочками. Перевірте ягоди й видаліть плодоніжки.",
+        "title": "Наріжте банани"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Влийте молоко в чашу блендера, додайте йогурт, банани та ягоди.",
+        "title": "Складіть у блендер"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Збивайте 30–45 секунд до однорідності. За потреби зніміть шматочки зі стінок вимкненого блендера й коротко збийте знову.",
+        "title": "Збийте до однорідності"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Розлийте по двох склянках і подавайте одразу, поки смузі прохолодний.",
+        "title": "Розлийте та подавайте"
+      }
+    ],
+    "english": {
+      "title": "Berry & Banana Milk Smoothie",
+      "imageAlt": "Berry & Banana Milk Smoothie",
+      "servingsLabel": "2 servings",
+      "shortDescription": "A chilled smoothie with banana, berries, milk and plain yoghurt.",
+      "ingredients": [
+        {
+          "name": "Bananas",
+          "amount": "2 pcs",
+          "pantryId": "bananas"
+        },
+        {
+          "name": "Berries (fresh or frozen)",
+          "amount": "150 g",
+          "pantryId": "berries"
+        },
+        {
+          "name": "Milk",
+          "amount": "300 mL",
+          "pantryId": "milk"
+        },
+        {
+          "name": "Plain yoghurt",
+          "amount": "80 g",
+          "pantryId": "yogurt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Wash the fresh berries and let the water drain. Use frozen berries according to the instructions on the package.",
+          "title": "Prep the berries"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Peel the bananas and cut them into pieces. Check the berries and remove the stems.",
+          "title": "Slice the bananas"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Pour milk into a blender bowl, add yogurt, bananas and berries.",
+          "title": "Load the blender"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Beat for 30-45 seconds until smooth. If necessary, remove the pieces from the walls of the switched off blender and blend briefly again.",
+          "title": "Blend until smooth"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Pour into two glasses and serve immediately while the smoothie is cool.",
+          "title": "Pour and serve"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "beetroot-garlic-salad",
+    "category": "Перекус",
+    "title": "Салат із відвареного буряка з часником та сметаною",
+    "imageSrc": "/src/assets/images/recipes/beetroot-garlic-salad.webp",
+    "imageAlt": "Салат із відвареного буряка з часником та сметаною",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 65,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 135,
+      "proteinG": 3,
+      "fatG": 7,
+      "carbsG": 15
+    },
+    "shortDescription": "Простий і бюджетний український салат, що чудово доповнює будь-які другі страви.",
+    "meals": [
+      "lunch",
+      "dinner",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "home_classic",
+      "fresh_veggies"
+    ],
+    "allergens": [
+      "dairy"
+    ],
+    "dislikableIngredients": [
+      "beetroot",
+      "garlic"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "beetroot",
+      "garlic",
+      "sour_cream",
+      "lemon",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Буряк",
+        "amount": "450 г",
+        "pantryId": "beetroot"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Сметана",
+        "amount": "70 г",
+        "pantryId": "sour_cream"
+      },
+      {
+        "name": "Лимон",
+        "amount": "½ шт.",
+        "pantryId": "lemon"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¼ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "1 дрібка",
+        "pantryId": "black_pepper"
+      },
+      {
+        "name": "Вода",
+        "amount": "1,5 л"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Вимийте буряки щіткою, не зрізаючи шкірку. Покладіть у каструлю й залийте водою.",
+        "title": "Підготуйте буряки"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Накрийте та варіть на слабкому вогні 40–55 хвилин. Перевірте ножем: він має легко входити в середину.",
+        "title": "Відваріть до м’якості"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Охолодіть буряки, очистіть і натріть на великій тертці. Якщо виділилося багато соку, злийте частину.",
+        "title": "Охолодіть і натріть"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Змішайте сметану з тертим часником, 2 чайними ложками лимонного соку, сіллю і перцем.",
+        "title": "Змішайте заправку"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Перемішайте заправку з буряком. Дайте салату постояти в холодильнику 10 хвилин і подавайте.",
+        "title": "Заправте салат"
+      }
+    ],
+    "english": {
+      "title": "Grated Beetroot Salad with Garlic & Sour Cream",
+      "imageAlt": "Grated Beetroot Salad with Garlic & Sour Cream",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Simple, budget-friendly Ukrainian classic salad that pairs wonderfully with any main course.",
+      "ingredients": [
+        {
+          "name": "Beetroot",
+          "amount": "450 g",
+          "pantryId": "beetroot"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sour cream",
+          "amount": "70 g",
+          "pantryId": "sour_cream"
+        },
+        {
+          "name": "Lemon",
+          "amount": "½ pcs",
+          "pantryId": "lemon"
+        },
+        {
+          "name": "Salt",
+          "amount": "¼ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "1 pinch",
+          "pantryId": "black_pepper"
+        },
+        {
+          "name": "Water",
+          "amount": "1.5 L"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Wash the beets with a brush without cutting the skin. Put in a saucepan and cover with water.",
+          "title": "Prep the beetroot"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Cover and cook on low heat for 40-55 minutes. Check with a knife: it should easily go into the middle.",
+          "title": "Boil until tender"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Cool the beets, peel and grate on a large grater. If there is a lot of juice, drain some of it.",
+          "title": "Cool and grate"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Mix sour cream with grated garlic, 2 teaspoons of lemon juice, salt and pepper.",
+          "title": "Mix the dressing"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Mix the dressing with the beets. Let the salad stand in the refrigerator for 10 minutes and serve.",
+          "title": "Dress and chill the salad"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "meatball-soup",
+    "category": "Обід",
+    "title": "Легкий суп із курячими фрикадельками та картоплею",
+    "imageSrc": "/src/assets/images/recipes/meatball-soup.webp",
+    "imageAlt": "Легкий суп із курячими фрикадельками та картоплею",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 45,
+    "servingsLabel": "5 порцій",
+    "nutrition": {
+      "kcal": 190,
+      "proteinG": 15,
+      "fatG": 7,
+      "carbsG": 16
+    },
+    "shortDescription": "Ніжний, швидкий суп на кожен день, який обожнюють діти та вся родина.",
+    "meals": [
+      "lunch"
+    ],
+    "diets": [
+      "no_limits",
+      "high_protein",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "home_classic",
+      "one_pan"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "onion"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "minced_meat",
+      "potato",
+      "carrot",
+      "onion",
+      "herbs",
+      "oil",
+      "bay_leaf",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Фарш",
+        "amount": "350 г",
+        "pantryId": "minced_meat"
+      },
+      {
+        "name": "Картопля",
+        "amount": "400 г",
+        "pantryId": "potato"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "120 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Кріп і петрушка",
+        "amount": "15 г",
+        "pantryId": "herbs"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ч. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Лавровий лист",
+        "amount": "1 шт.",
+        "pantryId": "bay_leaf"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      },
+      {
+        "name": "Вода",
+        "amount": "1,7 л"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Поставте воду з лавровим листом на вогонь. Наріжте картоплю кубиками, моркву півкружальцями й подрібніть цибулю.",
+        "title": "Підготуйте овочі"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Змішайте фарш із половиною цибулі, перцем і частиною солі. Вологими руками сформуйте кульки діаметром 2–3 см.",
+        "title": "Сформуйте фрикадельки"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Пасеруйте решту цибулі з морквою 5 хвилин. Додайте їх до киплячої води разом із картоплею.",
+        "title": "Зваріть овочі"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Через 8 хвилин обережно опустіть фрикадельки. Зніміть піну й тихо варіть ще 12–15 хвилин до м’якості картоплі та 71 °C усередині фрикадельок.",
+        "title": "Додайте фрикадельки"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Вийміть лавровий лист, досоліть бульйон і додайте подрібнену зелень. Дайте постояти під кришкою 5 хвилин.",
+        "title": "Приправте бульйон"
+      }
+    ],
+    "english": {
+      "title": "Light Chicken Meatball & Potato Soup",
+      "imageAlt": "Light Chicken Meatball & Potato Soup",
+      "servingsLabel": "5 servings",
+      "shortDescription": "Gentle everyday soup ready in 30 minutes that kids and grown-ups equally adore.",
+      "ingredients": [
+        {
+          "name": "Minced meat",
+          "amount": "350 g",
+          "pantryId": "minced_meat"
+        },
+        {
+          "name": "Potatoes",
+          "amount": "400 g",
+          "pantryId": "potato"
+        },
+        {
+          "name": "Carrots",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onions",
+          "amount": "120 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Dill & parsley",
+          "amount": "15 g",
+          "pantryId": "herbs"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Bay leaves",
+          "amount": "1 pc",
+          "pantryId": "bay_leaf"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        },
+        {
+          "name": "Water",
+          "amount": "1.7 L"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Put the water with the bay leaf on the fire. Cut potatoes into cubes, carrots into half rings and chop onions.",
+          "title": "Prep the vegetables"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Mix the minced meat with half of the onion, pepper and part of the salt. With wet hands, form balls with a diameter of 2-3 cm.",
+          "title": "Shape the meatballs"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Sauté the rest of the onion and carrot for 5 minutes. Add them to the boiling water along with the potatoes.",
+          "title": "Cook the vegetables"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "After 8 minutes, carefully lower the meatballs. Skim off the foam and cook gently for another 12-15 minutes until the potatoes are tender and 71°C inside the meatballs.",
+          "title": "Simmer the meatballs"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Remove the bay leaf, salt the broth and add chopped greens. Let stand covered for 5 minutes.",
+          "title": "Season the soup"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "cabbage-carrot-salad",
+    "category": "Перекус",
+    "title": "Хрусткий салат із молодої капусти, огірка та моркви",
+    "imageSrc": "/src/assets/images/recipes/cabbage-carrot-salad.webp",
+    "imageAlt": "Хрусткий салат із молодої капусти, огірка та моркви",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 15,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 110,
+      "proteinG": 2,
+      "fatG": 7,
+      "carbsG": 9
+    },
+    "shortDescription": "Салат із хрусткої капусти, моркви й огірка з лимонною заправкою.",
+    "meals": [
+      "lunch",
+      "dinner",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "vegan",
+      "vegetarian",
+      "fasting",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "fresh_veggies"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [],
+    "appliances": [
+      "stove",
+      "oven",
+      "microwave",
+      "airfryer",
+      "blender",
+      "multicooker"
+    ],
+    "pantryIds": [
+      "cabbage",
+      "carrot",
+      "cucumber",
+      "lemon",
+      "oil",
+      "dill",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Капуста",
+        "amount": "350 г",
+        "pantryId": "cabbage"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Огірки",
+        "amount": "140 г",
+        "pantryId": "cucumber"
+      },
+      {
+        "name": "Лимон",
+        "amount": "½ шт.",
+        "pantryId": "lemon"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "2 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Кріп",
+        "amount": "10 г",
+        "pantryId": "dill"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¼ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "1 дрібка",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Зніміть жорсткі зовнішні листки й тонко нашаткуйте капусту.",
+        "title": "Нашаткуйте капусту"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Змішайте капусту із сіллю і злегка перетріть руками. Залиште на 5 хвилин.",
+        "title": "Перетріть із сіллю"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Натріть моркву, наріжте огірок тонкою соломкою й подрібніть кріп.",
+        "title": "Підготуйте овочі й кріп"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Збийте виделкою 1 столову ложку лимонного соку, олію й перець.",
+        "title": "Змішайте заправку"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Додайте моркву, огірок і кріп до капусти, полийте заправкою та перемішайте перед подачею.",
+        "title": "Заправте салат"
+      }
+    ],
+    "english": {
+      "title": "Crisp Cabbage, Cucumber & Carrot Slaw",
+      "imageAlt": "Crisp Cabbage, Cucumber & Carrot Slaw",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Crisp cabbage, carrot and cucumber salad with lemon dressing.",
+      "ingredients": [
+        {
+          "name": "Cabbage",
+          "amount": "350 g",
+          "pantryId": "cabbage"
+        },
+        {
+          "name": "Carrots",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Cucumbers",
+          "amount": "140 g",
+          "pantryId": "cucumber"
+        },
+        {
+          "name": "Lemon",
+          "amount": "½ pcs",
+          "pantryId": "lemon"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "2 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Dill",
+          "amount": "10 g",
+          "pantryId": "dill"
+        },
+        {
+          "name": "Salt",
+          "amount": "¼ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "1 pinch",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Remove the tough outer leaves and thinly slice the cabbage.",
+          "title": "Shred the cabbage"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Mix the cabbage with salt and rub it lightly with your hands. Leave for 5 minutes.",
+          "title": "Soften with salt"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Grate the carrot, cut the cucumber into thin strips and chop the dill.",
+          "title": "Prep the vegetables and dill"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Whisk together 1 tablespoon of lemon juice, oil, and pepper with a fork.",
+          "title": "Mix the dressing"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Add the carrots, cucumber and dill to the cabbage, toss with the dressing and toss before serving.",
+          "title": "Toss the salad"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "garlic-cheese-toasts",
+    "category": "Перекус",
+    "title": "Гарячі грінки з сиром, помідорами та часником",
+    "imageSrc": "/src/assets/images/recipes/garlic-cheese-toasts.webp",
+    "imageAlt": "Гарячі грінки з сиром, помідорами та часником",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 15,
+    "servingsLabel": "2 порції",
+    "nutrition": {
+      "kcal": 320,
+      "proteinG": 13,
+      "fatG": 16,
+      "carbsG": 31
+    },
+    "shortDescription": "Хрусткий хліб із помідорами, часниковим маслом і розплавленим сиром.",
+    "meals": [
+      "breakfast",
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "balanced"
+    ],
+    "vibes": [
+      "quick_simple",
+      "one_pan"
+    ],
+    "allergens": [
+      "dairy",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "garlic"
+    ],
+    "appliances": [
+      "oven"
+    ],
+    "pantryIds": [
+      "white_bread",
+      "hard_cheese",
+      "tomato",
+      "butter",
+      "garlic",
+      "oregano",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Хліб пшеничний",
+        "amount": "4 скибки",
+        "pantryId": "white_bread"
+      },
+      {
+        "name": "Твердий сир",
+        "amount": "80 г",
+        "pantryId": "hard_cheese"
+      },
+      {
+        "name": "Помідори",
+        "amount": "120 г",
+        "pantryId": "tomato"
+      },
+      {
+        "name": "Вершкове масло",
+        "amount": "20 г",
+        "pantryId": "butter"
+      },
+      {
+        "name": "Часник",
+        "amount": "1 зубчик",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Орегано",
+        "amount": "¼ ч. л.",
+        "pantryId": "oregano"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "1 дрібка",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Нагрійте духовку до 210 °C. Покладіть скибки на деко і підсушіть 2–3 хвилини.",
+        "title": "Підсушіть хліб"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Розітріть м’яке масло з часником, орегано й перцем. Наріжте помідор тонко та промокніть скибки.",
+        "title": "Зробіть часникове масло"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Змастіть хліб маслом. Розкладіть помідор і накрийте рівним шаром тертого сиру.",
+        "title": "Зберіть грінки"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Запікайте 5–7 хвилин, до бульбашок на сирі й золотавих країв хліба.",
+        "title": "Запечіть під сиром"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Залиште грінки на решітці на хвилину, щоб низ залишився хрустким, і подавайте теплими.",
+        "title": "Подавайте хрусткими"
+      }
+    ],
+    "english": {
+      "title": "Warm Melted Cheese & Tomato Garlic Toasts",
+      "imageAlt": "Warm Melted Cheese & Tomato Garlic Toasts",
+      "servingsLabel": "2 servings",
+      "shortDescription": "Crisp bread with tomatoes, garlic butter and melted cheese.",
+      "ingredients": [
+        {
+          "name": "Wheat bread",
+          "amount": "4 slices",
+          "pantryId": "white_bread"
+        },
+        {
+          "name": "Hard cheese",
+          "amount": "80 g",
+          "pantryId": "hard_cheese"
+        },
+        {
+          "name": "Tomatoes",
+          "amount": "120 g",
+          "pantryId": "tomato"
+        },
+        {
+          "name": "Butter",
+          "amount": "20 g",
+          "pantryId": "butter"
+        },
+        {
+          "name": "Garlic",
+          "amount": "1 clove",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Oregano",
+          "amount": "¼ tsp",
+          "pantryId": "oregano"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "1 pinch",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Heat the oven to 210 °C. Place the slices on a baking sheet and dry for 2-3 minutes.",
+          "title": "Toast the bread"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Rub soft butter with garlic, oregano and pepper. Slice the tomato thinly and soak the slices.",
+          "title": "Make the garlic butter"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Brush the bread with butter. Spread the tomato and cover with an even layer of grated cheese.",
+          "title": "Assemble the toasts"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Bake for 5-7 minutes, until the cheese is bubbling and the edges of the bread are golden.",
+          "title": "Bake until bubbling"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Leave the croutons on the wire rack for a minute to keep the bottom crispy and serve warm.",
+          "title": "Serve while crisp"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "keto-pork-zucchini",
+    "category": "Вечеря",
+    "title": "Свинина з кабачками, часником і сиром на сковороді",
+    "imageSrc": "/src/assets/images/recipes/keto-pork-zucchini.webp",
+    "imageAlt": "Свинина з кабачками, часником і сиром на сковороді",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 30,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 415,
+      "proteinG": 28,
+      "fatG": 31,
+      "carbsG": 6
+    },
+    "shortDescription": "Поживна кето-вечеря з мінімумом вуглеводів на одній сковороді.",
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "keto",
+      "high_protein",
+      "gluten_free"
+    ],
+    "vibes": [
+      "quick_simple",
+      "one_pan"
+    ],
+    "allergens": [
+      "dairy"
+    ],
+    "dislikableIngredients": [
+      "garlic",
+      "pork_fat",
+      "zucchini"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "pantryIds": [
+      "pork",
+      "zucchini",
+      "hard_cheese",
+      "garlic",
+      "oil",
+      "parsley",
+      "salt",
+      "black_pepper"
+    ],
+    "ingredients": [
+      {
+        "name": "Свиняча корейка без кістки",
+        "amount": "450 г",
+        "pantryId": "pork"
+      },
+      {
+        "name": "Кабачок",
+        "amount": "300 г",
+        "pantryId": "zucchini"
+      },
+      {
+        "name": "Твердий сир",
+        "amount": "60 г",
+        "pantryId": "hard_cheese"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Олія соняшникова / оливкова",
+        "amount": "1 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Петрушка",
+        "amount": "10 г",
+        "pantryId": "parsley"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Наріжте свинину скибками завтовшки 1 см. Промокніть, посоліть і поперчіть.",
+        "title": "Наріжте свинину"
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Розігрійте половину олії на середньо-сильному вогні. Смажте м’ясо приблизно по 3 хвилини з кожного боку до 63 °C усередині.",
+        "title": "Обсмажте м’ясо"
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Перекладіть м’ясо на тарілку, залиште щонайменше на 3 хвилини. Наріжте кабачок півкружальцями.",
+        "title": "Підготуйте кабачок"
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Обсмажте кабачок у решті олії 5–6 хвилин, додавши часник на останні 30 секунд.",
+        "title": "Обсмажте кабачок"
+      },
+      {
+        "stepNumber": "05",
+        "instruction": "Поверніть свинину до кабачка. Посипте сиром, накрийте на хвилину, щоб він розплавився, і додайте петрушку.",
+        "title": "Розплавте сир"
+      }
+    ],
+    "english": {
+      "title": "Keto Garlic Pork & Zucchini Skillet",
+      "imageAlt": "Keto Garlic Pork & Zucchini Skillet",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Rich low-carb keto skillet dinner cooked in one pan with melted cheese and fresh herbs.",
+      "ingredients": [
+        {
+          "name": "Boneless pork loin",
+          "amount": "450 g",
+          "pantryId": "pork"
+        },
+        {
+          "name": "Zucchini",
+          "amount": "300 g",
+          "pantryId": "zucchini"
+        },
+        {
+          "name": "Hard cheese",
+          "amount": "60 g",
+          "pantryId": "hard_cheese"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Sunflower / olive oil",
+          "amount": "1 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Parsley",
+          "amount": "10 g",
+          "pantryId": "parsley"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Cut the pork into slices 1 cm thick. Soak, salt and pepper.",
+          "title": "Slice the pork"
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Heat half the oil over medium-high heat. Cook the meat for about 3 minutes on each side to an internal temperature of 63°C.",
+          "title": "Sear the pork"
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Transfer the meat to a plate, leave for at least 3 minutes. Cut the zucchini into half rings.",
+          "title": "Slice the courgette"
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Fry the zucchini in the remaining oil for 5-6 minutes, adding the garlic for the last 30 seconds.",
+          "title": "Sauté the courgette"
+        },
+        {
+          "stepNumber": "05",
+          "instruction": "Return the pork to the squash. Top with the cheese, cover for a minute to melt, and add the parsley.",
+          "title": "Melt the cheese"
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  }
+]

@@ -17,12 +17,14 @@ export interface RecipeIngredient {
   name: string;
   amount: string;
   pantryId?: string;
+  note?: string;
 }
 
 export interface RecipeStep {
   stepNumber: string;
-  title: string;
+  title?: string;
   instruction: string;
+  minutes?: number;
 }
 
 export interface RecipeNutrition {
@@ -32,18 +34,28 @@ export interface RecipeNutrition {
   carbsG: number;
 }
 
-export interface DemoRecipe {
-  id: string;
-  category: 'Сніданок' | 'Обід' | 'Вечеря' | 'Перекус';
+interface RecipeContent {
   title: string;
-  imageSrc: string;
   imageAlt: string;
-  aspectClassName: string;
-  columnClassName: string;
-  cookingTimeMinutes: number;
   servingsLabel: string;
-  nutrition: RecipeNutrition;
   shortDescription: string;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
+}
+
+export interface DemoRecipe extends RecipeContent {
+  id: string;
+  category: 'Сніданок' | 'Обід' | 'Вечеря' | 'Перекус';
+  imageSrc: string;
+  aspectClassName: string;
+  columnClassName: string;
+  cookingTimeMinutes: number;
+  waitingTimeMinutes?: number;
+  nutrition: RecipeNutrition;
+  english: RecipeContent;
+  credits?: {
+    recipe?: boolean;
+    generatedImage?: boolean;
+    photo?: { url: string; author: string; license: string; licenseUrl: string };
+  };
 }

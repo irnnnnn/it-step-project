@@ -36,7 +36,7 @@ export function FeaturedRecipesSection({
             </h2>
             <p className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-[#5C695F] dark:text-[#A9B8AC] sm:text-base">
               {t(
-                'Оберіть страву, щоб відкрити покроковий рецепт, точне КБЖУ та перелік інгредієнтів.',
+                'Оберіть страву, щоб відкрити покроковий рецепт, орієнтовне КБЖУ та перелік інгредієнтів.',
                 'Pick a dish to open step-by-step instructions, detailed macros, and its ingredient list.'
               )}
             </p>
@@ -57,7 +57,7 @@ export function FeaturedRecipesSection({
 
         <div className="mt-12 grid grid-cols-1 items-start gap-10 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {DEMO_RECIPES.map((recipe) => {
-            const localized = localizeRecipe(recipe, language, true);
+            const localized = localizeRecipe(recipe, language);
             return (
               <motion.article
                 key={recipe.id}
