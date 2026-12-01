@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
 
 export type AppLanguage = 'uk' | 'en';
 export type AppTheme = 'light' | 'dark';
@@ -23,27 +24,11 @@ interface SettingsContextValue {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 function getInitialLanguage(): AppLanguage {
-  try {
-    const saved = window.localStorage.getItem('smakota-lang');
-    if (saved === 'en' || saved === 'uk') {
-      return saved;
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-  return 'uk';
+  return readLocalValue('smakota-lang') === 'en' ? 'en' : 'uk';
 }
 
 function getInitialTheme(): AppTheme {
-  try {
-    const saved = window.localStorage.getItem('smakota-theme');
-    if (saved === 'dark' || saved === 'light') {
-      return saved;
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-  return 'light';
+  return readLocalValue('smakota-theme') === 'dark' ? 'dark' : 'light';
 }
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
@@ -57,11 +42,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.classList.remove('dark');
     }
-    try {
-      window.localStorage.setItem('smakota-theme', theme);
-    } catch {
-      // Ignore storage access errors
-    }
+    writeLocalValue('smakota-theme', theme);
   }, [theme]);
 
   useEffect(() => {
@@ -70,11 +51,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       language === 'uk'
         ? 'Смакота — Домашні рецепти з наявних продуктів'
         : 'Smakota — Home Recipes from What You Have';
-    try {
-      window.localStorage.setItem('smakota-lang', language);
-    } catch {
-      // Ignore storage access errors
-    }
+    writeLocalValue('smakota-lang', language);
   }, [language]);
 
   const setLanguage = useCallback((lang: AppLanguage) => {

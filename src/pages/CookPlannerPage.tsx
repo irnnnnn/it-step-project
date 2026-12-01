@@ -21,7 +21,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import {
   KITCHEN_APPLIANCES,
+  MAX_DINERS_PER_GROUP,
   MEAL_OPTIONS,
+  PLANNER_STEPS,
   WEEK_DAYS,
 } from '@/src/data/planner';
 import {
@@ -74,20 +76,6 @@ function MealIcon({ id }: { id: MealTypeId }) {
       return <Apple className="h-5 w-5" aria-hidden="true" />;
   }
 }
-
-const PLANNER_STEPS: { id: PlannerStepId; ukTitle: string; enTitle: string }[] = [
-  { id: 'supermarket', ukTitle: 'Вибір супермаркету', enTitle: 'Choose supermarket' },
-  { id: 'diners', ukTitle: 'Хто буде їсти', enTitle: 'Who is eating' },
-  { id: 'schedule', ukTitle: 'Прийоми їжі та дні', enTitle: 'Meals & week days' },
-  { id: 'kitchen', ukTitle: 'Техніка на кухні', enTitle: 'Kitchen appliances' },
-  { id: 'diet', ukTitle: 'Стиль харчування', enTitle: 'Eating style' },
-  { id: 'vibes', ukTitle: 'Вподобання страв', enTitle: 'Recipe vibe' },
-  { id: 'allergies', ukTitle: 'Алергени', enTitle: 'Allergies' },
-  { id: 'dislikes', ukTitle: 'Нелюблені продукти', enTitle: 'Disliked foods' },
-  { id: 'pantry', ukTitle: 'Продукти вдома', enTitle: 'Home pantry' },
-  { id: 'budget', ukTitle: 'Бюджет на тиждень', enTitle: 'Weekly budget' },
-  { id: 'summary', ukTitle: 'Рецепти та список покупок', enTitle: 'Recipes & shopping list' },
-];
 
 export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   const { language, t } = useSettings();
@@ -148,7 +136,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   const updateDiners = (key: keyof DinersState, delta: number) => {
     setDiners((prev) => ({
       ...prev,
-      [key]: Math.max(0, Math.min(12, prev[key] + delta)),
+      [key]: Math.max(0, Math.min(MAX_DINERS_PER_GROUP, prev[key] + delta)),
     }));
   };
 
@@ -411,7 +399,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                           'Increase adults'
                         )}
                         onClick={() => updateDiners('adults', 1)}
-                        disabled={diners.adults >= 12}
+                        disabled={diners.adults >= MAX_DINERS_PER_GROUP}
                         className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] transition-colors hover:bg-[#E0ECE2] dark:hover:bg-[#29362C] active:scale-95 disabled:opacity-40 cursor-pointer"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
@@ -465,7 +453,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                           'Increase children'
                         )}
                         onClick={() => updateDiners('children', 1)}
-                        disabled={diners.children >= 12}
+                        disabled={diners.children >= MAX_DINERS_PER_GROUP}
                         className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] transition-colors hover:bg-[#E0ECE2] dark:hover:bg-[#29362C] active:scale-95 disabled:opacity-40 cursor-pointer"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />

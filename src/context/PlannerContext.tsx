@@ -1,10 +1,27 @@
 import {
   createContext,
-  useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
+  type Dispatch,
+  type SetStateAction,
 } from 'react';
+import {
+  BUDGET_MAX,
+  BUDGET_MIN,
+  COMMON_DISLIKES,
+  DIET_STYLES,
+  KITCHEN_APPLIANCES,
+  MAJOR_ALLERGENS,
+  MAX_DINERS_PER_GROUP,
+  MEAL_OPTIONS,
+  PLANNER_STEPS,
+  RECIPE_VIBES,
+  WEEK_DAYS,
+  type PlannerStepId,
+} from '@/src/data/planner';
+import { asRecord, readIds, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
 import type {
   AllergenId,
   DietStyleId,
@@ -16,155 +33,125 @@ import type {
   WeekDayId,
 } from '@/src/types/supermarket';
 
-export type PlannerStepId =
-  | 'supermarket'
-  | 'diners'
-  | 'schedule'
-  | 'kitchen'
-  | 'diet'
-  | 'vibes'
-  | 'allergies'
-  | 'dislikes'
-  | 'pantry'
-  | 'budget'
-  | 'summary';
+export type { PlannerStepId };
 
-interface PlannerContextValue {
+interface PlannerState {
   activeStep: PlannerStepId;
-  setActiveStep: React.Dispatch<React.SetStateAction<PlannerStepId>>;
   hasReachedSummary: boolean;
-  markSummaryReached: () => void;
   diners: DinersState;
-  setDiners: React.Dispatch<React.SetStateAction<DinersState>>;
   selectedMeals: MealTypeId[];
-  setSelectedMeals: React.Dispatch<React.SetStateAction<MealTypeId[]>>;
   selectedDays: WeekDayId[];
-  setSelectedDays: React.Dispatch<React.SetStateAction<WeekDayId[]>>;
   selectedAppliances: KitchenApplianceId[];
-  setSelectedAppliances: React.Dispatch<
-    React.SetStateAction<KitchenApplianceId[]>
-  >;
   selectedDiet: DietStyleId;
-  setSelectedDiet: React.Dispatch<React.SetStateAction<DietStyleId>>;
   selectedVibes: RecipeVibeId[];
-  setSelectedVibes: React.Dispatch<React.SetStateAction<RecipeVibeId[]>>;
   selectedAllergens: AllergenId[];
-  setSelectedAllergens: React.Dispatch<React.SetStateAction<AllergenId[]>>;
   selectedDislikes: DislikedFoodId[];
-  setSelectedDislikes: React.Dispatch<React.SetStateAction<DislikedFoodId[]>>;
   weeklyBudget: number;
-  setWeeklyBudget: React.Dispatch<React.SetStateAction<number>>;
   plannedRecipeIds: string[];
-  setPlannedRecipeIds: React.Dispatch<React.SetStateAction<string[]>>;
   hasInitializedPlan: boolean;
-  setHasInitializedPlan: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+type PlannerSetter<K extends keyof PlannerState> = Dispatch<SetStateAction<PlannerState[K]>>;
+
+interface PlannerContextValue extends PlannerState {
+  setActiveStep: PlannerSetter<'activeStep'>;
+  markSummaryReached: () => void;
+  setDiners: PlannerSetter<'diners'>;
+  setSelectedMeals: PlannerSetter<'selectedMeals'>;
+  setSelectedDays: PlannerSetter<'selectedDays'>;
+  setSelectedAppliances: PlannerSetter<'selectedAppliances'>;
+  setSelectedDiet: PlannerSetter<'selectedDiet'>;
+  setSelectedVibes: PlannerSetter<'selectedVibes'>;
+  setSelectedAllergens: PlannerSetter<'selectedAllergens'>;
+  setSelectedDislikes: PlannerSetter<'selectedDislikes'>;
+  setWeeklyBudget: PlannerSetter<'weeklyBudget'>;
+  setPlannedRecipeIds: PlannerSetter<'plannedRecipeIds'>;
+  setHasInitializedPlan: PlannerSetter<'hasInitializedPlan'>;
   resetPlanner: () => void;
 }
 
 const PlannerContext = createContext<PlannerContextValue | null>(null);
+const PLANNER_STORAGE_KEY = 'smakota-planner';
+
+function restorePlanner(): PlannerState {
+  const saved = readStoredState(PLANNER_STORAGE_KEY);
+  const diners = asRecord(saved.diners);
+  const activeStep = PLANNER_STEPS.find(({ id }) => id === saved.activeStep)?.id ?? 'supermarket';
+  // The summary checks these IDs against the current recipe catalog when it loads.
+  const plannedRecipeIds: string[] = Array.isArray(saved.plannedRecipeIds)
+    ? [...new Set(saved.plannedRecipeIds.filter((id) => typeof id === 'string' && id.trim() !== ''))]
+    : [];
+  const hasInitializedPlan = typeof saved.hasInitializedPlan === 'boolean'
+    ? saved.hasInitializedPlan
+    : plannedRecipeIds.length > 0 || activeStep === 'summary';
+
+  return {
+    activeStep,
+    hasReachedSummary: saved.hasReachedSummary === true || activeStep === 'summary' || hasInitializedPlan,
+    diners: {
+      adults: readInteger(diners.adults, 0, MAX_DINERS_PER_GROUP) ?? 2,
+      children: readInteger(diners.children, 0, MAX_DINERS_PER_GROUP) ?? 0,
+    },
+    selectedMeals: readIds(saved.selectedMeals, MEAL_OPTIONS, ['lunch', 'dinner']),
+    selectedDays: readIds(saved.selectedDays, WEEK_DAYS, ['mon', 'wed', 'fri']),
+    selectedAppliances: readIds(saved.selectedAppliances, KITCHEN_APPLIANCES, ['stove', 'oven']),
+    selectedDiet: DIET_STYLES.find(({ id }) => id === saved.selectedDiet)?.id ?? 'no_limits',
+    selectedVibes: readIds(saved.selectedVibes, RECIPE_VIBES, ['home_classic']),
+    selectedAllergens: readIds(saved.selectedAllergens, MAJOR_ALLERGENS, []),
+    selectedDislikes: readIds(saved.selectedDislikes, COMMON_DISLIKES, []),
+    weeklyBudget: readInteger(saved.weeklyBudget, BUDGET_MIN, BUDGET_MAX) ?? 3500,
+    plannedRecipeIds,
+    hasInitializedPlan,
+  };
+}
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
-  const [activeStep, setActiveStepState] =
-    useState<PlannerStepId>('supermarket');
-  const [hasReachedSummary, setHasReachedSummary] = useState(false);
+  const [state, setState] = useState(restorePlanner);
 
-  const [diners, setDiners] = useState<DinersState>({ adults: 2, children: 0 });
-  const [selectedMeals, setSelectedMeals] = useState<MealTypeId[]>([
-    'lunch',
-    'dinner',
-  ]);
-  const [selectedDays, setSelectedDays] = useState<WeekDayId[]>([
-    'mon',
-    'wed',
-    'fri',
-  ]);
-  const [selectedAppliances, setSelectedAppliances] = useState<
-    KitchenApplianceId[]
-  >(['stove', 'oven']);
-  const [selectedDiet, setSelectedDiet] = useState<DietStyleId>('no_limits');
-  const [selectedVibes, setSelectedVibes] = useState<RecipeVibeId[]>([
-    'home_classic',
-  ]);
-  const [selectedAllergens, setSelectedAllergens] = useState<AllergenId[]>([]);
-  const [selectedDislikes, setSelectedDislikes] = useState<DislikedFoodId[]>(
-    []
-  );
-  const [weeklyBudget, setWeeklyBudget] = useState<number>(3500);
-  const [plannedRecipeIds, setPlannedRecipeIds] = useState<string[]>([]);
-  const [hasInitializedPlan, setHasInitializedPlan] = useState(false);
+  useEffect(() => {
+    writeStoredState(PLANNER_STORAGE_KEY, state);
+  }, [state]);
 
-  const setActiveStep = useCallback<
-    React.Dispatch<React.SetStateAction<PlannerStepId>>
-  >((next) => {
-    setActiveStepState((prev) => {
-      const resolved = typeof next === 'function' ? next(prev) : next;
-      if (resolved === 'summary') {
-        setHasReachedSummary(true);
-      }
-      return resolved;
-    });
-  }, []);
+  const actions = useMemo(() => {
+    function setter<K extends keyof PlannerState>(key: K): PlannerSetter<K> {
+      return (next) => setState((prev) => ({
+        ...prev,
+        [key]: typeof next === 'function' ? next(prev[key]) : next,
+      }));
+    }
 
-  const markSummaryReached = useCallback(() => {
-    setHasReachedSummary(true);
-  }, []);
+    const setActiveStep: PlannerSetter<'activeStep'> = (next) => {
+      setState((prev) => {
+        const activeStep = typeof next === 'function' ? next(prev.activeStep) : next;
+        return { ...prev, activeStep, hasReachedSummary: prev.hasReachedSummary || activeStep === 'summary' };
+      });
+    };
 
-  const resetPlanner = useCallback(() => {
-    setActiveStepState('supermarket');
-    setHasReachedSummary(false);
-    setHasInitializedPlan(false);
-    setPlannedRecipeIds([]);
-  }, []);
-
-  const value = useMemo<PlannerContextValue>(
-    () => ({
-      activeStep,
+    return {
       setActiveStep,
-      hasReachedSummary,
-      markSummaryReached,
-      diners,
-      setDiners,
-      selectedMeals,
-      setSelectedMeals,
-      selectedDays,
-      setSelectedDays,
-      selectedAppliances,
-      setSelectedAppliances,
-      selectedDiet,
-      setSelectedDiet,
-      selectedVibes,
-      setSelectedVibes,
-      selectedAllergens,
-      setSelectedAllergens,
-      selectedDislikes,
-      setSelectedDislikes,
-      weeklyBudget,
-      setWeeklyBudget,
-      plannedRecipeIds,
-      setPlannedRecipeIds,
-      hasInitializedPlan,
-      setHasInitializedPlan,
-      resetPlanner,
-    }),
-    [
-      activeStep,
-      setActiveStep,
-      hasReachedSummary,
-      markSummaryReached,
-      diners,
-      selectedMeals,
-      selectedDays,
-      selectedAppliances,
-      selectedDiet,
-      selectedVibes,
-      selectedAllergens,
-      selectedDislikes,
-      weeklyBudget,
-      plannedRecipeIds,
-      hasInitializedPlan,
-      resetPlanner,
-    ]
-  );
+      markSummaryReached: () => setState((prev) => ({ ...prev, hasReachedSummary: true })),
+      setDiners: setter('diners'),
+      setSelectedMeals: setter('selectedMeals'),
+      setSelectedDays: setter('selectedDays'),
+      setSelectedAppliances: setter('selectedAppliances'),
+      setSelectedDiet: setter('selectedDiet'),
+      setSelectedVibes: setter('selectedVibes'),
+      setSelectedAllergens: setter('selectedAllergens'),
+      setSelectedDislikes: setter('selectedDislikes'),
+      setWeeklyBudget: setter('weeklyBudget'),
+      setPlannedRecipeIds: setter('plannedRecipeIds'),
+      setHasInitializedPlan: setter('hasInitializedPlan'),
+      resetPlanner: () => setState((prev) => ({
+        ...prev,
+        activeStep: 'supermarket',
+        hasReachedSummary: false,
+        hasInitializedPlan: false,
+        plannedRecipeIds: [],
+      })),
+    };
+  }, []);
+
+  const value = useMemo<PlannerContextValue>(() => ({ ...state, ...actions }), [state, actions]);
 
   return (
     <PlannerContext.Provider value={value}>{children}</PlannerContext.Provider>

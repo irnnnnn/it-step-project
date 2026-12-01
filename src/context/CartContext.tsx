@@ -2,10 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
-import { SUPERMARKETS } from '@/src/data/supermarkets';
+import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import { getStoreById, getStoreProductByPantryId, SUPERMARKETS } from '@/src/data/supermarkets';
+import { asRecord, readIds, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
 import type {
   SupermarketId,
   SupermarketInfo,
@@ -19,15 +22,18 @@ export interface ShoppingListItemDetail {
   checked: boolean;
 }
 
-interface CartContextValue {
+interface CartState {
   selectedStoreId: SupermarketId | null;
-  setSelectedStoreId: (storeId: SupermarketId) => void;
-  selectedStore: SupermarketInfo | null;
   pantryIds: string[];
-  togglePantryId: (id: string) => void;
-  setPantryIds: React.Dispatch<React.SetStateAction<string[]>>;
   quantities: Record<string, number>;
   checkedIds: Record<string, boolean>;
+}
+
+interface CartContextValue extends CartState {
+  setSelectedStoreId: (storeId: SupermarketId) => void;
+  selectedStore: SupermarketInfo | null;
+  togglePantryId: (id: string) => void;
+  setPantryIds: React.Dispatch<React.SetStateAction<string[]>>;
   cartItems: ShoppingListItemDetail[];
   totalItemsCount: number;
   subtotalUah: number;
@@ -40,112 +46,133 @@ interface CartContextValue {
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
+const CART_STORAGE_KEY = 'smakota-cart';
+const MAX_QUANTITY = 25;
+
+function restoreCart(): CartState {
+  const saved = readStoredState(CART_STORAGE_KEY);
+  const store = SUPERMARKETS.find(({ id }) => id === saved.selectedStoreId);
+  const savedItems = asRecord(saved.items);
+  const quantities: CartState['quantities'] = {};
+  const checkedIds: CartState['checkedIds'] = {};
+
+  for (const product of store?.products ?? []) {
+    const item = asRecord(savedItems[product.pantryMatchId]);
+    const quantity = readInteger(item.quantity, 1, MAX_QUANTITY);
+    if (quantity === undefined) continue;
+
+    quantities[product.id] = quantity;
+    if (item.checked === true) checkedIds[product.id] = true;
+  }
+
+  return {
+    selectedStoreId: store?.id ?? null,
+    pantryIds: readIds(saved.pantryIds, HOME_PANTRY_ITEMS, ['onion', 'oil']),
+    quantities,
+    checkedIds,
+  };
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [selectedStoreId, setSelectedStoreIdState] =
-    useState<SupermarketId | null>(null);
-  const [pantryIds, setPantryIds] = useState<string[]>(['onion', 'oil']);
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
+  const [state, setState] = useState(restoreCart);
+  const { selectedStoreId, pantryIds, quantities, checkedIds } = state;
+  const selectedStore = getStoreById(selectedStoreId);
 
-  const selectedStore = useMemo(
-    () => SUPERMARKETS.find((store) => store.id === selectedStoreId) ?? null,
-    [selectedStoreId]
-  );
-
-  // Remap product IDs when switching supermarkets so the shopping list stays intact with updated prices!
-  const setSelectedStoreId = useCallback(
-    (newStoreId: SupermarketId) => {
-      if (selectedStoreId === newStoreId) return;
-
-      const oldStore =
-        SUPERMARKETS.find((s) => s.id === selectedStoreId) ?? null;
-      const nextStore =
-        SUPERMARKETS.find((s) => s.id === newStoreId) ?? null;
-
-      if (oldStore && nextStore && Object.keys(quantities).length > 0) {
-        const remappedQuantities: Record<string, number> = {};
-        const remappedChecked: Record<string, boolean> = {};
-
-        Object.entries(quantities).forEach(([oldProductId, qty]) => {
-          const oldProd = oldStore.products.find((p) => p.id === oldProductId);
-          if (!oldProd) return;
-          const matchingNewProd = nextStore.products.find(
-            (p) => p.pantryMatchId === oldProd.pantryMatchId
-          );
-          if (matchingNewProd) {
-            remappedQuantities[matchingNewProd.id] = qty;
-            if (checkedIds[oldProductId]) {
-              remappedChecked[matchingNewProd.id] = true;
-            }
-          }
-        });
-
-        setQuantities(remappedQuantities);
-        setCheckedIds(remappedChecked);
+  useEffect(() => {
+    // Pantry IDs identify the same ingredient even when a store's product IDs change.
+    const items: Record<string, { quantity: number; checked: boolean }> = {};
+    for (const product of selectedStore?.products ?? []) {
+      const quantity = quantities[product.id];
+      if (quantity > 0) {
+        items[product.pantryMatchId] = { quantity, checked: checkedIds[product.id] === true };
       }
+    }
+    writeStoredState(CART_STORAGE_KEY, { selectedStoreId, pantryIds, items });
+  }, [selectedStore, selectedStoreId, pantryIds, quantities, checkedIds]);
 
-      setSelectedStoreIdState(newStoreId);
-    },
-    [selectedStoreId, quantities, checkedIds]
-  );
+  const setSelectedStoreId = useCallback((newStoreId: SupermarketId) => {
+    setState((prev) => {
+      if (prev.selectedStoreId === newStoreId) return prev;
+
+      const oldStore = getStoreById(prev.selectedStoreId);
+      const newStore = getStoreById(newStoreId);
+      if (!oldStore || !newStore) return { ...prev, selectedStoreId: newStoreId };
+
+      const quantities: CartState['quantities'] = {};
+      const checkedIds: CartState['checkedIds'] = {};
+      for (const oldProduct of oldStore.products) {
+        const quantity = prev.quantities[oldProduct.id];
+        if (!quantity) continue;
+
+        const newProduct = getStoreProductByPantryId(newStore, oldProduct.pantryMatchId);
+        if (!newProduct) continue;
+
+        quantities[newProduct.id] = quantity;
+        if (prev.checkedIds[oldProduct.id]) checkedIds[newProduct.id] = true;
+      }
+      return { ...prev, selectedStoreId: newStoreId, quantities, checkedIds };
+    });
+  }, []);
+
+  const setPantryIds = useCallback<React.Dispatch<React.SetStateAction<string[]>>>((next) => {
+    setState((prev) => ({
+      ...prev,
+      pantryIds: typeof next === 'function' ? next(prev.pantryIds) : next,
+    }));
+  }, []);
 
   const togglePantryId = useCallback((id: string) => {
     setPantryIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  }, []);
+  }, [setPantryIds]);
 
   const addItem = useCallback((productId: string) => {
-    setQuantities((prev) => ({
+    setState((prev) => ({
       ...prev,
-      [productId]: Math.min(25, (prev[productId] ?? 0) + 1),
+      quantities: {
+        ...prev.quantities,
+        [productId]: Math.min(MAX_QUANTITY, (prev.quantities[productId] ?? 0) + 1),
+      },
     }));
   }, []);
 
-  const setQuantity = useCallback((productId: string, qty: number) => {
-    setQuantities((prev) => {
-      if (qty <= 0) {
-        const next = { ...prev };
-        delete next[productId];
-        return next;
-      }
-      return { ...prev, [productId]: Math.min(25, qty) };
+  const removeItem = useCallback((productId: string) => {
+    setState((prev) => {
+      const quantities = { ...prev.quantities };
+      const checkedIds = { ...prev.checkedIds };
+      delete quantities[productId];
+      delete checkedIds[productId];
+      return { ...prev, quantities, checkedIds };
     });
   }, []);
 
-  const removeItem = useCallback((productId: string) => {
-    setQuantities((prev) => {
-      const next = { ...prev };
-      delete next[productId];
-      return next;
-    });
-    setCheckedIds((prev) => {
-      const next = { ...prev };
-      delete next[productId];
-      return next;
-    });
-  }, []);
+  const setQuantity = useCallback((productId: string, qty: number) => {
+    if (qty <= 0) {
+      removeItem(productId);
+      return;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      quantities: { ...prev.quantities, [productId]: Math.min(MAX_QUANTITY, qty) },
+    }));
+  }, [removeItem]);
 
   const setBulkItems = useCallback((productIds: string[]) => {
-    const next: Record<string, number> = {};
-    productIds.forEach((id) => {
-      next[id] = 1;
-    });
-    setQuantities(next);
-    setCheckedIds({});
+    const quantities = Object.fromEntries(productIds.map((id) => [id, 1]));
+    setState((prev) => ({ ...prev, quantities, checkedIds: {} }));
   }, []);
 
   const toggleChecked = useCallback((productId: string) => {
-    setCheckedIds((prev) => ({
+    setState((prev) => ({
       ...prev,
-      [productId]: !prev[productId],
+      checkedIds: { ...prev.checkedIds, [productId]: !prev.checkedIds[productId] },
     }));
   }, []);
 
   const clearCart = useCallback(() => {
-    setQuantities({});
-    setCheckedIds({});
+    setState((prev) => ({ ...prev, quantities: {}, checkedIds: {} }));
   }, []);
 
   const cartItems = useMemo<ShoppingListItemDetail[]>(() => {
@@ -202,6 +229,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       selectedStore,
       pantryIds,
       togglePantryId,
+      setPantryIds,
       quantities,
       checkedIds,
       cartItems,
