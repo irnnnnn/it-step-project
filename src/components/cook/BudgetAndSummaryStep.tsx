@@ -48,6 +48,7 @@ import type {
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
+import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { cn } from '@/src/lib/utils';
 
 const BUDGET_MIN = 1500;
@@ -944,8 +945,8 @@ export function SummaryStep({
             </h3>
             <p className="mt-1 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
               {t(
-                'Продукти, які ви вже відмітили вдома, виключені. Загальна сума точно збігається з бюджетом і розділом «Список покупок».',
-                'Ingredients already in your pantry are excluded. Totals stay synchronized with your budget and Shopping List.'
+                'У сумі враховані лише відсутні продукти. Ціни з одеських каталогів мають посилання на джерело, решту позначено як довідкові оцінки.',
+                'The total covers missing ingredients. Odesa catalog prices link to their sources. Other prices are marked as reference estimates.'
               )}
             </p>
           </div>
@@ -973,6 +974,9 @@ export function SummaryStep({
                       <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                         {localizedProd.unit} · {formatPrice(localizedProd.priceUah)}
                       </div>
+                      <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                        <ProductPriceSource source={product.priceSource} />
+                      </p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">

@@ -24,6 +24,7 @@ export interface SupermarketProduct {
   unit: string;
   category: Exclude<ProductCategory, 'Усі'>;
   priceUah: number;
+  priceSource?: { checkedOn: string; url: string; offerName: string; validThrough?: string };
   allergens?: AllergenId[];
   pantryMatchId: string;
 }

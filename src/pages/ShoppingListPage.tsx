@@ -17,6 +17,7 @@ import { useCart } from '@/src/context/CartContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
+import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { cn } from '@/src/lib/utils';
 
@@ -236,41 +237,46 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                       key={product.id}
                       className="flex flex-wrap items-center justify-between gap-4 py-4"
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggleChecked(product.id)}
-                        aria-pressed={checked}
-                        className="flex min-w-0 flex-1 items-center gap-3.5 text-left cursor-pointer"
-                      >
-                        <span
-                          className={cn(
-                            'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors',
-                            checked
-                              ? 'step-check-pop border-[#568362] dark:border-[#639470] bg-[#568362] dark:bg-[#639470] text-white'
-                              : 'border-[#C2D1C5] dark:border-[#3A4B3E] bg-[#FDFCFA] dark:bg-[#181F1A]'
-                          )}
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleChecked(product.id)}
+                          aria-pressed={checked}
+                          className="flex w-full items-center gap-3.5 text-left cursor-pointer"
                         >
-                          {checked && (
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <div
+                          <span
                             className={cn(
-                              'truncate text-sm font-medium transition-colors',
+                              'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors',
                               checked
-                                ? 'text-[#768479] dark:text-[#839387] line-through'
-                                : 'text-[#222B24] dark:text-[#F1F5F1]'
+                                ? 'step-check-pop border-[#568362] dark:border-[#639470] bg-[#568362] dark:bg-[#639470] text-white'
+                                : 'border-[#C2D1C5] dark:border-[#3A4B3E] bg-[#FDFCFA] dark:bg-[#181F1A]'
                             )}
                           >
-                            {localizedProd.name}
-                          </div>
-                          <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
-                            {localizedProd.category} · {localizedProd.unit} ·{' '}
-                            {formatPrice(localizedProd.priceUah)}
-                          </div>
-                        </div>
-                      </button>
+                            {checked && (
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </span>
+                          <span className="min-w-0">
+                            <span
+                              className={cn(
+                                'block truncate text-sm font-medium transition-colors',
+                                checked
+                                  ? 'text-[#768479] dark:text-[#839387] line-through'
+                                  : 'text-[#222B24] dark:text-[#F1F5F1]'
+                              )}
+                            >
+                              {localizedProd.name}
+                            </span>
+                            <span className="block text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
+                              {localizedProd.category} · {localizedProd.unit} ·{' '}
+                              {formatPrice(localizedProd.priceUah)}
+                            </span>
+                          </span>
+                        </button>
+                        <p className="ml-[2.375rem] mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                          <ProductPriceSource source={product.priceSource} />
+                        </p>
+                      </div>
 
                       <div className="flex shrink-0 items-center gap-3">
                         <div className="flex items-center gap-1 rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-0.5">
@@ -353,8 +359,8 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
             </div>
             <p className="mt-1.5 text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
               {language === 'uk'
-                ? `Загалом у списку: ${totalItemsCount} од. товарів. Ціна синхронізована з калькулятором бюджету.`
-                : `Total items in list: ${totalItemsCount} pcs. Synced live with your budget planner.`}
+                ? `У списку ${totalItemsCount} од. товарів. Ціни з одеських каталогів мають посилання на джерело.`
+                : `${totalItemsCount} items. Odesa catalog prices link to their sources.`}
             </p>
           </div>
 
@@ -387,25 +393,30 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                   </p>
                 )}
                 {matchingProducts.length > 0 && (
-                  <select
-                    value={selectedQuickProduct?.id ?? ''}
-                    onChange={(e) => setQuickAddProductId(e.target.value)}
-                    aria-label={t(
-                      'Обрати продукт для додавання у список покупок',
-                      'Choose item to add to shopping list'
-                    )}
-                  className="h-11 w-full rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] px-3 text-sm text-[#222B24] dark:text-[#F1F5F1] focus:border-[#568362] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
-                >
-                  {matchingProducts.map((prod) => (
-                    <option
-                      key={prod.id}
-                      value={prod.id}
-                      className="bg-[#FDFCFA] dark:bg-[#181F1A] text-[#222B24] dark:text-[#F1F5F1]"
+                  <>
+                    <select
+                      value={selectedQuickProduct?.id ?? ''}
+                      onChange={(e) => setQuickAddProductId(e.target.value)}
+                      aria-label={t(
+                        'Обрати продукт для додавання у список покупок',
+                        'Choose item to add to shopping list'
+                      )}
+                      className="h-11 w-full rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] px-3 text-sm text-[#222B24] dark:text-[#F1F5F1] focus:border-[#568362] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
                     >
-                      {prod.name} ({prod.unit}) — {formatPrice(prod.priceUah)}
-                    </option>
-                  ))}
-                </select>
+                      {matchingProducts.map((prod) => (
+                        <option
+                          key={prod.id}
+                          value={prod.id}
+                          className="bg-[#FDFCFA] dark:bg-[#181F1A] text-[#222B24] dark:text-[#F1F5F1]"
+                        >
+                          {prod.name} ({prod.unit}) — {formatPrice(prod.priceUah)}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                      <ProductPriceSource source={selectedQuickProduct?.priceSource} />
+                    </p>
+                  </>
                 )}
 
                 <Button

@@ -8,7 +8,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { DIET_STYLES } from '@/src/data/planner';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
 import {
@@ -43,6 +43,7 @@ interface RecipesPageProps {
 export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const { language, t } = useSettings();
   const { pantryIds } = useCart();
+  const reduceMotion = useReducedMotion();
   const [mealFilter, setMealFilter] = useState<MealFilter>('Усі');
   const [dietFilter, setDietFilter] = useState<DietStyleId>('no_limits');
   const [sortByPantry, setSortByPantry] = useState(true);
@@ -239,8 +240,11 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
             return (
               <motion.article
                 key={recipe.id}
-                whileHover={{ y: -4 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                whileHover={reduceMotion ? undefined : { y: -4 }}
+                transition={{ duration: 0.42, ease: 'easeOut' }}
                 className="group flex flex-col justify-between rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-4 transition-colors hover:border-[#7DA988] dark:hover:border-[#639470]"
               >
                 <button
