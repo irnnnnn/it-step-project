@@ -10,6 +10,11 @@ import {
   Wheat,
 } from 'lucide-react';
 import { HOME_PANTRY_CATEGORIES, HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import {
+  localizePantryCategory,
+  localizePantryItem,
+} from '@/src/data/translations';
+import { useSettings } from '@/src/context/SettingsContext';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
 import { cn } from '@/src/lib/utils';
@@ -46,42 +51,52 @@ export function HomePantryStep({
   onBack,
   onNext,
 }: HomePantryStepProps) {
+  const { language, t } = useSettings();
+
   return (
     <div className="mt-10 space-y-10">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h2 className="font-serif text-2xl font-semibold text-[#222B24] sm:text-3xl">
-            Що вже є вдома в холодильнику чи на кухні?
+          <h2 className="font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1] sm:text-3xl">
+            {t(
+              'Що вже є вдома в холодильнику чи на кухні?',
+              'What’s already in your fridge or pantry?'
+            )}
           </h2>
-          <p className="mt-2 text-[15px] text-[#5C695F]">
-            Позначте наявні продукти — ми врахуємо їх у рецептах і не будемо додавати зайві витрати до кошика.
+          <p className="mt-2 text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
+            {t(
+              'Позначте наявні продукти — ми врахуємо їх у рецептах і не будемо додавати зайві витрати до кошика.',
+              'Check off what you already own so we prioritize matching recipes and skip duplicate purchases.'
+            )}
           </p>
         </div>
 
         <button
           type="button"
           onClick={onClearPantry}
-          className="text-sm font-medium text-[#5C695F] hover:text-[#222B24] self-start sm:self-auto cursor-pointer"
+          className="text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1] self-start sm:self-auto cursor-pointer"
         >
-          Очистити все
+          {t('Очистити все', 'Clear all')}
         </button>
       </div>
 
       <div className="space-y-8">
-        {HOME_PANTRY_CATEGORIES.map((category) => {
+        {HOME_PANTRY_CATEGORIES.map((rawCategory) => {
+          const category = localizePantryCategory(rawCategory, language);
           const items = HOME_PANTRY_ITEMS.filter(
             (item) => item.category === category.id
-          );
+          ).map((item) => localizePantryItem(item, language));
+
           return (
             <div
               key={category.id}
-              className="border-t border-[#E3EAE4] pt-6 first:border-t-0 first:pt-0"
+              className="border-t border-[#E3EAE4] dark:border-[#2A372D] pt-6 first:border-t-0 first:pt-0"
             >
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#EDF4EE] text-[#568362]">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#EDF4EE] dark:bg-[#202A22] text-[#568362] dark:text-[#82B38E]">
                   <CategoryIcon id={category.id} />
                 </span>
-                <h3 className="font-serif text-xl font-semibold text-[#222B24]">
+                <h3 className="font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
                   {category.label}
                 </h3>
               </div>
@@ -96,21 +111,21 @@ export function HomePantryStep({
                       onClick={() => onTogglePantryItem(item.id)}
                       aria-pressed={isSelected}
                       className={cn(
-                        'flex items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 text-left text-sm font-medium transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
+                        'flex items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 text-left text-sm font-medium transition-all duration-200 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
                         isSelected
-                          ? 'border-[#568362] bg-[#EDF4EE] text-[#222B24]'
-                          : 'border-[#E3EAE4] bg-[#FDFCFA] text-[#222B24] hover:border-[#7DA988]'
+                          ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1]'
+                          : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] text-[#222B24] dark:text-[#F1F5F1] hover:border-[#7DA988] dark:hover:border-[#639470]'
                       )}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-[#568362] shrink-0">
+                        <span className="text-[#568362] dark:text-[#82B38E] shrink-0">
                           <CategoryIcon id={category.id} />
                         </span>
                         <span className="truncate">{item.label}</span>
                       </span>
                       {isSelected && (
                         <Check
-                          className="h-4 w-4 shrink-0 text-[#568362]"
+                          className="step-check-pop h-4 w-4 shrink-0 text-[#568362] dark:text-[#82B38E]"
                           aria-hidden="true"
                         />
                       )}
@@ -123,23 +138,24 @@ export function HomePantryStep({
         })}
       </div>
 
-      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] p-6 sm:flex-row sm:items-center sm:p-8">
-        <div className="text-sm text-[#222B24] tabular-nums">
-          Позначено продуктів удома: <strong>{selectedPantryIds.length}</strong>
+      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
+        <div className="text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
+          {t('Позначено продуктів удома:', 'Checked items at home:')}{' '}
+          <strong>{selectedPantryIds.length}</strong>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
             variant="secondary"
-            className="bg-[#FDFCFA] hover:bg-[#FDFCFA]/80"
+            className="bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/80 dark:hover:bg-[#181F1A]/80"
             onClick={onBack}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Назад</span>
+            <span>{t('Назад', 'Back')}</span>
           </Button>
           <Button type="button" size="lg" onClick={onNext}>
-            <span>Далі: Бюджет на тиждень</span>
+            <span>{t('Далі: Бюджет на тиждень', 'Next: Weekly budget')}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>

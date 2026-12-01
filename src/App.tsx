@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import type { AppRoute } from '@/src/types/navigation';
 import { CartProvider } from '@/src/context/CartContext';
+import { SettingsProvider } from '@/src/context/SettingsContext';
 import { Header } from '@/src/components/layout/Header';
 import { Footer } from '@/src/components/layout/Footer';
 import { HomePage } from '@/src/pages/HomePage';
@@ -69,14 +71,18 @@ export default function App() {
   };
 
   return (
-    <CartProvider>
-      <div className="flex min-h-screen flex-col bg-[#FDFCFA] text-[#222B24]">
-        <Header currentRoute={currentRoute} onNavigate={navigate} />
+    <SettingsProvider>
+      <MotionConfig reducedMotion="user">
+        <CartProvider>
+          <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
+            <Header currentRoute={currentRoute} onNavigate={navigate} />
 
-        <main className="flex-1">{renderMainContent()}</main>
+            <main className="flex-1">{renderMainContent()}</main>
 
-        <Footer onNavigate={navigate} />
-      </div>
-    </CartProvider>
+            <Footer onNavigate={navigate} />
+          </div>
+        </CartProvider>
+      </MotionConfig>
+    </SettingsProvider>
   );
 }

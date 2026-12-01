@@ -9,7 +9,12 @@ import {
 } from 'lucide-react';
 import { HOME_PANTRY_CATEGORIES, HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
+import {
+  localizePantryCategory,
+  localizePantryItem,
+} from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
+import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
@@ -20,21 +25,29 @@ interface PantryPageProps {
 }
 
 export function PantryPage({ onNavigate }: PantryPageProps) {
+  const { language, t } = useSettings();
   const { pantryIds, togglePantryId, setPantryIds } = useCart();
   const [activeCategory, setActiveCategory] = useState<
     HomePantryCategoryId | 'all'
   >('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const localizedCategories = HOME_PANTRY_CATEGORIES.map((c) =>
+    localizePantryCategory(c, language)
+  );
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return HOME_PANTRY_ITEMS.filter((item) => {
       const matchesCat =
         activeCategory === 'all' || item.category === activeCategory;
-      const matchesSearch = item.label.toLowerCase().includes(q);
+      const enItem = localizePantryItem(item, 'en');
+      const matchesSearch =
+        item.label.toLowerCase().includes(q) ||
+        enItem.label.toLowerCase().includes(q);
       return matchesCat && matchesSearch;
-    });
-  }, [activeCategory, searchQuery]);
+    }).map((item) => localizePantryItem(item, language));
+  }, [activeCategory, searchQuery, language]);
 
   const matchingRecipesCount = useMemo(() => {
     if (pantryIds.length === 0) return 0;
@@ -45,22 +58,25 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-      <div className="flex flex-col justify-between gap-4 border-b border-[#E3EAE4] pb-7 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-7 sm:flex-row sm:items-end">
         <div>
           <button
             type="button"
             onClick={() => onNavigate('/')}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5C695F] transition-colors hover:text-[#568362] cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] transition-colors hover:text-[#568362] dark:hover:text-[#82B38E] cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>На головну</span>
+            <span>{t('На головну', 'Back to Home')}</span>
           </button>
 
-          <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#222B24] sm:text-4xl">
-            Мої продукти вдома
+          <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl">
+            {t('Мої продукти вдома', 'My Home Pantry')}
           </h1>
-          <p className="mt-2 max-w-2xl text-[15px] text-[#5C695F]">
-            Відмічайте продукти, що вже є у вашому холодильнику та на поличках — ми одразу врахуємо їх у каталозі рецептів і під час розрахунку бюджету.
+          <p className="mt-2 max-w-2xl text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
+            {t(
+              'Відмічайте продукти, що вже є у вашому холодильнику та на поличках — ми одразу врахуємо їх у каталозі рецептів і під час розрахунку бюджету.',
+              'Check off ingredients already waiting in your fridge and shelves — we instantly apply them to recipe matching and budget math.'
+            )}
           </p>
         </div>
 
@@ -70,10 +86,16 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
             variant="secondary"
             onClick={() => onNavigate('/recipes')}
           >
-            <span>Рецепти ({matchingRecipesCount})</span>
+            <span>
+              {t('Рецепти', 'Recipes')} ({matchingRecipesCount})
+            </span>
           </Button>
-          <Button type="button" onClick={() => onNavigate('/cook')}>
-            <span>Що приготувати?</span>
+          <Button
+            type="button"
+            className="cta-header-btn"
+            onClick={() => onNavigate('/cook')}
+          >
+            <span>{t('Що приготувати?', 'What to cook?')}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -87,14 +109,14 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
             className={cn(
               'whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer',
               activeCategory === 'all'
-                ? 'bg-[#568362] text-white'
-                : 'bg-[#EDF4EE] text-[#222B24] hover:bg-[#E0ECE2]'
+                ? 'bg-[#568362] dark:bg-[#639470] text-white'
+                : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#E0ECE2] dark:hover:bg-[#29362C]'
             )}
           >
-            Усі категорії
+            {t('Усі категорії', 'All categories')}
           </button>
 
-          {HOME_PANTRY_CATEGORIES.map((category) => (
+          {localizedCategories.map((category) => (
             <button
               key={category.id}
               type="button"
@@ -102,8 +124,8 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
               className={cn(
                 'whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer',
                 activeCategory === category.id
-                  ? 'bg-[#568362] text-white'
-                  : 'bg-[#EDF4EE] text-[#222B24] hover:bg-[#E0ECE2]'
+                  ? 'bg-[#568362] dark:bg-[#639470] text-white'
+                  : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#E0ECE2] dark:hover:bg-[#29362C]'
               )}
             >
               {category.label}
@@ -113,16 +135,19 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
 
         <div className="relative w-full lg:w-72">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C695F]"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C695F] dark:text-[#A9B8AC]"
             aria-hidden="true"
           />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Знайти продукт..."
-            aria-label="Пошук продукту в моїх запасах"
-            className="h-11 w-full rounded-xl border border-[#E3EAE4] bg-[#FDFCFA] pl-10 pr-4 text-sm text-[#222B24] placeholder:text-[#768479] focus:border-[#568362] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
+            placeholder={t('Знайти продукт...', 'Search ingredient...')}
+            aria-label={t(
+              'Пошук продукту в моїх запасах',
+              'Search pantry items'
+            )}
+            className="h-11 w-full rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] pl-10 pr-4 text-sm text-[#222B24] dark:text-[#F1F5F1] placeholder:text-[#768479] dark:placeholder:text-[#839387] focus:border-[#568362] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
           />
         </div>
       </div>
@@ -137,10 +162,10 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
               onClick={() => togglePantryId(item.id)}
               aria-pressed={isSelected}
               className={cn(
-                'flex items-center justify-between gap-2.5 rounded-2xl border px-4 py-3.5 text-left transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
+                'flex items-center justify-between gap-2.5 rounded-2xl border px-4 py-3.5 text-left transition-all duration-200 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
                 isSelected
-                  ? 'border-[#568362] bg-[#EDF4EE] text-[#222B24]'
-                  : 'border-[#E3EAE4] bg-[#FDFCFA] text-[#5C695F] hover:border-[#7DA988] hover:text-[#222B24]'
+                  ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1]'
+                  : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] text-[#5C695F] dark:text-[#A9B8AC] hover:border-[#7DA988] dark:hover:border-[#639470] hover:text-[#222B24] dark:hover:text-[#F1F5F1]'
               )}
             >
               <span className="text-sm font-medium leading-snug">
@@ -150,8 +175,8 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
                 className={cn(
                   'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors',
                   isSelected
-                    ? 'bg-[#568362] text-white'
-                    : 'bg-[#EDF4EE] text-[#568362]'
+                    ? 'step-check-pop bg-[#568362] dark:bg-[#639470] text-white'
+                    : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#568362] dark:text-[#82B38E]'
                 )}
               >
                 {isSelected ? (
@@ -165,12 +190,24 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
         })}
       </div>
 
-      <div className="mt-10 flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] p-6 sm:flex-row sm:items-center sm:p-8">
-        <div className="flex items-center gap-3 text-sm text-[#222B24] tabular-nums">
-          <Refrigerator className="h-5 w-5 text-[#568362]" aria-hidden="true" />
+      <div className="mt-10 flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
+        <div className="flex items-center gap-3 text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
+          <Refrigerator
+            className="h-5 w-5 text-[#568362] dark:text-[#82B38E]"
+            aria-hidden="true"
+          />
           <span>
-            У вас вдома відмічено <strong>{pantryIds.length}</strong> продуктів · Підходить рецептів:{' '}
-            <strong>{matchingRecipesCount}</strong>
+            {language === 'uk' ? (
+              <>
+                У вас вдома відмічено <strong>{pantryIds.length}</strong> продуктів ·
+                Підходить рецептів: <strong>{matchingRecipesCount}</strong>
+              </>
+            ) : (
+              <>
+                Pantry items checked: <strong>{pantryIds.length}</strong> · Matching
+                recipes: <strong>{matchingRecipesCount}</strong>
+              </>
+            )}
           </span>
         </div>
 
@@ -179,13 +216,13 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
             <button
               type="button"
               onClick={() => setPantryIds([])}
-              className="text-sm font-medium text-[#5C695F] hover:text-[#222B24] cursor-pointer"
+              className="text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1] cursor-pointer"
             >
-              Очистити все
+              {t('Очистити все', 'Clear all')}
             </button>
           )}
           <Button type="button" onClick={() => onNavigate('/recipes')}>
-            <span>Переглянути рецепти</span>
+            <span>{t('Переглянути рецепти', 'Browse recipes')}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>

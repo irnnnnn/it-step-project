@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Clock, Flame, Users } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useSettings } from '@/src/context/SettingsContext';
+import { localizeRecipe } from '@/src/data/translations';
 import type { DemoRecipe } from '@/src/types/navigation';
 import {
   Dialog,
@@ -22,6 +25,7 @@ export function RecipeStepsDialog({
   open,
   onOpenChange,
 }: RecipeStepsDialogProps) {
+  const { language, t } = useSettings();
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
 
   useEffect(() => {
@@ -31,6 +35,12 @@ export function RecipeStepsDialog({
   if (!recipe) {
     return null;
   }
+
+  const localized = localizeRecipe(recipe, language);
+  const progressPct =
+    localized.steps.length > 0
+      ? Math.round((completedSteps.length / localized.steps.length) * 100)
+      : 0;
 
   const toggleStep = (stepNumber: string) => {
     setCompletedSteps((prev) =>
@@ -44,109 +54,147 @@ export function RecipeStepsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <div className="overflow-y-auto">
-          <div className="grid grid-cols-1 gap-6 border-b border-[#E3EAE4] p-6 sm:grid-cols-12 sm:p-8">
-            <div className="sm:col-span-5">
+          <div className="grid grid-cols-1 gap-6 border-b border-[#E3EAE4] dark:border-[#2A372D] p-6 sm:grid-cols-12 sm:p-8">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              className="sm:col-span-5"
+            >
               <FoodImage
-                src={recipe.imageSrc}
-                alt={recipe.imageAlt}
+                src={localized.imageSrc}
+                alt={localized.imageAlt}
                 aspectClassName="aspect-[4/3]"
               />
-            </div>
+            </motion.div>
 
-            <div className="flex flex-col justify-center sm:col-span-7 sm:pr-8">
-              <div className="text-xs font-semibold tracking-wider text-[#568362] uppercase">
-                {recipe.category}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-col justify-center sm:col-span-7 sm:pr-8"
+            >
+              <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
+                {localized.category}
               </div>
 
-              <DialogTitle className="mt-2">{recipe.title}</DialogTitle>
+              <DialogTitle className="mt-2">{localized.title}</DialogTitle>
 
               <DialogDescription className="mt-3 text-[15px]">
-                {recipe.shortDescription}
+                {localized.shortDescription}
               </DialogDescription>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm font-medium text-[#5C695F] tabular-nums">
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 text-[#568362]" aria-hidden="true" />
-                  <span>{recipe.cookingTimeMinutes} хв</span>
+                  <Clock className="h-4 w-4 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
+                  <span>
+                    {localized.cookingTimeMinutes} {t('хв', 'min')}
+                  </span>
                 </span>
-                <span aria-hidden="true" className="text-[#C2D1C5]">
+                <span aria-hidden="true" className="text-[#C2D1C5] dark:text-[#3A4B3E]">
                   ·
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Users className="h-4 w-4 text-[#568362]" aria-hidden="true" />
-                  <span>{recipe.servingsLabel}</span>
+                  <Users className="h-4 w-4 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
+                  <span>{localized.servingsLabel}</span>
                 </span>
-                <span aria-hidden="true" className="text-[#C2D1C5]">
+                <span aria-hidden="true" className="text-[#C2D1C5] dark:text-[#3A4B3E]">
                   ·
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Flame className="h-4 w-4 text-[#568362]" aria-hidden="true" />
-                  <span>{recipe.nutrition.kcal} ккал / порція</span>
+                  <Flame className="h-4 w-4 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
+                  <span>
+                    {localized.nutrition.kcal} {t('ккал / порція', 'kcal / serving')}
+                  </span>
                 </span>
               </div>
 
-              <dl className="mt-4 grid grid-cols-4 gap-2 border-t border-[#E3EAE4] pt-3.5 text-center tabular-nums">
+              <dl className="mt-4 grid grid-cols-4 gap-2 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-3.5 text-center tabular-nums">
                 <div>
-                  <dt className="text-[11px] font-medium text-[#5C695F]">Калорії</dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24]">
-                    {recipe.nutrition.kcal} ккал
+                  <dt className="text-[11px] font-medium text-[#5C695F] dark:text-[#A9B8AC]">
+                    {t('Калорії', 'Calories')}
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                    {localized.nutrition.kcal} {t('ккал', 'kcal')}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-medium text-[#5C695F]">Білки</dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24]">
-                    {recipe.nutrition.proteinG} г
+                  <dt className="text-[11px] font-medium text-[#5C695F] dark:text-[#A9B8AC]">
+                    {t('Білки', 'Protein')}
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                    {localized.nutrition.proteinG} {t('г', 'g')}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-medium text-[#5C695F]">Жири</dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24]">
-                    {recipe.nutrition.fatG} г
+                  <dt className="text-[11px] font-medium text-[#5C695F] dark:text-[#A9B8AC]">
+                    {t('Жири', 'Fat')}
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                    {localized.nutrition.fatG} {t('г', 'g')}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-medium text-[#5C695F]">Вуглеводи</dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24]">
-                    {recipe.nutrition.carbsG} г
+                  <dt className="text-[11px] font-medium text-[#5C695F] dark:text-[#A9B8AC]">
+                    {t('Вуглеводи', 'Carbs')}
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                    {localized.nutrition.carbsG} {t('г', 'g')}
                   </dd>
                 </div>
               </dl>
-            </div>
+            </motion.div>
           </div>
 
           <div className="grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <h3 className="font-serif text-xl font-semibold text-[#222B24]">
-                Інгредієнти
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-5"
+            >
+              <h3 className="font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                {t('Інгредієнти', 'Ingredients')}
               </h3>
-              <ul className="mt-4 divide-y divide-[#E3EAE4] rounded-2xl bg-[#EDF4EE]/65 px-5 py-2">
-                {recipe.ingredients.map((item) => (
+              <ul className="mt-4 divide-y divide-[#E3EAE4] dark:divide-[#2A372D] rounded-2xl bg-[#EDF4EE]/65 dark:bg-[#202A22]/85 px-5 py-2">
+                {localized.ingredients.map((item) => (
                   <li
                     key={item.name}
                     className="flex items-baseline justify-between gap-4 py-3 text-sm"
                   >
-                    <span className="text-[#222B24]">{item.name}</span>
-                    <span className="shrink-0 font-medium tabular-nums text-[#568362]">
+                    <span className="text-[#222B24] dark:text-[#F1F5F1]">
+                      {item.name}
+                    </span>
+                    <span className="shrink-0 font-medium tabular-nums text-[#568362] dark:text-[#82B38E]">
                       {item.amount}
                     </span>
                   </li>
                 ))}
               </ul>
-            </div>
+            </motion.div>
 
             <div className="lg:col-span-7">
-              <h3 className="font-serif text-xl font-semibold text-[#222B24]">
-                Покрокове приготування
+              <h3 className="font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                {t('Покрокове приготування', 'Step-by-step instructions')}
               </h3>
               <ol className="mt-4 space-y-4">
-                {recipe.steps.map((step) => {
+                {localized.steps.map((step, index) => {
                   const isDone = completedSteps.includes(step.stepNumber);
                   return (
-                    <li
+                    <motion.li
                       key={step.stepNumber}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.24,
+                        delay: 0.08 + index * 0.04,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
                       className={cn(
-                        'rounded-2xl border border-[#E3EAE4] p-4 transition-colors duration-200',
-                        isDone ? 'bg-[#EDF4EE]/55' : 'bg-[#FDFCFA]'
+                        'rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] p-4 transition-all duration-200 hover:border-[#7DA988] dark:hover:border-[#639470]',
+                        isDone
+                          ? 'bg-[#EDF4EE]/60 dark:bg-[#202A22]'
+                          : 'bg-[#FDFCFA] dark:bg-[#181F1A]'
                       )}
                     >
                       <button
@@ -159,8 +207,8 @@ export function RecipeStepsDialog({
                           className={cn(
                             'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums transition-colors',
                             isDone
-                              ? 'border-[#568362] bg-[#568362] text-white'
-                              : 'border-[#C2D1C5] bg-[#EDF4EE] text-[#568362]'
+                              ? 'step-check-pop border-[#568362] dark:border-[#639470] bg-[#568362] dark:bg-[#639470] text-white'
+                              : 'border-[#C2D1C5] dark:border-[#3A4B3E] bg-[#EDF4EE] dark:bg-[#202A22] text-[#568362] dark:text-[#82B38E]'
                           )}
                         >
                           {isDone ? (
@@ -175,8 +223,8 @@ export function RecipeStepsDialog({
                             className={cn(
                               'font-serif text-base font-semibold transition-colors',
                               isDone
-                                ? 'text-[#5C695F] line-through'
-                                : 'text-[#222B24]'
+                                ? 'text-[#5C695F] dark:text-[#839387] line-through'
+                                : 'text-[#222B24] dark:text-[#F1F5F1]'
                             )}
                           >
                             {step.title}
@@ -184,14 +232,16 @@ export function RecipeStepsDialog({
                           <p
                             className={cn(
                               'mt-1 text-sm leading-relaxed transition-colors',
-                              isDone ? 'text-[#768479]' : 'text-[#5C695F]'
+                              isDone
+                                ? 'text-[#768479] dark:text-[#839387]'
+                                : 'text-[#5C695F] dark:text-[#A9B8AC]'
                             )}
                           >
                             {step.instruction}
                           </p>
                         </div>
                       </button>
-                    </li>
+                    </motion.li>
                   );
                 })}
               </ol>
@@ -199,17 +249,29 @@ export function RecipeStepsDialog({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-[#E3EAE4] bg-[#FDFCFA] px-6 py-4 sm:px-8">
-          <span className="text-xs text-[#5C695F] tabular-nums">
-            Виконано кроків: {completedSteps.length} із {recipe.steps.length}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-          >
-            Закрити
-          </Button>
+        <div className="flex flex-col gap-3 border-t border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] px-6 py-4 sm:px-8">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-1 items-center gap-3">
+              <span className="text-xs font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums shrink-0">
+                {t('Виконано кроків', 'Steps completed')}: {completedSteps.length}{' '}
+                {t('із', 'of')} {localized.steps.length}
+              </span>
+              <div className="hidden h-1.5 max-w-[160px] flex-1 overflow-hidden rounded-full bg-[#EDF4EE] dark:bg-[#202A22] sm:block">
+                <div
+                  className="h-full rounded-full bg-[#568362] dark:bg-[#639470] transition-all duration-300 ease-out"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+            >
+              {t('Закрити', 'Close')}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

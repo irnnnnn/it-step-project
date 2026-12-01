@@ -23,15 +23,15 @@ export function FoodImage({
         role="img"
         aria-label={alt}
         className={cn(
-          'flex flex-col items-center justify-center gap-3 rounded-2xl bg-[#EDF4EE] p-6 text-center text-[#5C695F]',
+          'flex flex-col items-center justify-center gap-3 rounded-2xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 text-center text-[#5C695F] dark:text-[#A9B8AC]',
           aspectClassName,
           className
         )}
       >
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FDFCFA] text-[#568362]">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FDFCFA] dark:bg-[#181F1A] text-[#568362] dark:text-[#82B38E]">
           <UtensilsCrossed className="h-6 w-6" aria-hidden="true" />
         </div>
-        <span className="max-w-[22ch] text-sm font-medium leading-snug text-[#222B24]">
+        <span className="max-w-[22ch] text-sm font-medium leading-snug text-[#222B24] dark:text-[#F1F5F1]">
           {alt}
         </span>
       </div>
@@ -41,7 +41,7 @@ export function FoodImage({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-2xl bg-[#EDF4EE]',
+        'overflow-hidden rounded-2xl bg-[#EDF4EE] dark:bg-[#202A22]',
         aspectClassName,
         className
       )}

@@ -16,6 +16,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { getStoreProductByPantryId } from '@/src/data/supermarkets';
 import { DIET_STYLES, KITCHEN_APPLIANCES, RECIPE_VIBES } from '@/src/data/planner';
 import {
@@ -23,7 +24,15 @@ import {
   PLANNER_RECIPES,
   type PlannerRecipe,
 } from '@/src/data/plannerRecipes';
+import {
+  localizeDiet,
+  localizeProduct,
+  localizeRecipe,
+  localizeStore,
+  localizeVibe,
+} from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
+import { useSettings } from '@/src/context/SettingsContext';
 import type { DemoRecipe } from '@/src/types/navigation';
 import type {
   AllergenId,
@@ -67,6 +76,10 @@ export function BudgetStep({
   onBack,
   onCalculate,
 }: BudgetStepProps) {
+  const { language, t } = useSettings();
+  const locale = language === 'uk' ? 'uk-UA' : 'en-US';
+  const currency = language === 'uk' ? '₴' : 'UAH';
+
   const totalPeople = Math.max(1, diners.adults + diners.children);
   const perDay = Math.round(weeklyBudget / Math.max(1, daysCount));
   const perPerson = Math.round(weeklyBudget / totalPeople);
@@ -74,22 +87,25 @@ export function BudgetStep({
   return (
     <div className="mt-10 space-y-10">
       <div className="max-w-2xl">
-        <h2 className="font-serif text-2xl font-semibold text-[#222B24] sm:text-3xl">
-          Твій бюджет на тиждень
+        <h2 className="font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1] sm:text-3xl">
+          {t('Твій бюджет на тиждень', 'Your weekly grocery budget')}
         </h2>
-        <p className="mt-2 text-[15px] text-[#5C695F]">
-          Оберіть комфортну суму від 1 500 до 15 000 грн — ми підберемо рецепти під ваші продукти та сформуємо точний список докупки за цінами супермаркету.
+        <p className="mt-2 text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
+          {t(
+            'Оберіть комфортну суму від 1 500 до 15 000 грн — ми підберемо рецепти під ваші продукти та сформуємо точний список докупки за цінами супермаркету.',
+            'Choose a comfortable weekly budget from 1,500 to 15,000 UAH — we will match recipes to your pantry and build an exact store list.'
+          )}
         </p>
       </div>
 
-      <div className="rounded-3xl border border-[#E3EAE4] bg-[#FDFCFA] p-6 sm:p-10">
+      <div className="rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-6 sm:p-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <div className="text-xs font-semibold tracking-wider text-[#568362] uppercase">
-              Орієнтовний бюджет на тиждень
+            <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
+              {t('Орієнтовний бюджет на тиждень', 'Target weekly budget')}
             </div>
-            <div className="mt-2 font-serif text-4xl font-semibold tabular-nums text-[#222B24] sm:text-5xl">
-              {weeklyBudget.toLocaleString('uk-UA')} ₴
+            <div className="mt-2 font-serif text-4xl font-semibold tabular-nums text-[#222B24] dark:text-[#F1F5F1] sm:text-5xl">
+              {weeklyBudget.toLocaleString(locale)} {currency}
             </div>
           </div>
 
@@ -100,13 +116,13 @@ export function BudgetStep({
                 type="button"
                 onClick={() => onChangeBudget(preset)}
                 className={cn(
-                  'rounded-xl px-3.5 py-2 text-xs font-semibold tabular-nums transition-colors cursor-pointer',
+                  'rounded-xl px-3.5 py-2 text-xs font-semibold tabular-nums transition-colors active:scale-95 cursor-pointer',
                   weeklyBudget === preset
-                    ? 'bg-[#568362] text-white'
-                    : 'bg-[#EDF4EE] text-[#222B24] hover:bg-[#E0ECE2]'
+                    ? 'bg-[#568362] dark:bg-[#639470] text-white'
+                    : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#E0ECE2] dark:hover:bg-[#29362C]'
                 )}
               >
-                {preset.toLocaleString('uk-UA')} ₴
+                {preset.toLocaleString(locale)} {currency}
               </button>
             ))}
           </div>
@@ -114,7 +130,7 @@ export function BudgetStep({
 
         <div className="mt-8">
           <label htmlFor="weekly-budget-range" className="sr-only">
-            Бюджет на тиждень у гривнях
+            {t('Бюджет на тиждень у гривнях', 'Weekly budget in UAH')}
           </label>
           <input
             id="weekly-budget-range"
@@ -124,56 +140,70 @@ export function BudgetStep({
             step={BUDGET_STEP}
             value={weeklyBudget}
             onChange={(e) => onChangeBudget(Number(e.target.value))}
-            className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-[#EDF4EE] accent-[#568362]"
+            className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-[#EDF4EE] dark:bg-[#202A22] accent-[#568362] dark:accent-[#639470]"
           />
-          <div className="mt-2.5 flex justify-between text-xs font-medium tabular-nums text-[#5C695F]">
-            <span>{BUDGET_MIN.toLocaleString('uk-UA')} ₴</span>
-            <span>8 250 ₴</span>
-            <span>{BUDGET_MAX.toLocaleString('uk-UA')} ₴</span>
+          <div className="mt-2.5 flex justify-between text-xs font-medium tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
+            <span>
+              {BUDGET_MIN.toLocaleString(locale)} {currency}
+            </span>
+            <span>
+              {(8250).toLocaleString(locale)} {currency}
+            </span>
+            <span>
+              {BUDGET_MAX.toLocaleString(locale)} {currency}
+            </span>
           </div>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-4 border-t border-[#E3EAE4] pt-6 sm:grid-cols-3">
-          <div className="rounded-2xl bg-[#EDF4EE]/60 p-4">
-            <div className="text-xs text-[#5C695F]">На один день готування</div>
-            <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#222B24]">
-              ~{perDay.toLocaleString('uk-UA')} ₴
+        <div className="mt-8 grid grid-cols-1 gap-4 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-6 sm:grid-cols-3">
+          <div className="rounded-2xl bg-[#EDF4EE]/60 dark:bg-[#202A22] p-4">
+            <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+              {t('На один день готування', 'Per cooking day')}
+            </div>
+            <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#222B24] dark:text-[#F1F5F1]">
+              ~{perDay.toLocaleString(locale)} {currency}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#EDF4EE]/60 p-4">
-            <div className="text-xs text-[#5C695F]">На одну особу за тиждень</div>
-            <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#222B24]">
-              ~{perPerson.toLocaleString('uk-UA')} ₴
+          <div className="rounded-2xl bg-[#EDF4EE]/60 dark:bg-[#202A22] p-4">
+            <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+              {t('На одну особу за тиждень', 'Per person / week')}
+            </div>
+            <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#222B24] dark:text-[#F1F5F1]">
+              ~{perPerson.toLocaleString(locale)} {currency}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#EDF4EE]/60 p-4">
-            <div className="text-xs text-[#5C695F]">Уже є вдома продуктів</div>
-            <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#568362]">
-              {pantryCount} позицій
+          <div className="rounded-2xl bg-[#EDF4EE]/60 dark:bg-[#202A22] p-4">
+            <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+              {t('Уже є вдома продуктів', 'Already in your pantry')}
+            </div>
+            <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#568362] dark:text-[#82B38E]">
+              {pantryCount} {t('позицій', 'items')}
             </div>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] p-6 sm:flex-row sm:items-center sm:p-8">
-        <div className="text-sm text-[#4A584D] tabular-nums">
-          Розрахунок для {diners.adults} дорослих і {diners.children} дітей · {daysCount} дн. · {mealsCount} прийоми їжі
+      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
+        <div className="text-sm text-[#4A584D] dark:text-[#A9B8AC] tabular-nums">
+          {language === 'uk'
+            ? `Розрахунок для ${diners.adults} дорослих і ${diners.children} дітей · ${daysCount} дн. · ${mealsCount} прийоми їжі`
+            : `Calculated for ${diners.adults} adults & ${diners.children} children · ${daysCount} days · ${mealsCount} meal types`}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
             variant="secondary"
-            className="bg-[#FDFCFA] hover:bg-[#FDFCFA]/80"
+            className="bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/80 dark:hover:bg-[#181F1A]/80"
             onClick={onBack}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Назад</span>
+            <span>{t('Назад', 'Back')}</span>
           </Button>
-          <Button type="button" size="lg" onClick={onCalculate}>
-            <span>Підібрати рецепти і бюджет</span>
+          <Button type="button" size="lg" className="cta-header-btn" onClick={onCalculate}>
+            <span>{t('Підібрати рецепти і бюджет', 'Match recipes & budget')}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
@@ -221,6 +251,15 @@ export function SummaryStep({
   onBackToPantry,
   onOpenShoppingList,
 }: SummaryStepProps) {
+  const { language, t } = useSettings();
+  const locale = language === 'uk' ? 'uk-UA' : 'en-US';
+  const currency = language === 'uk' ? '₴' : 'UAH';
+
+  const formatPrice = (val: number) =>
+    language === 'uk'
+      ? `${val.toFixed(2).replace('.', ',')} ₴`
+      : `${val.toFixed(2)} UAH`;
+
   const {
     cartItems,
     totalItemsCount,
@@ -308,7 +347,6 @@ export function SummaryStep({
     selectedStore,
   ]);
 
-  // Helper: calculate deduplicated missing products needed for a set of recipes under the selected store
   const syncShoppingListFromRecipes = (
     recipeIds: string[],
     store: SupermarketInfo | null
@@ -331,7 +369,6 @@ export function SummaryStep({
     setBulkItems(Array.from(neededProductIds));
   };
 
-  // Auto-pick optimal recipes fitting within weeklyBudget
   const autoPickRecipesWithinBudget = (store: SupermarketInfo | null) => {
     const targetCount = Math.min(
       Math.max(3, selectedDays.length),
@@ -393,109 +430,144 @@ export function SummaryStep({
         return false;
       }
       if (!q) return true;
-      const matchesTitle = recipe.title.toLowerCase().includes(q);
-      const matchesIng = recipe.ingredients.some((i) =>
-        i.name.toLowerCase().includes(q)
-      );
+      const localized = localizeRecipe(recipe, language);
+      const matchesTitle =
+        recipe.title.toLowerCase().includes(q) ||
+        localized.title.toLowerCase().includes(q);
+      const matchesIng =
+        recipe.ingredients.some((i) => i.name.toLowerCase().includes(q)) ||
+        localized.ingredients.some((i) => i.name.toLowerCase().includes(q));
       return matchesTitle || matchesIng;
     });
-  }, [matchedRecipes, recipeFilter, plannedRecipeIds, recipeSearch]);
+  }, [matchedRecipes, recipeFilter, plannedRecipeIds, recipeSearch, language]);
 
   if (!selectedStore) {
     return (
-      <div className="mt-10 rounded-3xl border border-dashed border-[#C2D1C5] bg-[#EDF4EE]/40 p-10 text-center">
-        <Store className="mx-auto h-8 w-8 text-[#568362]" aria-hidden="true" />
-        <p className="mt-3 font-serif text-xl font-medium text-[#222B24]">
-          Спочатку оберіть супермаркет
+      <div className="mt-10 rounded-3xl border border-dashed border-[#C2D1C5] dark:border-[#3A4B3E] bg-[#EDF4EE]/40 dark:bg-[#202A22]/60 p-10 text-center">
+        <Store
+          className="mx-auto h-8 w-8 text-[#568362] dark:text-[#82B38E]"
+          aria-hidden="true"
+        />
+        <p className="mt-3 font-serif text-xl font-medium text-[#222B24] dark:text-[#F1F5F1]">
+          {t('Спочатку оберіть супермаркет', 'Please choose a supermarket first')}
         </p>
-        <p className="mt-1.5 text-sm text-[#5C695F]">
-          Поверніться на перший крок, щоб ми могли порахувати вартість продуктів, яких бракує, за цінами обраного магазину.
+        <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+          {t(
+            'Поверніться на перший крок, щоб ми могли порахувати вартість продуктів, яких бракує, за цінами обраного магазину.',
+            'Return to step one so we can calculate missing ingredient costs using your selected store’s prices.'
+          )}
         </p>
         <div className="mt-6">
           <Button type="button" onClick={onGoToStoreStep}>
-            Обрати супермаркет
+            {t('Обрати супермаркет', 'Choose supermarket')}
           </Button>
         </div>
       </div>
     );
   }
 
+  const localizedStore = localizeStore(selectedStore, language);
   const remainingBudget = weeklyBudget - subtotalUah;
   const budgetProgressPct = Math.min(
     100,
     Math.round((subtotalUah / Math.max(1, weeklyBudget)) * 100)
   );
-  const dietLabel =
-    DIET_STYLES.find((d) => d.id === selectedDiet)?.label ?? 'Без обмежень';
+  const rawDiet = DIET_STYLES.find((d) => d.id === selectedDiet);
+  const dietLabel = rawDiet
+    ? localizeDiet(rawDiet, language).label
+    : t('Без обмежень', 'No restrictions');
 
   return (
     <div className="mt-10 space-y-12">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-3xl bg-[#EDF4EE] p-6 sm:p-8 lg:col-span-7">
+        <div className="rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:p-8 lg:col-span-7">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <Wallet className="h-5 w-5 text-[#568362]" aria-hidden="true" />
-              <h2 className="font-serif text-2xl font-semibold text-[#222B24]">
-                Бюджет і вартість списку покупок
+              <Wallet
+                className="h-5 w-5 text-[#568362] dark:text-[#82B38E]"
+                aria-hidden="true"
+              />
+              <h2 className="font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                {t(
+                  'Бюджет і вартість списку покупок',
+                  'Budget & grocery list total'
+                )}
               </h2>
             </div>
-            <SupermarketLogo id={selectedStore.id} />
+            <SupermarketLogo id={localizedStore.id} />
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl bg-[#FDFCFA] p-4">
-              <div className="text-xs text-[#5C695F]">Бюджет на тиждень</div>
-              <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#222B24]">
-                {weeklyBudget.toLocaleString('uk-UA')} ₴
+            <div className="rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
+              <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                {t('Бюджет на тиждень', 'Weekly budget')}
+              </div>
+              <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#222B24] dark:text-[#F1F5F1]">
+                {weeklyBudget.toLocaleString(locale)} {currency}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#FDFCFA] p-4">
-              <div className="text-xs text-[#5C695F]">
-                Докупка в {selectedStore.name} ({totalItemsCount} шт.)
+            <div className="rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
+              <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                {language === 'uk'
+                  ? `Докупка в ${localizedStore.name} (${totalItemsCount} шт.)`
+                  : `Top-up at ${localizedStore.name} (${totalItemsCount} pcs)`}
               </div>
-              <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#568362]">
-                {subtotalUah.toFixed(2).replace('.', ',')} ₴
+              <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#568362] dark:text-[#82B38E]">
+                {formatPrice(subtotalUah)}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#FDFCFA] p-4">
-              <div className="text-xs text-[#5C695F]">
-                {remainingBudget >= 0 ? 'Залишок бюджету' : 'Перевищення'}
+            <div className="rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
+              <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                {remainingBudget >= 0
+                  ? t('Залишок бюджету', 'Remaining budget')
+                  : t('Перевищення', 'Over budget')}
               </div>
               <div
                 className={cn(
                   'mt-1 font-serif text-2xl font-semibold tabular-nums',
-                  remainingBudget >= 0 ? 'text-[#222B24]' : 'text-[#B94A3E]'
+                  remainingBudget >= 0
+                    ? 'text-[#222B24] dark:text-[#F1F5F1]'
+                    : 'text-[#B94A3E] dark:text-[#E07A6E]'
                 )}
               >
-                {Math.abs(remainingBudget).toFixed(2).replace('.', ',')} ₴
+                {formatPrice(Math.abs(remainingBudget))}
               </div>
             </div>
           </div>
 
           <div className="mt-5">
-            <div className="flex justify-between text-xs font-medium text-[#4A584D] tabular-nums">
-              <span>Використано {budgetProgressPct}% від бюджету</span>
+            <div className="flex justify-between text-xs font-medium text-[#4A584D] dark:text-[#A9B8AC] tabular-nums">
               <span>
-                Удома є {selectedPantryIds.length} продуктів · Страв у плані:{' '}
-                {plannedRecipeIds.length}
+                {language === 'uk'
+                  ? `Використано ${budgetProgressPct}% від бюджету`
+                  : `${budgetProgressPct}% of weekly budget used`}
+              </span>
+              <span>
+                {language === 'uk'
+                  ? `Удома є ${selectedPantryIds.length} продуктів · Страв у плані: ${plannedRecipeIds.length}`
+                  : `At home: ${selectedPantryIds.length} items · Planned dishes: ${plannedRecipeIds.length}`}
               </span>
             </div>
-            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#FDFCFA]">
+            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#FDFCFA] dark:bg-[#181F1A]">
               <div
                 className={cn(
                   'h-full rounded-full transition-all duration-300',
-                  remainingBudget >= 0 ? 'bg-[#568362]' : 'bg-[#B94A3E]'
+                  remainingBudget >= 0
+                    ? 'bg-[#568362] dark:bg-[#639470]'
+                    : 'bg-[#B94A3E]'
                 )}
                 style={{ width: `${budgetProgressPct}%` }}
               />
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDFCFA] p-4">
-            <p className="text-xs leading-relaxed text-[#5C695F]">
-              Усі ціни продуктів розраховані за прайсом {selectedStore.name} і збігаються зі списком покупок.
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
+            <p className="text-xs leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
+              {language === 'uk'
+                ? `Усі ціни продуктів розраховані за прайсом ${localizedStore.name} і збігаються зі списком покупок.`
+                : `All item prices use ${localizedStore.name} retail rates and stay synced with your Shopping List.`}
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Button
@@ -505,56 +577,77 @@ export function SummaryStep({
                 onClick={() => autoPickRecipesWithinBudget(selectedStore)}
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Автопідбір під бюджет</span>
+                <span>{t('Автопідбір під бюджет', 'Auto-fit to budget')}</span>
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onOpenShoppingList}
-              >
+              <Button type="button" size="sm" onClick={onOpenShoppingList}>
                 <ListChecks className="h-4 w-4" aria-hidden="true" />
-                <span>Список покупок ({totalItemsCount})</span>
+                <span>
+                  {t('Список покупок', 'Shopping list')} ({totalItemsCount})
+                </span>
               </Button>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border border-[#E3EAE4] bg-[#FDFCFA] p-6 sm:p-8 lg:col-span-5">
+        <div className="flex flex-col justify-between rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-6 sm:p-8 lg:col-span-5">
           <div>
-            <h3 className="font-serif text-xl font-semibold text-[#222B24]">
-              Ваші параметри плану
+            <h3 className="font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+              {t('Ваші параметри плану', 'Your plan preferences')}
             </h3>
             <dl className="mt-4 space-y-2.5 text-sm">
-              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] pb-2">
-                <dt className="text-[#5C695F]">Магазин цін</dt>
-                <dd className="font-semibold text-[#222B24]">{selectedStore.name}</dd>
-              </div>
-              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] pb-2 tabular-nums">
-                <dt className="text-[#5C695F]">Їстимуть</dt>
-                <dd className="font-semibold text-[#222B24]">
-                  {diners.adults} дор., {diners.children} діт. ({effectivePortions} порц.)
+              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-2">
+                <dt className="text-[#5C695F] dark:text-[#A9B8AC]">
+                  {t('Магазин цін', 'Price store')}
+                </dt>
+                <dd className="font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                  {localizedStore.name}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] pb-2 tabular-nums">
-                <dt className="text-[#5C695F]">Графік</dt>
-                <dd className="font-semibold text-[#222B24]">
-                  {selectedDays.length} дн. · {selectedMeals.length} прийоми
+              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-2 tabular-nums">
+                <dt className="text-[#5C695F] dark:text-[#A9B8AC]">
+                  {t('Їстимуть', 'Diners')}
+                </dt>
+                <dd className="font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                  {language === 'uk'
+                    ? `${diners.adults} дор., ${diners.children} діт. (${effectivePortions} порц.)`
+                    : `${diners.adults} adults, ${diners.children} kids (${effectivePortions} serv.)`}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] pb-2">
-                <dt className="text-[#5C695F]">Стиль харчування</dt>
-                <dd className="font-semibold text-[#568362]">{dietLabel}</dd>
+              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-2 tabular-nums">
+                <dt className="text-[#5C695F] dark:text-[#A9B8AC]">
+                  {t('Графік', 'Schedule')}
+                </dt>
+                <dd className="font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                  {language === 'uk'
+                    ? `${selectedDays.length} дн. · ${selectedMeals.length} прийоми`
+                    : `${selectedDays.length} days · ${selectedMeals.length} meals`}
+                </dd>
               </div>
-              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] pb-2 tabular-nums">
-                <dt className="text-[#5C695F]">Кухонна техніка</dt>
-                <dd className="font-semibold text-[#222B24]">
-                  {selectedAppliances.length} з {KITCHEN_APPLIANCES.length}
+              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-2">
+                <dt className="text-[#5C695F] dark:text-[#A9B8AC]">
+                  {t('Стиль харчування', 'Diet style')}
+                </dt>
+                <dd className="font-semibold text-[#568362] dark:text-[#82B38E]">
+                  {dietLabel}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-2 tabular-nums">
+                <dt className="text-[#5C695F] dark:text-[#A9B8AC]">
+                  {t('Кухонна техніка', 'Appliances')}
+                </dt>
+                <dd className="font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                  {selectedAppliances.length} {t('з', 'of')}{' '}
+                  {KITCHEN_APPLIANCES.length}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 tabular-nums">
-                <dt className="text-[#5C695F]">Виключення</dt>
-                <dd className="font-semibold text-[#222B24]">
-                  {selectedAllergens.length} алергій · {selectedDislikes.length} нелюблених
+                <dt className="text-[#5C695F] dark:text-[#A9B8AC]">
+                  {t('Виключення', 'Exclusions')}
+                </dt>
+                <dd className="font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+                  {language === 'uk'
+                    ? `${selectedAllergens.length} алергій · ${selectedDislikes.length} нелюблених`
+                    : `${selectedAllergens.length} allergies · ${selectedDislikes.length} dislikes`}
                 </dd>
               </div>
             </dl>
@@ -567,7 +660,7 @@ export function SummaryStep({
               size="sm"
               onClick={onBackToPantry}
             >
-              <span>Змінити продукти вдома</span>
+              <span>{t('Змінити продукти вдома', 'Edit pantry')}</span>
             </Button>
             <Button
               type="button"
@@ -576,39 +669,50 @@ export function SummaryStep({
               onClick={onBackToBudget}
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Змінити бюджет</span>
+              <span>{t('Змінити бюджет', 'Edit budget')}</span>
             </Button>
           </div>
         </div>
       </div>
 
-      {/* Matched recipes with КБЖУ, cooking time, step-by-step instructions */}
-      <div className="border-t border-[#E3EAE4] pt-10">
+      {/* Matched recipes */}
+      <div className="border-t border-[#E3EAE4] dark:border-[#2A372D] pt-10">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
-            <div className="text-xs font-semibold tracking-wider text-[#568362] uppercase">
-              Підібрано з бази · {matchedRecipes.length} відповідних страв
+            <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
+              {language === 'uk'
+                ? `Підібрано з бази · ${matchedRecipes.length} відповідних страв`
+                : `Matched from catalog · ${matchedRecipes.length} dishes`}
             </div>
-            <h3 className="mt-1 font-serif text-2xl font-semibold text-[#222B24] sm:text-3xl">
-              Рецепти під ваші продукти та бюджет
+            <h3 className="mt-1 font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1] sm:text-3xl">
+              {t(
+                'Рецепти під ваші продукти та бюджет',
+                'Recipes matched to your pantry & budget'
+              )}
             </h3>
-            <p className="mt-1.5 text-sm text-[#5C695F]">
-              Усі рецепти враховують продукти вдома, алергії та дієту. Натисніть на страву для покрокової інструкції та КБЖУ або додайте її до тижневого плану.
+            <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+              {t(
+                'Усі рецепти враховують продукти вдома, алергії та дієту. Натисніть на страву для покрокової інструкції та КБЖУ або додайте її до тижневого плану.',
+                'All dishes respect your pantry, allergies, and diet. Click any dish for step-by-step instructions & macros or add it to your weekly plan.'
+              )}
             </p>
           </div>
 
           <div className="relative w-full lg:w-72">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C695F]"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5C695F] dark:text-[#A9B8AC]"
               aria-hidden="true"
             />
             <input
               type="search"
               value={recipeSearch}
               onChange={(e) => setRecipeSearch(e.target.value)}
-              placeholder="Пошук страви чи інгредієнта..."
-              aria-label="Пошук у підібраних рецептах"
-              className="h-11 w-full rounded-xl border border-[#E3EAE4] bg-[#FDFCFA] pl-10 pr-4 text-sm text-[#222B24] placeholder:text-[#768479] focus:border-[#568362] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
+              placeholder={t(
+                'Пошук страви чи інгредієнта...',
+                'Search dish or ingredient...'
+              )}
+              aria-label={t('Пошук у підібраних рецептах', 'Search matched recipes')}
+              className="h-11 w-full rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] pl-10 pr-4 text-sm text-[#222B24] dark:text-[#F1F5F1] placeholder:text-[#768479] dark:placeholder:text-[#839387] focus:border-[#568362] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
             />
           </div>
         </div>
@@ -617,9 +721,24 @@ export function SummaryStep({
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                { id: 'all', label: `Усі підходящі (${matchedRecipes.length})` },
-                { id: 'planned', label: `У плані (${plannedRecipeIds.length})` },
-                { id: 'pantry_best', label: 'З моїх продуктів удома' },
+                {
+                  id: 'all',
+                  label: t(
+                    `Усі підходящі (${matchedRecipes.length})`,
+                    `All matched (${matchedRecipes.length})`
+                  ),
+                },
+                {
+                  id: 'planned',
+                  label: t(
+                    `У плані (${plannedRecipeIds.length})`,
+                    `In plan (${plannedRecipeIds.length})`
+                  ),
+                },
+                {
+                  id: 'pantry_best',
+                  label: t('З моїх продуктів удома', 'Uses my pantry'),
+                },
               ] as const
             ).map((tab) => (
               <button
@@ -629,8 +748,8 @@ export function SummaryStep({
                 className={cn(
                   'whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer tabular-nums',
                   recipeFilter === tab.id
-                    ? 'bg-[#568362] text-white'
-                    : 'bg-[#EDF4EE] text-[#222B24] hover:bg-[#E0ECE2]'
+                    ? 'bg-[#568362] dark:bg-[#639470] text-white'
+                    : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#E0ECE2] dark:hover:bg-[#29362C]'
                 )}
               >
                 {tab.label}
@@ -639,10 +758,13 @@ export function SummaryStep({
           </div>
 
           {selectedVibes.length > 0 && (
-            <div className="text-xs font-medium text-[#568362]">
-              Формат:{' '}
+            <div className="text-xs font-medium text-[#568362] dark:text-[#82B38E]">
+              {t('Формат:', 'Style:')}{' '}
               {selectedVibes
-                .map((id) => RECIPE_VIBES.find((v) => v.id === id)?.label)
+                .map((id) => {
+                  const raw = RECIPE_VIBES.find((v) => v.id === id);
+                  return raw ? localizeVibe(raw, language).label : undefined;
+                })
                 .filter(Boolean)
                 .join(' · ')}
             </div>
@@ -653,14 +775,17 @@ export function SummaryStep({
           <div className="mt-7 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
             {displayedRecipes.map(({ recipe, pantryHits, estimatedBuyUah }) => {
               const isPlanned = plannedRecipeIds.includes(recipe.id);
+              const localized = localizeRecipe(recipe, language);
               return (
-                <article
+                <motion.article
                   key={recipe.id}
+                  whileHover={{ y: -3 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
                   className={cn(
                     'group flex flex-col justify-between rounded-3xl border p-4 transition-colors',
                     isPlanned
-                      ? 'border-[#568362] bg-[#EDF4EE]/45'
-                      : 'border-[#E3EAE4] bg-[#FDFCFA]'
+                      ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE]/45 dark:bg-[#202A22]/85'
+                      : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A]'
                   )}
                 >
                   <div>
@@ -670,61 +795,80 @@ export function SummaryStep({
                       className="block w-full rounded-2xl text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
                     >
                       <FoodImage
-                        src={recipe.imageSrc}
-                        alt={recipe.imageAlt}
+                        src={localized.imageSrc}
+                        alt={localized.imageAlt}
                         aspectClassName="aspect-[4/3]"
                       />
 
                       <div className="pt-4">
-                        <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wider text-[#568362] uppercase">
-                          <span>{recipe.category}</span>
-                          <span className="normal-case font-medium text-[#5C695F] tabular-nums">
+                        <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
+                          <span>{localized.category}</span>
+                          <span className="normal-case font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                             {pantryHits > 0
-                              ? `Є вдома: ${pantryHits} з ${recipe.ingredients.length}`
-                              : 'Усе потрібно докупити'}
+                              ? language === 'uk'
+                                ? `Є вдома: ${pantryHits} з ${localized.ingredients.length}`
+                                : `At home: ${pantryHits} of ${localized.ingredients.length}`
+                              : t('Усе потрібно докупити', 'Needs store run')}
                           </span>
                         </div>
 
-                        <h4 className="mt-1.5 font-serif text-xl font-semibold text-[#222B24] transition-colors group-hover:text-[#568362]">
-                          {recipe.title}
+                        <h4 className="mt-1.5 font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1] transition-colors group-hover:text-[#568362] dark:group-hover:text-[#82B38E]">
+                          {localized.title}
                         </h4>
 
-                        <p className="mt-1.5 text-sm leading-relaxed text-[#5C695F]">
-                          {recipe.shortDescription}
+                        <p className="mt-1.5 text-sm leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
+                          {localized.shortDescription}
                         </p>
                       </div>
                     </button>
 
-                    <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-[#5C695F] tabular-nums">
+                    <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5 text-[#568362]" aria-hidden="true" />
-                        <span>{recipe.cookingTimeMinutes} хв</span>
+                        <Clock
+                          className="h-3.5 w-3.5 text-[#568362] dark:text-[#82B38E]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {localized.cookingTimeMinutes} {t('хв', 'min')}
+                        </span>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="inline-flex items-center gap-1">
-                        <Users className="h-3.5 w-3.5 text-[#568362]" aria-hidden="true" />
-                        <span>{effectivePortions} порц.</span>
+                        <Users
+                          className="h-3.5 w-3.5 text-[#568362] dark:text-[#82B38E]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {effectivePortions} {t('порц.', 'serv.')}
+                        </span>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="inline-flex items-center gap-1">
-                        <Flame className="h-3.5 w-3.5 text-[#568362]" aria-hidden="true" />
-                        <span>{recipe.nutrition.kcal} ккал</span>
+                        <Flame
+                          className="h-3.5 w-3.5 text-[#568362] dark:text-[#82B38E]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {localized.nutrition.kcal} {t('ккал', 'kcal')}
+                        </span>
                       </span>
                     </div>
 
-                    <div className="mt-1.5 text-xs text-[#5C695F] tabular-nums">
-                      КБЖУ: Б {recipe.nutrition.proteinG} г · Ж {recipe.nutrition.fatG} г · В {recipe.nutrition.carbsG} г
+                    <div className="mt-1.5 text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
+                      {language === 'uk'
+                        ? `КБЖУ: Б ${localized.nutrition.proteinG} г · Ж ${localized.nutrition.fatG} г · В ${localized.nutrition.carbsG} г`
+                        : `Macros: P ${localized.nutrition.proteinG} g · F ${localized.nutrition.fatG} g · C ${localized.nutrition.carbsG} g`}
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E3EAE4] pt-3.5">
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-3.5">
                     <button
                       type="button"
                       onClick={() => onSelectRecipe(recipe)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#568362] hover:text-[#487253] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#568362] dark:text-[#82B38E] transition-colors hover:bg-[#EDF4EE] dark:hover:bg-[#202A22] hover:text-[#487253] dark:hover:text-[#9AC9A6] active:scale-95 cursor-pointer"
                     >
                       <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Інструкція</span>
+                      <span>{t('Інструкція', 'Instructions')}</span>
                     </button>
 
                     <button
@@ -732,132 +876,168 @@ export function SummaryStep({
                       onClick={() => handleToggleRecipeInPlan(recipe)}
                       aria-pressed={isPlanned}
                       className={cn(
-                        'inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer tabular-nums',
+                        'inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer tabular-nums',
                         isPlanned
-                          ? 'bg-[#568362] text-white hover:bg-[#487253]'
-                          : 'bg-[#EDF4EE] text-[#222B24] hover:bg-[#E0ECE2]'
+                          ? 'bg-[#568362] dark:bg-[#639470] text-white hover:bg-[#487253] dark:hover:bg-[#74A681]'
+                          : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#E0ECE2] dark:hover:bg-[#29362C]'
                       )}
                     >
                       {isPlanned ? (
                         <>
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>У плані</span>
+                          <Check className="step-check-pop h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t('У плані', 'Planned')}</span>
                         </>
                       ) : (
                         <>
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>
                             {estimatedBuyUah > 0
-                              ? `У план (~${estimatedBuyUah.toFixed(0)} ₴)`
-                              : 'У план (0 ₴)'}
+                              ? language === 'uk'
+                                ? `У план (~${estimatedBuyUah.toFixed(0)} ₴)`
+                                : `Add (~${estimatedBuyUah.toFixed(0)} UAH)`
+                              : t('У план (0 ₴)', 'Add (0 UAH)')}
                           </span>
                         </>
                       )}
                     </button>
                   </div>
-                </article>
+                </motion.article>
               );
             })}
           </div>
         ) : (
-          <div className="mt-6 rounded-2xl border border-[#E3EAE4] bg-[#EDF4EE]/45 p-8 text-center">
-            <ShoppingBag className="mx-auto h-7 w-7 text-[#568362]" aria-hidden="true" />
-            <p className="mt-3 font-serif text-xl font-medium text-[#222B24]">
-              За заданими критеріями рецептів не знайдено
+          <div className="mt-6 rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-8 text-center">
+            <ShoppingBag
+              className="mx-auto h-7 w-7 text-[#568362] dark:text-[#82B38E]"
+              aria-hidden="true"
+            />
+            <p className="mt-3 font-serif text-xl font-medium text-[#222B24] dark:text-[#F1F5F1]">
+              {t(
+                'За заданими критеріями рецептів не знайдено',
+                'No recipes match these filters'
+              )}
             </p>
-            <p className="mt-1.5 text-sm text-[#5C695F]">
-              Спробуйте переключити фільтр на «Усі підходящі» або очистити рядок пошуку.
+            <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+              {t(
+                'Спробуйте переключити фільтр на «Усі підходящі» або очистити рядок пошуку.',
+                'Try switching back to “All matched” or clearing the search box.'
+              )}
             </p>
           </div>
         )}
       </div>
 
       {/* Concise calculated grocery list strictly derived from planned recipes */}
-      <div className="border-t border-[#E3EAE4] pt-10">
+      <div className="border-t border-[#E3EAE4] dark:border-[#2A372D] pt-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <div className="text-xs font-semibold tracking-wider text-[#568362] uppercase">
-              Розрахунок під ваш план · Ціни {selectedStore.name}
+            <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
+              {language === 'uk'
+                ? `Розрахунок під ваш план · Ціни ${localizedStore.name}`
+                : `Calculated for your plan · ${localizedStore.name} prices`}
             </div>
-            <h3 className="mt-1 font-serif text-2xl font-semibold text-[#222B24]">
-              Що потрібно докупити до обраних страв
+            <h3 className="mt-1 font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+              {t(
+                'Що потрібно докупити до обраних страв',
+                'Missing groceries for planned dishes'
+              )}
             </h3>
-            <p className="mt-1 text-sm text-[#5C695F]">
-              Продукти, які ви вже відмітили вдома, виключені. Загальна сума точно збігається з бюджетом і розділом «Список покупок».
+            <p className="mt-1 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+              {t(
+                'Продукти, які ви вже відмітили вдома, виключені. Загальна сума точно збігається з бюджетом і розділом «Список покупок».',
+                'Ingredients already in your pantry are excluded. Totals stay synchronized with your budget and Shopping List.'
+              )}
             </p>
           </div>
 
           <Button type="button" variant="secondary" onClick={onOpenShoppingList}>
             <ListChecks className="h-4 w-4" aria-hidden="true" />
-            <span>Перейти до списку покупок</span>
+            <span>{t('Перейти до списку покупок', 'Go to shopping list')}</span>
           </Button>
         </div>
 
         {cartItems.length > 0 ? (
-          <div className="mt-6 rounded-3xl border border-[#E3EAE4] bg-[#FDFCFA] p-5 sm:p-7">
+          <div className="mt-6 rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-5 sm:p-7">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {cartItems.map(({ product, quantity, lineTotalUah }) => (
-                <div
-                  key={product.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-[#E3EAE4] bg-[#EDF4EE]/45 p-3.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-[#222B24]">
-                      {product.name}
+              {cartItems.map(({ product, quantity, lineTotalUah }) => {
+                const localizedProd = localizeProduct(product, language);
+                return (
+                  <div
+                    key={product.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/75 p-3.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-[#222B24] dark:text-[#F1F5F1]">
+                        {localizedProd.name}
+                      </div>
+                      <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
+                        {localizedProd.unit} · {formatPrice(localizedProd.priceUah)}
+                      </div>
                     </div>
-                    <div className="text-xs text-[#5C695F] tabular-nums">
-                      {product.unit} · {product.priceUah.toFixed(2).replace('.', ',')} ₴
-                    </div>
-                  </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    <div className="flex items-center gap-1 rounded-lg border border-[#E3EAE4] bg-[#FDFCFA] p-0.5">
-                      <button
-                        type="button"
-                        aria-label={`Зменшити: ${product.name}`}
-                        onClick={() => setQuantity(product.id, quantity - 1)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#222B24] hover:bg-[#EDF4EE] cursor-pointer"
-                      >
-                        <Minus className="h-3 w-3" aria-hidden="true" />
-                      </button>
-                      <span className="w-5 text-center text-xs font-semibold tabular-nums text-[#222B24]">
-                        {quantity}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex items-center gap-1 rounded-lg border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-0.5">
+                        <button
+                          type="button"
+                          aria-label={`${t('Зменшити:', 'Decrease:')} ${
+                            localizedProd.name
+                          }`}
+                          onClick={() => setQuantity(product.id, quantity - 1)}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#EDF4EE] dark:hover:bg-[#202A22] cursor-pointer"
+                        >
+                          <Minus className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                        <span className="w-5 text-center text-xs font-semibold tabular-nums text-[#222B24] dark:text-[#F1F5F1]">
+                          {quantity}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`${t('Збільшити:', 'Increase:')} ${
+                            localizedProd.name
+                          }`}
+                          onClick={() => addItem(product.id)}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#EDF4EE] dark:hover:bg-[#202A22] cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <span className="w-20 text-right text-sm font-semibold tabular-nums text-[#568362] dark:text-[#82B38E]">
+                        {formatPrice(lineTotalUah)}
                       </span>
-                      <button
-                        type="button"
-                        aria-label={`Збільшити: ${product.name}`}
-                        onClick={() => addItem(product.id)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#222B24] hover:bg-[#EDF4EE] cursor-pointer"
-                      >
-                        <Plus className="h-3 w-3" aria-hidden="true" />
-                      </button>
                     </div>
-
-                    <span className="w-16 text-right text-sm font-semibold tabular-nums text-[#568362]">
-                      {lineTotalUah.toFixed(2).replace('.', ',')} ₴
-                    </span>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            <div className="mt-5 flex flex-col justify-between gap-3 border-t border-[#E3EAE4] pt-4 text-sm sm:flex-row sm:items-center">
-              <span className="text-[#5C695F] tabular-nums">
-                Усього позицій: <strong className="text-[#222B24]">{cartItems.length}</strong> ({totalItemsCount} од.)
+            <div className="mt-5 flex flex-col justify-between gap-3 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-4 text-sm sm:flex-row sm:items-center">
+              <span className="text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
+                {t('Усього позицій:', 'Total items:')}{' '}
+                <strong className="text-[#222B24] dark:text-[#F1F5F1]">
+                  {cartItems.length}
+                </strong>{' '}
+                ({totalItemsCount} {t('од.', 'pcs')})
               </span>
-              <span className="font-serif text-xl font-semibold tabular-nums text-[#222B24]">
-                Разом у {selectedStore.name}:{' '}
-                <span className="text-[#568362]">
-                  {subtotalUah.toFixed(2).replace('.', ',')} ₴
+              <span className="font-serif text-xl font-semibold tabular-nums text-[#222B24] dark:text-[#F1F5F1]">
+                {t('Разом у', 'Total at')} {localizedStore.name}:{' '}
+                <span className="text-[#568362] dark:text-[#82B38E]">
+                  {formatPrice(subtotalUah)}
                 </span>
               </span>
             </div>
           </div>
         ) : (
-          <div className="mt-6 rounded-2xl border border-[#E3EAE4] bg-[#EDF4EE]/45 p-6 text-sm text-[#5C695F]">
+          <div className="mt-6 rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-6 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
             {plannedRecipeIds.length > 0
-              ? 'Чудово! Усі необхідні продукти для обраних страв вже є у вас вдома — докупка не потрібна (0,00 ₴).'
-              : 'Додайте хоча б один рецепт до плану вище, щоб сформувати список покупок і підрахувати бюджет.'}
+              ? t(
+                  'Чудово! Усі необхідні продукти для обраних страв вже є у вас вдома — докупка не потрібна (0,00 ₴).',
+                  'Great! Every ingredient for your planned dishes is already at home — no extra purchases needed.'
+                )
+              : t(
+                  'Додайте хоча б один рецепт до плану вище, щоб сформувати список покупок і підрахувати бюджет.',
+                  'Add at least one recipe to your plan above to build your shopping list and calculate budget.'
+                )}
           </div>
         )}
       </div>
