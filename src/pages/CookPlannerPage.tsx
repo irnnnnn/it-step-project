@@ -333,8 +333,8 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                       {t('Обраний супермаркет:', 'Selected supermarket:')}{' '}
                       <strong>{localizedSelectedStore.name}</strong>{' '}
                       {t(
-                        '(за довідковими цінами)',
-                        '(using estimated prices)'
+                        '(за цінами з каталогів і довідковими оцінками)',
+                        '(using catalog prices and reference estimates)'
                       )}
                     </span>
                   ) : (

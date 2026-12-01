@@ -1,15 +1,24 @@
 import { additionalStoreProducts } from '@/src/data/products';
+import priceSnapshot from '@/src/data/odesaPrices.json';
 import type {
   SupermarketId,
   SupermarketInfo,
   SupermarketProduct,
 } from '@/src/types/supermarket';
 
+type CatalogPrice = Pick<SupermarketProduct, 'name' | 'unit' | 'priceUah'> & {
+  url: string;
+  validThrough?: string;
+};
+
+const observedPrices: Partial<Record<SupermarketId, Record<string, CatalogPrice>>> = priceSnapshot.stores;
+const todayInOdesa = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date());
+
 /**
- * Довідкові ціни за упаковку для оцінки бюджету та списку покупок.
+ * Ціни з одеських каталогів і довідкові ціни для решти товарів.
  */
 function buildPriceCatalog(
-  prefix: string,
+  prefix: SupermarketId,
   priceMultiplier: number,
   overrides: Partial<Record<string, { name?: string; price?: number; unit?: string }>> = {}
 ): SupermarketProduct[] {
@@ -82,7 +91,26 @@ function buildPriceCatalog(
     };
   });
 
-  return [...currentProducts, ...additionalStoreProducts(prefix, priceMultiplier)];
+  const storePrices = observedPrices[prefix];
+  return [...currentProducts, ...additionalStoreProducts(prefix, priceMultiplier)].map((product) => {
+    const observed = storePrices?.[product.pantryMatchId];
+    if (!observed || (observed.validThrough && observed.validThrough < todayInOdesa)) {
+      return product;
+    }
+
+    return {
+      ...product,
+      name: observed.name,
+      unit: observed.unit,
+      priceUah: observed.priceUah,
+      priceSource: {
+        checkedOn: priceSnapshot.checkedOn,
+        url: observed.url,
+        offerName: observed.name,
+        validThrough: observed.validThrough,
+      },
+    };
+  });
 }
 
 export const SUPERMARKETS: SupermarketInfo[] = [

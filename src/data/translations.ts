@@ -394,14 +394,18 @@ export function localizeProduct(
 ): SupermarketProduct {
   if (language === 'uk') return product;
   const enInfo = PRODUCT_BY_PANTRY_EN[product.pantryMatchId];
+  const localizedUnit = UNIT_EN_MAP[product.unit] ?? product.unit
+    .replace(/ кг$/, ' kg')
+    .replace(/ г$/, ' g')
+    .replace(/ мл$/, ' ml')
+    .replace(/ л$/, ' L')
+    .replace(/ шт\.$/, product.unit === '1 шт.' ? ' pc' : ' pcs');
   return {
     ...product,
-    name: enInfo?.name ?? product.nameEn ?? product.name,
-    unit: enInfo?.unit ?? UNIT_EN_MAP[product.unit] ?? product.unit
-      .replace(/ кг$/, ' kg')
-      .replace(/ г$/, ' g')
-      .replace(/ мл$/, ' ml')
-      .replace(/ шт\.$/, product.unit === '1 шт.' ? ' pc' : ' pcs'),
+    name: product.priceSource
+      ? product.nameEn ?? PANTRY_ITEM_EN[product.pantryMatchId] ?? product.name
+      : enInfo?.name ?? product.nameEn ?? product.name,
+    unit: product.priceSource ? localizedUnit : enInfo?.unit ?? localizedUnit,
     category: PRODUCT_CATEGORY_EN[product.category] as SupermarketProduct['category'],
   };
 }
