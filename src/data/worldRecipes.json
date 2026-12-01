@@ -172,12 +172,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/spaghetti-carbonara.jpg",
-        "author": "Amin",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -867,12 +862,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/khachapuri-imeruli.jpg",
-        "author": "Vyacheslav Argenberg",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -1070,12 +1060,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/guacamole.jpg",
-        "author": "Missvain",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -1315,12 +1300,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/dal-tadka.jpg",
-        "author": "Sriyarao22",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -1500,12 +1480,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/tortilla-espanola.jpg",
-        "author": "Charlie Marchant from UK",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -1763,12 +1738,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/murgh-makhani.jpg",
-        "author": "Yuvraj Singh 97",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -2024,12 +1994,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/katsudon.jpg",
-        "author": "Ocdp",
-        "license": "CC0",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -2295,12 +2260,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/pad-thai.jpg",
-        "author": "Kgbo",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -2554,12 +2514,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/croquetas-de-jamon.jpg",
-        "author": "Anagoria",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -2793,12 +2748,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/lomo-saltado.jpg",
-        "author": "WikiHes",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -3037,12 +2987,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/mapo-tofu.jpg",
-        "author": "ZhengZhou",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -3296,12 +3241,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/gong-bao-chicken.jpg",
-        "author": "John Thompson from Iqaluit",
-        "license": "CC BY-SA 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -3580,12 +3520,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/coq-au-vin.jpg",
-        "author": "stevendepolo",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -3762,12 +3697,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/creme-brulee.jpg",
-        "author": "Takeaway",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -3959,12 +3889,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/kaesespaetzle.jpg",
-        "author": "Takeaway",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -4204,12 +4129,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/bibimbap.jpg",
-        "author": "Sous Chef",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -4440,12 +4360,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/souvlaki.jpg",
-        "author": "EntaXoyas",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -4673,12 +4588,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/pierogi-ruskie.jpg",
-        "author": "MOs810",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -4919,12 +4829,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/zurek.jpg",
-        "author": "Chris Olszewski",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -5347,12 +5252,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/hummus.jpg",
-        "author": "Silar",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -5573,12 +5473,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/gyudon.jpg",
-        "author": "Ocdp",
-        "license": "CC0",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -5615,299 +5510,6 @@
       "soy"
     ],
     "dislikableIngredients": [
-      "onion"
-    ]
-  },
-  {
-    "id": "solyanka",
-    "title": "М’ясна солянка",
-    "category": "Обід",
-    "imageSrc": "/src/assets/images/recipes/solyanka.webp",
-    "imageAlt": "М’ясна солянка",
-    "aspectClassName": "aspect-[4/3]",
-    "columnClassName": "",
-    "cookingTimeMinutes": 145,
-    "servingsLabel": "6 порцій",
-    "nutrition": {
-      "kcal": 420,
-      "proteinG": 32,
-      "fatG": 26,
-      "carbsG": 12
-    },
-    "shortDescription": "Міцний м’ясний бульйон із копченостями, квашеними огірками, оливками й лимоном.",
-    "ingredients": [
-      {
-        "pantryId": "beef",
-        "name": "Яловичина на кістці",
-        "amount": "500 г"
-      },
-      {
-        "pantryId": "smoked_ribs",
-        "name": "Копчені ребра",
-        "amount": "200 г"
-      },
-      {
-        "pantryId": "sausage",
-        "name": "Варена ковбаса",
-        "amount": "150 г",
-        "note": "в смужках"
-      },
-      {
-        "pantryId": "ham",
-        "name": "Шинка",
-        "amount": "150 г",
-        "note": "в смужках"
-      },
-      {
-        "pantryId": "pickles",
-        "name": "Солоні огірки",
-        "amount": "4 шт.",
-        "note": "в смужках"
-      },
-      {
-        "pantryId": "pickles",
-        "name": "Огірковий розсіл",
-        "amount": "150 мл"
-      },
-      {
-        "pantryId": "onion",
-        "name": "Цибуля",
-        "amount": "2 шт."
-      },
-      {
-        "pantryId": "tomato_paste",
-        "name": "Томатна паста",
-        "amount": "3 ст. л."
-      },
-      {
-        "name": "Оливки",
-        "amount": "80 г",
-        "pantryId": "olives"
-      },
-      {
-        "name": "Каперси",
-        "amount": "20 г",
-        "pantryId": "capers"
-      },
-      {
-        "pantryId": "lemon",
-        "name": "Лимон",
-        "amount": "до смаку"
-      },
-      {
-        "name": "Сметана для подачі",
-        "amount": "до смаку",
-        "pantryId": "sour_cream"
-      },
-      {
-        "name": "Зелень для подачі",
-        "amount": "до смаку",
-        "pantryId": "herbs"
-      },
-      {
-        "name": "Сіль",
-        "amount": "до смаку",
-        "pantryId": "salt"
-      },
-      {
-        "name": "Чорний перець",
-        "amount": "до смаку",
-        "pantryId": "black_pepper"
-      }
-    ],
-    "steps": [
-      {
-        "stepNumber": "01",
-        "instruction": "Приготувати бульйон з яловичини і копчених ребер: півтори години на слабкому вогні, знежиривши. Витягніть м’ясо і розберіть його.",
-        "minutes": 90
-      },
-      {
-        "stepNumber": "02",
-        "instruction": "Обсмажте цибулю до м’якості, додайте томатну пасту і готуйте три хвилини, поки він не потемніє і не перестане пахнути сирим.",
-        "minutes": 3
-      },
-      {
-        "stepNumber": "03",
-        "instruction": "Додайте огірки і варіть їх з цибулею п’ять хвилин, щоб вони не залишилися твердими в готовому супі.",
-        "minutes": 5
-      },
-      {
-        "stepNumber": "04",
-        "instruction": "Обсмажену суміш, ковбасу, ковбасу і шинку покласти в бульйон, залити розсолом і тушкувати п’ятнадцять хвилин.",
-        "minutes": 15
-      },
-      {
-        "stepNumber": "05",
-        "instruction": "Додайте оливки та каперси, прогрійте п’ять хвилин і вийміть. Перевірте сіль тільки зараз: розсіл і копченості вже приправлені.",
-        "minutes": 6
-      },
-      {
-        "stepNumber": "06",
-        "instruction": "У мисці: скибочка лимона, сметана і зелень. Лимон йде в миску, а не в каструлю, де кип’ятіння стане гірким."
-      }
-    ],
-    "english": {
-      "title": "Meat solyanka",
-      "imageAlt": "Meat solyanka",
-      "servingsLabel": "6 servings",
-      "shortDescription": "A soup on strong stock with several meats, brined cucumbers, olives and lemon.",
-      "ingredients": [
-        {
-          "pantryId": "beef",
-          "name": "Beef on the bone",
-          "amount": "500 g"
-        },
-        {
-          "pantryId": "smoked_ribs",
-          "name": "Smoked ribs",
-          "amount": "200 g"
-        },
-        {
-          "pantryId": "sausage",
-          "name": "Boiled sausage",
-          "amount": "150 g",
-          "note": "in strips"
-        },
-        {
-          "pantryId": "ham",
-          "name": "Ham",
-          "amount": "150 g",
-          "note": "in strips"
-        },
-        {
-          "pantryId": "pickles",
-          "name": "Brined cucumbers",
-          "amount": "4 pcs",
-          "note": "in strips"
-        },
-        {
-          "pantryId": "pickles",
-          "name": "Cucumber brine",
-          "amount": "150 ml"
-        },
-        {
-          "pantryId": "onion",
-          "name": "Onion",
-          "amount": "2 pcs"
-        },
-        {
-          "pantryId": "tomato_paste",
-          "name": "Tomato paste",
-          "amount": "3 tbsp"
-        },
-        {
-          "name": "Olives",
-          "amount": "80 g",
-          "pantryId": "olives"
-        },
-        {
-          "name": "Capers",
-          "amount": "20 g",
-          "pantryId": "capers"
-        },
-        {
-          "pantryId": "lemon",
-          "name": "Lemon",
-          "amount": "to taste"
-        },
-        {
-          "name": "Sour cream to serve",
-          "amount": "to taste",
-          "pantryId": "sour_cream"
-        },
-        {
-          "name": "Herbs to serve",
-          "amount": "to taste",
-          "pantryId": "herbs"
-        },
-        {
-          "name": "Salt",
-          "amount": "to taste",
-          "pantryId": "salt"
-        },
-        {
-          "name": "Black pepper",
-          "amount": "to taste",
-          "pantryId": "black_pepper"
-        }
-      ],
-      "steps": [
-        {
-          "stepNumber": "01",
-          "instruction": "Make a stock from the beef and the smoked ribs: an hour and a half at a bare simmer, skimming. Lift the meat out and pull it apart.",
-          "minutes": 90
-        },
-        {
-          "stepNumber": "02",
-          "instruction": "Fry the onion until soft, add the tomato paste and cook three minutes, until it darkens and stops smelling raw.",
-          "minutes": 3
-        },
-        {
-          "stepNumber": "03",
-          "instruction": "Add the cucumbers and cook them with the onion for five minutes, so they do not stay hard in the finished soup.",
-          "minutes": 5
-        },
-        {
-          "stepNumber": "04",
-          "instruction": "Put the fried mixture, the pulled meat, the sausage and the ham into the stock, pour in the brine and simmer for fifteen minutes.",
-          "minutes": 15
-        },
-        {
-          "stepNumber": "05",
-          "instruction": "Add the olives and capers, warm for five minutes and take it off. Check the salt only now: the brine and the smoked meat have already seasoned it.",
-          "minutes": 6
-        },
-        {
-          "stepNumber": "06",
-          "instruction": "In the bowl: a slice of lemon, soured cream and herbs. The lemon goes into the bowl rather than the pot, where boiling would turn it bitter."
-        }
-      ]
-    },
-    "credits": {
-      "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/solyanka.jpg",
-        "author": "Pannet",
-        "license": "CC BY 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
-      }
-    },
-    "meals": [
-      "lunch"
-    ],
-    "diets": [
-      "no_limits",
-      "high_protein",
-      "balanced"
-    ],
-    "vibes": [
-      "home_classic",
-      "one_pan"
-    ],
-    "appliances": [
-      "stove"
-    ],
-    "pantryIds": [
-      "beef",
-      "smoked_ribs",
-      "sausage",
-      "ham",
-      "pickles",
-      "onion",
-      "tomato_paste",
-      "olives",
-      "capers",
-      "lemon",
-      "sour_cream",
-      "herbs",
-      "salt",
-      "black_pepper"
-    ],
-    "allergens": [
-      "dairy"
-    ],
-    "dislikableIngredients": [
-      "olives",
       "onion"
     ]
   },
@@ -6150,12 +5752,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/harira.jpg",
-        "author": "Interstates",
-        "license": "CC BY 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -6392,12 +5989,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/langos.jpg",
-        "author": "sikeri",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -6611,12 +6203,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/fish-and-chips.jpg",
-        "author": "Matthias Meckel",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -6884,12 +6471,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/shepherds-pie.jpg",
-        "author": "JIP",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -7086,12 +6668,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/wiener-schnitzel.jpg",
-        "author": "Kobako",
-        "license": "CC BY-SA 2.5",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -7318,12 +6895,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/apfelstrudel.jpg",
-        "author": "Burkhard Mücke",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -7556,12 +7128,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/bacalhau-a-bras.jpg",
-        "author": "MollySVH",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -7772,12 +7339,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/pastel-de-nata.jpg",
-        "author": "fw42 from Germany",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -8277,12 +7839,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/nasi-goreng.jpg",
-        "author": "shankar s. from Dubai, united arab emirates",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -8507,12 +8064,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/adobo.jpg",
-        "author": "Joy D. Ganaden",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -8732,12 +8284,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/varenyky-z-vyshnyamy.jpg",
-        "author": "Maksym Kozlenko",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -9008,12 +8555,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/koettbullar.jpg",
-        "author": "Number55",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -9272,12 +8814,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/kanelbullar.jpg",
-        "author": "Andy Li",
-        "license": "CC0",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -9486,12 +9023,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/ful-medames.jpg",
-        "author": "Abdullah Geelah",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -9704,12 +9236,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/tahdig.jpg",
-        "author": "Tamorlan",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -9936,12 +9463,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/samsa.jpg",
-        "author": "Ji-Elle",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -10148,12 +9670,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/pizza-margherita.jpg",
-        "author": "Dale Cruse from San Francisco, CA, USA",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -10410,12 +9927,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/samosa.jpg",
-        "author": "Gaurav Dhwaj Khadka",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -10667,12 +10179,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/jiaozi.jpg",
-        "author": "David Pursehouse from Kawasaki, Japan",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -10920,12 +10427,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/yangzhou-fried-rice.jpg",
-        "author": "Ceeseven",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -11167,12 +10669,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/chapli-kebab.jpg",
-        "author": "Murcotipton",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -11400,12 +10897,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/stamppot.jpg",
-        "author": "Takeaway",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -11622,12 +11114,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/poffertjes.jpg",
-        "author": "Illustratedjc",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -11855,12 +11342,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/moros-y-cristianos.jpg",
-        "author": "Sarang",
-        "license": "Public domain",
-        "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -12114,12 +11596,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/jollof-rice.jpg",
-        "author": "Noahalorwu",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -12806,12 +12283,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/okonomiyaki.jpg",
-        "author": "ume-y",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -13073,12 +12545,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/lahmacun.jpg",
-        "author": "No machine-readable author provided. Rainer Zenz assumed (based on copyright claims).",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -13280,12 +12747,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/baklava.jpg",
-        "author": "Sakaman",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -13510,12 +12972,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/spanakopita.jpg",
-        "author": "Jaume Escofet from London, UK",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -13746,12 +13203,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/patatas-bravas.jpg",
-        "author": "Krista",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -14001,12 +13453,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/momo.jpg",
-        "author": "Kushal Goyal",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -14258,12 +13705,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/cevapi.jpg",
-        "author": "Christian Paul from Vancouver, Canada",
-        "license": "CC BY-SA 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -14515,12 +13957,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/frikadeller.jpg",
-        "author": "Nillerdk",
-        "license": "CC BY 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -14794,12 +14231,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/sarmale.jpg",
-        "author": "Andrei",
-        "license": "CC0",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -15178,12 +14610,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/banitsa.jpg",
-        "author": "Sheku80",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -15419,12 +14846,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/lohikeitto.jpg",
-        "author": "aiko99ann",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -15639,12 +15061,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/irish-stew.jpg",
-        "author": "A Healthier Michigan from Detroit, United States",
-        "license": "CC BY-SA 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -15832,12 +15249,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/soda-bread.jpg",
-        "author": "Jim Lukach",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -16037,12 +15449,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/roesti.jpg",
-        "author": "Benutzer:Mussklprozz",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -16232,12 +15639,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/bryndzove-halusky.jpg",
-        "author": "Gregory finster",
-        "license": "CC0",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -16488,12 +15890,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/kapustnica.jpg",
-        "author": "Auctor quaerendae",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -16688,12 +16085,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/cachapas.jpg",
-        "author": "Rjcastillo",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -16919,12 +16311,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/llapingachos.jpg",
-        "author": "young shanahan from Bratislava, Slovakia",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -17176,12 +16563,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/brik.jpg",
-        "author": "Souad Anane Lesina",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -17427,12 +16809,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/cepelinai.jpg",
-        "author": "Diliff",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -17658,12 +17035,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/saltibarsciai.jpg",
-        "author": "User:TreasuryTag",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -17865,12 +17237,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/draniki.jpg",
-        "author": "Photo made by Daniel Spils and uploaded to flickr.com",
-        "license": "CC BY-SA 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -18128,12 +17495,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/hainanese-chicken-rice.jpg",
-        "author": "No machine-readable author provided. Terence assumed (based on copyright claims).",
-        "license": "CC BY 2.5",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.5/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -19381,12 +18743,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/jota.jpg",
-        "author": "Petar43",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -19627,12 +18984,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/tavce-gravce.jpg",
-        "author": "Oliver Manev",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -19896,12 +19248,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/lamingtons.jpg",
-        "author": "Coastal.culture.vulture",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -20129,12 +19476,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/pavlova.jpg",
-        "author": "Hazel Fowler",
-        "license": "Public domain",
-        "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -20627,12 +19969,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/gallo-pinto.jpg",
-        "author": "C T Johansson",
-        "license": "CC BY 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -20855,12 +20192,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/buuz.jpg",
-        "author": "Mizu_Basyo",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -21139,12 +20471,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/fattoush.jpg",
-        "author": "Arousing Appetites",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -21425,12 +20752,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/masala-dosa.jpg",
-        "author": "Yakshitha",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -21702,12 +21024,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/nikujaga.jpg",
-        "author": "Yumi Kimura from Yokohama, JAPAN",
-        "license": "CC BY-SA 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -21969,12 +21286,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/gemista.jpg",
-        "author": "Photo and cooking: Badseed",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch",
@@ -22228,12 +21540,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/avgolemono.jpg",
-        "author": "robin.norwood",
-        "license": "CC BY-SA 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -22269,554 +21576,6 @@
       "eggs"
     ],
     "dislikableIngredients": [
-      "onion"
-    ]
-  },
-  {
-    "id": "pelmeni",
-    "title": "Пельмені",
-    "category": "Обід",
-    "imageSrc": "/src/assets/images/recipes/pelmeni.webp",
-    "imageAlt": "Пельмені",
-    "aspectClassName": "aspect-[4/3]",
-    "columnClassName": "",
-    "cookingTimeMinutes": 105,
-    "servingsLabel": "6 порцій",
-    "nutrition": {
-      "kcal": 680,
-      "proteinG": 34,
-      "fatG": 32,
-      "carbsG": 62
-    },
-    "shortDescription": "Невеликі пельмені з прісного тіста з м’ясом та цибулею.",
-    "ingredients": [
-      {
-        "pantryId": "flour",
-        "name": "Борошно",
-        "amount": "600 г"
-      },
-      {
-        "pantryId": "eggs",
-        "name": "Яйця",
-        "amount": "2 шт."
-      },
-      {
-        "name": "Крижана вода",
-        "amount": "220 мл"
-      },
-      {
-        "pantryId": "beef",
-        "name": "Яловичина",
-        "amount": "400 г"
-      },
-      {
-        "pantryId": "pork",
-        "name": "Свинина",
-        "amount": "400 г",
-        "note": "жирний"
-      },
-      {
-        "pantryId": "onion",
-        "name": "Цибуля",
-        "amount": "2 шт."
-      },
-      {
-        "name": "Подрібнений лід",
-        "amount": "50 г"
-      },
-      {
-        "pantryId": "bay_leaf",
-        "name": "Лавровий лист",
-        "amount": "2 шт."
-      },
-      {
-        "pantryId": "butter",
-        "name": "Вершкове масло",
-        "amount": "60 г"
-      },
-      {
-        "pantryId": "sour_cream",
-        "name": "Сметана",
-        "amount": "200 мл",
-        "note": "служити"
-      },
-      {
-        "pantryId": "vinegar",
-        "name": "Оцет",
-        "amount": "30 мл",
-        "note": "служити"
-      },
-      {
-        "name": "Сіль",
-        "amount": "до смаку",
-        "pantryId": "salt"
-      },
-      {
-        "name": "Чорний перець",
-        "amount": "до смаку",
-        "pantryId": "black_pepper"
-      }
-    ],
-    "steps": [
-      {
-        "stepNumber": "01",
-        "instruction": "З борошна, яєць, крижаної води та солі замісити круте тісто і вимішувати його п’ятнадцять хвилин.",
-        "minutes": 18
-      },
-      {
-        "stepNumber": "02",
-        "instruction": "Загорнути в плівку і поставити в холодильник на сорок хвилин.",
-        "minutes": 45
-      },
-      {
-        "stepNumber": "03",
-        "instruction": "М’ясо порубати вручну або перекласти через тарілку, змішати з натертою цибулею, сіллю і перцем.",
-        "minutes": 20
-      },
-      {
-        "stepNumber": "04",
-        "instruction": "Додайте в начинку колотий лід і охолодіть її двадцять хвилин.",
-        "minutes": 22
-      },
-      {
-        "stepNumber": "05",
-        "instruction": "Розкачайте тісто товщиною міліметр і виріжте круглі шестисантиметрові.",
-        "minutes": 20
-      },
-      {
-        "stepNumber": "06",
-        "instruction": "На кожен круглик покладіть по чайній ложці начинки, згорніть півмісяцем, зліпіть і з’єднайте кінці в кільце.",
-        "minutes": 45
-      },
-      {
-        "stepNumber": "07",
-        "instruction": "Відваріть їх у підсоленому бульйоні з лавром чотири хвилини після того, як вони спливуть, і подавайте з маслом і сметаною.",
-        "minutes": 12
-      }
-    ],
-    "english": {
-      "title": "Pelmeni",
-      "imageAlt": "Pelmeni",
-      "servingsLabel": "6 servings",
-      "shortDescription": "Small dumplings of unleavened dough with chopped meat and onion, boiled in broth.",
-      "ingredients": [
-        {
-          "pantryId": "flour",
-          "name": "Flour",
-          "amount": "600 g"
-        },
-        {
-          "pantryId": "eggs",
-          "name": "Eggs",
-          "amount": "2 pcs"
-        },
-        {
-          "name": "Iced water",
-          "amount": "220 ml"
-        },
-        {
-          "pantryId": "beef",
-          "name": "Beef",
-          "amount": "400 g"
-        },
-        {
-          "pantryId": "pork",
-          "name": "Pork",
-          "amount": "400 g",
-          "note": "fatty"
-        },
-        {
-          "pantryId": "onion",
-          "name": "Onions",
-          "amount": "2 pcs"
-        },
-        {
-          "name": "Crushed ice",
-          "amount": "50 g"
-        },
-        {
-          "pantryId": "bay_leaf",
-          "name": "Bay leaf",
-          "amount": "2 pcs"
-        },
-        {
-          "pantryId": "butter",
-          "name": "Butter",
-          "amount": "60 g"
-        },
-        {
-          "pantryId": "sour_cream",
-          "name": "Soured cream",
-          "amount": "200 ml",
-          "note": "to serve"
-        },
-        {
-          "pantryId": "vinegar",
-          "name": "Vinegar",
-          "amount": "30 ml",
-          "note": "to serve"
-        },
-        {
-          "name": "Salt",
-          "amount": "to taste",
-          "pantryId": "salt"
-        },
-        {
-          "name": "Black pepper",
-          "amount": "to taste",
-          "pantryId": "black_pepper"
-        }
-      ],
-      "steps": [
-        {
-          "stepNumber": "01",
-          "instruction": "Knead a stiff dough from the flour, eggs, iced water and salt and work it fifteen minutes.",
-          "minutes": 18
-        },
-        {
-          "stepNumber": "02",
-          "instruction": "Wrap it in film and refrigerate it forty minutes.",
-          "minutes": 45
-        },
-        {
-          "stepNumber": "03",
-          "instruction": "Chop the meat by hand or put it through a coarse plate, and mix it with the grated onion, salt and pepper.",
-          "minutes": 20
-        },
-        {
-          "stepNumber": "04",
-          "instruction": "Work the crushed ice into the filling and chill it twenty minutes.",
-          "minutes": 22
-        },
-        {
-          "stepNumber": "05",
-          "instruction": "Roll the dough a millimetre thick and cut six-centimetre rounds.",
-          "minutes": 20
-        },
-        {
-          "stepNumber": "06",
-          "instruction": "Put a teaspoon of filling on each round, fold it into a half-moon, seal it and join the ends into a ring.",
-          "minutes": 45
-        },
-        {
-          "stepNumber": "07",
-          "instruction": "Boil them in salted broth with bay for four minutes after they surface, and serve with butter and soured cream.",
-          "minutes": 12
-        }
-      ]
-    },
-    "credits": {
-      "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/pelmeni.jpg",
-        "author": "Eugene Kim @ Flickr",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
-    },
-    "meals": [
-      "lunch",
-      "dinner"
-    ],
-    "diets": [
-      "no_limits",
-      "high_protein"
-    ],
-    "vibes": [
-      "home_classic"
-    ],
-    "appliances": [
-      "stove"
-    ],
-    "pantryIds": [
-      "flour",
-      "eggs",
-      "beef",
-      "pork",
-      "onion",
-      "bay_leaf",
-      "butter",
-      "sour_cream",
-      "vinegar",
-      "salt",
-      "black_pepper"
-    ],
-    "allergens": [
-      "dairy",
-      "eggs",
-      "gluten"
-    ],
-    "dislikableIngredients": [
-      "onion"
-    ]
-  },
-  {
-    "id": "beef-stroganoff",
-    "title": "Бефстроганов",
-    "category": "Вечеря",
-    "imageSrc": "/src/assets/images/recipes/beef-stroganoff.webp",
-    "imageAlt": "Бефстроганов",
-    "aspectClassName": "aspect-[4/3]",
-    "columnClassName": "",
-    "cookingTimeMinutes": 45,
-    "servingsLabel": "4 порції",
-    "nutrition": {
-      "kcal": 620,
-      "proteinG": 44,
-      "fatG": 42,
-      "carbsG": 14
-    },
-    "shortDescription": "Яловичина, обсмажена тонкою соломкою, у сметанному соусі з цибулею.",
-    "ingredients": [
-      {
-        "pantryId": "beef",
-        "name": "Яловиче філе",
-        "amount": "700 г",
-        "note": "смугами поперек зерна"
-      },
-      {
-        "pantryId": "onion",
-        "name": "Цибуля",
-        "amount": "2 шт."
-      },
-      {
-        "pantryId": "mushrooms",
-        "name": "Гриби",
-        "amount": "300 г"
-      },
-      {
-        "pantryId": "sour_cream",
-        "name": "Сметана",
-        "amount": "300 мл"
-      },
-      {
-        "pantryId": "mustard",
-        "name": "Гірчиця",
-        "amount": "1 ст. л."
-      },
-      {
-        "pantryId": "flour",
-        "name": "Борошно",
-        "amount": "2 ст. л."
-      },
-      {
-        "pantryId": "beef_stock",
-        "name": "Яловичий бульйон",
-        "amount": "200 мл"
-      },
-      {
-        "pantryId": "butter",
-        "name": "Вершкове масло",
-        "amount": "60 г"
-      },
-      {
-        "pantryId": "oil",
-        "name": "Рослинна олія",
-        "amount": "30 мл"
-      },
-      {
-        "pantryId": "parsley",
-        "name": "Петрушка",
-        "amount": "20 г"
-      },
-      {
-        "name": "Сіль",
-        "amount": "до смаку",
-        "pantryId": "salt"
-      },
-      {
-        "name": "Чорний перець",
-        "amount": "до смаку",
-        "pantryId": "black_pepper"
-      }
-    ],
-    "steps": [
-      {
-        "stepNumber": "01",
-        "instruction": "Яловичину наріжте поперек на сантиметрові смужки, обсушіть і поперчіть.",
-        "minutes": 15
-      },
-      {
-        "stepNumber": "02",
-        "instruction": "Сильно розігрійте сковороду і обсмажуйте яловичину порціями протягом дев’яноста секунд, не перевертаючи її часто.",
-        "minutes": 10
-      },
-      {
-        "stepNumber": "03",
-        "instruction": "Дістаньте м’ясо і обсмажте гриби на сильному вогні, поки з них не вийде вода.",
-        "minutes": 8
-      },
-      {
-        "stepNumber": "04",
-        "instruction": "Додати масло і цибулю і обсмажити до м’якості і золотистого кольору.",
-        "minutes": 10
-      },
-      {
-        "stepNumber": "05",
-        "instruction": "Додайте борошно, варіть хвилину і додайте бульйон, перемішуючи до однорідності.",
-        "minutes": 6
-      },
-      {
-        "stepNumber": "06",
-        "instruction": "Знімаємо сковороду з вогню, додаємо сметану і гірчицю, приправляємо.",
-        "minutes": 4
-      },
-      {
-        "stepNumber": "07",
-        "instruction": "Злити м’ясо з соком, прогріти хвилину, не доводячи до кипіння, і посипати петрушкою.",
-        "minutes": 4
-      }
-    ],
-    "english": {
-      "title": "Beef Stroganoff",
-      "imageAlt": "Beef Stroganoff",
-      "servingsLabel": "4 servings",
-      "shortDescription": "Beef cut into strips and seared hard, in a soured cream sauce with onion.",
-      "ingredients": [
-        {
-          "pantryId": "beef",
-          "name": "Beef fillet",
-          "amount": "700 g",
-          "note": "in strips across the grain"
-        },
-        {
-          "pantryId": "onion",
-          "name": "Onions",
-          "amount": "2 pcs"
-        },
-        {
-          "pantryId": "mushrooms",
-          "name": "Mushrooms",
-          "amount": "300 g"
-        },
-        {
-          "pantryId": "sour_cream",
-          "name": "Soured cream",
-          "amount": "300 ml"
-        },
-        {
-          "pantryId": "mustard",
-          "name": "Mustard",
-          "amount": "1 tbsp"
-        },
-        {
-          "pantryId": "flour",
-          "name": "Flour",
-          "amount": "2 tbsp"
-        },
-        {
-          "pantryId": "beef_stock",
-          "name": "Beef stock",
-          "amount": "200 ml"
-        },
-        {
-          "pantryId": "butter",
-          "name": "Butter",
-          "amount": "60 g"
-        },
-        {
-          "pantryId": "oil",
-          "name": "Vegetable oil",
-          "amount": "30 ml"
-        },
-        {
-          "pantryId": "parsley",
-          "name": "Parsley",
-          "amount": "20 g"
-        },
-        {
-          "name": "Salt",
-          "amount": "to taste",
-          "pantryId": "salt"
-        },
-        {
-          "name": "Black pepper",
-          "amount": "to taste",
-          "pantryId": "black_pepper"
-        }
-      ],
-      "steps": [
-        {
-          "stepNumber": "01",
-          "instruction": "Cut the beef across the grain into centimetre strips, pat them dry and pepper them.",
-          "minutes": 15
-        },
-        {
-          "stepNumber": "02",
-          "instruction": "Heat a pan hard and sear the beef in batches for ninety seconds, without turning it often.",
-          "minutes": 10
-        },
-        {
-          "stepNumber": "03",
-          "instruction": "Lift out the meat and fry the mushrooms over a high flame until their water has gone.",
-          "minutes": 8
-        },
-        {
-          "stepNumber": "04",
-          "instruction": "Add the butter and onion and fry until soft and golden.",
-          "minutes": 10
-        },
-        {
-          "stepNumber": "05",
-          "instruction": "Stir in the flour, cook it a minute and add the stock, stirring until smooth.",
-          "minutes": 6
-        },
-        {
-          "stepNumber": "06",
-          "instruction": "Take the pan off the heat, stir in the soured cream and mustard, and season.",
-          "minutes": 4
-        },
-        {
-          "stepNumber": "07",
-          "instruction": "Return the meat with its juices, warm it a minute without boiling and scatter with parsley.",
-          "minutes": 4
-        }
-      ]
-    },
-    "credits": {
-      "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/beef-stroganoff.jpg",
-        "author": "jimmyweee",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
-    },
-    "meals": [
-      "dinner",
-      "lunch"
-    ],
-    "diets": [
-      "no_limits",
-      "high_protein"
-    ],
-    "vibes": [
-      "home_classic"
-    ],
-    "appliances": [
-      "stove"
-    ],
-    "pantryIds": [
-      "beef",
-      "onion",
-      "mushrooms",
-      "sour_cream",
-      "mustard",
-      "flour",
-      "beef_stock",
-      "butter",
-      "oil",
-      "parsley",
-      "salt",
-      "black_pepper"
-    ],
-    "allergens": [
-      "dairy",
-      "gluten",
-      "mustard"
-    ],
-    "dislikableIngredients": [
-      "mushrooms",
       "onion"
     ]
   },
@@ -23043,12 +21802,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/sernik.jpg",
-        "author": "Jacek Halicki",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -23552,12 +22306,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/chakhokhbili.jpg",
-        "author": "Georgian Recipes at Georgia About",
-        "license": "CC BY 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -23828,12 +22577,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/appelkaka.jpg",
-        "author": "b:sv:Marsve (talk | contribs)",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -24086,12 +22830,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/risalamande.jpg",
-        "author": "Lorie Shaull",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -24892,12 +23631,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/arroz-con-pollo-cubano.jpg",
-        "author": "Kobako",
-        "license": "CC BY-SA 2.5",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -25150,12 +23884,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/belgian-waffles.jpg",
-        "author": "No machine-readable author provided. Jrenier assumed (based on copyright claims).",
-        "license": "Public domain",
-        "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -25370,12 +24099,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/tarator.jpg",
-        "author": "MOs810",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -25807,12 +24531,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/anzac-biscuits.jpg",
-        "author": "me (w:User:pfctdayelise)",
-        "license": "CC BY-SA 2.5",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -26058,12 +24777,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/muhammara.jpg",
-        "author": "Krista",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -26302,12 +25016,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/french-onion-soup.jpg",
-        "author": "Ludovic Péron",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -26508,12 +25217,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/miso-soup.jpg",
-        "author": "Ocdp",
-        "license": "CC0",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -26742,12 +25446,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/smorrebrod.jpg",
-        "author": "User:Nillerdk",
-        "license": "CC BY-SA 3.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "snack"
@@ -26976,12 +25675,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/chorreadas.jpg",
-        "author": "Nelson Fernando Sotelo Castro",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -27710,12 +26404,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/kaya-toast.jpg",
-        "author": "Pinklily08",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -27981,12 +26670,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/kulajda.jpg",
-        "author": "Radek Schenk",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -28222,12 +26906,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/rice-and-peas.jpg",
-        "author": "File:Rice and Peas.png: Whispyhistory conversion to jpg: Hike395",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"
@@ -28537,12 +27216,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/bigos.jpg",
-        "author": "Dr. Bernd Gross",
-        "license": "CC BY-SA 4.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "dinner",
@@ -28813,12 +27487,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/hoppers.jpg",
-        "author": "Paul Joseph from vancouver, bc, canada",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "breakfast"
@@ -29092,12 +27761,7 @@
     },
     "credits": {
       "recipe": true,
-      "photo": {
-        "url": "https://theunitools.com/recipes/causa-limena.jpg",
-        "author": "spersper",
-        "license": "CC BY 2.0",
-        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/"
-      }
+      "generatedImage": true
     },
     "meals": [
       "lunch"

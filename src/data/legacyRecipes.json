@@ -6297,5 +6297,682 @@
     "credits": {
       "generatedImage": true
     }
+  },
+  {
+    "id": "banosh-brynza",
+    "title": "Гуцульський банош із бринзою",
+    "category": "Вечеря",
+    "imageSrc": "/src/assets/images/recipes/banosh-brynza.webp",
+    "imageAlt": "Гуцульський банош із бринзою",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 30,
+    "servingsLabel": "3 порції",
+    "nutrition": {
+      "kcal": 440,
+      "proteinG": 11,
+      "fatG": 31,
+      "carbsG": 29
+    },
+    "shortDescription": "Ніжна кукурудзяна каша на сметані та молоці з крихтою солоної карпатської бринзи.",
+    "ingredients": [
+      {
+        "name": "Кукурудзяна крупа дрібного помелу",
+        "amount": "110 г",
+        "pantryId": "cornmeal"
+      },
+      {
+        "name": "Сметана 20%",
+        "amount": "250 г",
+        "pantryId": "sour_cream"
+      },
+      {
+        "name": "Молоко",
+        "amount": "300 мл",
+        "pantryId": "milk"
+      },
+      {
+        "name": "Бринза",
+        "amount": "100 г",
+        "pantryId": "brynza"
+      },
+      {
+        "name": "Вершкове масло",
+        "amount": "15 г",
+        "pantryId": "butter"
+      },
+      {
+        "name": "Сіль",
+        "amount": "¼ ч. л.",
+        "pantryId": "salt"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "title": "Відміряйте крупу",
+        "instruction": "Відміряйте крупу й розкришіть бринзу. Візьміть сотейник із товстим дном і дерев’яну лопатку."
+      },
+      {
+        "stepNumber": "02",
+        "title": "Прогрійте молоко зі сметаною",
+        "instruction": "Змішайте молоко, сметану й сіль. Нагрівайте на середньому вогні, помішуючи, до перших бульбашок по краях."
+      },
+      {
+        "stepNumber": "03",
+        "title": "Всипте крупу",
+        "instruction": "Зменште вогонь і всипайте крупу тонкою цівкою, безперервно збиваючи вінчиком. Коли суміш почне густішати, замініть вінчик лопаткою."
+      },
+      {
+        "stepNumber": "04",
+        "title": "Проваріть до м’якості",
+        "instruction": "Варіть на слабкому вогні 12–16 хвилин, помішуючи вздовж дна. Крупинки мають розм’якнути, а каша — легко відставати від стінок."
+      },
+      {
+        "stepNumber": "05",
+        "title": "Додайте бринзу",
+        "instruction": "Вмішайте масло, розкладіть гарячий банош по мисках і посипте бринзою. Перед тим як досолювати, скуштуйте разом із сиром."
+      }
+    ],
+    "english": {
+      "title": "Hutsul banosh with brynza",
+      "imageAlt": "Hutsul banosh with brynza",
+      "servingsLabel": "3 servings",
+      "shortDescription": "Creamy cornmeal porridge with sour cream, milk and crumbled salty brynza.",
+      "ingredients": [
+        {
+          "name": "Fine cornmeal",
+          "amount": "110 g",
+          "pantryId": "cornmeal"
+        },
+        {
+          "name": "20% sour cream",
+          "amount": "250 g",
+          "pantryId": "sour_cream"
+        },
+        {
+          "name": "Milk",
+          "amount": "300 ml",
+          "pantryId": "milk"
+        },
+        {
+          "name": "Brynza",
+          "amount": "100 g",
+          "pantryId": "brynza"
+        },
+        {
+          "name": "Butter",
+          "amount": "15 g",
+          "pantryId": "butter"
+        },
+        {
+          "name": "Salt",
+          "amount": "¼ tsp",
+          "pantryId": "salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "title": "Measure the cornmeal",
+          "instruction": "Measure the cornmeal and crumble the brynza. Set out a heavy-bottomed saucepan and a wooden spoon."
+        },
+        {
+          "stepNumber": "02",
+          "title": "Warm the milk and sour cream",
+          "instruction": "Stir the milk, sour cream and salt together. Heat over medium, stirring, until bubbles appear around the edge."
+        },
+        {
+          "stepNumber": "03",
+          "title": "Whisk in the cornmeal",
+          "instruction": "Reduce the heat and pour the cornmeal in a thin stream, whisking constantly. Switch to the spoon once the mixture thickens."
+        },
+        {
+          "stepNumber": "04",
+          "title": "Cook until tender",
+          "instruction": "Cook over low heat for 12–16 minutes, stirring along the bottom. The grains should soften and the porridge should start pulling away from the sides."
+        },
+        {
+          "stepNumber": "05",
+          "title": "Top with brynza",
+          "instruction": "Stir in the butter, spoon the hot banosh into bowls and top with brynza. Taste it with the cheese before adding any more salt."
+        }
+      ]
+    },
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "gluten_free"
+    ],
+    "vibes": [
+      "home_classic",
+      "one_pan",
+      "quick_simple"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "allergens": [
+      "dairy"
+    ],
+    "dislikableIngredients": [],
+    "pantryIds": [
+      "cornmeal",
+      "sour_cream",
+      "milk",
+      "brynza",
+      "butter",
+      "salt"
+    ],
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "green-borscht-sorrel",
+    "title": "Зелений борщ зі щавлем",
+    "category": "Обід",
+    "imageSrc": "/src/assets/images/recipes/green-borscht-sorrel.webp",
+    "imageAlt": "Зелений борщ зі щавлем",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 40,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 238,
+      "proteinG": 9,
+      "fatG": 13,
+      "carbsG": 22
+    },
+    "shortDescription": "Весняний борщ із кислинкою свіжого щавлю, картоплею, зеленню й вареними яйцями.",
+    "ingredients": [
+      {
+        "name": "Овочевий бульйон",
+        "amount": "1,4 л",
+        "pantryId": "stock"
+      },
+      {
+        "name": "Щавель",
+        "amount": "130 г",
+        "pantryId": "sorrel"
+      },
+      {
+        "name": "Картопля",
+        "amount": "350 г",
+        "pantryId": "potato"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Цибуля ріпчаста",
+        "amount": "100 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Зелена цибуля",
+        "amount": "25 г",
+        "pantryId": "spring_onion"
+      },
+      {
+        "name": "Яйця",
+        "amount": "4 шт.",
+        "pantryId": "eggs"
+      },
+      {
+        "name": "Кріп",
+        "amount": "15 г",
+        "pantryId": "dill"
+      },
+      {
+        "name": "Соняшникова олія",
+        "amount": "1 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Сметана для подачі",
+        "amount": "80 г",
+        "pantryId": "sour_cream"
+      },
+      {
+        "name": "Сіль",
+        "amount": "½ ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "title": "Зваріть яйця",
+        "instruction": "Опустіть яйця в киплячу воду й варіть 9–10 хвилин. Перекладіть у холодну воду, очистіть і розріжте навпіл."
+      },
+      {
+        "stepNumber": "02",
+        "title": "Підготуйте овочі й зелень",
+        "instruction": "Наріжте картоплю кубиками 1,5 см, подрібніть цибулю і натріть моркву. Щавель промийте, видаліть грубі стебла і наріжте смужками."
+      },
+      {
+        "stepNumber": "03",
+        "title": "Зробіть овочеву основу",
+        "instruction": "У каструлі прогрійте олію на середньому вогні. Пасеруйте цибулю та моркву 5 хвилин, доки цибуля стане прозорою."
+      },
+      {
+        "stepNumber": "04",
+        "title": "Зваріть картоплю",
+        "instruction": "Влийте бульйон, закип’ятіть і додайте картоплю. Варіть 12–15 хвилин на слабкому вогні, доки кубики легко проколюватимуться ножем."
+      },
+      {
+        "stepNumber": "05",
+        "title": "Додайте щавель",
+        "instruction": "Додайте щавель і нарізану зелену цибулю. Прогрійте 2 хвилини, приправте сіллю й перцем і зніміть з вогню."
+      },
+      {
+        "stepNumber": "06",
+        "title": "Подавайте з яйцем",
+        "instruction": "Вмішайте кріп і розлийте борщ по мисках. У кожну покладіть дві половинки яйця та ложку сметани."
+      }
+    ],
+    "english": {
+      "title": "Ukrainian green borscht with sorrel",
+      "imageAlt": "Ukrainian green borscht with sorrel",
+      "servingsLabel": "4 servings",
+      "shortDescription": "A bright spring soup with tangy sorrel, tender potatoes, herbs and boiled eggs.",
+      "ingredients": [
+        {
+          "name": "Vegetable stock",
+          "amount": "1.4 L",
+          "pantryId": "stock"
+        },
+        {
+          "name": "Sorrel",
+          "amount": "130 g",
+          "pantryId": "sorrel"
+        },
+        {
+          "name": "Potatoes",
+          "amount": "350 g",
+          "pantryId": "potato"
+        },
+        {
+          "name": "Carrots",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Onion",
+          "amount": "100 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Spring onions",
+          "amount": "25 g",
+          "pantryId": "spring_onion"
+        },
+        {
+          "name": "Eggs",
+          "amount": "4 pcs",
+          "pantryId": "eggs"
+        },
+        {
+          "name": "Dill",
+          "amount": "15 g",
+          "pantryId": "dill"
+        },
+        {
+          "name": "Sunflower oil",
+          "amount": "1 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Sour cream to serve",
+          "amount": "80 g",
+          "pantryId": "sour_cream"
+        },
+        {
+          "name": "Salt",
+          "amount": "½ tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "title": "Boil the eggs",
+          "instruction": "Lower the eggs into boiling water and cook for 9–10 minutes. Cool in cold water, peel and halve."
+        },
+        {
+          "stepNumber": "02",
+          "title": "Prep the vegetables and herbs",
+          "instruction": "Cut the potatoes into 1.5 cm cubes, chop the onion and grate the carrot. Rinse the sorrel, discard tough stems and slice the leaves."
+        },
+        {
+          "stepNumber": "03",
+          "title": "Sauté the vegetables",
+          "instruction": "Heat the oil in a pot over medium heat. Sauté the onion and carrot for 5 minutes until the onion turns translucent."
+        },
+        {
+          "stepNumber": "04",
+          "title": "Cook the potatoes",
+          "instruction": "Pour in the stock, bring to a boil and add the potatoes. Simmer for 12–15 minutes until a knife slides easily into the cubes."
+        },
+        {
+          "stepNumber": "05",
+          "title": "Add the sorrel",
+          "instruction": "Add the sorrel and sliced spring onions. Simmer for 2 minutes, season with salt and pepper, and turn off the heat."
+        },
+        {
+          "stepNumber": "06",
+          "title": "Serve with the eggs",
+          "instruction": "Stir in the dill and ladle into bowls. Top each serving with two egg halves and a spoonful of sour cream."
+        }
+      ]
+    },
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "gluten_free",
+      "balanced"
+    ],
+    "vibes": [
+      "home_classic",
+      "fresh_veggies"
+    ],
+    "appliances": [
+      "stove"
+    ],
+    "allergens": [
+      "dairy",
+      "eggs"
+    ],
+    "dislikableIngredients": [
+      "onion"
+    ],
+    "pantryIds": [
+      "stock",
+      "sorrel",
+      "potato",
+      "carrot",
+      "onion",
+      "spring_onion",
+      "eggs",
+      "dill",
+      "oil",
+      "sour_cream",
+      "salt",
+      "black_pepper"
+    ],
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "buckwheat-mushroom-holubtsi",
+    "title": "Пісні голубці з гречкою та грибами",
+    "category": "Вечеря",
+    "imageSrc": "/src/assets/images/recipes/buckwheat-mushroom-holubtsi.webp",
+    "imageAlt": "Пісні голубці з гречкою та грибами",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "cookingTimeMinutes": 85,
+    "servingsLabel": "4 порції",
+    "nutrition": {
+      "kcal": 302,
+      "proteinG": 11,
+      "fatG": 10,
+      "carbsG": 44
+    },
+    "shortDescription": "Капустяні голубці з розсипчастою гречкою та обсмаженими печерицями, запечені в томатному соусі.",
+    "ingredients": [
+      {
+        "name": "Білоголова капуста",
+        "amount": "1 невеликий качан",
+        "pantryId": "cabbage"
+      },
+      {
+        "name": "Гречана крупа",
+        "amount": "150 г",
+        "pantryId": "buckwheat"
+      },
+      {
+        "name": "Печериці",
+        "amount": "350 г",
+        "pantryId": "mushrooms"
+      },
+      {
+        "name": "Цибуля",
+        "amount": "150 г",
+        "pantryId": "onion"
+      },
+      {
+        "name": "Морква",
+        "amount": "100 г",
+        "pantryId": "carrot"
+      },
+      {
+        "name": "Часник",
+        "amount": "2 зубчики",
+        "pantryId": "garlic"
+      },
+      {
+        "name": "Подрібнені консервовані томати",
+        "amount": "400 г",
+        "pantryId": "tinned_tomatoes"
+      },
+      {
+        "name": "Соняшникова олія",
+        "amount": "2 ст. л.",
+        "pantryId": "oil"
+      },
+      {
+        "name": "Вода",
+        "amount": "420 мл"
+      },
+      {
+        "name": "Сіль",
+        "amount": "1 ч. л.",
+        "pantryId": "salt"
+      },
+      {
+        "name": "Чорний перець",
+        "amount": "¼ ч. л.",
+        "pantryId": "black_pepper"
+      },
+      {
+        "name": "Петрушка",
+        "amount": "10 г",
+        "pantryId": "parsley"
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "title": "Підготуйте листя",
+        "instruction": "Виріжте качан і опустіть капусту у велику каструлю з киплячою водою. У міру розм’якшення знімайте щипцями 10–12 листків. Зріжте товсті жилки."
+      },
+      {
+        "stepNumber": "02",
+        "title": "Зваріть гречку",
+        "instruction": "Промийте гречку й залийте 270 мл із відміряної води. Варіть під кришкою 12–15 хвилин, доки вбереться вода. Дайте трохи охолонути."
+      },
+      {
+        "stepNumber": "03",
+        "title": "Підрум’яньте гриби",
+        "instruction": "Дрібно наріжте гриби та цибулю, натріть моркву. У половині олії обсмажте гриби до випаровування рідини. Додайте половину цибулі й моркву, готуйте ще 5 хвилин."
+      },
+      {
+        "stepNumber": "04",
+        "title": "Змішайте начинку й загорніть",
+        "instruction": "Змішайте овочі з гречкою та половиною солі. Покладіть по 2 столові ложки начинки ближче до основи листка, підігніть боки й згорніть."
+      },
+      {
+        "stepNumber": "05",
+        "title": "Приготуйте томатний соус",
+        "instruction": "Розігрійте духовку до 185 °C. У решті олії пасеруйте цибулю 4 хвилини, додайте часник на 30 секунд. Влийте томати й 150 мл води, приправте сіллю та перцем і проваріть 5 хвилин."
+      },
+      {
+        "stepNumber": "06",
+        "title": "Запечіть голубці",
+        "instruction": "Налийте трохи соусу у форму, викладіть голубці швом донизу й залийте рештою. Накрийте і запікайте 35–40 хвилин до м’якості листя. Посипте петрушкою."
+      }
+    ],
+    "english": {
+      "title": "Ukrainian cabbage rolls with buckwheat and mushrooms",
+      "imageAlt": "Ukrainian cabbage rolls with buckwheat and mushrooms",
+      "servingsLabel": "4 servings",
+      "shortDescription": "Tender cabbage leaves wrapped around buckwheat and browned mushrooms, baked in tomato sauce.",
+      "ingredients": [
+        {
+          "name": "White cabbage",
+          "amount": "1 small head",
+          "pantryId": "cabbage"
+        },
+        {
+          "name": "Buckwheat groats",
+          "amount": "150 g",
+          "pantryId": "buckwheat"
+        },
+        {
+          "name": "Button mushrooms",
+          "amount": "350 g",
+          "pantryId": "mushrooms"
+        },
+        {
+          "name": "Onion",
+          "amount": "150 g",
+          "pantryId": "onion"
+        },
+        {
+          "name": "Carrot",
+          "amount": "100 g",
+          "pantryId": "carrot"
+        },
+        {
+          "name": "Garlic",
+          "amount": "2 cloves",
+          "pantryId": "garlic"
+        },
+        {
+          "name": "Crushed canned tomatoes",
+          "amount": "400 g",
+          "pantryId": "tinned_tomatoes"
+        },
+        {
+          "name": "Sunflower oil",
+          "amount": "2 tbsp",
+          "pantryId": "oil"
+        },
+        {
+          "name": "Water",
+          "amount": "420 ml"
+        },
+        {
+          "name": "Salt",
+          "amount": "1 tsp",
+          "pantryId": "salt"
+        },
+        {
+          "name": "Black pepper",
+          "amount": "¼ tsp",
+          "pantryId": "black_pepper"
+        },
+        {
+          "name": "Parsley",
+          "amount": "10 g",
+          "pantryId": "parsley"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "title": "Soften the cabbage leaves",
+          "instruction": "Core the cabbage and lower it into a large pot of boiling water. Pull off 10–12 leaves with tongs as they soften. Trim off the thick ribs."
+        },
+        {
+          "stepNumber": "02",
+          "title": "Cook the buckwheat",
+          "instruction": "Rinse the buckwheat and add 270 ml of the measured water. Cover and simmer for 12–15 minutes until the water is absorbed. Let it cool slightly."
+        },
+        {
+          "stepNumber": "03",
+          "title": "Brown the mushrooms",
+          "instruction": "Finely chop the mushrooms and onion and grate the carrot. Cook the mushrooms in half the oil until their liquid evaporates. Add half the onion and the carrot and cook for 5 minutes."
+        },
+        {
+          "stepNumber": "04",
+          "title": "Mix and roll",
+          "instruction": "Mix the vegetables with the buckwheat and half the salt. Spoon 2 tablespoons near the base of each leaf, fold in the sides and roll."
+        },
+        {
+          "stepNumber": "05",
+          "title": "Make the tomato sauce",
+          "instruction": "Preheat the oven to 185°C. Sauté the remaining onion in the rest of the oil for 4 minutes, then add the garlic for 30 seconds. Add the tomatoes, 150 ml water, salt and pepper, and simmer for 5 minutes."
+        },
+        {
+          "stepNumber": "06",
+          "title": "Bake the rolls",
+          "instruction": "Spread some sauce in a baking dish, add the rolls seam-side down and pour over the rest. Cover and bake for 35–40 minutes until the cabbage is tender. Finish with parsley."
+        }
+      ]
+    },
+    "meals": [
+      "lunch",
+      "dinner"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian",
+      "vegan",
+      "fasting",
+      "gluten_free"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "appliances": [
+      "stove",
+      "oven"
+    ],
+    "allergens": [],
+    "dislikableIngredients": [
+      "mushrooms",
+      "onion",
+      "garlic"
+    ],
+    "pantryIds": [
+      "cabbage",
+      "buckwheat",
+      "mushrooms",
+      "onion",
+      "carrot",
+      "garlic",
+      "tinned_tomatoes",
+      "oil",
+      "salt",
+      "black_pepper",
+      "parsley"
+    ],
+    "credits": {
+      "generatedImage": true
+    }
   }
 ]
