@@ -11,6 +11,25 @@ import type {
   WeekDayOption,
 } from '@/src/types/supermarket';
 
+export const PLANNER_STEPS = [
+  { id: 'supermarket', ukTitle: 'Вибір супермаркету', enTitle: 'Choose supermarket' },
+  { id: 'diners', ukTitle: 'Хто буде їсти', enTitle: 'Who is eating' },
+  { id: 'schedule', ukTitle: 'Прийоми їжі та дні', enTitle: 'Meals & week days' },
+  { id: 'kitchen', ukTitle: 'Техніка на кухні', enTitle: 'Kitchen appliances' },
+  { id: 'diet', ukTitle: 'Стиль харчування', enTitle: 'Eating style' },
+  { id: 'vibes', ukTitle: 'Вподобання страв', enTitle: 'Recipe vibe' },
+  { id: 'allergies', ukTitle: 'Алергени', enTitle: 'Allergies' },
+  { id: 'dislikes', ukTitle: 'Нелюблені продукти', enTitle: 'Disliked foods' },
+  { id: 'pantry', ukTitle: 'Продукти вдома', enTitle: 'Home pantry' },
+  { id: 'budget', ukTitle: 'Бюджет на тиждень', enTitle: 'Weekly budget' },
+  { id: 'summary', ukTitle: 'Рецепти та список покупок', enTitle: 'Recipes & shopping list' },
+] as const;
+
+export type PlannerStepId = typeof PLANNER_STEPS[number]['id'];
+export const MAX_DINERS_PER_GROUP = 12;
+export const BUDGET_MIN = 1500;
+export const BUDGET_MAX = 15000;
+
 export const MEAL_OPTIONS: MealOption[] = [
   {
     id: 'breakfast',

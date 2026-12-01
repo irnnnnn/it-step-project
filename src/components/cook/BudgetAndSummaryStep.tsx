@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { getStoreProductByPantryId } from '@/src/data/supermarkets';
-import { DIET_STYLES, KITCHEN_APPLIANCES, RECIPE_VIBES } from '@/src/data/planner';
+import { BUDGET_MAX, BUDGET_MIN, DIET_STYLES, KITCHEN_APPLIANCES, RECIPE_VIBES } from '@/src/data/planner';
 import {
   calculateRecipeBuyCostUah,
   PLANNER_RECIPES,
@@ -53,10 +53,9 @@ import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { cn } from '@/src/lib/utils';
 
-const BUDGET_MIN = 1500;
-const BUDGET_MAX = 15000;
 const BUDGET_STEP = 100;
 const BUDGET_PRESETS = [2000, 3500, 5000, 8000, 12000];
+const CURRENT_RECIPE_IDS = new Set(PLANNER_RECIPES.map(({ id }) => id));
 
 interface BudgetStepProps {
   weeklyBudget: number;
@@ -416,6 +415,12 @@ export function SummaryStep({
     if (selectedStore && !hasInitializedPlan && matchedRecipes.length > 0) {
       setHasInitializedPlan(true);
       autoPickRecipesWithinBudget(selectedStore);
+      return;
+    }
+
+    const availableRecipeIds = plannedRecipeIds.filter((id) => CURRENT_RECIPE_IDS.has(id));
+    if (availableRecipeIds.length !== plannedRecipeIds.length) {
+      setPlannedRecipeIds(availableRecipeIds);
     }
   });
 
