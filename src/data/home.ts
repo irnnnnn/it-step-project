@@ -57,18 +57,11 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   },
 ];
 
-const FEATURED_LAYOUTS = {
-  'ukrainian-borscht': { aspectClassName: 'aspect-[3/4]', columnClassName: 'lg:col-span-4' },
-  'vegetable-ragout': { aspectClassName: 'aspect-square', columnClassName: 'lg:col-span-4 lg:mt-10' },
-  'homemade-plov': { aspectClassName: 'aspect-[16/10]', columnClassName: 'lg:col-span-4 lg:mt-4' },
-};
+const FEATURED_RECIPE_IDS = new Set(['ukrainian-borscht', 'vegetable-ragout', 'homemade-plov']);
 
-export const DEMO_RECIPES = (legacyRecipes as DemoRecipe[])
-  .filter((recipe) => Object.hasOwn(FEATURED_LAYOUTS, recipe.id))
-  .map((recipe) => ({
-    ...recipe,
-    ...FEATURED_LAYOUTS[recipe.id as keyof typeof FEATURED_LAYOUTS],
-  }));
+export const DEMO_RECIPES = (legacyRecipes as DemoRecipe[]).filter(
+  (recipe) => FEATURED_RECIPE_IDS.has(recipe.id)
+);
 
 export const WASTE_BANNER_CONTENT = {
   title: 'Менше відходів — більше смаку',

@@ -1,11 +1,10 @@
 import { ArrowRight, BookOpen, Clock, Flame, Users } from 'lucide-react';
-import { motion } from 'motion/react';
 import { DEMO_RECIPES } from '@/src/data/home';
 import { localizeRecipe } from '@/src/data/translations';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
-import { cn } from '@/src/lib/utils';
+import { RecipeCard } from '@/src/components/recipes/RecipeCard';
 
 interface FeaturedRecipesSectionProps {
   onNavigate: (route: AppRoute) => void;
@@ -55,16 +54,11 @@ export function FeaturedRecipesSection({
           </button>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 items-start gap-10 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+        <div className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-3 lg:gap-8">
           {DEMO_RECIPES.map((recipe) => {
             const localized = localizeRecipe(recipe, language);
             return (
-              <motion.article
-                key={recipe.id}
-                whileHover={{ y: -4 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                className={cn('group flex flex-col', recipe.columnClassName)}
-              >
+              <RecipeCard key={recipe.id} className="group flex min-w-0 flex-col">
                 <button
                   type="button"
                   onClick={() => onSelectRecipe(recipe)}
@@ -72,15 +66,15 @@ export function FeaturedRecipesSection({
                     'Відкрити покроковий рецепт:',
                     'Open step-by-step recipe:'
                   )} ${localized.title}`}
-                  className="block w-full rounded-2xl text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
+                  className="flex w-full flex-1 flex-col rounded-2xl text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
                 >
                   <FoodImage
                     src={localized.imageSrc}
                     alt={localized.imageAlt}
-                    aspectClassName={localized.aspectClassName}
+                    className="shrink-0"
                   />
 
-                  <div className="pt-5">
+                  <div className="flex w-full flex-1 flex-col pt-5">
                     <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
                       {localized.category}
                     </div>
@@ -89,15 +83,15 @@ export function FeaturedRecipesSection({
                       {localized.title}
                     </h3>
 
-                    <p className="mt-2 text-sm leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
+                    <p className="mt-2 pb-4 text-sm leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
                       {localized.shortDescription}
                     </p>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-3.5 text-[13px] font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-3.5 text-[13px] font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span className="inline-flex items-center gap-1">
                           <Clock
-                            className="h-4 w-4 text-[#568362] dark:text-[#82B38E]"
+                            className="size-4 shrink-0 text-[#568362] dark:text-[#82B38E]"
                             aria-hidden="true"
                           />
                           <span>
@@ -112,7 +106,7 @@ export function FeaturedRecipesSection({
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Users
-                            className="h-4 w-4 text-[#568362] dark:text-[#82B38E]"
+                            className="size-4 shrink-0 text-[#568362] dark:text-[#82B38E]"
                             aria-hidden="true"
                           />
                           <span>{localized.servingsLabel}</span>
@@ -125,7 +119,7 @@ export function FeaturedRecipesSection({
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Flame
-                            className="h-4 w-4 text-[#568362] dark:text-[#82B38E]"
+                            className="size-4 shrink-0 text-[#568362] dark:text-[#82B38E]"
                             aria-hidden="true"
                           />
                           <span>
@@ -135,13 +129,13 @@ export function FeaturedRecipesSection({
                       </div>
 
                       <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#EDF4EE] dark:bg-[#202A22] px-2.5 py-1 font-semibold text-[#568362] dark:text-[#82B38E] transition-all duration-200 group-hover:bg-[#568362] dark:group-hover:bg-[#639470] group-hover:text-white">
-                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                        <BookOpen className="size-4 shrink-0" aria-hidden="true" />
                         <span>{t('Рецепт', 'Recipe')}</span>
                       </span>
                     </div>
                   </div>
                 </button>
-              </motion.article>
+              </RecipeCard>
             );
           })}
         </div>
