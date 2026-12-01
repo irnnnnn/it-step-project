@@ -8,7 +8,6 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
 import { DIET_STYLES } from '@/src/data/planner';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
 import {
@@ -22,6 +21,7 @@ import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import type { DietStyleId } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
+import { RecipeCard } from '@/src/components/recipes/RecipeCard';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { cn } from '@/src/lib/utils';
 
@@ -43,7 +43,6 @@ interface RecipesPageProps {
 export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const { language, t } = useSettings();
   const { pantryIds } = useCart();
-  const reduceMotion = useReducedMotion();
   const [mealFilter, setMealFilter] = useState<MealFilter>('Усі');
   const [dietFilter, setDietFilter] = useState<DietStyleId>('no_limits');
   const [sortByPantry, setSortByPantry] = useState(true);
@@ -238,13 +237,8 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
           {filteredRecipes.slice(0, visibleCount).map(({ recipe, pantryHits }) => {
             const localized = localizeRecipe(recipe, language);
             return (
-              <motion.article
+              <RecipeCard
                 key={recipe.id}
-                initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                whileHover={reduceMotion ? undefined : { y: -4 }}
-                transition={{ duration: 0.42, ease: 'easeOut' }}
                 className="group flex flex-col justify-between rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-4 transition-colors hover:border-[#7DA988] dark:hover:border-[#639470]"
               >
                 <button
@@ -321,7 +315,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                     </div>
                   </div>
                 </button>
-              </motion.article>
+              </RecipeCard>
             );
           })}
         </div>
