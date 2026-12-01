@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,6 +32,7 @@ import {
   localizeVibe,
 } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
+import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { DemoRecipe } from '@/src/types/navigation';
 import type {
@@ -47,6 +48,7 @@ import type {
 } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
+import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { cn } from '@/src/lib/utils';
@@ -270,10 +272,14 @@ export function SummaryStep({
     setBulkItems,
   } = useCart();
 
-  const [plannedRecipeIds, setPlannedRecipeIds] = useState<string[]>([]);
+  const {
+    plannedRecipeIds,
+    setPlannedRecipeIds,
+    hasInitializedPlan,
+    setHasInitializedPlan,
+  } = usePlanner();
   const [recipeFilter, setRecipeFilter] = useState<RecipeFilterMode>('all');
   const [recipeSearch, setRecipeSearch] = useState('');
-  const hasInitializedRef = useRef(false);
 
   const effectivePortions = Math.max(
     1,
@@ -407,8 +413,8 @@ export function SummaryStep({
   };
 
   useEffect(() => {
-    if (selectedStore && !hasInitializedRef.current && matchedRecipes.length > 0) {
-      hasInitializedRef.current = true;
+    if (selectedStore && !hasInitializedPlan && matchedRecipes.length > 0) {
+      setHasInitializedPlan(true);
       autoPickRecipesWithinBudget(selectedStore);
     }
   });
@@ -678,7 +684,8 @@ export function SummaryStep({
 
       {/* Matched recipes */}
       <div className="border-t border-[#E3EAE4] dark:border-[#2A372D] pt-10">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <ScrollReveal yOffset={18} amount="some">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
               {language === 'uk'
@@ -771,24 +778,30 @@ export function SummaryStep({
             </div>
           )}
         </div>
+        </ScrollReveal>
 
         {displayedRecipes.length > 0 ? (
           <div className="mt-7 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {displayedRecipes.map(({ recipe, pantryHits, estimatedBuyUah }) => {
+            {displayedRecipes.map(({ recipe, pantryHits, estimatedBuyUah }, index) => {
               const isPlanned = plannedRecipeIds.includes(recipe.id);
               const localized = localizeRecipe(recipe, language);
               return (
-                <motion.article
+                <ScrollReveal
                   key={recipe.id}
-                  whileHover={{ y: -3 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                  className={cn(
-                    'group flex flex-col justify-between rounded-3xl border p-4 transition-colors',
-                    isPlanned
-                      ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE]/45 dark:bg-[#202A22]/85'
-                      : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A]'
-                  )}
+                  delay={(index % 3) * 0.07}
+                  yOffset={24}
+                  className="flex"
                 >
+                  <motion.article
+                    whileHover={{ y: -3 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                    className={cn(
+                      'group flex w-full flex-col justify-between rounded-3xl border p-4 transition-colors',
+                      isPlanned
+                        ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE]/45 dark:bg-[#202A22]/85'
+                        : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A]'
+                    )}
+                  >
                   <div>
                     <button
                       type="button"
@@ -903,33 +916,37 @@ export function SummaryStep({
                     </button>
                   </div>
                 </motion.article>
+                </ScrollReveal>
               );
             })}
           </div>
         ) : (
-          <div className="mt-6 rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-8 text-center">
-            <ShoppingBag
-              className="mx-auto h-7 w-7 text-[#568362] dark:text-[#82B38E]"
-              aria-hidden="true"
-            />
-            <p className="mt-3 font-serif text-xl font-medium text-[#222B24] dark:text-[#F1F5F1]">
-              {t(
-                'За заданими критеріями рецептів не знайдено',
-                'No recipes match these filters'
-              )}
-            </p>
-            <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-              {t(
-                'Спробуйте переключити фільтр на «Усі підходящі» або очистити рядок пошуку.',
-                'Try switching back to “All matched” or clearing the search box.'
-              )}
-            </p>
-          </div>
+          <ScrollReveal yOffset={16}>
+            <div className="mt-6 rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-8 text-center">
+              <ShoppingBag
+                className="mx-auto h-7 w-7 text-[#568362] dark:text-[#82B38E]"
+                aria-hidden="true"
+              />
+              <p className="mt-3 font-serif text-xl font-medium text-[#222B24] dark:text-[#F1F5F1]">
+                {t(
+                  'За заданими критеріями рецептів не знайдено',
+                  'No recipes match these filters'
+                )}
+              </p>
+              <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+                {t(
+                  'Спробуйте переключити фільтр на «Усі підходящі» або очистити рядок пошуку.',
+                  'Try switching back to “All matched” or clearing the search box.'
+                )}
+              </p>
+            </div>
+          </ScrollReveal>
         )}
       </div>
 
       {/* Concise calculated grocery list strictly derived from planned recipes */}
-      <div className="border-t border-[#E3EAE4] dark:border-[#2A372D] pt-10">
+      <ScrollReveal yOffset={22} amount="some">
+        <div className="border-t border-[#E3EAE4] dark:border-[#2A372D] pt-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
@@ -1044,7 +1061,8 @@ export function SummaryStep({
                 )}
           </div>
         )}
-      </div>
+        </div>
+      </ScrollReveal>
     </div>
   );
 }

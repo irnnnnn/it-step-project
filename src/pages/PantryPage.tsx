@@ -18,6 +18,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
+import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 import { cn } from '@/src/lib/utils';
 
 interface PantryPageProps {
@@ -101,7 +102,8 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
         </div>
       </div>
 
-      <div className="mt-8 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+      <ScrollReveal yOffset={16} amount="some">
+        <div className="mt-8 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -151,82 +153,90 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
           />
         </div>
       </div>
+      </ScrollReveal>
 
       <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {filteredItems.map((item) => {
+        {filteredItems.map((item, index) => {
           const isSelected = pantryIds.includes(item.id);
           return (
-            <button
+            <ScrollReveal
               key={item.id}
-              type="button"
-              onClick={() => togglePantryId(item.id)}
-              aria-pressed={isSelected}
-              className={cn(
-                'flex items-center justify-between gap-2.5 rounded-2xl border px-4 py-3.5 text-left transition-all duration-200 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
-                isSelected
-                  ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1]'
-                  : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] text-[#5C695F] dark:text-[#A9B8AC] hover:border-[#7DA988] dark:hover:border-[#639470] hover:text-[#222B24] dark:hover:text-[#F1F5F1]'
-              )}
+              delay={Math.min((index % 5) * 0.035, 0.14)}
+              yOffset={16}
             >
-              <span className="text-sm font-medium leading-snug">
-                {item.label}
-              </span>
-              <span
+              <button
+                type="button"
+                onClick={() => togglePantryId(item.id)}
+                aria-pressed={isSelected}
                 className={cn(
-                  'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors',
+                  'flex h-full w-full items-center justify-between gap-2.5 rounded-2xl border px-4 py-3.5 text-left transition-all duration-200 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
                   isSelected
-                    ? 'step-check-pop bg-[#568362] dark:bg-[#639470] text-white'
-                    : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#568362] dark:text-[#82B38E]'
+                    ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1]'
+                    : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] text-[#5C695F] dark:text-[#A9B8AC] hover:border-[#7DA988] dark:hover:border-[#639470] hover:text-[#222B24] dark:hover:text-[#F1F5F1]'
                 )}
               >
-                {isSelected ? (
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-              </span>
-            </button>
+                <span className="text-sm font-medium leading-snug">
+                  {item.label}
+                </span>
+                <span
+                  className={cn(
+                    'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors',
+                    isSelected
+                      ? 'step-check-pop bg-[#568362] dark:bg-[#639470] text-white'
+                      : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#568362] dark:text-[#82B38E]'
+                  )}
+                >
+                  {isSelected ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </span>
+              </button>
+            </ScrollReveal>
           );
         })}
       </div>
 
-      <div className="mt-10 flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
-        <div className="flex items-center gap-3 text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
-          <Refrigerator
-            className="h-5 w-5 text-[#568362] dark:text-[#82B38E]"
-            aria-hidden="true"
-          />
-          <span>
-            {language === 'uk' ? (
-              <>
-                У вас вдома відмічено <strong>{pantryIds.length}</strong> продуктів ·
-                Підходить рецептів: <strong>{matchingRecipesCount}</strong>
-              </>
-            ) : (
-              <>
-                Pantry items checked: <strong>{pantryIds.length}</strong> · Matching
-                recipes: <strong>{matchingRecipesCount}</strong>
-              </>
-            )}
-          </span>
-        </div>
+      <ScrollReveal yOffset={20} amount="some">
+        <div className="mt-10 flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
+          <div className="flex items-center gap-3 text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
+            <Refrigerator
+              className="h-5 w-5 text-[#568362] dark:text-[#82B38E]"
+              aria-hidden="true"
+            />
+            <span>
+              {language === 'uk' ? (
+                <>
+                  У вас вдома відмічено <strong>{pantryIds.length}</strong> продуктів ·
+                  Підходить рецептів: <strong>{matchingRecipesCount}</strong>
+                </>
+              ) : (
+                <>
+                  Pantry items checked: <strong>{pantryIds.length}</strong> · Matching
+                  recipes: <strong>{matchingRecipesCount}</strong>
+                </>
+              )}
+            </span>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {pantryIds.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setPantryIds([])}
-              className="text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1] cursor-pointer"
-            >
-              {t('Очистити все', 'Clear all')}
-            </button>
-          )}
-          <Button type="button" onClick={() => onNavigate('/recipes')}>
-            <span>{t('Переглянути рецепти', 'Browse recipes')}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            {pantryIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPantryIds([])}
+                className="text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1] cursor-pointer"
+              >
+                {t('Очистити все', 'Clear all')}
+              </button>
+            )}
+            <Button type="button" onClick={() => onNavigate('/recipes')}>
+              <span>{t('Переглянути рецепти', 'Browse recipes')}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
-      </div>
+      </ScrollReveal>
     </section>
   );
 }

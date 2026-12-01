@@ -20,6 +20,7 @@ import {
 import { useSettings } from '@/src/context/SettingsContext';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
+import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 import { cn } from '@/src/lib/utils';
 
 function CategoryIcon({ id }: { id: HomePantryCategoryId }) {
@@ -119,8 +120,11 @@ export function HomePantryStep({
           if (items.length === 0) return null;
 
           return (
-            <div
+            <ScrollReveal
               key={category.id}
+              delay={0.04}
+              yOffset={20}
+              amount="some"
               className="border-t border-[#E3EAE4] dark:border-[#2A372D] pt-6 first:border-t-0 first:pt-0"
             >
               <div className="flex items-center gap-2.5">
@@ -164,33 +168,35 @@ export function HomePantryStep({
                   );
                 })}
               </div>
-            </div>
+            </ScrollReveal>
           );
         })}
       </div>
 
-      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
-        <div className="text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
-          {t('Позначено продуктів удома:', 'Checked items at home:')}{' '}
-          <strong>{selectedPantryIds.length}</strong>
-        </div>
+      <ScrollReveal yOffset={18} amount="some">
+        <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
+          <div className="text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
+            {t('Позначено продуктів удома:', 'Checked items at home:')}{' '}
+            <strong>{selectedPantryIds.length}</strong>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            className="bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/80 dark:hover:bg-[#181F1A]/80"
-            onClick={onBack}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{t('Назад', 'Back')}</span>
-          </Button>
-          <Button type="button" size="lg" onClick={onNext}>
-            <span>{t('Далі: Бюджет на тиждень', 'Next: Weekly budget')}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              className="bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/80 dark:hover:bg-[#181F1A]/80"
+              onClick={onBack}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>{t('Назад', 'Back')}</span>
+            </Button>
+            <Button type="button" size="lg" onClick={onNext}>
+              <span>{t('Далі: Бюджет на тиждень', 'Next: Weekly budget')}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
-      </div>
+      </ScrollReveal>
     </div>
   );
 }

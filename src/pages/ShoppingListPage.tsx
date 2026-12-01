@@ -14,6 +14,7 @@ import {
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeProduct, localizeStore } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
+import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
@@ -40,6 +41,12 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     toggleChecked,
     clearCart,
   } = useCart();
+  const { hasReachedSummary, setActiveStep } = usePlanner();
+
+  const handleBackToSummary = () => {
+    setActiveStep('summary');
+    onNavigate('/cook');
+  };
 
   const [quickAddProductId, setQuickAddProductId] = useState('');
   const [productQuery, setProductQuery] = useState('');
@@ -111,14 +118,42 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
       <div className="flex flex-col justify-between gap-4 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-7 sm:flex-row sm:items-end">
         <div>
-          <button
-            type="button"
-            onClick={() => onNavigate('/')}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] transition-colors hover:text-[#568362] dark:hover:text-[#82B38E] cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{t('На головну', 'Back to Home')}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
+            {hasReachedSummary ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleBackToSummary}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#568362] dark:text-[#82B38E] transition-colors hover:text-[#487253] dark:hover:text-[#9AC9A6] cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('Повернутися до підсумку', 'Back to summary')}</span>
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="text-[#C2D1C5] dark:text-[#3A4B3E]"
+                >
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/')}
+                  className="inline-flex items-center gap-1 text-[#5C695F] dark:text-[#A9B8AC] transition-colors hover:text-[#568362] dark:hover:text-[#82B38E] cursor-pointer"
+                >
+                  <span>{t('На головну', 'Home')}</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigate('/')}
+                className="inline-flex items-center gap-1.5 text-[#5C695F] dark:text-[#A9B8AC] transition-colors hover:text-[#568362] dark:hover:text-[#82B38E] cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>{t('На головну', 'Back to Home')}</span>
+              </button>
+            )}
+          </div>
 
           <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl">
             {t('Список покупок', 'Shopping List')}
@@ -131,14 +166,25 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
           </p>
         </div>
 
-        <Button
-          type="button"
-          className="cta-header-btn"
-          onClick={() => onNavigate('/cook')}
-        >
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
-          <span>{t('Підібрати рецепти й бюджет', 'Plan recipes & budget')}</span>
-        </Button>
+        {hasReachedSummary ? (
+          <Button
+            type="button"
+            className="cta-header-btn"
+            onClick={handleBackToSummary}
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>{t('Повернутися до підсумку', 'Back to summary')}</span>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            className="cta-header-btn"
+            onClick={() => onNavigate('/cook')}
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span>{t('Підібрати рецепти й бюджет', 'Plan recipes & budget')}</span>
+          </Button>
+        )}
       </div>
 
       {/* Store price comparison selector */}
@@ -362,6 +408,22 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                 ? `У списку ${totalItemsCount} од. товарів. Ціни з одеських каталогів мають посилання на джерело.`
                 : `${totalItemsCount} items. Odesa catalog prices link to their sources.`}
             </p>
+            {hasReachedSummary && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4 w-full bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/85 dark:hover:bg-[#181F1A]/85"
+                onClick={handleBackToSummary}
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {t(
+                    'Повернутися до підсумку і рецептів',
+                    'Back to summary & recipes'
+                  )}
+                </span>
+              </Button>
+            )}
           </div>
 
           {availableToQuickAdd.length > 0 && (

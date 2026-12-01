@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import type { AppRoute } from '@/src/types/navigation';
 import { CartProvider } from '@/src/context/CartContext';
+import { PlannerProvider } from '@/src/context/PlannerContext';
 import { SettingsProvider, useSettings } from '@/src/context/SettingsContext';
 import { Header } from '@/src/components/layout/Header';
 import { Footer } from '@/src/components/layout/Footer';
@@ -90,15 +91,17 @@ export default function App() {
     <SettingsProvider>
       <MotionConfig reducedMotion="user">
         <CartProvider>
-          <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
-            <Header currentRoute={currentRoute} onNavigate={navigate} />
+          <PlannerProvider>
+            <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
+              <Header currentRoute={currentRoute} onNavigate={navigate} />
 
-            <main className="flex-1">
-              <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>
-            </main>
+              <main className="flex-1">
+                <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>
+              </main>
 
-            <Footer onNavigate={navigate} />
-          </div>
+              <Footer onNavigate={navigate} />
+            </div>
+          </PlannerProvider>
         </CartProvider>
       </MotionConfig>
     </SettingsProvider>

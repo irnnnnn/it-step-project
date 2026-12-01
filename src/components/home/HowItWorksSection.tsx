@@ -1,8 +1,10 @@
 import { Search, ShoppingBasket, UtensilsCrossed } from 'lucide-react';
+import { motion } from 'motion/react';
 import { DEMO_RECIPES, HOW_IT_WORKS_STEPS } from '@/src/data/home';
 import { HOW_IT_WORKS_EN } from '@/src/data/translations';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute, DemoRecipe, HowItWorksStep } from '@/src/types/navigation';
+import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 
 interface HowItWorksSectionProps {
   onNavigate: (route: AppRoute) => void;
@@ -49,7 +51,7 @@ export function HowItWorksSection({
       className="border-t border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#111612] transition-colors duration-200"
     >
       <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 sm:py-22 lg:px-8">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <ScrollReveal className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <h2
             id="fridge-to-plate-heading"
             className="font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl"
@@ -63,10 +65,10 @@ export function HowItWorksSection({
               'A calm three-step flow that turns ingredients you already have into tonight’s dinner.'
             )}
           </p>
-        </div>
+        </ScrollReveal>
 
         <ol className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-8 lg:gap-12">
-          {HOW_IT_WORKS_STEPS.map((step) => {
+          {HOW_IT_WORKS_STEPS.map((step, index) => {
             const title =
               language === 'uk'
                 ? step.title
@@ -77,8 +79,16 @@ export function HowItWorksSection({
                 : HOW_IT_WORKS_EN[step.id]?.description ?? step.description;
 
             return (
-              <li
+              <motion.li
                 key={step.id}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15, margin: '0px 0px -30px 0px' }}
+                transition={{
+                  duration: 0.55,
+                  delay: index * 0.1,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
                 className="group relative border-t border-[#E3EAE4] dark:border-[#2A372D] pt-7 transition-colors duration-200 hover:border-[#568362] dark:hover:border-[#82B38E]"
               >
                 <div className="flex items-baseline justify-between gap-4">
@@ -102,7 +112,7 @@ export function HowItWorksSection({
                 <p className="mt-2.5 text-[15px] leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
                   {description}
                 </p>
-              </li>
+              </motion.li>
             );
           })}
         </ol>

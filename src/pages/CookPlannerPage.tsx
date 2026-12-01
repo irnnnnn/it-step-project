@@ -31,18 +31,16 @@ import {
   localizeWeekDay,
 } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
+import {
+  usePlanner,
+  type PlannerStepId,
+} from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import type {
-  AllergenId,
-  DietStyleId,
   DinersState,
-  DislikedFoodId,
-  KitchenApplianceId,
   MealTypeId,
-  RecipeVibeId,
   SupermarketId,
-  WeekDayId,
 } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
@@ -59,19 +57,6 @@ import {
 } from '@/src/components/cook/BudgetAndSummaryStep';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { cn } from '@/src/lib/utils';
-
-type PlannerStepId =
-  | 'supermarket'
-  | 'diners'
-  | 'schedule'
-  | 'kitchen'
-  | 'diet'
-  | 'vibes'
-  | 'allergies'
-  | 'dislikes'
-  | 'pantry'
-  | 'budget'
-  | 'summary';
 
 interface CookPlannerPageProps {
   onNavigate: (route: AppRoute) => void;
@@ -106,7 +91,30 @@ const PLANNER_STEPS: { id: PlannerStepId; ukTitle: string; enTitle: string }[] =
 
 export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   const { language, t } = useSettings();
-  const [activeStep, setActiveStep] = useState<PlannerStepId>('supermarket');
+  const {
+    activeStep,
+    setActiveStep,
+    diners,
+    setDiners,
+    selectedMeals,
+    setSelectedMeals,
+    selectedDays,
+    setSelectedDays,
+    selectedAppliances,
+    setSelectedAppliances,
+    selectedDiet,
+    setSelectedDiet,
+    selectedVibes,
+    setSelectedVibes,
+    selectedAllergens,
+    setSelectedAllergens,
+    selectedDislikes,
+    setSelectedDislikes,
+    weeklyBudget,
+    setWeeklyBudget,
+    setHasInitializedPlan,
+    resetPlanner,
+  } = usePlanner();
   const {
     selectedStoreId,
     setSelectedStoreId,
@@ -116,26 +124,6 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     setPantryIds,
   } = useCart();
 
-  const [diners, setDiners] = useState<DinersState>({ adults: 2, children: 0 });
-  const [selectedMeals, setSelectedMeals] = useState<MealTypeId[]>([
-    'lunch',
-    'dinner',
-  ]);
-  const [selectedDays, setSelectedDays] = useState<WeekDayId[]>([
-    'mon',
-    'wed',
-    'fri',
-  ]);
-  const [selectedAppliances, setSelectedAppliances] = useState<
-    KitchenApplianceId[]
-  >(['stove', 'oven']);
-  const [selectedDiet, setSelectedDiet] = useState<DietStyleId>('no_limits');
-  const [selectedVibes, setSelectedVibes] = useState<RecipeVibeId[]>([
-    'home_classic',
-  ]);
-  const [selectedAllergens, setSelectedAllergens] = useState<AllergenId[]>([]);
-  const [selectedDislikes, setSelectedDislikes] = useState<DislikedFoodId[]>([]);
-  const [weeklyBudget, setWeeklyBudget] = useState<number>(3500);
   const [activeRecipe, setActiveRecipe] = useState<DemoRecipe | null>(null);
 
   const currentStepIndex = PLANNER_STEPS.findIndex(
@@ -208,7 +196,10 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           {currentStepIndex > 0 && (
             <button
               type="button"
-              onClick={() => goToStep('supermarket')}
+              onClick={() => {
+                resetPlanner();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C695F] dark:text-[#A9B8AC] transition-colors hover:text-[#568362] dark:hover:text-[#82B38E] cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -935,7 +926,10 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               mealsCount={selectedMeals.length}
               pantryCount={pantryIds.length}
               onBack={() => goToStep('pantry')}
-              onCalculate={() => goToStep('summary')}
+              onCalculate={() => {
+                setHasInitializedPlan(false);
+                goToStep('summary');
+              }}
             />
           )}
 
