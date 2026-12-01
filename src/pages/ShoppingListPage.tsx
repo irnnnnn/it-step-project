@@ -12,6 +12,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
+import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import { STOREFRONTS } from '@/src/data/storefronts';
 import { localizeProduct, localizeStore } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
@@ -20,6 +22,7 @@ import type { AppRoute } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
+import { StoreShoppingActions } from '@/src/components/shopping/StoreShoppingActions';
 import { cn } from '@/src/lib/utils';
 
 interface ShoppingListPageProps {
@@ -278,6 +281,8 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
               <ul className="divide-y divide-[#E3EAE4] dark:divide-[#2A372D]">
                 {cartItems.map(({ product, quantity, lineTotalUah, checked }) => {
                   const localizedProd = localizeProduct(product, language);
+                  const searchName = HOME_PANTRY_ITEMS.find((item) => item.id === product.pantryMatchId)
+                    ?.label ?? product.name;
                   return (
                     <li
                       key={product.id}
@@ -319,9 +324,18 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                             </span>
                           </span>
                         </button>
-                        <p className="ml-[2.375rem] mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                        <div className="ml-[2.375rem] mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                           <ProductPriceSource source={product.priceSource} />
-                        </p>
+                          <a
+                            href={STOREFRONTS[activeStore.id].search(searchName)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline underline-offset-2 hover:text-[#222B24] dark:hover:text-[#F1F5F1]"
+                            aria-label={`${t('Знайти в магазині', 'Find in store')} · ${localizedProd.name}`}
+                          >
+                            {t('Знайти в магазині', 'Find in store')}
+                          </a>
+                        </div>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-3">
@@ -408,6 +422,9 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                 ? `У списку ${totalItemsCount} од. товарів. Ціни з одеських каталогів мають посилання на джерело.`
                 : `${totalItemsCount} items. Odesa catalog prices link to their sources.`}
             </p>
+            {cartItems.length > 0 && (
+              <StoreShoppingActions key={activeStore.id} storeId={activeStore.id} items={cartItems} />
+            )}
             {hasReachedSummary && (
               <Button
                 type="button"
