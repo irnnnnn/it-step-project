@@ -1958,5 +1958,14 @@
     "unit": "25 г",
     "priceUah": 35,
     "allergens": []
+  },
+  {
+    "id": "sorrel",
+    "label": "Щавель",
+    "labelEn": "Sorrel",
+    "category": "vegetables",
+    "unit": "100 г",
+    "priceUah": 36,
+    "allergens": []
   }
 ]
