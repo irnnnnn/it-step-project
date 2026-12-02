@@ -407,7 +407,7 @@ export function localizeProduct(
     name: product.priceSource
       ? product.nameEn ?? PANTRY_ITEM_EN[product.pantryMatchId] ?? product.name
       : enInfo?.name ?? product.nameEn ?? product.name,
-    unit: product.priceSource ? localizedUnit : enInfo?.unit ?? localizedUnit,
+    unit: localizedUnit,
     category: PRODUCT_CATEGORY_EN[product.category] as SupermarketProduct['category'],
   };
 }

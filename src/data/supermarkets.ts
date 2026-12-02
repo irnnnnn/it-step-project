@@ -190,11 +190,3 @@ export function getStoreById(storeId: SupermarketId | null): SupermarketInfo | n
   if (!storeId) return null;
   return SUPERMARKETS.find((store) => store.id === storeId) ?? null;
 }
-
-export function getStoreProductByPantryId(
-  store: SupermarketInfo | null,
-  pantryId: string
-): SupermarketProduct | undefined {
-  if (!store) return undefined;
-  return store.products.find((product) => product.pantryMatchId === pantryId);
-}

@@ -1,0 +1,87 @@
+import { useSettings } from '@/src/context/SettingsContext';
+import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import { localizePantryItem } from '@/src/data/translations';
+import type { GroceryNeed, GroceryPurchase } from '@/src/lib/groceryRequirements';
+import { formatIngredientAmount } from '@/src/lib/recipePortions';
+
+const pantryItems = new Map(HOME_PANTRY_ITEMS.map((item) => [item.id, item]));
+
+export function GroceryQuantities({
+  need,
+  purchase,
+}: {
+  need: GroceryNeed;
+  purchase?: { pack: GroceryPurchase['pack']; quantity: number };
+}) {
+  const { language, t } = useSettings();
+  const amount = (value: GroceryNeed['required']) => formatIngredientAmount(value, language);
+
+  if (!need.required) return <p>{amount(null)}</p>;
+
+  return (
+    <dl className="space-y-0.5 text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
+      <div className="flex flex-wrap gap-x-1">
+        <dt>{t('Потрібно', 'Required')}</dt>
+        <dd className="font-medium text-[#222B24] dark:text-[#F1F5F1]">{amount(need.required)}</dd>
+      </div>
+      <div className="flex flex-wrap gap-x-1">
+        <dt>{t('Докупити', 'Still needed')}</dt>
+        <dd className="font-medium text-[#222B24] dark:text-[#F1F5F1]">{amount(need.shortage)}</dd>
+      </div>
+      {purchase && (
+        <div className="flex flex-wrap gap-x-1">
+          <dt>{t('До покупки', 'Buying')}</dt>
+          <dd className="font-medium text-[#222B24] dark:text-[#F1F5F1]">
+            {purchase.quantity} × {amount(purchase.pack)}
+            {purchase.quantity > 1 && ` · ${amount({
+              ...purchase.pack,
+              value: purchase.pack.value * purchase.quantity,
+            })}`}
+          </dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
+export function GroceryReview({
+  needs,
+  storeSelected = true,
+}: {
+  needs: GroceryNeed[];
+  storeSelected?: boolean;
+}) {
+  const { language, t } = useSettings();
+  if (needs.length === 0) return null;
+
+  return (
+    <details className="rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-4 text-sm">
+      <summary className="cursor-pointer font-semibold text-[#222B24] dark:text-[#F1F5F1]">
+        {storeSelected
+          ? t('Потрібно уточнити вручну', 'Review manually')
+          : t('Що може знадобитися', 'What you may still need')}{' '}({needs.length})
+      </summary>
+      {storeSelected && (
+        <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+          {t(
+            'Для цих позицій бракує сумісної фасовки або точної кількості в рецепті.',
+            'These ingredients need a compatible pack size or a measured amount in the recipe.'
+          )}
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-[#E3EAE4] dark:divide-[#2A372D]">
+        {needs.map((need) => {
+          const item = pantryItems.get(need.pantryId);
+          return (
+            <li key={`${need.pantryId}-${need.required?.unit ?? 'taste'}`} className="py-2">
+              <p className="mb-1 font-medium text-[#222B24] dark:text-[#F1F5F1]">
+                {need.label?.[language] ?? (item ? localizePantryItem(item, language).label : need.pantryId)}
+              </p>
+              <GroceryQuantities need={need} />
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}

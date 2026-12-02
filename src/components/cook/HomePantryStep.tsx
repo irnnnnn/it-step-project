@@ -46,6 +46,7 @@ interface HomePantryStepProps {
   selectedPantryIds: string[];
   onTogglePantryItem: (id: string) => void;
   onClearPantry: () => void;
+  onEditPantry: () => void;
   onBack: () => void;
   onNext: () => void;
 }
@@ -54,6 +55,7 @@ export function HomePantryStep({
   selectedPantryIds,
   onTogglePantryItem,
   onClearPantry,
+  onEditPantry,
   onBack,
   onNext,
 }: HomePantryStepProps) {
@@ -77,10 +79,17 @@ export function HomePantryStep({
           </h2>
           <p className="mt-2 text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
             {t(
-              'Позначте наявні продукти — ми врахуємо їх у рецептах і не будемо додавати зайві витрати до кошика.',
-              'Check off what you already own so we prioritize matching recipes and skip duplicate purchases.'
+              'Для розрахунку покупок використовуються виміряні запаси з розділу «Мої продукти».',
+              'Shopping quantities use measured stock from My Pantry.'
             )}
           </p>
+          <button
+            type="button"
+            onClick={onEditPantry}
+            className="mt-2 cursor-pointer text-sm font-semibold text-[#568362] underline underline-offset-2 dark:text-[#82B38E]"
+          >
+            {t('Уточнити кількість запасів', 'Update pantry quantities')}
+          </button>
         </div>
 
         <button
