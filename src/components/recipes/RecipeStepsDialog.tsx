@@ -135,6 +135,11 @@ function RecipeDetails({
               </div>
 
               <DialogTitle className="mt-2">{localized.title}</DialogTitle>
+              {recipe.methodLabel && (
+                <p className="mt-2 text-sm font-semibold text-[#568362] dark:text-[#82B38E]">
+                  {recipe.methodLabel[language]}
+                </p>
+              )}
 
               <DialogDescription className="mt-3 text-[15px]">
                 {localized.shortDescription}

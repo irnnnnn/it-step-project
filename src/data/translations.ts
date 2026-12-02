@@ -239,6 +239,16 @@ export const APPLIANCE_EN: Record<
     description: 'For fluffy plov, slow-cooked stews, and hands-off grains',
     imageAlt: 'Light-toned multicooker with glass lid and fresh vegetables',
   },
+  grill: {
+    name: 'Charcoal Grill',
+    description: 'For dishes cooked on a grate over hot coals',
+    imageAlt: '',
+  },
+  waffle_iron: {
+    name: 'Waffle Iron',
+    description: 'For baking Belgian waffles',
+    imageAlt: '',
+  },
 };
 
 export const DIET_EN: Record<DietStyleId, { label: string; description: string }> = {

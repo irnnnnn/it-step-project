@@ -11,6 +11,7 @@ import {
 import { getStoreById, SUPERMARKETS } from '@/src/data/supermarkets';
 import { asRecord, readIds, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
 import { calculateGroceries, getPlannedServings, type GroceryPurchase } from '@/src/lib/groceryRequirements';
+import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import type { SupermarketId, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
 
 export interface ShoppingListItemDetail {
@@ -125,7 +126,7 @@ function cartQuantity(entry?: CartEntry, purchase?: GroceryPurchase): number {
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { diners, plannedRecipeIds } = usePlanner();
+  const { diners, plannedRecipeIds, selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances } = usePlanner();
   const [state, setState] = useState(restoreCart);
   const [catalog, setCatalog] = useState<PlannerRecipe[] | null>(null);
   const [planUnavailable, setPlanUnavailable] = useState(false);
@@ -148,10 +149,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [hasPlan, catalog]);
 
   const servings = getPlannedServings(diners);
-  const plan = useMemo(() => {
+  const savedRecipes = useMemo(() => {
     const ids = new Set(plannedRecipeIds);
-    return (catalog ?? []).filter(({ id }) => ids.has(id)).map((recipe) => ({ recipe, servings }));
-  }, [catalog, plannedRecipeIds, servings]);
+    return (catalog ?? []).filter(({ id }) => ids.has(id));
+  }, [catalog, plannedRecipeIds]);
+  const plan = useMemo(() => {
+    const restrictions = { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances };
+    return savedRecipes.flatMap((recipe) =>
+      getCompatibleRecipe(recipe, restrictions) ? [{ recipe, servings }] : []
+    );
+  }, [savedRecipes, servings, selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances]);
 
   const plannedGroceries = useMemo(() =>
     calculateGroceries(plan, pantryStock, selectedStore),
@@ -162,7 +169,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!legacyEntries || (hasPlan && !catalog)) return;
-    const formerlyGenerated = new Set(plan.flatMap(({ recipe }) => recipe.pantryIds));
+    const formerlyGenerated = new Set(savedRecipes.flatMap((recipe) => recipe.pantryIds));
     setState((prev) => {
       if (!prev.legacyEntries) return prev;
       const next = { ...prev.entries };
@@ -175,7 +182,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return { ...prev, entries: next, legacyEntries: false };
     });
-  }, [legacyEntries, hasPlan, catalog, plan]);
+  }, [legacyEntries, hasPlan, catalog, savedRecipes]);
 
   useEffect(() => {
     writeStoredState(CART_STORAGE_KEY, { selectedStoreId, pantryStock, entries, legacyEntries }, CART_STORAGE_VERSION);

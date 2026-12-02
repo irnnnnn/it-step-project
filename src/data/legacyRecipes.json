@@ -919,8 +919,7 @@
       "raisins"
     ],
     "appliances": [
-      "stove",
-      "airfryer"
+      "stove"
     ],
     "pantryIds": [
       "cottage_cheese",
@@ -1316,8 +1315,7 @@
       "garlic"
     ],
     "appliances": [
-      "stove",
-      "microwave"
+      "stove"
     ],
     "pantryIds": [
       "pasta",
@@ -2252,14 +2250,7 @@
       "olives",
       "onion"
     ],
-    "appliances": [
-      "stove",
-      "oven",
-      "microwave",
-      "airfryer",
-      "blender",
-      "multicooker"
-    ],
+    "appliances": [],
     "pantryIds": [
       "cucumber",
       "tomato",
@@ -2652,9 +2643,7 @@
       "raisins"
     ],
     "appliances": [
-      "stove",
-      "microwave",
-      "multicooker"
+      "stove"
     ],
     "pantryIds": [
       "oats",
@@ -2823,8 +2812,7 @@
       "onion"
     ],
     "appliances": [
-      "stove",
-      "multicooker"
+      "stove"
     ],
     "pantryIds": [
       "turkey",
@@ -3548,8 +3536,7 @@
     ],
     "dislikableIngredients": [],
     "appliances": [
-      "stove",
-      "microwave"
+      "stove"
     ],
     "pantryIds": [
       "eggs",
@@ -5241,14 +5228,7 @@
     ],
     "allergens": [],
     "dislikableIngredients": [],
-    "appliances": [
-      "stove",
-      "oven",
-      "microwave",
-      "airfryer",
-      "blender",
-      "multicooker"
-    ],
+    "appliances": [],
     "pantryIds": [
       "cabbage",
       "carrot",

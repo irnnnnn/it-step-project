@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -50,12 +50,13 @@ import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
+import { PantryMatchBadge, RecipeShoppingEstimate } from '@/src/components/recipes/RecipeMatchDetails';
 import { calculateGroceries, getPlannedServings, type RecipeSelection } from '@/src/lib/groceryRequirements';
+import { compareRecipeMatches, getCompatibleRecipe, getRecipeMatch } from '@/src/lib/recipeMatching';
 import { cn } from '@/src/lib/utils';
 
 const BUDGET_STEP = 100;
 const BUDGET_PRESETS = [2000, 3500, 5000, 8000, 12000];
-const CURRENT_RECIPE_IDS = new Set(PLANNER_RECIPES.map(({ id }) => id));
 
 interface BudgetStepProps {
   weeklyBudget: number;
@@ -229,6 +230,7 @@ interface SummaryStepProps {
   onGoToStoreStep: () => void;
   onBackToBudget: () => void;
   onBackToPantry: () => void;
+  onReviewRestrictions: () => void;
   onOpenShoppingList: () => void;
 }
 
@@ -249,6 +251,7 @@ export function SummaryStep({
   onGoToStoreStep,
   onBackToBudget,
   onBackToPantry,
+  onReviewRestrictions,
   onOpenShoppingList,
 }: SummaryStepProps) {
   const { language, t } = useSettings();
@@ -284,54 +287,15 @@ export function SummaryStep({
 
   const effectivePortions = getPlannedServings(diners);
 
-  // Filter & rank recipes based on pantry items, allergies, dislikes, diet, vibes, meals, appliances
   const matchedRecipes = useMemo(() => {
-    const scored = PLANNER_RECIPES.filter((recipe) => {
-      const hasBlockedAllergen = recipe.allergens.some((a) =>
-        selectedAllergens.includes(a)
-      );
-      if (hasBlockedAllergen) return false;
-
-      const hasDisliked = recipe.dislikableIngredients.some((d) =>
-        selectedDislikes.includes(d)
-      );
-      if (hasDisliked) return false;
-
-      if (
-        selectedDiet !== 'no_limits' &&
-        !recipe.diets.includes(selectedDiet)
-      ) {
-        return false;
-      }
-
-      return true;
-    }).map((recipe) => {
-      const vibeHits = recipe.vibes.filter((v) =>
-        selectedVibes.includes(v)
-      ).length;
-      const mealHits = recipe.meals.filter((m) =>
-        selectedMeals.includes(m)
-      ).length;
-      const applianceHits = recipe.appliances.filter((a) =>
-        selectedAppliances.includes(a)
-      ).length;
-
-      const groceries = calculateGroceries([{ recipe, servings: effectivePortions }], pantryStock, selectedStore);
-
-      return {
-        recipe,
-        groceries,
-        score:
-          groceries.coverage * 4 +
-          vibeHits * 2 +
-          mealHits * 3 +
-          applianceHits * 2 -
-          groceries.estimatedBuyUah * 0.005,
-      };
-    });
-
-    scored.sort((a, b) => b.score - a.score);
-    return scored;
+    const restrictions = { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances };
+    return PLANNER_RECIPES.flatMap((recipe) => {
+      const compatible = getCompatibleRecipe(recipe, restrictions);
+      if (!compatible) return [];
+      const vibeHits = recipe.vibes.filter((v) => selectedVibes.includes(v)).length;
+      const mealHits = recipe.meals.filter((m) => selectedMeals.includes(m)).length;
+      return [getRecipeMatch(compatible, effectivePortions, pantryStock, selectedStore, vibeHits * 2 + mealHits * 3)];
+    }).sort(compareRecipeMatches);
   }, [
     selectedAllergens,
     selectedDislikes,
@@ -344,7 +308,7 @@ export function SummaryStep({
     selectedStore,
   ]);
 
-  const autoPickRecipesWithinBudget = () => {
+  const autoPickRecipesWithinBudget = useCallback(() => {
     const targetCount = Math.min(Math.max(3, selectedDays.length), matchedRecipes.length);
     const chosen: RecipeSelection[] = [];
 
@@ -352,13 +316,13 @@ export function SummaryStep({
       if (chosen.length >= targetCount) break;
       const candidate = { recipe, servings: effectivePortions };
       const combined = calculateGroceries([...chosen, candidate], pantryStock, selectedStore);
-      if (combined.estimatedBuyUah <= weeklyBudget || chosen.length === 0) {
+      if (combined.estimatedBuyUah <= weeklyBudget) {
         chosen.push(candidate);
       }
     }
 
     setPlannedRecipeIds(chosen.map(({ recipe }) => recipe.id));
-  };
+  }, [selectedDays.length, matchedRecipes, effectivePortions, pantryStock, selectedStore, weeklyBudget, setPlannedRecipeIds]);
 
   useEffect(() => {
     if (selectedStore && !hasInitializedPlan && matchedRecipes.length > 0) {
@@ -367,11 +331,13 @@ export function SummaryStep({
       return;
     }
 
-    const availableRecipeIds = plannedRecipeIds.filter((id) => CURRENT_RECIPE_IDS.has(id));
+    const compatibleIds = new Set(matchedRecipes.map(({ recipe }) => recipe.id));
+    const availableRecipeIds = plannedRecipeIds.filter((id) => compatibleIds.has(id));
     if (availableRecipeIds.length !== plannedRecipeIds.length) {
       setPlannedRecipeIds(availableRecipeIds);
     }
-  });
+  }, [selectedStore, hasInitializedPlan, matchedRecipes, plannedRecipeIds,
+    setPlannedRecipeIds, setHasInitializedPlan, autoPickRecipesWithinBudget]);
 
   const handleToggleRecipeInPlan = (recipe: PlannerRecipe) => {
     const nextIds = plannedRecipeIds.includes(recipe.id)
@@ -382,21 +348,20 @@ export function SummaryStep({
 
   const displayedRecipes = useMemo(() => {
     const q = recipeSearch.trim().toLowerCase();
-    return matchedRecipes.filter(({ recipe, groceries }) => {
+    return matchedRecipes.filter(({ recipe, coverage }) => {
       if (recipeFilter === 'planned' && !plannedRecipeIds.includes(recipe.id)) {
         return false;
       }
-      if (recipeFilter === 'pantry_best' && groceries.coverage === 0) {
+      if (recipeFilter === 'pantry_best' && coverage === 0) {
         return false;
       }
       if (!q) return true;
-      const localized = localizeRecipe(recipe, 'en');
       const matchesTitle =
         recipe.title.toLowerCase().includes(q) ||
-        localized.title.toLowerCase().includes(q);
+        recipe.english.title.toLowerCase().includes(q);
       const matchesIng =
         recipe.ingredients.some((i) => i.name.toLowerCase().includes(q)) ||
-        localized.ingredients.some((i) => i.name.toLowerCase().includes(q));
+        recipe.english.ingredients.some((i) => i.name.toLowerCase().includes(q));
       return matchesTitle || matchesIng;
     });
   }, [matchedRecipes, recipeFilter, plannedRecipeIds, recipeSearch]);
@@ -526,15 +491,16 @@ export function SummaryStep({
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
             <p className="text-xs leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
               {language === 'uk'
-                ? `Усі ціни продуктів розраховані за прайсом ${localizedStore.name} і збігаються зі списком покупок.`
-                : `All item prices use ${localizedStore.name} retail rates and stay synced with your Shopping List.`}
+                ? `Автопідбір враховує ціни доступних упаковок у ${localizedStore.name}. Позиції без підтвердженої ціни позначено окремо.`
+                : `Auto-fit uses available pack prices from ${localizedStore.name}. Items without a confirmed price are marked separately.`}
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => autoPickRecipesWithinBudget()}
+                onClick={autoPickRecipesWithinBudget}
+                disabled={matchedRecipes.length === 0}
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{t('Автопідбір під бюджет', 'Auto-fit to budget')}</span>
@@ -547,6 +513,13 @@ export function SummaryStep({
               </Button>
             </div>
           </div>
+          {plannedRecipeIds.length === 0 && matchedRecipes.length > 0 &&
+            matchedRecipes.every(({ estimatedBuyUah }) => estimatedBuyUah > weeklyBudget) && (
+              <p role="status" className="mt-3 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+                {t('Відомі витрати на кожен відповідний рецепт перевищують ваш бюджет.',
+                   'The known cost for every compatible recipe exceeds your budget.')}
+              </p>
+            )}
         </div>
 
         <div className="flex flex-col justify-between rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-6 sm:p-8 lg:col-span-5">
@@ -653,8 +626,8 @@ export function SummaryStep({
             </h3>
             <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
               {t(
-                'Усі рецепти враховують продукти вдома, алергії та дієту. Натисніть на страву для покрокової інструкції та КБЖУ або додайте її до тижневого плану.',
-                'All dishes respect your pantry, allergies, and diet. Click any dish for step-by-step instructions & macros or add it to your weekly plan.'
+                'Відсоток показує, яку частку потрібних кількостей покривають ваші запаси. Підбір враховує алергени, тип харчування та кухонну техніку.',
+                'The percentage shows how much of the required quantities your pantry covers. Matches respect your allergens, diet, and kitchen appliances.'
               )}
             </p>
           </div>
@@ -735,7 +708,8 @@ export function SummaryStep({
 
         {displayedRecipes.length > 0 ? (
           <div className="mt-7 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {displayedRecipes.map(({ recipe, groceries: { covered, total, review, estimatedBuyUah } }, index) => {
+            {displayedRecipes.map((match, index) => {
+              const { recipe } = match;
               const isPlanned = plannedRecipeIds.includes(recipe.id);
               const localized = localizeRecipe(recipe, language);
               return (
@@ -770,11 +744,7 @@ export function SummaryStep({
                       <div className="pt-4">
                         <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
                           <span>{localized.category}</span>
-                          <span className="normal-case font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
-                            {language === 'uk'
-                              ? `Достатньо вдома: ${covered} з ${total}`
-                              : `Enough in pantry: ${covered} of ${total}`}
-                          </span>
+                          <PantryMatchBadge match={match} />
                         </div>
 
                         <h4 className="mt-1.5 font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1] transition-colors group-hover:text-[#568362] dark:group-hover:text-[#82B38E]">
@@ -784,6 +754,10 @@ export function SummaryStep({
                         <p className="mt-1.5 text-sm leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
                           {localized.shortDescription}
                         </p>
+                        {recipe.methodLabel && (
+                          <p className="mt-2 text-xs font-medium text-[#568362] dark:text-[#82B38E]">{recipe.methodLabel[language]}</p>
+                        )}
+                        <RecipeShoppingEstimate match={match} />
                       </div>
                     </button>
 
@@ -855,15 +829,7 @@ export function SummaryStep({
                       ) : (
                         <>
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            {estimatedBuyUah > 0
-                              ? language === 'uk'
-                                ? `У план (~${estimatedBuyUah.toFixed(0)} ₴)`
-                                : `Add (~${estimatedBuyUah.toFixed(0)} UAH)`
-                              : review.length > 0
-                                ? t('У план · уточнити кількість', 'Add · review quantities')
-                                : t('У план (0 ₴)', 'Add (0 UAH)')}
-                          </span>
+                          <span>{t('У план', 'Add to plan')}</span>
                         </>
                       )}
                     </button>
@@ -881,17 +847,26 @@ export function SummaryStep({
                 aria-hidden="true"
               />
               <p className="mt-3 font-serif text-xl font-medium text-[#222B24] dark:text-[#F1F5F1]">
-                {t(
-                  'За заданими критеріями рецептів не знайдено',
-                  'No recipes match these filters'
-                )}
+                {matchedRecipes.length === 0
+                  ? t('Жоден рецепт не відповідає вашим налаштуванням', 'No recipes match your settings')
+                  : t('Рецептів за цим запитом не знайдено', 'No recipes match these filters')}
               </p>
               <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-                {t(
-                  'Спробуйте переключити фільтр на «Усі підходящі» або очистити рядок пошуку.',
-                  'Try switching back to “All matched” or clearing the search box.'
-                )}
+                {matchedRecipes.length === 0
+                  ? t(
+                      'У каталозі немає страв, які одночасно відповідають вибраному харчуванню, обмеженням щодо продуктів і наявній техніці.',
+                      'The catalog has no dishes that satisfy your diet, ingredient restrictions, and available appliances together.',
+                    )
+                  : t(
+                      'Оберіть «Усі підходящі» або змініть пошуковий запит.',
+                      'Select “All matched” or adjust your search.',
+                    )}
               </p>
+              {matchedRecipes.length === 0 && (
+                <Button type="button" variant="secondary" className="mt-4" onClick={onReviewRestrictions}>
+                  {t('Переглянути налаштування', 'Review settings')}
+                </Button>
+              )}
             </div>
           </ScrollReveal>
         )}

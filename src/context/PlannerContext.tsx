@@ -42,6 +42,7 @@ interface PlannerState {
   selectedMeals: MealTypeId[];
   selectedDays: WeekDayId[];
   selectedAppliances: KitchenApplianceId[];
+  hasSelectedAppliances: boolean;
   selectedDiet: DietStyleId;
   selectedVibes: RecipeVibeId[];
   selectedAllergens: AllergenId[];
@@ -72,6 +73,8 @@ interface PlannerContextValue extends PlannerState {
 
 const PlannerContext = createContext<PlannerContextValue | null>(null);
 const PLANNER_STORAGE_KEY = 'smakota-planner';
+const DEFAULT_APPLIANCES: KitchenApplianceId[] = ['stove', 'oven'];
+const KITCHEN_STEP_INDEX = PLANNER_STEPS.findIndex(({ id }) => id === 'kitchen');
 
 function restorePlanner(): PlannerState {
   const saved = readStoredState(PLANNER_STORAGE_KEY);
@@ -84,6 +87,13 @@ function restorePlanner(): PlannerState {
   const hasInitializedPlan = typeof saved.hasInitializedPlan === 'boolean'
     ? saved.hasInitializedPlan
     : plannedRecipeIds.length > 0 || activeStep === 'summary';
+  const selectedAppliances = readIds(saved.selectedAppliances, KITCHEN_APPLIANCES, DEFAULT_APPLIANCES);
+  const progressedPastKitchen = PLANNER_STEPS.findIndex(({ id }) => id === activeStep) > KITCHEN_STEP_INDEX;
+  const hasSelectedAppliances = typeof saved.hasSelectedAppliances === 'boolean'
+    ? saved.hasSelectedAppliances
+    : progressedPastKitchen || saved.hasReachedSummary === true || hasInitializedPlan ||
+      selectedAppliances.length !== DEFAULT_APPLIANCES.length ||
+      selectedAppliances.some((id) => !DEFAULT_APPLIANCES.includes(id));
 
   return {
     activeStep,
@@ -94,7 +104,8 @@ function restorePlanner(): PlannerState {
     },
     selectedMeals: readIds(saved.selectedMeals, MEAL_OPTIONS, ['lunch', 'dinner']),
     selectedDays: readIds(saved.selectedDays, WEEK_DAYS, ['mon', 'wed', 'fri']),
-    selectedAppliances: readIds(saved.selectedAppliances, KITCHEN_APPLIANCES, ['stove', 'oven']),
+    selectedAppliances,
+    hasSelectedAppliances,
     selectedDiet: DIET_STYLES.find(({ id }) => id === saved.selectedDiet)?.id ?? 'no_limits',
     selectedVibes: readIds(saved.selectedVibes, RECIPE_VIBES, ['home_classic']),
     selectedAllergens: readIds(saved.selectedAllergens, MAJOR_ALLERGENS, []),
@@ -123,8 +134,23 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     const setActiveStep: PlannerSetter<'activeStep'> = (next) => {
       setState((prev) => {
         const activeStep = typeof next === 'function' ? next(prev.activeStep) : next;
-        return { ...prev, activeStep, hasReachedSummary: prev.hasReachedSummary || activeStep === 'summary' };
+        const leavingKitchen = prev.activeStep === 'kitchen' &&
+          PLANNER_STEPS.findIndex(({ id }) => id === activeStep) > KITCHEN_STEP_INDEX;
+        return {
+          ...prev,
+          activeStep,
+          hasReachedSummary: prev.hasReachedSummary || activeStep === 'summary',
+          hasSelectedAppliances: prev.hasSelectedAppliances || leavingKitchen,
+        };
       });
+    };
+
+    const setSelectedAppliances: PlannerSetter<'selectedAppliances'> = (next) => {
+      setState((prev) => ({
+        ...prev,
+        selectedAppliances: typeof next === 'function' ? next(prev.selectedAppliances) : next,
+        hasSelectedAppliances: true,
+      }));
     };
 
     return {
@@ -133,7 +159,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setDiners: setter('diners'),
       setSelectedMeals: setter('selectedMeals'),
       setSelectedDays: setter('selectedDays'),
-      setSelectedAppliances: setter('selectedAppliances'),
+      setSelectedAppliances,
       setSelectedDiet: setter('selectedDiet'),
       setSelectedVibes: setter('selectedVibes'),
       setSelectedAllergens: setter('selectedAllergens'),
