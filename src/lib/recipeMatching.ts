@@ -11,11 +11,17 @@ export interface RecipeRestrictions {
   selectedAppliances?: readonly KitchenApplianceId[];
 }
 
+export type RecipeApplianceFilter = 'any' | 'none' | KitchenApplianceId;
+
 export function isCompatibleDiet(recipe: PlannerRecipe, diet: DietStyleId): boolean {
   return diet === 'no_limits' || recipe.diets.includes(diet);
 }
 
-export function getCompatibleRecipe(recipe: PlannerRecipe, restrictions: RecipeRestrictions): PlannerRecipe | null {
+export function getCompatibleRecipe(
+  recipe: PlannerRecipe,
+  restrictions: RecipeRestrictions,
+  applianceFilter: RecipeApplianceFilter = 'any',
+): PlannerRecipe | null {
   const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances } = restrictions;
   if (
     recipe.allergens.some((id) => selectedAllergens.includes(id)) ||
@@ -23,11 +29,16 @@ export function getCompatibleRecipe(recipe: PlannerRecipe, restrictions: RecipeR
     !isCompatibleDiet(recipe, selectedDiet)
   ) return null;
 
-  if (!selectedAppliances || recipe.appliances.every((id) => selectedAppliances.includes(id))) return recipe;
+  const matchesAppliances = (appliances: KitchenApplianceId[]) => {
+    if (selectedAppliances && !appliances.every((id) => selectedAppliances.includes(id))) return false;
+    if (applianceFilter === 'any') return true;
+    if (applianceFilter === 'none') return appliances.length === 0;
+    return appliances.includes(applianceFilter);
+  };
+  if (matchesAppliances(recipe.appliances)) return recipe;
 
   const alternative = recipe.alternatives?.find((method) =>
-    method.appliances.every((id) => selectedAppliances.includes(id)) &&
-    hasLocalizedInstructions(recipe, method)
+    matchesAppliances(method.appliances) && hasLocalizedInstructions(recipe, method)
   );
   if (!alternative) return null;
 
@@ -76,12 +87,13 @@ export function getRecipeMatch(
     coverageByIngredient.set(pantryId, shares);
   }
 
-  let fullyCovered = coverageByIngredient.size > 0;
   let coverage = 0;
+  let missingIngredients = 0;
   for (const shares of coverageByIngredient.values()) {
-    if (shares.some((share) => share < 1)) fullyCovered = false;
+    if (shares.some((share) => share < 1)) missingIngredients++;
     coverage += shares.reduce((sum, share) => sum + share, 0) / shares.length;
   }
+  const fullyCovered = coverageByIngredient.size > 0 && missingIngredients === 0;
   coverage /= Math.max(1, coverageByIngredient.size);
   const unpriced = review.filter(({ pantryId, required }) => required || !hasMeasuredStock(pantryId)).length;
 
@@ -90,6 +102,7 @@ export function getRecipeMatch(
     preferenceScore,
     coverage,
     fullyCovered,
+    missingIngredients,
     percent: fullyCovered ? 100 : Math.min(99, Math.round(coverage * 100)),
     estimatedBuyUah,
     unpriced,

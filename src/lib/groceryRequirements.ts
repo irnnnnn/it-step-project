@@ -43,14 +43,14 @@ function normalizeStock(value: number, unit: PantryUnit): RecipeAmount {
   return { value: value * multiplier, unit: baseUnit };
 }
 
-function normalizeRecipeAmount(amount: RecipeAmount): RecipeAmount {
+export function normalizeRecipeAmount(amount: RecipeAmount): RecipeAmount {
   // The catalog's measuring teaspoons and tablespoons use metric volumes.
   if (amount.unit === 'tsp') return { value: amount.value * 5, unit: 'ml' };
   if (amount.unit === 'tbsp') return { value: amount.value * 15, unit: 'ml' };
   return amount;
 }
 
-function readPackage(unit: string): RecipeAmount | null {
+export function readGroceryPackage(unit: string): RecipeAmount | null {
   const match = unit.trim().match(/^(\d+(?:[.,]\d+)?)\s*(г|кг|мл|л|шт\.?)$/u);
   if (!match) return null;
   const value = Number(match[1].replace(',', '.'));
@@ -102,7 +102,7 @@ export function calculateGroceries(
     const stock = pantry[pantryId];
     const available = stock?.quantity == null ? null : normalizeStock(stock.quantity, stock.unit);
     const product = storeProducts.get(pantryId);
-    const pack = product ? readPackage(product.unit) : null;
+    const pack = product ? readGroceryPackage(product.unit) : null;
     let coveredUnits = 0;
     let coverageByUnit = 0;
 

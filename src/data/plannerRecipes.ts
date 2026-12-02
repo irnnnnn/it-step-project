@@ -16,7 +16,13 @@ export interface RecipeAlternative {
   steps: { stepNumber: string; uk: string; en: string }[];
 }
 
+export type RecipeDifficulty = 'easy' | 'medium' | 'hard';
+export type RecipeDishType = 'starter' | 'soup' | 'salad' | 'main' | 'side' | 'dessert' | 'bread' | 'drink' | 'sauce';
+
 export interface PlannerRecipe extends DemoRecipe {
+  origin: string;
+  difficulty: RecipeDifficulty;
+  dishType: RecipeDishType;
   meals: MealTypeId[];
   diets: DietStyleId[];
   vibes: RecipeVibeId[];

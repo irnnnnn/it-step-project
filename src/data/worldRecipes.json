@@ -1,6 +1,9 @@
 [
   {
     "id": "spaghetti-carbonara",
+    "origin": "IT",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Спагетті карбонара",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/spaghetti-carbonara.webp",
@@ -193,6 +196,9 @@
   },
   {
     "id": "risotto-alla-milanese",
+    "origin": "IT",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Різотто по-міланськи",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/risotto-alla-milanese.webp",
@@ -390,6 +396,9 @@
   },
   {
     "id": "ratatouille",
+    "origin": "FR",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Рататуй",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/ratatouille.webp",
@@ -620,6 +629,9 @@
   },
   {
     "id": "khachapuri-imeruli",
+    "origin": "GE",
+    "difficulty": "medium",
+    "dishType": "bread",
     "title": "Імеретинський хачапурі",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/khachapuri-imeruli.webp",
@@ -824,6 +836,9 @@
   },
   {
     "id": "guacamole",
+    "origin": "MX",
+    "difficulty": "easy",
+    "dishType": "starter",
     "title": "Гуакамоле",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/guacamole.webp",
@@ -1005,6 +1020,9 @@
   },
   {
     "id": "dal-tadka",
+    "origin": "IN",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Дал-тадка із сочевиці",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/dal-tadka.webp",
@@ -1230,6 +1248,9 @@
   },
   {
     "id": "tortilla-espanola",
+    "origin": "ES",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Іспанська картопляна тортилья",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/tortilla-espanola.webp",
@@ -1389,6 +1410,9 @@
   },
   {
     "id": "murgh-makhani",
+    "origin": "IN",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Індійська курка у вершково-томатному соусі",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/murgh-makhani.webp",
@@ -1631,6 +1655,9 @@
   },
   {
     "id": "katsudon",
+    "origin": "JP",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Кацудон",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/katsudon.webp",
@@ -1858,6 +1885,9 @@
   },
   {
     "id": "pad-thai",
+    "origin": "TH",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Пад-тай із креветками",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/pad-thai.webp",
@@ -2101,6 +2131,9 @@
   },
   {
     "id": "croquetas-de-jamon",
+    "origin": "ES",
+    "difficulty": "medium",
+    "dishType": "starter",
     "title": "Крокети з шинки",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/croquetas-de-jamon.webp",
@@ -2324,6 +2357,9 @@
   },
   {
     "id": "lomo-saltado",
+    "origin": "PE",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Ломо сальтадо",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/lomo-saltado.webp",
@@ -2538,6 +2574,9 @@
   },
   {
     "id": "mapo-tofu",
+    "origin": "CN",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Мапо тофу",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/mapo-tofu.webp",
@@ -2753,6 +2792,9 @@
   },
   {
     "id": "gong-bao-chicken",
+    "origin": "CN",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Курка ґунбао",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/gong-bao-chicken.webp",
@@ -2985,6 +3027,9 @@
   },
   {
     "id": "coq-au-vin",
+    "origin": "FR",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Курка у червоному вині",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/coq-au-vin.webp",
@@ -3235,6 +3280,9 @@
   },
   {
     "id": "creme-brulee",
+    "origin": "FR",
+    "difficulty": "medium",
+    "dishType": "dessert",
     "title": "Крем-брюле",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/creme-brulee.webp",
@@ -3387,6 +3435,9 @@
   },
   {
     "id": "kaesespaetzle",
+    "origin": "DE",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Німецькі шпецле із сиром",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/kaesespaetzle.webp",
@@ -3569,6 +3620,9 @@
   },
   {
     "id": "bibimbap",
+    "origin": "KR",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Бібімбап",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/bibimbap.webp",
@@ -3791,6 +3845,9 @@
   },
   {
     "id": "souvlaki",
+    "origin": "GR",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Сувлакі",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/souvlaki.webp",
@@ -4019,6 +4076,9 @@
   },
   {
     "id": "pierogi-ruskie",
+    "origin": "PL",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Польські вареники з картоплею та сиром",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/pierogi-ruskie.webp",
@@ -4226,6 +4286,9 @@
   },
   {
     "id": "zurek",
+    "origin": "PL",
+    "difficulty": "medium",
+    "dishType": "soup",
     "title": "Журек",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/zurek.webp",
@@ -4447,6 +4510,9 @@
   },
   {
     "id": "schwaebischer-kartoffelsalat",
+    "origin": "DE",
+    "difficulty": "easy",
+    "dishType": "salad",
     "title": "Швабський картопляний салат",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/schwaebischer-kartoffelsalat.webp",
@@ -4637,6 +4703,9 @@
   },
   {
     "id": "hummus",
+    "origin": "levant",
+    "difficulty": "easy",
+    "dishType": "sauce",
     "title": "Хумус",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/hummus.webp",
@@ -4829,6 +4898,9 @@
   },
   {
     "id": "gyudon",
+    "origin": "JP",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Гюдон",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/gyudon.webp",
@@ -5033,6 +5105,9 @@
   },
   {
     "id": "harira",
+    "origin": "MA",
+    "difficulty": "medium",
+    "dishType": "soup",
     "title": "Харіра",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/harira.webp",
@@ -5283,6 +5358,9 @@
   },
   {
     "id": "langos",
+    "origin": "HU",
+    "difficulty": "medium",
+    "dishType": "starter",
     "title": "Лангош зі сметаною та сиром",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/langos.webp",
@@ -5492,6 +5570,9 @@
   },
   {
     "id": "fish-and-chips",
+    "origin": "GB",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Риба в клярі з картоплею фрі",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/fish-and-chips.webp",
@@ -5685,6 +5766,9 @@
   },
   {
     "id": "shepherds-pie",
+    "origin": "GB",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Пастуший пиріг",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/shepherds-pie.webp",
@@ -5933,6 +6017,9 @@
   },
   {
     "id": "wiener-schnitzel",
+    "origin": "AT",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Вінський шніцель",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/wiener-schnitzel.webp",
@@ -6105,6 +6192,9 @@
   },
   {
     "id": "apfelstrudel",
+    "origin": "AT",
+    "difficulty": "hard",
+    "dishType": "dessert",
     "title": "Яблучний штрудель",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/apfelstrudel.webp",
@@ -6315,6 +6405,9 @@
   },
   {
     "id": "bacalhau-a-bras",
+    "origin": "PT",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Солона тріска по-португальськи з картоплею",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/bacalhau-a-bras.webp",
@@ -6531,6 +6624,9 @@
   },
   {
     "id": "pastel-de-nata",
+    "origin": "PT",
+    "difficulty": "hard",
+    "dishType": "dessert",
     "title": "Португальські тістечка паштел-де-ната",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/pastel-de-nata.webp",
@@ -6717,6 +6813,9 @@
   },
   {
     "id": "empanadas-argentinas",
+    "origin": "AR",
+    "difficulty": "medium",
+    "dishType": "starter",
     "title": "Аргентинські емпанади",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/empanadas-argentinas.webp",
@@ -6944,6 +7043,9 @@
   },
   {
     "id": "nasi-goreng",
+    "origin": "ID",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Насі горенг",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/nasi-goreng.webp",
@@ -7180,6 +7282,9 @@
   },
   {
     "id": "adobo",
+    "origin": "PH",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Філіппінська курка адобо",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/adobo.webp",
@@ -7378,6 +7483,9 @@
   },
   {
     "id": "varenyky-z-vyshnyamy",
+    "origin": "UA",
+    "difficulty": "medium",
+    "dishType": "dessert",
     "title": "Вареники з вишнями",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/varenyky-z-vyshnyamy.webp",
@@ -7574,6 +7682,9 @@
   },
   {
     "id": "koettbullar",
+    "origin": "SE",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Шведські фрикадельки",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/koettbullar.webp",
@@ -7824,6 +7935,9 @@
   },
   {
     "id": "kanelbullar",
+    "origin": "SE",
+    "difficulty": "medium",
+    "dishType": "dessert",
     "title": "Шведські булочки з корицею",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/kanelbullar.webp",
@@ -8051,6 +8165,9 @@
   },
   {
     "id": "ful-medames",
+    "origin": "EG",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Фул медамес із бобів фава",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/ful-medames.webp",
@@ -8243,6 +8360,9 @@
   },
   {
     "id": "tahdig",
+    "origin": "IR",
+    "difficulty": "medium",
+    "dishType": "side",
     "title": "Тахдіг — рис із хрусткою скоринкою",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/tahdig.webp",
@@ -8435,6 +8555,9 @@
   },
   {
     "id": "samsa",
+    "origin": "UZ",
+    "difficulty": "hard",
+    "dishType": "starter",
     "title": "Самса",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/samsa.webp",
@@ -8646,6 +8769,9 @@
   },
   {
     "id": "pizza-margherita",
+    "origin": "IT",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Піца «Маргарита»",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/pizza-margherita.webp",
@@ -8837,6 +8963,9 @@
   },
   {
     "id": "samosa",
+    "origin": "IN",
+    "difficulty": "medium",
+    "dishType": "starter",
     "title": "Самоса",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/samosa.webp",
@@ -9071,6 +9200,9 @@
   },
   {
     "id": "jiaozi",
+    "origin": "CN",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Китайські пельмені цзяоцзи",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/jiaozi.webp",
@@ -9301,6 +9433,9 @@
   },
   {
     "id": "yangzhou-fried-rice",
+    "origin": "CN",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Смажений рис Янчжоу",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/yangzhou-fried-rice.webp",
@@ -9528,6 +9663,9 @@
   },
   {
     "id": "chapli-kebab",
+    "origin": "PK",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Котлети чаплі-кебаб",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/chapli-kebab.webp",
@@ -9743,6 +9881,9 @@
   },
   {
     "id": "stamppot",
+    "origin": "NL",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Нідерландський стампот із капустою",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/stamppot.webp",
@@ -9947,6 +10088,9 @@
   },
   {
     "id": "poffertjes",
+    "origin": "NL",
+    "difficulty": "easy",
+    "dishType": "dessert",
     "title": "Пофертьєс — нідерландські мініоладки",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/poffertjes.webp",
@@ -10142,6 +10286,9 @@
   },
   {
     "id": "moros-y-cristianos",
+    "origin": "CU",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Кубинський рис із чорною квасолею",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/moros-y-cristianos.webp",
@@ -10353,6 +10500,9 @@
   },
   {
     "id": "jollof-rice",
+    "origin": "NG",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Рис джолоф",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/jollof-rice.webp",
@@ -10582,6 +10732,9 @@
   },
   {
     "id": "arepas",
+    "origin": "CO",
+    "difficulty": "easy",
+    "dishType": "bread",
     "title": "Арепас",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/arepas.webp",
@@ -10749,6 +10902,9 @@
   },
   {
     "id": "quiche-lorraine",
+    "origin": "FR",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Кіш лорен із беконом",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/quiche-lorraine.webp",
@@ -10968,6 +11124,9 @@
   },
   {
     "id": "okonomiyaki",
+    "origin": "JP",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Окономіякі",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/okonomiyaki.webp",
@@ -11211,6 +11370,9 @@
   },
   {
     "id": "lahmacun",
+    "origin": "TR",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Лахмаджун із м’ясною начинкою",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/lahmacun.webp",
@@ -11446,6 +11608,9 @@
   },
   {
     "id": "baklava",
+    "origin": "TR",
+    "difficulty": "hard",
+    "dishType": "dessert",
     "title": "Пахлава",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/baklava.webp",
@@ -11628,6 +11793,9 @@
   },
   {
     "id": "spanakopita",
+    "origin": "GR",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Спанакопіта",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/spanakopita.webp",
@@ -11840,6 +12008,9 @@
   },
   {
     "id": "patatas-bravas",
+    "origin": "ES",
+    "difficulty": "easy",
+    "dishType": "starter",
     "title": "Пататас бравас — картопля з гострим соусом",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/patatas-bravas.webp",
@@ -12046,6 +12217,9 @@
   },
   {
     "id": "momo",
+    "origin": "NP",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Момо",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/momo.webp",
@@ -12277,6 +12451,9 @@
   },
   {
     "id": "cevapi",
+    "origin": "balkans",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Чевапі — балканські ковбаски",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/cevapi.webp",
@@ -12526,6 +12703,9 @@
   },
   {
     "id": "frikadeller",
+    "origin": "DK",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Данські котлети фрікаделлер",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/frikadeller.webp",
@@ -12753,6 +12933,9 @@
   },
   {
     "id": "sarmale",
+    "origin": "RO",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Сармале",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/sarmale.webp",
@@ -12999,6 +13182,9 @@
   },
   {
     "id": "mamaliga",
+    "origin": "RO",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Мамалига з бринзою",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/mamaliga.webp",
@@ -13159,6 +13345,9 @@
   },
   {
     "id": "banitsa",
+    "origin": "BG",
+    "difficulty": "medium",
+    "dishType": "bread",
     "title": "Баниця з бринзою",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/banitsa.webp",
@@ -13342,6 +13531,9 @@
   },
   {
     "id": "lohikeitto",
+    "origin": "FI",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Фінський вершковий суп із лососем",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/lohikeitto.webp",
@@ -13560,6 +13752,9 @@
   },
   {
     "id": "irish-stew",
+    "origin": "IE",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Ірландське рагу",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/irish-stew.webp",
@@ -13753,6 +13948,9 @@
   },
   {
     "id": "soda-bread",
+    "origin": "IE",
+    "difficulty": "easy",
+    "dishType": "bread",
     "title": "Содовий хліб",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/soda-bread.webp",
@@ -13924,6 +14122,9 @@
   },
   {
     "id": "roesti",
+    "origin": "CH",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Картопляне решті",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/roesti.webp",
@@ -14113,6 +14314,9 @@
   },
   {
     "id": "bryndzove-halusky",
+    "origin": "SK",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Словацькі галушки з бринзою",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/bryndzove-halusky.webp",
@@ -14289,6 +14493,9 @@
   },
   {
     "id": "kapustnica",
+    "origin": "SK",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Капустниця",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/kapustnica.webp",
@@ -14523,6 +14730,9 @@
   },
   {
     "id": "cachapas",
+    "origin": "VE",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Венесуельські кукурудзяні млинці качапас",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/cachapas.webp",
@@ -14695,6 +14905,9 @@
   },
   {
     "id": "llapingachos",
+    "origin": "EC",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Льяпінгачос",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/llapingachos.webp",
@@ -14910,6 +15123,9 @@
   },
   {
     "id": "brik",
+    "origin": "TN",
+    "difficulty": "medium",
+    "dishType": "starter",
     "title": "Брик",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/brik.webp",
@@ -15139,6 +15355,9 @@
   },
   {
     "id": "cepelinai",
+    "origin": "LT",
+    "difficulty": "hard",
+    "dishType": "main",
     "title": "Литовські цепеліни",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/cepelinai.webp",
@@ -15360,6 +15579,9 @@
   },
   {
     "id": "saltibarsciai",
+    "origin": "LT",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Литовський холодник із буряком",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/saltibarsciai.webp",
@@ -15569,6 +15791,9 @@
   },
   {
     "id": "draniki",
+    "origin": "BY",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Деруни зі сметаною",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/draniki.webp",
@@ -15752,6 +15977,9 @@
   },
   {
     "id": "hainanese-chicken-rice",
+    "origin": "SG",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Рис із куркою по-хайнаньськи",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/hainanese-chicken-rice.webp",
@@ -15994,6 +16222,9 @@
   },
   {
     "id": "sukuma-wiki",
+    "origin": "KE",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Сукума вікі",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/sukuma-wiki.webp",
@@ -16195,6 +16426,9 @@
   },
   {
     "id": "yassa-poulet",
+    "origin": "SN",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Сенегальська курка яса",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/yassa-poulet.webp",
@@ -16440,6 +16674,9 @@
   },
   {
     "id": "chakalaka",
+    "origin": "ZA",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Чакалака",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/chakalaka.webp",
@@ -16683,6 +16920,9 @@
   },
   {
     "id": "kjotsupa",
+    "origin": "IS",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Ісландський суп із бараниною",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/kjotsupa.webp",
@@ -16893,6 +17133,9 @@
   },
   {
     "id": "jota",
+    "origin": "SI",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Йота — суп із квасолею та квашеною капустою",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/jota.webp",
@@ -17121,6 +17364,9 @@
   },
   {
     "id": "tavce-gravce",
+    "origin": "MK",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Тавче-гравче — запечена квасоля",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/tavce-gravce.webp",
@@ -17346,6 +17592,9 @@
   },
   {
     "id": "lamingtons",
+    "origin": "AU",
+    "difficulty": "medium",
+    "dishType": "dessert",
     "title": "Австралійські тістечка ламінгтони",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/lamingtons.webp",
@@ -17580,6 +17829,9 @@
   },
   {
     "id": "pavlova",
+    "origin": "australia_new_zealand",
+    "difficulty": "medium",
+    "dishType": "dessert",
     "title": "Десерт «Павлова»",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/pavlova.webp",
@@ -17787,6 +18039,9 @@
   },
   {
     "id": "hangi-style-chicken",
+    "origin": "NZ",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Курка по-хангі",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/hangi-style-chicken.webp",
@@ -18006,6 +18261,9 @@
   },
   {
     "id": "gallo-pinto",
+    "origin": "CR",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Гальйо пінто — рис із квасолею",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/gallo-pinto.webp",
@@ -18242,6 +18500,9 @@
   },
   {
     "id": "buuz",
+    "origin": "MN",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Бууз",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/buuz.webp",
@@ -18443,6 +18704,9 @@
   },
   {
     "id": "fattoush",
+    "origin": "levant",
+    "difficulty": "easy",
+    "dishType": "salad",
     "title": "Фатуш",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/fattoush.webp",
@@ -18701,6 +18965,9 @@
   },
   {
     "id": "masala-dosa",
+    "origin": "IN",
+    "difficulty": "hard",
+    "dishType": "main",
     "title": "Масала доса",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/masala-dosa.webp",
@@ -18956,6 +19223,9 @@
   },
   {
     "id": "nikujaga",
+    "origin": "JP",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Нікуджага",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/nikujaga.webp",
@@ -19199,6 +19469,9 @@
   },
   {
     "id": "gemista",
+    "origin": "GR",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Геміста — фаршировані рисом овочі",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/gemista.webp",
@@ -19437,6 +19710,9 @@
   },
   {
     "id": "avgolemono",
+    "origin": "GR",
+    "difficulty": "medium",
+    "dishType": "soup",
     "title": "Авголемоно",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/avgolemono.webp",
@@ -19668,6 +19944,9 @@
   },
   {
     "id": "sernik",
+    "origin": "PL",
+    "difficulty": "medium",
+    "dishType": "dessert",
     "title": "Польський сирник",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/sernik.webp",
@@ -19904,6 +20183,9 @@
   },
   {
     "id": "sardinhas-assadas",
+    "origin": "PT",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Сардини на грилі по-португальськи",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/sardinhas-assadas.webp",
@@ -20117,6 +20399,9 @@
   },
   {
     "id": "chakhokhbili",
+    "origin": "GE",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Чахохбілі",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/chakhokhbili.webp",
@@ -20367,6 +20652,9 @@
   },
   {
     "id": "appelkaka",
+    "origin": "SE",
+    "difficulty": "easy",
+    "dishType": "dessert",
     "title": "Шведський яблучний пиріг",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/appelkaka.webp",
@@ -20608,6 +20896,9 @@
   },
   {
     "id": "risalamande",
+    "origin": "DK",
+    "difficulty": "easy",
+    "dishType": "dessert",
     "title": "Рисаламанд — данський рисовий десерт",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/risalamande.webp",
@@ -20836,6 +21127,9 @@
   },
   {
     "id": "erwtensoep",
+    "origin": "NL",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Нідерландський гороховий суп",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/erwtensoep.webp",
@@ -21083,6 +21377,9 @@
   },
   {
     "id": "colcannon",
+    "origin": "IE",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Колканон — картопляне пюре з капустою",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/colcannon.webp",
@@ -21284,6 +21581,9 @@
   },
   {
     "id": "arroz-con-pollo-cubano",
+    "origin": "CU",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Кубинський рис із куркою",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/arroz-con-pollo-cubano.webp",
@@ -21570,6 +21870,9 @@
   },
   {
     "id": "belgian-waffles",
+    "origin": "BE",
+    "difficulty": "medium",
+    "dishType": "dessert",
     "title": "Льєжські вафлі",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/belgian-waffles.webp",
@@ -21791,6 +22094,9 @@
   },
   {
     "id": "tarator",
+    "origin": "BG",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Таратор",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/tarator.webp",
@@ -21992,6 +22298,9 @@
   },
   {
     "id": "skyr-with-berries",
+    "origin": "IS",
+    "difficulty": "medium",
+    "dishType": "dessert",
     "title": "Скір із ягодами",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/skyr-with-berries.webp",
@@ -22184,6 +22493,9 @@
   },
   {
     "id": "anzac-biscuits",
+    "origin": "AU",
+    "difficulty": "easy",
+    "dishType": "dessert",
     "title": "Вівсяне печиво «Анзак»",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/anzac-biscuits.webp",
@@ -22389,6 +22701,9 @@
   },
   {
     "id": "muhammara",
+    "origin": "levant",
+    "difficulty": "easy",
+    "dishType": "sauce",
     "title": "Мухаммара",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/muhammara.webp",
@@ -22622,6 +22937,9 @@
   },
   {
     "id": "french-onion-soup",
+    "origin": "FR",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Французький цибулевий суп",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/french-onion-soup.webp",
@@ -22837,6 +23155,9 @@
   },
   {
     "id": "miso-soup",
+    "origin": "JP",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Місо-суп із тофу",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/miso-soup.webp",
@@ -23020,6 +23341,9 @@
   },
   {
     "id": "smorrebrod",
+    "origin": "DK",
+    "difficulty": "easy",
+    "dishType": "starter",
     "title": "Данські канапки смереброд з оселедцем",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/smorrebrod.webp",
@@ -23234,6 +23558,9 @@
   },
   {
     "id": "chorreadas",
+    "origin": "CR",
+    "difficulty": "easy",
+    "dishType": "bread",
     "title": "Коста-риканські кукурудзяні млинці",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/chorreadas.webp",
@@ -23439,6 +23766,9 @@
   },
   {
     "id": "rolex-uganda",
+    "origin": "UG",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Угандійський рол з омлетом",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/rolex-uganda.webp",
@@ -23666,6 +23996,9 @@
   },
   {
     "id": "baleadas",
+    "origin": "HN",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Балеади",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/baleadas.webp",
@@ -23897,6 +24230,9 @@
   },
   {
     "id": "kaya-toast",
+    "origin": "SG",
+    "difficulty": "medium",
+    "dishType": "starter",
     "title": "Тост із кокосовим джемом кая",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/kaya-toast.webp",
@@ -24106,6 +24442,9 @@
   },
   {
     "id": "kulajda",
+    "origin": "CZ",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Кулайда — чеський суп із грибами",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/kulajda.webp",
@@ -24353,6 +24692,9 @@
   },
   {
     "id": "rice-and-peas",
+    "origin": "JM",
+    "difficulty": "easy",
+    "dishType": "side",
     "title": "Ямайський рис із квасолею",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/rice-and-peas.webp",
@@ -24566,6 +24908,9 @@
   },
   {
     "id": "bigos",
+    "origin": "PL",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Бігос",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/bigos.webp",
@@ -24847,6 +25192,9 @@
   },
   {
     "id": "hoppers",
+    "origin": "LK",
+    "difficulty": "hard",
+    "dishType": "bread",
     "title": "Хопери",
     "category": "Сніданок",
     "imageSrc": "/src/assets/images/recipes/hoppers.webp",
@@ -25089,6 +25437,9 @@
   },
   {
     "id": "causa-limena",
+    "origin": "PE",
+    "difficulty": "easy",
+    "dishType": "salad",
     "title": "Кауса ліменья — картопляна закуска з тунцем",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/causa-limena.webp",
