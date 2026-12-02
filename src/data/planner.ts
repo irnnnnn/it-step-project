@@ -106,6 +106,20 @@ export const KITCHEN_APPLIANCES: KitchenAppliance[] = [
     imageSrc: '/src/assets/images/appliance_multicooker_1795804075056.jpg',
     imageAlt: 'Світла мультиварка зі скляною кришкою та овочами на дерев’яній кухні',
   },
+  {
+    id: 'grill',
+    name: 'Гриль на вугіллі',
+    description: 'Для страв, що готуються на решітці над розжареним вугіллям',
+    imageSrc: '',
+    imageAlt: '',
+  },
+  {
+    id: 'waffle_iron',
+    name: 'Вафельниця',
+    description: 'Для випікання бельгійських вафель',
+    imageSrc: '',
+    imageAlt: '',
+  },
 ];
 
 export const DIET_STYLES: DietStyleOption[] = [

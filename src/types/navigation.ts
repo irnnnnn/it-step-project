@@ -66,6 +66,7 @@ export interface DemoRecipe extends RecipeContent {
   ingredients: RecipeIngredient[];
   nutrition: RecipeNutrition;
   english: RecipeContent & { ingredients: RecipeIngredientText[] };
+  methodLabel?: { uk: string; en: string };
   credits?: {
     recipe?: boolean;
     generatedImage?: boolean;

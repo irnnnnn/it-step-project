@@ -8,6 +8,8 @@ import {
   Check,
   Coffee,
   CookingPot,
+  Flame,
+  Grid2X2,
   Minus,
   Moon,
   Plus,
@@ -761,12 +763,13 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                       )}
                     >
                       <div className="relative w-full p-3 pb-0">
-                        <FoodImage
-                          src={appliance.imageSrc}
-                          alt={appliance.imageAlt}
-                          aspectClassName="aspect-[4/3]"
-                          className="rounded-2xl"
-                        />
+                        {appliance.imageSrc ? (
+                          <FoodImage src={appliance.imageSrc} alt={appliance.imageAlt} />
+                        ) : (
+                          <div aria-hidden="true" className="grid aspect-[4/3] place-items-center rounded-2xl bg-[#EDF4EE] text-[#568362] dark:bg-[#202A22] dark:text-[#82B38E]">
+                            {appliance.id === 'grill' ? <Flame className="size-12" /> : <Grid2X2 className="size-12" />}
+                          </div>
+                        )}
                         <span
                           className={cn(
                             'absolute right-6 top-6 inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors',
@@ -936,6 +939,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               onGoToStoreStep={() => goToStep('supermarket')}
               onBackToBudget={() => goToStep('budget')}
               onBackToPantry={() => goToStep('pantry')}
+              onReviewRestrictions={() => goToStep('kitchen')}
               onOpenShoppingList={() => onNavigate('/shopping-list')}
             />
           )}

@@ -10,6 +10,12 @@ import type {
   RecipeVibeId,
 } from '@/src/types/supermarket';
 
+export interface RecipeAlternative {
+  appliances: KitchenApplianceId[];
+  label: NonNullable<DemoRecipe['methodLabel']>;
+  steps: { stepNumber: string; uk: string; en: string }[];
+}
+
 export interface PlannerRecipe extends DemoRecipe {
   meals: MealTypeId[];
   diets: DietStyleId[];
@@ -17,6 +23,7 @@ export interface PlannerRecipe extends DemoRecipe {
   allergens: AllergenId[];
   dislikableIngredients: DislikedFoodId[];
   appliances: KitchenApplianceId[];
+  alternatives?: RecipeAlternative[];
   pantryIds: string[];
 }
 

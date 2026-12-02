@@ -10,21 +10,25 @@ import {
 } from 'lucide-react';
 import { DIET_STYLES } from '@/src/data/planner';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
+import { SUPERMARKETS } from '@/src/data/supermarkets';
 import {
   CATEGORY_EN,
   localizeDiet,
   localizeRecipe,
+  SUPERMARKET_META_EN,
 } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
+import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import type { DietStyleId } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
+import { PantryMatchBadge, RecipeShoppingEstimate } from '@/src/components/recipes/RecipeMatchDetails';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { formatServings } from '@/src/lib/recipePortions';
-import { calculateGroceries } from '@/src/lib/groceryRequirements';
+import { compareRecipeMatches, getCompatibleRecipe, getRecipeMatch, isCompatibleDiet } from '@/src/lib/recipeMatching';
 import { cn } from '@/src/lib/utils';
 
 type MealFilter = 'Усі' | 'Сніданок' | 'Обід' | 'Вечеря' | 'Перекус';
@@ -44,7 +48,10 @@ interface RecipesPageProps {
 
 export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const { language, t } = useSettings();
-  const { pantryStock } = useCart();
+  const { pantryStock, selectedStore } = useCart();
+  const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances, setActiveStep } = usePlanner();
+  const priceStore = selectedStore ?? SUPERMARKETS[0];
+  const priceStoreName = language === 'uk' ? priceStore.name : SUPERMARKET_META_EN[priceStore.id].name;
   const [mealFilter, setMealFilter] = useState<MealFilter>('Усі');
   const [dietFilter, setDietFilter] = useState<DietStyleId>('no_limits');
   const [sortByPantry, setSortByPantry] = useState(true);
@@ -60,18 +67,24 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
 
   const localizedDiets = DIET_STYLES.map((d) => localizeDiet(d, language));
 
-  const filteredRecipes = useMemo(() => {
+  const { filteredRecipes, blockedByPreferences } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const restrictions = {
+      selectedAllergens,
+      selectedDislikes,
+      selectedDiet,
+      selectedAppliances: hasSelectedAppliances ? selectedAppliances : undefined,
+    };
 
-    const list = PLANNER_RECIPES.filter((recipe) => {
+    const candidates = PLANNER_RECIPES.filter((recipe) => {
       if (mealFilter !== 'Усі' && recipe.category !== mealFilter) {
         return false;
       }
-      if (dietFilter !== 'no_limits' && !recipe.diets.includes(dietFilter)) {
+      if (!isCompatibleDiet(recipe, dietFilter)) {
         return false;
       }
       if (!q) return true;
-      const enRecipe = localizeRecipe(recipe, 'en');
+      const enRecipe = recipe.english;
       const inTitle =
         recipe.title.toLowerCase().includes(q) ||
         enRecipe.title.toLowerCase().includes(q);
@@ -82,27 +95,17 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
         recipe.ingredients.some((i) => i.name.toLowerCase().includes(q)) ||
         enRecipe.ingredients.some((i) => i.name.toLowerCase().includes(q));
       return inTitle || inDesc || inIng;
-    }).map((recipe) => {
-      const { covered, coverage, total } = calculateGroceries(
-        [{ recipe, servings: recipe.baseServings }],
-        pantryStock,
-      );
-      return { recipe, covered, coverage, total };
     });
-
-    if (sortByPantry) {
-      list.sort((a, b) => {
-        return b.covered - a.covered || b.coverage - a.coverage ||
-          a.recipe.cookingTimeMinutes - b.recipe.cookingTimeMinutes;
-      });
-    } else {
-      list.sort(
-        (a, b) => a.recipe.cookingTimeMinutes - b.recipe.cookingTimeMinutes
-      );
-    }
-
-    return list;
-  }, [mealFilter, dietFilter, sortByPantry, searchQuery, pantryStock]);
+    const list = candidates.flatMap((recipe) => {
+      const compatible = getCompatibleRecipe(recipe, restrictions);
+      return compatible ? [getRecipeMatch(compatible, recipe.baseServings, pantryStock, priceStore)] : [];
+    });
+    list.sort(sortByPantry ? compareRecipeMatches : (a, b) =>
+      a.recipe.cookingTimeMinutes - b.recipe.cookingTimeMinutes || compareRecipeMatches(a, b)
+    );
+    return { filteredRecipes: list, blockedByPreferences: candidates.length > 0 && list.length === 0 };
+  }, [mealFilter, dietFilter, sortByPantry, searchQuery, pantryStock, priceStore,
+    selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances]);
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -234,10 +237,19 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
           `Showing ${Math.min(visibleCount, filteredRecipes.length)} of ${filteredRecipes.length} recipes`
         )}
       </p>
+      {filteredRecipes.length > 0 && (
+        <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+          {t(
+            `Відсоток показує, яку частку потрібних кількостей покривають ваші запаси. Оцінка докупки за цінами «${priceStoreName}».`,
+            `The percentage shows how much of the required quantities your pantry covers. Grocery estimates use ${priceStoreName} prices.`,
+          )}
+        </p>
+      )}
 
       {filteredRecipes.length > 0 ? (
         <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {filteredRecipes.slice(0, visibleCount).map(({ recipe, covered, total }) => {
+          {filteredRecipes.slice(0, visibleCount).map((match) => {
+            const { recipe } = match;
             const localized = localizeRecipe(recipe, language);
             return (
               <RecipeCard
@@ -258,13 +270,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                   <div className="pt-4">
                     <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
                       <span>{localized.category}</span>
-                      {total > 0 && (
-                        <span className="normal-case font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
-                          {language === 'uk'
-                            ? `Достатньо вдома: ${covered} з ${total}`
-                            : `Enough in pantry: ${covered} of ${total}`}
-                        </span>
-                      )}
+                      <PantryMatchBadge match={match} />
                     </div>
 
                     <h2 className="mt-1.5 font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1] transition-colors group-hover:text-[#568362] dark:group-hover:text-[#82B38E]">
@@ -274,6 +280,10 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                     <p className="mt-1.5 text-sm leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
                       {localized.shortDescription}
                     </p>
+                    {recipe.methodLabel && (
+                      <p className="mt-2 text-xs font-medium text-[#568362] dark:text-[#82B38E]">{recipe.methodLabel[language]}</p>
+                    )}
+                    <RecipeShoppingEstimate match={match} />
 
                     <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-3 text-xs font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                       <span className="inline-flex items-center gap-1">
@@ -325,14 +335,29 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
       ) : (
         <div className="mt-10 rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-10 text-center">
           <p className="font-serif text-xl font-medium text-[#222B24] dark:text-[#F1F5F1]">
-            {t('Рецептів за цим запитом не знайдено', 'No recipes found')}
+            {blockedByPreferences
+              ? t('Жоден рецепт не відповідає вашим налаштуванням', 'No recipes match your settings')
+              : t('Рецептів за цим запитом не знайдено', 'No recipes found')}
           </p>
           <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-            {t(
-              'Спробуйте обрати категорію «Усі» або змінити пошуковий запит.',
-              'Try selecting “All” or adjusting your search query.'
-            )}
+            {blockedByPreferences
+              ? t(
+                  'Серед результатів немає страв, які одночасно відповідають вибраному харчуванню, обмеженням щодо продуктів і наявній техніці.',
+                  'None of these dishes satisfy the selected diets, ingredient restrictions, and available appliances together.',
+                )
+              : t(
+                  'Змініть пошуковий запит, категорію або фільтр за типом харчування.',
+                  'Adjust the search, meal category, or diet filter.',
+                )}
           </p>
+          {blockedByPreferences && (
+            <Button type="button" variant="secondary" className="mt-4" onClick={() => {
+              setActiveStep('kitchen');
+              onNavigate('/cook');
+            }}>
+              {t('Переглянути налаштування', 'Review settings')}
+            </Button>
+          )}
         </div>
       )}
 

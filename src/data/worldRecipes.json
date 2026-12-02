@@ -802,7 +802,6 @@
       "home_classic"
     ],
     "appliances": [
-      "oven",
       "stove"
     ],
     "pantryIds": [
@@ -1601,7 +1600,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "blender"
     ],
     "pantryIds": [
       "chicken_thigh",
@@ -3203,7 +3203,7 @@
       "home_classic"
     ],
     "appliances": [
-      "oven"
+      "stove"
     ],
     "pantryIds": [
       "whole_chicken",
@@ -3369,7 +3369,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "oven"
     ],
     "pantryIds": [
       "cream",
@@ -3971,6 +3972,29 @@
     ],
     "appliances": [
       "stove"
+    ],
+    "alternatives": [
+      {
+        "appliances": [
+          "grill"
+        ],
+        "label": {
+          "uk": "На грилі над вугіллям",
+          "en": "On a charcoal grill"
+        },
+        "steps": [
+          {
+            "stepNumber": "04",
+            "uk": "Викладіть шампури на гарячу решітку над розжареним вугіллям. Смажте по три хвилини з кожного з чотирьох боків до рум’яної скоринки.",
+            "en": "Place the skewers on a hot grate over glowing coals. Grill for three minutes on each of the four sides, until browned."
+          },
+          {
+            "stepNumber": "05",
+            "uk": "Дайте м’ясу відпочити п’ять хвилин. Прогрійте піти на решітці по тридцять секунд із кожного боку й подавайте із цацикі та лимоном.",
+            "en": "Rest the meat for five minutes. Warm the pitas on the grate for thirty seconds on each side and serve with the tzatziki and lemon."
+          }
+        ]
+      }
     ],
     "pantryIds": [
       "pork",
@@ -4782,7 +4806,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "blender"
     ],
     "pantryIds": [
       "chickpeas",
@@ -6266,6 +6291,7 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven"
     ],
     "pantryIds": [
@@ -6669,6 +6695,7 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven"
     ],
     "pantryIds": [
@@ -6887,6 +6914,7 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven"
     ],
     "pantryIds": [
@@ -7999,6 +8027,7 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven"
     ],
     "pantryIds": [
@@ -9565,7 +9594,7 @@
         "amount": {"value": 8, "unit": "sprig"}
       },
       {
-        "pantryId": "bacon_salo",
+        "pantryId": "ghee",
         "name": "Топлене масло для смаження",
         "amount": {"value": 120, "unit": "g"}
       },
@@ -9699,17 +9728,17 @@
       "chilli",
       "eggs",
       "cilantro",
-      "bacon_salo",
+      "ghee",
       "salt"
     ],
     "allergens": [
+      "dairy",
       "eggs"
     ],
     "dislikableIngredients": [
       "chili",
       "cilantro",
-      "onion",
-      "pork_fat"
+      "onion"
     ]
   },
   {
@@ -10527,7 +10556,8 @@
       "one_pan"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "blender"
     ],
     "pantryIds": [
       "rice",
@@ -11388,7 +11418,8 @@
       "home_classic"
     ],
     "appliances": [
-      "oven"
+      "oven",
+      "blender"
     ],
     "pantryIds": [
       "flour",
@@ -11577,6 +11608,7 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven"
     ],
     "pantryIds": [
@@ -11984,8 +12016,7 @@
       "snack"
     ],
     "diets": [
-      "no_limits",
-      "vegetarian"
+      "no_limits"
     ],
     "vibes": [
       "home_classic"
@@ -12217,7 +12248,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "blender"
     ],
     "pantryIds": [
       "flour",
@@ -12445,6 +12477,29 @@
     ],
     "appliances": [
       "stove"
+    ],
+    "alternatives": [
+      {
+        "appliances": [
+          "grill"
+        ],
+        "label": {
+          "uk": "На грилі над вугіллям",
+          "en": "On a charcoal grill"
+        },
+        "steps": [
+          {
+            "stepNumber": "05",
+            "uk": "Викладіть чевапи на гарячу решітку над розжареним вугіллям і готуйте по три хвилини з кожного боку, перевернувши один раз.",
+            "en": "Lay the ćevapi on a hot grate over glowing coals and grill for three minutes on each side, turning once."
+          },
+          {
+            "stepNumber": "06",
+            "uk": "Прогрійте сомун на краю решітки. Розріжте його, покладіть усередину чевапи та додайте сиру цибулю й каймак.",
+            "en": "Warm the somun at the edge of the grate. Split it open, tuck in the ćevapi, and add the raw onion and kajmak."
+          }
+        ]
+      }
     ],
     "pantryIds": [
       "beef_mince",
@@ -14622,7 +14677,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "blender"
     ],
     "pantryIds": [
       "corn",
@@ -17499,6 +17555,7 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven"
     ],
     "pantryIds": [
@@ -18614,7 +18671,9 @@
       "quick_simple",
       "fresh_veggies"
     ],
-    "appliances": [],
+    "appliances": [
+      "stove"
+    ],
     "pantryIds": [
       "pita",
       "tomato",
@@ -19352,8 +19411,9 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven",
-      "stove"
+      "blender"
     ],
     "pantryIds": [
       "tomato",
@@ -20032,7 +20092,8 @@
       "home_classic"
     ],
     "appliances": [
-      "oven"
+      "stove",
+      "grill"
     ],
     "pantryIds": [
       "sardines",
@@ -20521,6 +20582,7 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven"
     ],
     "pantryIds": [
@@ -21705,7 +21767,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "waffle_iron"
     ],
     "pantryIds": [
       "flour",
@@ -22100,7 +22163,9 @@
     "vibes": [
       "home_classic"
     ],
-    "appliances": [],
+    "appliances": [
+      "stove"
+    ],
     "pantryIds": [
       "milk",
       "yogurt",
@@ -22303,6 +22368,7 @@
       "home_classic"
     ],
     "appliances": [
+      "stove",
       "oven"
     ],
     "pantryIds": [
@@ -22528,7 +22594,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "blender"
     ],
     "pantryIds": [
       "pepper",
@@ -22745,7 +22812,8 @@
       "one_pan"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "oven"
     ],
     "pantryIds": [
       "onion",
@@ -23350,7 +23418,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove"
+      "stove",
+      "blender"
     ],
     "pantryIds": [
       "corn",
@@ -24747,7 +24816,6 @@
       "home_classic"
     ],
     "appliances": [
-      "oven",
       "stove"
     ],
     "pantryIds": [
