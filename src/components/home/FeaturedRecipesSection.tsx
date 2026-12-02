@@ -5,6 +5,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
+import { formatServings } from '@/src/lib/recipePortions';
 
 interface FeaturedRecipesSectionProps {
   onNavigate: (route: AppRoute) => void;
@@ -109,7 +110,7 @@ export function FeaturedRecipesSection({
                             className="size-4 shrink-0 text-[#568362] dark:text-[#82B38E]"
                             aria-hidden="true"
                           />
-                          <span>{localized.servingsLabel}</span>
+                          <span>{formatServings(recipe.baseServings, language)}</span>
                         </span>
                         <span
                           aria-hidden="true"

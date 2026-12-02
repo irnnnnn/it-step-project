@@ -23,6 +23,7 @@ import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
+import { formatServings } from '@/src/lib/recipePortions';
 import { cn } from '@/src/lib/utils';
 
 type MealFilter = 'Усі' | 'Сніданок' | 'Обід' | 'Вечеря' | 'Перекус';
@@ -288,7 +289,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                           className="h-3.5 w-3.5 text-[#568362] dark:text-[#82B38E]"
                           aria-hidden="true"
                         />
-                        <span>{localized.servingsLabel}</span>
+                        <span>{formatServings(recipe.baseServings, language)}</span>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="inline-flex items-center gap-1">

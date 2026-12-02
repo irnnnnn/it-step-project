@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Check, Clock, Flame, Users } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Clock, Minus, Plus, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { localizeRecipe } from '@/src/data/translations';
@@ -12,6 +12,13 @@ import {
 } from '@/src/components/ui/dialog';
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
+import {
+  calculateRecipeNutritionTotal,
+  formatIngredientAmount,
+  formatServings,
+  scaleIngredientAmount,
+  scaleStepMeasurements,
+} from '@/src/lib/recipePortions';
 import { cn } from '@/src/lib/utils';
 
 interface RecipeStepsDialogProps {
@@ -25,18 +32,31 @@ export function RecipeStepsDialog({
   open,
   onOpenChange,
 }: RecipeStepsDialogProps) {
-  const { language, t } = useSettings();
-  const [completedSteps, setCompletedSteps] = useState<string[]>([]);
-
-  useEffect(() => {
-    setCompletedSteps([]);
-  }, [recipe?.id]);
-
   if (!recipe) {
     return null;
   }
 
+  return (
+    <RecipeDetails key={recipe.id} recipe={recipe} open={open} onOpenChange={onOpenChange} />
+  );
+}
+
+function RecipeDetails({
+  recipe,
+  open,
+  onOpenChange,
+}: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
+  const { language, t } = useSettings();
+  const [completedSteps, setCompletedSteps] = useState<string[]>([]);
+  const [servings, setServings] = useState(recipe.baseServings);
   const localized = localizeRecipe(recipe, language);
+  const totalNutrition = calculateRecipeNutritionTotal(localized.nutrition, servings);
+  const nutritionRows = [
+    { key: 'kcal', label: t('Калорії', 'Calories'), unit: t('ккал', 'kcal') },
+    { key: 'proteinG', label: t('Білки', 'Protein'), unit: t('г', 'g') },
+    { key: 'fatG', label: t('Жири', 'Fat'), unit: t('г', 'g') },
+    { key: 'carbsG', label: t('Вуглеводи', 'Carbs'), unit: t('г', 'g') },
+  ] as const;
   const progressPct =
     localized.steps.length > 0
       ? Math.round((completedSteps.length / localized.steps.length) * 100)
@@ -119,22 +139,6 @@ export function RecipeStepsDialog({
                     {localized.cookingTimeMinutes} {t('хв', 'min')}
                   </span>
                 </span>
-                <span aria-hidden="true" className="text-[#C2D1C5] dark:text-[#3A4B3E]">
-                  ·
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Users className="h-4 w-4 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
-                  <span>{localized.servingsLabel}</span>
-                </span>
-                <span aria-hidden="true" className="text-[#C2D1C5] dark:text-[#3A4B3E]">
-                  ·
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Flame className="h-4 w-4 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
-                  <span>
-                    {localized.nutrition.kcal} {t('ккал / порція', 'kcal / serving')}
-                  </span>
-                </span>
               </div>
 
               {localized.waitingTimeMinutes && (
@@ -147,40 +151,55 @@ export function RecipeStepsDialog({
                 </p>
               )}
 
-              <dl className="mt-4 grid grid-cols-4 gap-2 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-3.5 text-center tabular-nums">
-                <div>
-                  <dt className="text-[11px] font-medium text-[#5C695F] dark:text-[#A9B8AC]">
-                    {t('Калорії', 'Calories')}
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
-                    {localized.nutrition.kcal} {t('ккал', 'kcal')}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium text-[#5C695F] dark:text-[#A9B8AC]">
-                    {t('Білки', 'Protein')}
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
-                    {localized.nutrition.proteinG} {t('г', 'g')}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium text-[#5C695F] dark:text-[#A9B8AC]">
-                    {t('Жири', 'Fat')}
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
-                    {localized.nutrition.fatG} {t('г', 'g')}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] font-medium text-[#5C695F] dark:text-[#A9B8AC]">
-                    {t('Вуглеводи', 'Carbs')}
-                  </dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
-                    {localized.nutrition.carbsG} {t('г', 'g')}
-                  </dd>
-                </div>
-              </dl>
+              <div
+                role="group"
+                aria-label={t('Кількість порцій', 'Number of servings')}
+                className="mt-4 flex w-fit items-center gap-1 rounded-xl border border-[#E3EAE4] dark:border-[#2A372D]"
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('Зменшити кількість порцій', 'Decrease servings')}
+                  disabled={servings === 1}
+                  onClick={() => setServings((count) => Math.max(1, count - 1))}
+                >
+                  <Minus className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <output className="flex items-center gap-1.5 px-1 text-sm font-semibold tabular-nums">
+                  <Users className="h-4 w-4 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
+                  {formatServings(servings, language)}
+                </output>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('Збільшити кількість порцій', 'Increase servings')}
+                  onClick={() => setServings((count) => count + 1)}
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+
+              <table className="mt-4 w-full border-t border-[#E3EAE4] dark:border-[#2A372D] text-xs tabular-nums sm:text-sm">
+                <caption className="sr-only">{t('Орієнтовна поживна цінність', 'Estimated nutrition')}</caption>
+                <thead className="text-[#5C695F] dark:text-[#A9B8AC]">
+                  <tr>
+                    <td />
+                    <th scope="col" className="py-2 pl-2 text-right font-medium">{t('На порцію', 'Per serving')}</th>
+                    <th scope="col" className="py-2 pl-2 text-right font-medium">{t('На всю страву', 'Whole dish')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {nutritionRows.map(({ key, label, unit }) => (
+                    <tr key={key}>
+                      <th scope="row" className="py-1 text-left font-medium">{label}</th>
+                      <td className="py-1 pl-2 text-right font-semibold">{localized.nutrition[key]} {unit}</td>
+                      <td className="py-1 pl-2 text-right font-semibold">{totalNutrition[key]} {unit}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </motion.div>
           </div>
 
@@ -208,8 +227,11 @@ export function RecipeStepsDialog({
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0 font-medium tabular-nums text-[#568362] dark:text-[#82B38E]">
-                      {item.amount}
+                    <span className="max-w-[45%] shrink-0 text-right font-medium tabular-nums text-[#568362] dark:text-[#82B38E]">
+                      {formatIngredientAmount(
+                        scaleIngredientAmount(item.amount, recipe.baseServings, servings),
+                        language
+                      )}
                     </span>
                   </li>
                 ))}
@@ -281,7 +303,9 @@ export function RecipeStepsDialog({
                                 : 'text-[#5C695F] dark:text-[#A9B8AC]'
                             )}
                           >
-                            {step.instruction}
+                            {step.scaleMeasurements
+                              ? scaleStepMeasurements(step.instruction, recipe.baseServings, servings, language)
+                              : step.instruction}
                           </p>
                         </div>
                       </button>

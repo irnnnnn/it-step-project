@@ -13,11 +13,23 @@ export interface HowItWorksStep {
   iconName: 'basket' | 'search' | 'utensils';
 }
 
-export interface RecipeIngredient {
+export type RecipeUnit =
+  | 'g' | 'ml' | 'piece' | 'tsp' | 'tbsp'
+  | 'clove' | 'pinch' | 'slice' | 'sprig' | 'head' | 'small_head' | 'large_sheet';
+
+export interface RecipeAmount {
+  value: number;
+  unit: RecipeUnit;
+}
+
+interface RecipeIngredientText {
   name: string;
-  amount: string;
-  pantryId?: string;
   note?: string;
+}
+
+export interface RecipeIngredient extends RecipeIngredientText {
+  amount: RecipeAmount | null;
+  pantryId?: string;
 }
 
 export interface RecipeStep {
@@ -25,6 +37,7 @@ export interface RecipeStep {
   title?: string;
   instruction: string;
   minutes?: number;
+  scaleMeasurements?: true;
 }
 
 export interface RecipeNutrition {
@@ -37,9 +50,7 @@ export interface RecipeNutrition {
 interface RecipeContent {
   title: string;
   imageAlt: string;
-  servingsLabel: string;
   shortDescription: string;
-  ingredients: RecipeIngredient[];
   steps: RecipeStep[];
 }
 
@@ -51,8 +62,10 @@ export interface DemoRecipe extends RecipeContent {
   columnClassName: string;
   cookingTimeMinutes: number;
   waitingTimeMinutes?: number;
+  baseServings: number;
+  ingredients: RecipeIngredient[];
   nutrition: RecipeNutrition;
-  english: RecipeContent;
+  english: RecipeContent & { ingredients: RecipeIngredientText[] };
   credits?: {
     recipe?: boolean;
     generatedImage?: boolean;

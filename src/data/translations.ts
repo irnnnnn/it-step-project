@@ -381,9 +381,11 @@ export const PANTRY_ITEM_EN: Record<string, string> = {
 
 export function localizeRecipe<T extends DemoRecipe>(recipe: T, language: AppLanguage): T {
   if (language === 'uk') return recipe;
+  const { ingredients, ...english } = recipe.english;
   return {
     ...recipe,
-    ...recipe.english,
+    ...english,
+    ingredients: recipe.ingredients.map((item, index) => ({ ...item, ...ingredients[index] })),
     category: CATEGORY_EN[recipe.category] as T['category'],
   };
 }
