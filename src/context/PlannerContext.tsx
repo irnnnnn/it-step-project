@@ -184,7 +184,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       requestAutoFill: () => setState((prev) => ({ ...prev, hasInitializedPlan: false })),
       saveMenuEntry: (draft: MenuEntryDraft) => {
         const id = draft.id ?? (globalThis.crypto?.randomUUID?.() ?? `meal-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-        const entry = { ...draft, id };
+        const entry: MenuEntry = { ...draft, id, source: 'manual' };
         updateMenu((entries) => draft.id ? entries.map((item) => item.id === id ? entry : item) : [...entries, entry]);
       },
       resetPlanner: () => setState((prev) => ({

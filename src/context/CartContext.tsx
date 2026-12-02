@@ -12,6 +12,7 @@ import { getStoreById, SUPERMARKETS } from '@/src/data/supermarkets';
 import { asRecord, readIds, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
 import { calculateGroceries, type GroceryPurchase } from '@/src/lib/groceryRequirements';
 import { getMenuRecipeSelections } from '@/src/lib/mealPlan';
+import type { CartBudgetQuantities } from '@/src/lib/menuBudget';
 import type { SupermarketId, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
 
 export interface ShoppingListItemDetail {
@@ -48,6 +49,7 @@ interface CartContextValue {
   cartItems: ShoppingListItemDetail[];
   totalItemsCount: number;
   subtotalUah: number;
+  getBudgetCartQuantities: CartBudgetQuantities;
   plannedGroceries: ReturnType<typeof calculateGroceries>;
   planLoading: boolean;
   planUnavailable: boolean;
@@ -158,6 +160,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const suggestions = useMemo(() => new Map(
     plannedGroceries.purchases.map((purchase) => [purchase.need.pantryId, purchase])
   ), [plannedGroceries]);
+  const getBudgetCartQuantities = useCallback<CartBudgetQuantities>((purchases) => {
+    const planned = new Map(purchases.map((purchase) => [purchase.need.pantryId, purchase]));
+    const quantities = new Map<string, number>();
+    for (const [id, entry] of Object.entries(entries)) {
+      if (entry.quantity !== undefined) quantities.set(id, cartQuantity(entry, planned.get(id)));
+    }
+    return quantities;
+  }, [entries]);
 
   useEffect(() => {
     if (!legacyEntries || (hasPlan && !catalog)) return;
@@ -283,12 +293,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const subtotalUah = Math.round(cartItems.reduce((sum, item) => sum + item.lineTotalUah, 0) * 100) / 100;
   const value = useMemo<CartContextValue>(() => ({
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryIds,
-    setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah,
+    setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
     plannedGroceries, planLoading, planUnavailable: hasPlan && planUnavailable,
     addItem, setQuantity, removeItem, toggleChecked, clearCart,
   }), [
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryIds,
-    setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah,
+    setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
     plannedGroceries, planLoading, planUnavailable, hasPlan,
     addItem, setQuantity, removeItem, toggleChecked, clearCart,
   ]);

@@ -20,6 +20,17 @@ function toGrams(pantryId: string, amount: RecipeAmount): number | undefined {
   return weight === undefined ? undefined : amount.value * weight;
 }
 
+export function estimateQuantityInUnit(pantryId: string, amount: RecipeAmount, unit: RecipeAmount['unit']) {
+  if (amount.unit === unit) return amount.value;
+  const grams = toGrams(pantryId, amount);
+  const gramsPerTargetUnit = toGrams(pantryId, { unit, value: 1 });
+  return grams === undefined || gramsPerTargetUnit === undefined ? undefined : grams / gramsPerTargetUnit;
+}
+
+export function isPlainCookingWater(name: string) {
+  return /^(?:(?:iced|cold|hot|warm|boiling) )?water$/i.test(name.trim());
+}
+
 export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType<typeof getRecipePriceIndex>): RecipeServingCost {
   let total = 0;
   let unpriced = 0;
@@ -29,7 +40,7 @@ export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType
     const { pantryId } = ingredient;
 
     // Plain cooking water is a household input and has no store SKU in this catalog.
-    if (!pantryId && /^(?:(?:iced|cold|hot|warm|boiling) )?water$/i.test(recipe.english.ingredients[index]?.name?.trim() ?? '')) continue;
+    if (!pantryId && isPlainCookingWater(recipe.english.ingredients[index]?.name ?? '')) continue;
     const product = pantryId ? prices.get(pantryId) : undefined;
     if (!pantryId || !product?.pack) {
       unpriced++;
@@ -37,19 +48,12 @@ export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType
     }
 
     const needed = normalizeRecipeAmount(ingredient.amount);
-    let fraction: number;
-    if (needed.unit === product.pack.unit) {
-      fraction = needed.value / product.pack.value;
-    } else {
-      const neededGrams = toGrams(pantryId, needed);
-      const packGrams = toGrams(pantryId, product.pack);
-      if (neededGrams === undefined || packGrams === undefined) {
-        unpriced++;
-        continue;
-      }
-      fraction = neededGrams / packGrams;
+    const amount = estimateQuantityInUnit(pantryId, needed, product.pack.unit);
+    if (amount === undefined) {
+      unpriced++;
+      continue;
     }
-    total += fraction * product.priceUah;
+    total += amount / product.pack.value * product.priceUah;
   }
 
   return { amountUah: Math.round(total * 100 / recipe.baseServings) / 100, unpriced };

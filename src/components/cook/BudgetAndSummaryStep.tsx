@@ -49,8 +49,11 @@ import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
 import { PantryMatchBadge, RecipeShoppingEstimate } from '@/src/components/recipes/RecipeMatchDetails';
 import { MenuEntryDialog } from '@/src/components/menu/MenuEntryDialog';
+import { MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
+import { MenuCoverageStatus } from '@/src/components/menu/MenuCoverageStatus';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
-import { fillEmptyMenuSlots, getMenuSlots, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { assessMenuCoverage, fillEmptyMenuSlots, getCompatibleMenuSelections, getMenuSlots, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
 import { compareRecipeMatches, getCompatibleRecipe, getRecipeMatch } from '@/src/lib/recipeMatching';
 import { cn } from '@/src/lib/utils';
 
@@ -192,6 +195,10 @@ export function BudgetStep({
           {language === 'uk'
             ? `Розрахунок для ${diners.adults} дорослих і ${diners.children} дітей · ${daysCount} дн. · ${mealsCount} прийоми їжі`
             : `Calculated for ${diners.adults} adults & ${diners.children} children · ${daysCount} days · ${mealsCount} meal types`}
+          <p className="mt-1 text-xs">
+            {t('Розрахунок оновлює автоматичні страви й зберігає ручні правки.',
+               'Recalculating updates automatically scheduled dishes and keeps your manual edits.')}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -229,6 +236,7 @@ interface SummaryStepProps {
   onGoToStoreStep: () => void;
   onBackToBudget: () => void;
   onBackToPantry: () => void;
+  onReviewSchedule: () => void;
   onReviewRestrictions: () => void;
   onOpenShoppingList: () => void;
   onOpenMenu: () => void;
@@ -251,6 +259,7 @@ export function SummaryStep({
   onGoToStoreStep,
   onBackToBudget,
   onBackToPantry,
+  onReviewSchedule,
   onReviewRestrictions,
   onOpenShoppingList,
   onOpenMenu,
@@ -268,6 +277,7 @@ export function SummaryStep({
     cartItems,
     totalItemsCount,
     subtotalUah,
+    getBudgetCartQuantities,
     addItem,
     setQuantity,
     pantryStock,
@@ -309,6 +319,16 @@ export function SummaryStep({
 
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const compatibleRecipes = useMemo(() => matchedRecipes.map(({ recipe }) => recipe), [matchedRecipes]);
+  const recipesById = useMemo(() => new Map(compatibleRecipes.map((recipe) => [recipe.id, recipe])), [compatibleRecipes]);
+  const evaluateBudget = useMemo(() => selectedStore ? createMenuBudgetEvaluator(pantryStock, selectedStore, getBudgetCartQuantities) : null,
+    [pantryStock, selectedStore, getBudgetCartQuantities]);
+  const autoOptions = useMemo(() => evaluateBudget ? ({
+    slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget,
+  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget]);
+  const coverage = useMemo(() => autoOptions && hasInitializedPlan ? assessMenuCoverage(menuEntries, autoOptions) : null,
+    [autoOptions, hasInitializedPlan, menuEntries]);
+  const selectionsForEdit = useMemo(() => editor ? getCompatibleMenuSelections(menuEntries, recipesById, editor.id) : [],
+    [editor, menuEntries, recipesById]);
   const menuCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const { recipeId } of menuEntries) counts.set(recipeId, (counts.get(recipeId) ?? 0) + 1);
@@ -317,18 +337,18 @@ export function SummaryStep({
   const plannedMatches = compatibleRecipes.filter(({ id }) => menuCounts.has(id)).length;
   const hasEmptySlots = slots.some((slot) => !menuEntries.some(({ day, meal }) => slot.day === day && slot.meal === meal));
 
-  const autoPickRecipesWithinBudget = useCallback(() => {
-    if (!selectedStore) return;
-    updateMenu((entries) => fillEmptyMenuSlots(entries, {
-      slots, recipes: compatibleRecipes, servings: effectivePortions, pantry: pantryStock, store: selectedStore, weeklyBudget,
-    }));
-  }, [slots, compatibleRecipes, effectivePortions, pantryStock, selectedStore, weeklyBudget, updateMenu]);
+  const autoPickRecipesWithinBudget = useCallback((refreshAutomatic: boolean) => {
+    if (autoOptions) updateMenu((entries) => fillEmptyMenuSlots(
+      refreshAutomatic ? entries.filter(({ source }) => source !== 'automatic') : entries,
+      autoOptions,
+    ));
+  }, [autoOptions, updateMenu]);
 
   useEffect(() => {
-    if (selectedStore && !hasInitializedPlan && compatibleRecipes.length > 0) {
-      autoPickRecipesWithinBudget();
+    if (selectedStore && !hasInitializedPlan) {
+      autoPickRecipesWithinBudget(true);
     }
-  }, [selectedStore, hasInitializedPlan, compatibleRecipes.length, autoPickRecipesWithinBudget]);
+  }, [selectedStore, hasInitializedPlan, autoPickRecipesWithinBudget]);
 
   const handleScheduleRecipe = (recipe: PlannerRecipe) => {
     const matchingSlots = slots.filter(({ meal }) => recipe.meals.includes(meal));
@@ -357,7 +377,7 @@ export function SummaryStep({
     });
   }, [matchedRecipes, recipeFilter, menuCounts, recipeSearch]);
 
-  if (!selectedStore) {
+  if (!selectedStore || !evaluateBudget) {
     return (
       <div className="mt-10 rounded-3xl border border-dashed border-[#C2D1C5] dark:border-[#3A4B3E] bg-[#EDF4EE]/40 dark:bg-[#202A22]/60 p-10 text-center">
         <Store
@@ -383,10 +403,11 @@ export function SummaryStep({
   }
 
   const localizedStore = localizeStore(selectedStore, language);
-  const remainingBudget = weeklyBudget - subtotalUah;
+  const projectedCost = coverage?.quote.amountUah ?? subtotalUah;
+  const remainingBudget = weeklyBudget - projectedCost;
   const budgetProgressPct = Math.min(
     100,
-    Math.round((subtotalUah / Math.max(1, weeklyBudget)) * 100)
+    Math.round((projectedCost / Math.max(1, weeklyBudget)) * 100)
   );
   const rawDiet = DIET_STYLES.find((d) => d.id === selectedDiet);
   const dietLabel = rawDiet
@@ -437,7 +458,7 @@ export function SummaryStep({
             <div className="rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
               <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                 {remainingBudget >= 0
-                  ? t('Залишок бюджету', 'Remaining budget')
+                  ? t('Орієнтовний залишок', 'Estimated balance')
                   : t('Перевищення', 'Over budget')}
               </div>
               <div
@@ -490,8 +511,9 @@ export function SummaryStep({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={autoPickRecipesWithinBudget}
-                disabled={matchedRecipes.length === 0 || !hasEmptySlots}
+                onClick={() => autoPickRecipesWithinBudget(false)}
+                disabled={matchedRecipes.length === 0 || !hasEmptySlots ||
+                  Boolean(coverage && (coverage.quote.unresolved > 0 || coverage.quote.amountUah > weeklyBudget))}
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{t('Автопідбір під бюджет', 'Auto-fit to budget')}</span>
@@ -508,13 +530,16 @@ export function SummaryStep({
               </Button>
             </div>
           </div>
-          {menuEntries.length === 0 && matchedRecipes.length > 0 &&
-            matchedRecipes.every(({ estimatedBuyUah }) => estimatedBuyUah > weeklyBudget) && (
-              <p role="status" className="mt-3 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-                {t('Відомі витрати на кожен відповідний рецепт перевищують ваш бюджет.',
-                   'The known cost for every compatible recipe exceeds your budget.')}
-              </p>
-            )}
+          {coverage && (
+            <div className="mt-3">
+              <MenuBudgetStatus quote={coverage.quote} budget={weeklyBudget} />
+              <MenuCoverageStatus coverage={coverage} onAddSuggested={() => {
+                const suggestion = coverage.suggestion;
+                if (suggestion) saveMenuEntry({ ...suggestion.slot, recipeId: suggestion.recipe.id, servings: effectivePortions });
+              }} onReviewSchedule={onReviewSchedule} onReviewRestrictions={onReviewRestrictions}
+                onReviewBudget={onBackToBudget} onReviewPantry={onBackToPantry} onReviewStore={onGoToStoreStep} onOpenMenu={onOpenMenu} />
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col justify-between rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-6 sm:p-8 lg:col-span-5">
@@ -590,15 +615,12 @@ export function SummaryStep({
             >
               <span>{t('Змінити продукти вдома', 'Edit pantry')}</span>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onBackToBudget}
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>{t('Змінити бюджет', 'Edit budget')}</span>
-            </Button>
+            {(coverage?.counts.budget ?? 0) === 0 && (
+              <Button type="button" variant="outline" size="sm" onClick={onBackToBudget}>
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>{t('Змінити бюджет', 'Edit budget')}</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -996,7 +1018,9 @@ export function SummaryStep({
         </div>
       </ScrollReveal>
       {editor && (
-        <MenuEntryDialog initial={editor} recipes={compatibleRecipes} onClose={() => setEditor(null)} onSave={(draft) => {
+        <MenuEntryDialog initial={editor} recipes={compatibleRecipes} weeklyBudget={weeklyBudget}
+          estimateChange={(recipe, servings) => evaluateBudget([...selectionsForEdit, { recipe, servings }])}
+          onClose={() => setEditor(null)} onSave={(draft) => {
           saveMenuEntry(draft);
           setEditor(null);
         }} />
