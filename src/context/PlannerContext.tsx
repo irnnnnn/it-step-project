@@ -22,6 +22,9 @@ import {
   type PlannerStepId,
 } from '@/src/data/planner';
 import { asRecord, readIds, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
+import { getPlannedServings } from '@/src/lib/groceryRequirements';
+import { migrateFlatMenu, restoreMenuEntries, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import type {
   AllergenId,
   DietStyleId,
@@ -48,13 +51,14 @@ interface PlannerState {
   selectedAllergens: AllergenId[];
   selectedDislikes: DislikedFoodId[];
   weeklyBudget: number;
-  plannedRecipeIds: string[];
+  menuEntries: MenuEntry[];
   hasInitializedPlan: boolean;
 }
 
 type PlannerSetter<K extends keyof PlannerState> = Dispatch<SetStateAction<PlannerState[K]>>;
 
 interface PlannerContextValue extends PlannerState {
+  recipeRestrictions: RecipeRestrictions;
   setActiveStep: PlannerSetter<'activeStep'>;
   markSummaryReached: () => void;
   setDiners: PlannerSetter<'diners'>;
@@ -66,44 +70,49 @@ interface PlannerContextValue extends PlannerState {
   setSelectedAllergens: PlannerSetter<'selectedAllergens'>;
   setSelectedDislikes: PlannerSetter<'selectedDislikes'>;
   setWeeklyBudget: PlannerSetter<'weeklyBudget'>;
-  setPlannedRecipeIds: PlannerSetter<'plannedRecipeIds'>;
-  setHasInitializedPlan: PlannerSetter<'hasInitializedPlan'>;
+  updateMenu: PlannerSetter<'menuEntries'>;
+  saveMenuEntry: (draft: MenuEntryDraft) => void;
+  requestAutoFill: () => void;
   resetPlanner: () => void;
 }
 
 const PlannerContext = createContext<PlannerContextValue | null>(null);
 const PLANNER_STORAGE_KEY = 'smakota-planner';
+const PLANNER_STORAGE_VERSION = 2;
 const DEFAULT_APPLIANCES: KitchenApplianceId[] = ['stove', 'oven'];
 const KITCHEN_STEP_INDEX = PLANNER_STEPS.findIndex(({ id }) => id === 'kitchen');
 
 function restorePlanner(): PlannerState {
-  const saved = readStoredState(PLANNER_STORAGE_KEY);
-  const diners = asRecord(saved.diners);
+  const saved = readStoredState(PLANNER_STORAGE_KEY, [1, PLANNER_STORAGE_VERSION]);
+  const savedDiners = asRecord(saved.diners);
+  const diners = {
+    adults: readInteger(savedDiners.adults, 0, MAX_DINERS_PER_GROUP) ?? 2,
+    children: readInteger(savedDiners.children, 0, MAX_DINERS_PER_GROUP) ?? 0,
+  };
+  const selectedMeals = readIds(saved.selectedMeals, MEAL_OPTIONS, ['lunch', 'dinner']);
+  const selectedDays = readIds(saved.selectedDays, WEEK_DAYS, ['mon', 'wed', 'fri']);
   const activeStep = PLANNER_STEPS.find(({ id }) => id === saved.activeStep)?.id ?? 'supermarket';
-  // The summary checks these IDs against the current recipe catalog when it loads.
-  const plannedRecipeIds: string[] = Array.isArray(saved.plannedRecipeIds)
-    ? [...new Set(saved.plannedRecipeIds.filter((id) => typeof id === 'string' && id.trim() !== ''))]
-    : [];
+  const isLegacyPlan = saved.menuEntries === undefined;
+  const menuEntries = isLegacyPlan
+    ? migrateFlatMenu(saved.plannedRecipeIds, selectedDays, selectedMeals, getPlannedServings(diners))
+    : restoreMenuEntries(saved.menuEntries);
   const hasInitializedPlan = typeof saved.hasInitializedPlan === 'boolean'
     ? saved.hasInitializedPlan
-    : plannedRecipeIds.length > 0 || activeStep === 'summary';
+    : menuEntries.length > 0 || activeStep === 'summary';
   const selectedAppliances = readIds(saved.selectedAppliances, KITCHEN_APPLIANCES, DEFAULT_APPLIANCES);
   const progressedPastKitchen = PLANNER_STEPS.findIndex(({ id }) => id === activeStep) > KITCHEN_STEP_INDEX;
   const hasSelectedAppliances = typeof saved.hasSelectedAppliances === 'boolean'
     ? saved.hasSelectedAppliances
-    : progressedPastKitchen || saved.hasReachedSummary === true || hasInitializedPlan ||
+    : progressedPastKitchen || saved.hasReachedSummary === true || (isLegacyPlan && hasInitializedPlan) ||
       selectedAppliances.length !== DEFAULT_APPLIANCES.length ||
       selectedAppliances.some((id) => !DEFAULT_APPLIANCES.includes(id));
 
   return {
     activeStep,
-    hasReachedSummary: saved.hasReachedSummary === true || activeStep === 'summary' || hasInitializedPlan,
-    diners: {
-      adults: readInteger(diners.adults, 0, MAX_DINERS_PER_GROUP) ?? 2,
-      children: readInteger(diners.children, 0, MAX_DINERS_PER_GROUP) ?? 0,
-    },
-    selectedMeals: readIds(saved.selectedMeals, MEAL_OPTIONS, ['lunch', 'dinner']),
-    selectedDays: readIds(saved.selectedDays, WEEK_DAYS, ['mon', 'wed', 'fri']),
+    hasReachedSummary: saved.hasReachedSummary === true || activeStep === 'summary' || (isLegacyPlan && hasInitializedPlan),
+    diners,
+    selectedMeals,
+    selectedDays,
     selectedAppliances,
     hasSelectedAppliances,
     selectedDiet: DIET_STYLES.find(({ id }) => id === saved.selectedDiet)?.id ?? 'no_limits',
@@ -111,7 +120,7 @@ function restorePlanner(): PlannerState {
     selectedAllergens: readIds(saved.selectedAllergens, MAJOR_ALLERGENS, []),
     selectedDislikes: readIds(saved.selectedDislikes, COMMON_DISLIKES, []),
     weeklyBudget: readInteger(saved.weeklyBudget, BUDGET_MIN, BUDGET_MAX) ?? 3500,
-    plannedRecipeIds,
+    menuEntries,
     hasInitializedPlan,
   };
 }
@@ -120,7 +129,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState(restorePlanner);
 
   useEffect(() => {
-    writeStoredState(PLANNER_STORAGE_KEY, state);
+    writeStoredState(PLANNER_STORAGE_KEY, state, PLANNER_STORAGE_VERSION);
   }, [state]);
 
   const actions = useMemo(() => {
@@ -153,6 +162,12 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       }));
     };
 
+    const updateMenu: PlannerSetter<'menuEntries'> = (next) => setState((prev) => ({
+      ...prev,
+      menuEntries: typeof next === 'function' ? next(prev.menuEntries) : next,
+      hasInitializedPlan: true,
+    }));
+
     return {
       setActiveStep,
       markSummaryReached: () => setState((prev) => ({ ...prev, hasReachedSummary: true })),
@@ -165,19 +180,28 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setSelectedAllergens: setter('selectedAllergens'),
       setSelectedDislikes: setter('selectedDislikes'),
       setWeeklyBudget: setter('weeklyBudget'),
-      setPlannedRecipeIds: setter('plannedRecipeIds'),
-      setHasInitializedPlan: setter('hasInitializedPlan'),
+      updateMenu,
+      requestAutoFill: () => setState((prev) => ({ ...prev, hasInitializedPlan: false })),
+      saveMenuEntry: (draft: MenuEntryDraft) => {
+        const id = draft.id ?? (globalThis.crypto?.randomUUID?.() ?? `meal-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        const entry = { ...draft, id };
+        updateMenu((entries) => draft.id ? entries.map((item) => item.id === id ? entry : item) : [...entries, entry]);
+      },
       resetPlanner: () => setState((prev) => ({
         ...prev,
         activeStep: 'supermarket',
         hasReachedSummary: false,
-        hasInitializedPlan: false,
-        plannedRecipeIds: [],
+        hasInitializedPlan: prev.menuEntries.length > 0,
       })),
     };
   }, []);
 
-  const value = useMemo<PlannerContextValue>(() => ({ ...state, ...actions }), [state, actions]);
+  const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances } = state;
+  const recipeRestrictions = useMemo<RecipeRestrictions>(() => ({
+    selectedAllergens, selectedDislikes, selectedDiet,
+    selectedAppliances: hasSelectedAppliances ? selectedAppliances : undefined,
+  }), [selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances]);
+  const value = useMemo<PlannerContextValue>(() => ({ ...state, ...actions, recipeRestrictions }), [state, actions, recipeRestrictions]);
 
   return (
     <PlannerContext.Provider value={value}>{children}</PlannerContext.Provider>

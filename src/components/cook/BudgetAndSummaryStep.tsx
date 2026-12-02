@@ -3,7 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Check,
+  CalendarDays,
   Clock,
   Flame,
   ListChecks,
@@ -18,10 +18,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { BUDGET_MAX, BUDGET_MIN, DIET_STYLES, KITCHEN_APPLIANCES, RECIPE_VIBES } from '@/src/data/planner';
-import {
-  PLANNER_RECIPES,
-  type PlannerRecipe,
-} from '@/src/data/plannerRecipes';
+import { PLANNER_RECIPES, type PlannerRecipe } from '@/src/data/plannerRecipes';
 import {
   localizeDiet,
   localizeProduct,
@@ -51,7 +48,9 @@ import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
 import { PantryMatchBadge, RecipeShoppingEstimate } from '@/src/components/recipes/RecipeMatchDetails';
-import { calculateGroceries, getPlannedServings, type RecipeSelection } from '@/src/lib/groceryRequirements';
+import { MenuEntryDialog } from '@/src/components/menu/MenuEntryDialog';
+import { getPlannedServings } from '@/src/lib/groceryRequirements';
+import { fillEmptyMenuSlots, getMenuSlots, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { compareRecipeMatches, getCompatibleRecipe, getRecipeMatch } from '@/src/lib/recipeMatching';
 import { cn } from '@/src/lib/utils';
 
@@ -232,6 +231,7 @@ interface SummaryStepProps {
   onBackToPantry: () => void;
   onReviewRestrictions: () => void;
   onOpenShoppingList: () => void;
+  onOpenMenu: () => void;
 }
 
 type RecipeFilterMode = 'all' | 'planned' | 'pantry_best';
@@ -253,6 +253,7 @@ export function SummaryStep({
   onBackToPantry,
   onReviewRestrictions,
   onOpenShoppingList,
+  onOpenMenu,
 }: SummaryStepProps) {
   const { language, t } = useSettings();
   const locale = language === 'uk' ? 'uk-UA' : 'en-US';
@@ -277,79 +278,69 @@ export function SummaryStep({
   } = useCart();
 
   const {
-    plannedRecipeIds,
-    setPlannedRecipeIds,
+    menuEntries,
+    updateMenu,
+    saveMenuEntry,
     hasInitializedPlan,
-    setHasInitializedPlan,
+    recipeRestrictions,
   } = usePlanner();
   const [recipeFilter, setRecipeFilter] = useState<RecipeFilterMode>('all');
   const [recipeSearch, setRecipeSearch] = useState('');
+  const [editor, setEditor] = useState<MenuEntryDraft | null>(null);
 
   const effectivePortions = getPlannedServings(diners);
 
   const matchedRecipes = useMemo(() => {
-    const restrictions = { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances };
     return PLANNER_RECIPES.flatMap((recipe) => {
-      const compatible = getCompatibleRecipe(recipe, restrictions);
+      const compatible = getCompatibleRecipe(recipe, recipeRestrictions);
       if (!compatible) return [];
       const vibeHits = recipe.vibes.filter((v) => selectedVibes.includes(v)).length;
       const mealHits = recipe.meals.filter((m) => selectedMeals.includes(m)).length;
       return [getRecipeMatch(compatible, effectivePortions, pantryStock, selectedStore, vibeHits * 2 + mealHits * 3)];
     }).sort(compareRecipeMatches);
   }, [
-    selectedAllergens,
-    selectedDislikes,
-    selectedDiet,
+    recipeRestrictions,
       selectedVibes,
     selectedMeals,
-    selectedAppliances,
     pantryStock,
     effectivePortions,
     selectedStore,
   ]);
 
+  const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
+  const compatibleRecipes = useMemo(() => matchedRecipes.map(({ recipe }) => recipe), [matchedRecipes]);
+  const menuCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { recipeId } of menuEntries) counts.set(recipeId, (counts.get(recipeId) ?? 0) + 1);
+    return counts;
+  }, [menuEntries]);
+  const plannedMatches = compatibleRecipes.filter(({ id }) => menuCounts.has(id)).length;
+  const hasEmptySlots = slots.some((slot) => !menuEntries.some(({ day, meal }) => slot.day === day && slot.meal === meal));
+
   const autoPickRecipesWithinBudget = useCallback(() => {
-    const targetCount = Math.min(Math.max(3, selectedDays.length), matchedRecipes.length);
-    const chosen: RecipeSelection[] = [];
-
-    for (const { recipe } of matchedRecipes) {
-      if (chosen.length >= targetCount) break;
-      const candidate = { recipe, servings: effectivePortions };
-      const combined = calculateGroceries([...chosen, candidate], pantryStock, selectedStore);
-      if (combined.estimatedBuyUah <= weeklyBudget) {
-        chosen.push(candidate);
-      }
-    }
-
-    setPlannedRecipeIds(chosen.map(({ recipe }) => recipe.id));
-  }, [selectedDays.length, matchedRecipes, effectivePortions, pantryStock, selectedStore, weeklyBudget, setPlannedRecipeIds]);
+    if (!selectedStore) return;
+    updateMenu((entries) => fillEmptyMenuSlots(entries, {
+      slots, recipes: compatibleRecipes, servings: effectivePortions, pantry: pantryStock, store: selectedStore, weeklyBudget,
+    }));
+  }, [slots, compatibleRecipes, effectivePortions, pantryStock, selectedStore, weeklyBudget, updateMenu]);
 
   useEffect(() => {
-    if (selectedStore && !hasInitializedPlan && matchedRecipes.length > 0) {
-      setHasInitializedPlan(true);
+    if (selectedStore && !hasInitializedPlan && compatibleRecipes.length > 0) {
       autoPickRecipesWithinBudget();
-      return;
     }
+  }, [selectedStore, hasInitializedPlan, compatibleRecipes.length, autoPickRecipesWithinBudget]);
 
-    const compatibleIds = new Set(matchedRecipes.map(({ recipe }) => recipe.id));
-    const availableRecipeIds = plannedRecipeIds.filter((id) => compatibleIds.has(id));
-    if (availableRecipeIds.length !== plannedRecipeIds.length) {
-      setPlannedRecipeIds(availableRecipeIds);
-    }
-  }, [selectedStore, hasInitializedPlan, matchedRecipes, plannedRecipeIds,
-    setPlannedRecipeIds, setHasInitializedPlan, autoPickRecipesWithinBudget]);
-
-  const handleToggleRecipeInPlan = (recipe: PlannerRecipe) => {
-    const nextIds = plannedRecipeIds.includes(recipe.id)
-      ? plannedRecipeIds.filter((id) => id !== recipe.id)
-      : [...plannedRecipeIds, recipe.id];
-    setPlannedRecipeIds(nextIds);
+  const handleScheduleRecipe = (recipe: PlannerRecipe) => {
+    const matchingSlots = slots.filter(({ meal }) => recipe.meals.includes(meal));
+    const slot = matchingSlots.find((slot) => !menuEntries.some(({ day, meal }) => day === slot.day && meal === slot.meal))
+      ?? matchingSlots[0] ?? { day: slots[0]?.day ?? 'mon', meal: recipe.meals[0] ?? 'lunch' };
+    setEditor({ ...slot, recipeId: recipe.id, servings: effectivePortions });
   };
 
   const displayedRecipes = useMemo(() => {
     const q = recipeSearch.trim().toLowerCase();
     return matchedRecipes.filter(({ recipe, coverage }) => {
-      if (recipeFilter === 'planned' && !plannedRecipeIds.includes(recipe.id)) {
+      if (recipeFilter === 'planned' && !menuCounts.has(recipe.id)) {
         return false;
       }
       if (recipeFilter === 'pantry_best' && coverage === 0) {
@@ -364,7 +355,7 @@ export function SummaryStep({
         recipe.english.ingredients.some((i) => i.name.toLowerCase().includes(q));
       return matchesTitle || matchesIng;
     });
-  }, [matchedRecipes, recipeFilter, plannedRecipeIds, recipeSearch]);
+  }, [matchedRecipes, recipeFilter, menuCounts, recipeSearch]);
 
   if (!selectedStore) {
     return (
@@ -471,8 +462,8 @@ export function SummaryStep({
               </span>
               <span>
                 {language === 'uk'
-                  ? `Удома є ${pantryIds.length} продуктів · Страв у плані: ${plannedRecipeIds.length}`
-                  : `At home: ${pantryIds.length} items · Planned dishes: ${plannedRecipeIds.length}`}
+                  ? `Удома є ${pantryIds.length} продуктів · Страв у меню: ${menuEntries.length}`
+                  : `At home: ${pantryIds.length} items · Scheduled dishes: ${menuEntries.length}`}
               </span>
             </div>
             <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#FDFCFA] dark:bg-[#181F1A]">
@@ -491,8 +482,8 @@ export function SummaryStep({
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
             <p className="text-xs leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
               {language === 'uk'
-                ? `Автопідбір враховує ціни доступних упаковок у ${localizedStore.name}. Позиції без підтвердженої ціни позначено окремо.`
-                : `Auto-fit uses available pack prices from ${localizedStore.name}. Items without a confirmed price are marked separately.`}
+                ? `Автопідбір заповнює вільні прийоми їжі за цінами доступних упаковок у ${localizedStore.name}. Позиції без підтвердженої ціни позначено окремо.`
+                : `Auto-fit fills open meal slots using available pack prices from ${localizedStore.name}. Items without a confirmed price are marked separately.`}
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Button
@@ -500,10 +491,14 @@ export function SummaryStep({
                 variant="outline"
                 size="sm"
                 onClick={autoPickRecipesWithinBudget}
-                disabled={matchedRecipes.length === 0}
+                disabled={matchedRecipes.length === 0 || !hasEmptySlots}
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{t('Автопідбір під бюджет', 'Auto-fit to budget')}</span>
+              </Button>
+              <Button type="button" variant="secondary" size="sm" onClick={onOpenMenu}>
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                {t('Відкрити моє меню', 'Open my menu')}
               </Button>
               <Button type="button" size="sm" onClick={onOpenShoppingList}>
                 <ListChecks className="h-4 w-4" aria-hidden="true" />
@@ -513,7 +508,7 @@ export function SummaryStep({
               </Button>
             </div>
           </div>
-          {plannedRecipeIds.length === 0 && matchedRecipes.length > 0 &&
+          {menuEntries.length === 0 && matchedRecipes.length > 0 &&
             matchedRecipes.every(({ estimatedBuyUah }) => estimatedBuyUah > weeklyBudget) && (
               <p role="status" className="mt-3 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
                 {t('Відомі витрати на кожен відповідний рецепт перевищують ваш бюджет.',
@@ -665,8 +660,8 @@ export function SummaryStep({
                 {
                   id: 'planned',
                   label: t(
-                    `У плані (${plannedRecipeIds.length})`,
-                    `In plan (${plannedRecipeIds.length})`
+                    `У плані (${plannedMatches})`,
+                    `In plan (${plannedMatches})`
                   ),
                 },
                 {
@@ -710,7 +705,8 @@ export function SummaryStep({
           <div className="mt-7 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
             {displayedRecipes.map((match, index) => {
               const { recipe } = match;
-              const isPlanned = plannedRecipeIds.includes(recipe.id);
+              const scheduledCount = menuCounts.get(recipe.id) ?? 0;
+              const isPlanned = scheduledCount > 0;
               const localized = localizeRecipe(recipe, language);
               return (
                 <ScrollReveal
@@ -812,8 +808,7 @@ export function SummaryStep({
 
                     <button
                       type="button"
-                      onClick={() => handleToggleRecipeInPlan(recipe)}
-                      aria-pressed={isPlanned}
+                      onClick={() => handleScheduleRecipe(recipe)}
                       className={cn(
                         'inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer tabular-nums',
                         isPlanned
@@ -821,17 +816,10 @@ export function SummaryStep({
                           : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#E0ECE2] dark:hover:bg-[#29362C]'
                       )}
                     >
-                      {isPlanned ? (
-                        <>
-                          <Check className="step-check-pop h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t('У плані', 'Planned')}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t('У план', 'Add to plan')}</span>
-                        </>
-                      )}
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isPlanned
+                        ? t(`Додати ще · у меню ×${scheduledCount}`, `Add again · in menu ×${scheduledCount}`)
+                        : t('У план', 'Add to plan')}</span>
                     </button>
                   </div>
                 </motion.article>
@@ -992,7 +980,7 @@ export function SummaryStep({
           </div>
         ) : (
           <div className="mt-6 rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-6 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-            {plannedRecipeIds.length > 0
+            {plannedMatches > 0
               ? !planLoading && !planUnavailable && plannedGroceries.purchases.length === 0 && plannedGroceries.review.length === 0
                 ? t(
                     'Виміряних запасів достатньо для обраних страв.',
@@ -1007,6 +995,12 @@ export function SummaryStep({
         )}
         </div>
       </ScrollReveal>
+      {editor && (
+        <MenuEntryDialog initial={editor} recipes={compatibleRecipes} onClose={() => setEditor(null)} onSave={(draft) => {
+          saveMenuEntry(draft);
+          setEditor(null);
+        }} />
+      )}
     </div>
   );
 }

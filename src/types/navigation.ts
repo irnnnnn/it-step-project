@@ -1,4 +1,4 @@
-export type AppRoute = '/' | '/cook' | '/pantry' | '/recipes' | '/shopping-list';
+export type AppRoute = '/' | '/cook' | '/pantry' | '/recipes' | '/menu' | '/shopping-list';
 
 export interface NavItem {
   label: string;
