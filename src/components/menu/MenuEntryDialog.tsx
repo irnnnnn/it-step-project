@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { MEAL_OPTIONS, WEEK_DAYS } from '@/src/data/planner';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import { localizeMeal, localizeWeekDay } from '@/src/data/translations';
 import type { MenuEntryDraft } from '@/src/lib/mealPlan';
+import type { MenuBudgetQuote } from '@/src/lib/menuBudget';
+import { formatBudgetMoney, MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
 import type { MealTypeId, WeekDayId } from '@/src/types/supermarket';
@@ -15,17 +17,20 @@ const controlClass = 'h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-
 interface MenuEntryDialogProps {
   initial: MenuEntryDraft;
   recipes: readonly PlannerRecipe[];
+  weeklyBudget: number;
+  estimateChange: (recipe: PlannerRecipe, servings: number) => MenuBudgetQuote;
   onSave: (draft: MenuEntryDraft) => void;
   onClose: () => void;
 }
 
-export function MenuEntryDialog({ initial, recipes, onSave, onClose }: MenuEntryDialogProps) {
+export function MenuEntryDialog({ initial, recipes, weeklyBudget, estimateChange, onSave, onClose }: MenuEntryDialogProps) {
   const { language, t } = useSettings();
   const [recipeId, setRecipeId] = useState(initial.recipeId);
   const [day, setDay] = useState<WeekDayId>(initial.day);
   const [meal, setMeal] = useState<MealTypeId>(initial.meal);
   const [servings, setServings] = useState(String(initial.servings));
   const [search, setSearch] = useState('');
+  const [confirmedChange, setConfirmedChange] = useState('');
   const query = search.trim().toLowerCase().replaceAll('’', "'");
   const days = WEEK_DAYS.map((item) => localizeWeekDay(item, language));
   const meals = MEAL_OPTIONS.map((item) => localizeMeal(item, language));
@@ -34,9 +39,22 @@ export function MenuEntryDialog({ initial, recipes, onSave, onClose }: MenuEntry
   const recipeTitle = (recipe: PlannerRecipe) => language === 'uk' ? recipe.title : recipe.english.title;
   recipeOptions.sort((a, b) => Number(b.meals.includes(meal)) - Number(a.meals.includes(meal)) ||
     recipeTitle(a).localeCompare(recipeTitle(b), language));
-  const availableRecipe = recipes.some((recipe) => recipe.id === recipeId);
+  const chosenRecipe = recipes.find((recipe) => recipe.id === recipeId);
   const quantity = Number(servings);
-  const valid = availableRecipe && Number.isSafeInteger(quantity) && quantity >= 1;
+  const validQuantity = Number.isSafeInteger(quantity) && quantity >= 1;
+  const quote = useMemo(() => chosenRecipe && validQuantity ? estimateChange(chosenRecipe, quantity) : undefined,
+    [chosenRecipe, validQuantity, quantity, estimateChange]);
+  const alternatives = useMemo(() => {
+    if (!initial.id || !validQuantity) return [];
+    return recipes.filter((recipe) => recipe.id !== initial.recipeId && recipe.meals.includes(meal))
+      .map((recipe) => ({ recipe, quote: estimateChange(recipe, quantity) }))
+      .filter(({ quote }) => !quote.unresolved && quote.amountUah <= weeklyBudget)
+      .sort((a, b) => a.quote.amountUah - b.quote.amountUah).slice(0, 3);
+  }, [recipes, initial.id, initial.recipeId, meal, validQuantity, quantity, estimateChange, weeklyBudget]);
+  const changesCost = !initial.id || recipeId !== initial.recipeId || quantity !== initial.servings;
+  const needsConfirmation = quote && changesCost && (quote.unresolved > 0 || quote.amountUah > weeklyBudget);
+  const changeKey = `${recipeId}/${quantity}/${quote?.amountUah}/${quote?.unresolved}/${weeklyBudget}`;
+  const valid = Boolean(chosenRecipe && validQuantity && (!needsConfirmation || changeKey === confirmedChange));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -63,7 +81,7 @@ export function MenuEntryDialog({ initial, recipes, onSave, onClose }: MenuEntry
             </label>
             <label className={labelClass}>
               {t('Рецепт', 'Recipe')}
-              <select value={availableRecipe ? recipeId : ''} onChange={(event) => setRecipeId(event.target.value)} className={controlClass} required>
+              <select value={chosenRecipe ? recipeId : ''} onChange={(event) => setRecipeId(event.target.value)} className={controlClass} required>
                 <option value="" disabled>{t('Оберіть рецепт', 'Choose a recipe')}</option>
                 {recipeOptions.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipeTitle(recipe)}</option>)}
               </select>
@@ -94,6 +112,30 @@ export function MenuEntryDialog({ initial, recipes, onSave, onClose }: MenuEntry
                 value={servings} onChange={(event) => setServings(event.target.value)} className={controlClass} />
             </label>
           </div>
+          {alternatives.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">{t('Заміни в межах бюджету', 'Swaps within budget')}</p>
+              <div className="space-y-1.5">
+                {alternatives.map(({ recipe, quote }) => (
+                  <button key={recipe.id} type="button" onClick={() => { setRecipeId(recipe.id); setSearch(''); }}
+                    className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-x-2 rounded-lg border border-[#D2DDD4] px-2.5 py-1.5 text-left text-sm hover:bg-[#EDF4EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:hover:bg-[#202A22]">
+                    <span>{recipeTitle(recipe)}</span>
+                    <span className="shrink-0 text-xs tabular-nums">≈ {formatBudgetMoney(quote.amountUah, language)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {quote && <MenuBudgetStatus quote={quote} budget={weeklyBudget} heading={t('Оцінка після зміни', 'Estimate after this change')} />}
+          {needsConfirmation && (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#568362]" checked={confirmedChange === changeKey}
+                onChange={(event) => setConfirmedChange(event.target.checked ? changeKey : '')} />
+              {quote.amountUah > weeklyBudget
+                ? t('Погоджуюся з перевищенням бюджету', 'I accept the budget overrun')
+                : t('Погоджуюся з неповною оцінкою вартості', 'I accept the incomplete cost estimate')}
+            </label>
+          )}
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-[#E3EAE4] pt-4 dark:border-[#2A372D]">
             <Button type="button" variant="secondary" size="sm" onClick={onClose}>{t('Скасувати', 'Cancel')}</Button>

@@ -3,7 +3,7 @@ import type { RecipeUnit } from '@/src/types/navigation';
 // USDA FoodData Central SR Legacy household measures (grams per unit).
 // https://fdc.nal.usda.gov/download-datasets
 // FDC record IDs are included so sizes and densities can be checked.
-// Use these for catalog cost estimates only. Pantry and pack counts use measured units.
+// Use these for cost estimates. Pantry and the shopping list use measured units.
 export const INGREDIENT_PORTION_WEIGHTS: Partial<Record<string, Partial<Record<RecipeUnit, number>>>> = {
   allspice: { ml: 1.9 / 5 }, // 171315, ground
   apples: { piece: 182 }, // 171688, medium

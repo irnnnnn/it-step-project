@@ -9,11 +9,13 @@ import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeMeal, localizeWeekDay, SUPERMARKET_META_EN } from '@/src/data/translations';
 import { MenuDishCard } from '@/src/components/menu/MenuDishCard';
 import { MenuEntryDialog } from '@/src/components/menu/MenuEntryDialog';
+import { MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { GroceryNeedsList } from '@/src/components/shopping/GroceryQuantities';
 import { Button } from '@/src/components/ui/button';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
-import type { MenuEntry, MenuEntryDraft } from '@/src/lib/mealPlan';
+import { getCompatibleMenuSelections, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { formatServings } from '@/src/lib/recipePortions';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
@@ -26,8 +28,9 @@ const dayIndex = new Map(WEEK_DAYS.map(({ id }, index) => [id, index]));
 
 export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { menuEntries, updateMenu, saveMenuEntry, recipeRestrictions, selectedDays, diners } = usePlanner();
-  const { selectedStore, setSelectedStoreId, subtotalUah, plannedGroceries, planLoading, planUnavailable } = useCart();
+  const { menuEntries, updateMenu, saveMenuEntry, recipeRestrictions, selectedDays, diners, weeklyBudget } = usePlanner();
+  const { selectedStore, setSelectedStoreId, subtotalUah, plannedGroceries, planLoading, planUnavailable,
+    pantryStock, getBudgetCartQuantities } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
     WEEK_DAYS.find(({ id }) => menuEntries.some((entry) => entry.day === id))?.id ??
     WEEK_DAYS.find(({ id }) => selectedDays.includes(id))?.id ?? 'mon'
@@ -45,6 +48,12 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const recipes = useMemo(() => PLANNER_RECIPES.flatMap((recipe) => getCompatibleRecipe(recipe, recipeRestrictions) ?? []), [recipeRestrictions]);
   const recipesById = useMemo(() => new Map(recipes.map((recipe) => [recipe.id, recipe])), [recipes]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
+  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(pantryStock, priceStore, getBudgetCartQuantities),
+    [pantryStock, priceStore, getBudgetCartQuantities]);
+  const budgetQuote = useMemo(() => evaluateBudget(getCompatibleMenuSelections(menuEntries, recipesById)),
+    [evaluateBudget, menuEntries, recipesById]);
+  const selectionsForEdit = useMemo(() => editor ? getCompatibleMenuSelections(menuEntries, recipesById, editor.id) : [],
+    [editor, menuEntries, recipesById]);
   const dishes = useMemo(() => menuEntries.map((entry) => {
     const recipe = recipesById.get(entry.recipeId);
     const cost = recipe ? estimateRecipeServingCost(recipe, priceIndex) : null;
@@ -120,6 +129,9 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
           </p>
         </div>
       </div>
+      {(menuEntries.length > 0 || subtotalUah > 0) && (
+        <div className="mt-3"><MenuBudgetStatus quote={budgetQuote} budget={weeklyBudget} /></div>
+      )}
       {blockedCount > 0 && (
         <p role="status" className="mt-4 rounded-xl bg-[#FEF0E8] px-4 py-3 text-sm text-[#8E4234] dark:bg-[#372522] dark:text-[#F0A698]">
           {t(`Позначені страви потребують заміни (${blockedCount}). Підсумки й покупка враховують страви, які відповідають налаштуванням.`,
@@ -202,7 +214,9 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
           <GroceryNeedsList needs={plannedGroceries.needs} className="mt-3 grid gap-x-5 sm:grid-cols-2 lg:grid-cols-3" />
         </details>
       )}
-      {editor && <MenuEntryDialog initial={editor} recipes={recipes} onSave={commit} onClose={() => setEditor(null)} />}
+      {editor && <MenuEntryDialog initial={editor} recipes={recipes} weeklyBudget={weeklyBudget}
+        estimateChange={(recipe, servings) => evaluateBudget([...selectionsForEdit, { recipe, servings }])}
+        onSave={commit} onClose={() => setEditor(null)} />}
       <RecipeStepsDialog recipe={openDish?.recipe ?? null} initialServings={openDish?.servings} open={openDish !== null}
         onOpenChange={(open) => { if (!open) setOpenDish(null); }} />
     </section>

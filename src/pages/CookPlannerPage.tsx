@@ -939,6 +939,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               onGoToStoreStep={() => goToStep('supermarket')}
               onBackToBudget={() => goToStep('budget')}
               onBackToPantry={() => goToStep('pantry')}
+              onReviewSchedule={() => goToStep('schedule')}
               onReviewRestrictions={() => goToStep('kitchen')}
               onOpenShoppingList={() => onNavigate('/shopping-list')}
               onOpenMenu={() => onNavigate('/menu')}

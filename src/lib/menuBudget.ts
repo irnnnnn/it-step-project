@@ -1,0 +1,81 @@
+import type { PantryStock } from '@/src/data/pantryStock';
+import { createGroceryCalculator, type GroceryPurchase, type RecipeSelection } from '@/src/lib/groceryRequirements';
+import { estimateQuantityInUnit, getRecipePriceIndex, isPlainCookingWater } from '@/src/lib/recipeServingCost';
+import type { SupermarketInfo } from '@/src/types/supermarket';
+
+export type CartBudgetQuantities = (purchases: readonly GroceryPurchase[]) => ReadonlyMap<string, number>;
+
+export interface MenuBudgetQuote {
+  amountUah: number;
+  reserveUah: number;
+  unresolved: number;
+  estimatedIngredients: number;
+  productsToBuy: number;
+  unusedPackShares: number;
+}
+
+export function createMenuBudgetEvaluator(
+  pantry: Readonly<Record<string, PantryStock>>,
+  store: SupermarketInfo,
+  getCartQuantities?: CartBudgetQuantities,
+) {
+  const priceIndex = getRecipePriceIndex(store);
+  const calculateGroceries = createGroceryCalculator(pantry, store);
+  const measureCost = (quantities: ReadonlyMap<string, number>) => {
+    let kopiykas = 0;
+    for (const [id, quantity] of quantities) {
+      kopiykas += Math.round((priceIndex.get(id)?.priceUah ?? 0) * quantity * 100);
+    }
+    return kopiykas;
+  };
+
+  return (selections: readonly RecipeSelection[]): MenuBudgetQuote => {
+    const { purchases, review } = calculateGroceries(selections);
+    const packShares = new Map(purchases.map(({ need, pack }) => [need.pantryId, need.shortage.value / pack.value]));
+    const known = new Map(purchases.map(({ need, quantity }) => [need.pantryId, quantity]));
+    const unresolved = new Set<string>();
+    const estimatedIngredients = new Set<string>();
+
+    for (const { pantryId, label, shortage } of review) {
+      if (label && isPlainCookingWater(label.en)) continue;
+      if (!shortage && (pantry[pantryId]?.quantity ?? 0) > 0) continue;
+      const pack = priceIndex.get(pantryId)?.pack;
+      if (!pack) {
+        unresolved.add(pantryId);
+        continue;
+      }
+      // Reserve a store pack for a missing to-taste ingredient without inventing a recipe quantity.
+      const amount = shortage ? estimateQuantityInUnit(pantryId, shortage, pack.unit) : pack.value;
+      if (amount === undefined) {
+        unresolved.add(pantryId);
+        continue;
+      }
+      estimatedIngredients.add(pantryId);
+      packShares.set(pantryId, (packShares.get(pantryId) ?? 0) + amount / pack.value);
+    }
+
+    let unusedPackShares = 0;
+    const quantities = new Map<string, number>();
+    for (const [id, share] of packShares) {
+      const packs = Math.ceil(Number(share.toPrecision(12)));
+      quantities.set(id, packs);
+      unusedPackShares += Math.max(0, packs - share);
+    }
+    const productsToBuy = quantities.size;
+    for (const [id, count] of getCartQuantities?.(purchases) ?? []) {
+      known.set(id, Math.max(known.get(id) ?? 0, count));
+      quantities.set(id, Math.max(quantities.get(id) ?? 0, count));
+    }
+    const total = measureCost(quantities);
+    return {
+      amountUah: total / 100,
+      reserveUah: Math.max(0, total - measureCost(known)) / 100,
+      unresolved: unresolved.size,
+      estimatedIngredients: estimatedIngredients.size,
+      productsToBuy,
+      unusedPackShares,
+    };
+  };
+}
+
+export type MenuBudgetEvaluator = ReturnType<typeof createMenuBudgetEvaluator>;

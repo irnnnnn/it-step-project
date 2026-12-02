@@ -67,6 +67,24 @@ export function calculateGroceries(
   pantry: Readonly<Record<string, PantryStock>>,
   store: SupermarketInfo | null = null,
 ) {
+  return createGroceryCalculator(pantry, store)(selections);
+}
+
+export function createGroceryCalculator(
+  pantry: Readonly<Record<string, PantryStock>>,
+  store: SupermarketInfo | null,
+) {
+  const storeProducts = new Map(store?.products.map((product) =>
+    [product.pantryMatchId, { product, pack: readGroceryPackage(product.unit) }] as const
+  ));
+  return (selections: readonly RecipeSelection[]) => calculateGroceriesWithProducts(selections, pantry, storeProducts);
+}
+
+function calculateGroceriesWithProducts(
+  selections: readonly RecipeSelection[],
+  pantry: Readonly<Record<string, PantryStock>>,
+  storeProducts: ReadonlyMap<string, { product: SupermarketProduct; pack: RecipeAmount | null }>,
+) {
   const quantities = new Map<string, Map<RecipeUnit, number>>();
   const toTaste = new Set<string>();
   const untracked = new Map<string, NonNullable<GroceryNeed['label']>>();
@@ -89,7 +107,6 @@ export function calculateGroceries(
     }
   }
 
-  const storeProducts = new Map(store?.products.map((product) => [product.pantryMatchId, product]));
   const needs: GroceryNeed[] = [];
   const purchases: GroceryPurchase[] = [];
   const review: GroceryNeed[] = [];
@@ -101,8 +118,7 @@ export function calculateGroceries(
   for (const [pantryId, byUnit] of quantities) {
     const stock = pantry[pantryId];
     const available = stock?.quantity == null ? null : normalizeStock(stock.quantity, stock.unit);
-    const product = storeProducts.get(pantryId);
-    const pack = product ? readGroceryPackage(product.unit) : null;
+    const { product, pack } = storeProducts.get(pantryId) ?? {};
     let coveredUnits = 0;
     let coverageByUnit = 0;
 
