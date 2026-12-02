@@ -18,6 +18,9 @@ const PantryPage = lazy(() =>
 const RecipesPage = lazy(() =>
   import('@/src/pages/RecipesPage').then(({ RecipesPage }) => ({ default: RecipesPage }))
 );
+const MenuPage = lazy(() =>
+  import('@/src/pages/MenuPage').then(({ MenuPage }) => ({ default: MenuPage }))
+);
 
 function PageLoading() {
   const { t } = useSettings();
@@ -33,6 +36,7 @@ const VALID_ROUTES: AppRoute[] = [
   '/cook',
   '/pantry',
   '/recipes',
+  '/menu',
   '/shopping-list',
 ];
 
@@ -82,6 +86,8 @@ export default function App() {
         return <PantryPage onNavigate={navigate} />;
       case '/recipes':
         return <RecipesPage onNavigate={navigate} />;
+      case '/menu':
+        return <MenuPage onNavigate={navigate} />;
       case '/shopping-list':
         return <ShoppingListPage onNavigate={navigate} />;
     }

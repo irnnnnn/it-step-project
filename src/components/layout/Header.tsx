@@ -46,7 +46,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA]/95 dark:bg-[#111612]/95 backdrop-blur-sm transition-colors duration-200">
-      <div className="mx-auto flex h-17 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex h-17 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-5 lg:px-8 xl:gap-8">
         <a
           href="/"
           onClick={(e) => handleLinkClick(e, '/')}
@@ -61,7 +61,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
 
         <nav
           aria-label={t('Головна навігація', 'Main navigation')}
-          className="hidden lg:flex items-center gap-7"
+          className="hidden items-center gap-4 lg:flex xl:gap-7"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = currentRoute === item.href;
@@ -72,7 +72,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
                 onClick={(e) => handleLinkClick(e, item.href)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'relative py-1.5 text-[15px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] rounded-sm tabular-nums',
+                  'relative py-1.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] rounded-sm tabular-nums xl:text-[15px]',
                   isActive
                     ? 'text-[#222B24] dark:text-[#F1F5F1] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#568362] dark:after:bg-[#74A681]'
                     : 'text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1]'

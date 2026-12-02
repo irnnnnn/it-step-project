@@ -103,7 +103,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     setSelectedDislikes,
     weeklyBudget,
     setWeeklyBudget,
-    setHasInitializedPlan,
+    requestAutoFill,
     resetPlanner,
   } = usePlanner();
   const {
@@ -917,7 +917,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               pantryCount={pantryIds.length}
               onBack={() => goToStep('pantry')}
               onCalculate={() => {
-                setHasInitializedPlan(false);
+                requestAutoFill();
                 goToStep('summary');
               }}
             />
@@ -941,6 +941,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               onBackToPantry={() => goToStep('pantry')}
               onReviewRestrictions={() => goToStep('kitchen')}
               onOpenShoppingList={() => onNavigate('/shopping-list')}
+              onOpenMenu={() => onNavigate('/menu')}
             />
           )}
         </motion.div>

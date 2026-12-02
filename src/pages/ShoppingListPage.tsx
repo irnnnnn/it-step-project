@@ -49,7 +49,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     planLoading,
     planUnavailable,
   } = useCart();
-  const { hasReachedSummary, setActiveStep } = usePlanner();
+  const { hasReachedSummary, setActiveStep, menuEntries } = usePlanner();
 
   const handleBackToSummary = () => {
     setActiveStep('summary');
@@ -160,6 +160,12 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 <span>{t('На головну', 'Back to Home')}</span>
+              </button>
+            )}
+            {menuEntries.length > 0 && (
+              <button type="button" onClick={() => onNavigate('/menu')}
+                className="cursor-pointer font-semibold text-[#487253] hover:underline dark:text-[#9AC9A6]">
+                {t('Моє меню', 'My Menu')}
               </button>
             )}
           </div>

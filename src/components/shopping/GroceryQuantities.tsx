@@ -16,7 +16,7 @@ export function GroceryQuantities({
   const { language, t } = useSettings();
   const amount = (value: GroceryNeed['required']) => formatIngredientAmount(value, language);
 
-  if (!need.required) return <p>{amount(null)}</p>;
+  if (!need.required) return <p className="text-xs">{amount(null)}</p>;
 
   return (
     <dl className="space-y-0.5 text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
@@ -26,7 +26,9 @@ export function GroceryQuantities({
       </div>
       <div className="flex flex-wrap gap-x-1">
         <dt>{t('Докупити', 'Still needed')}</dt>
-        <dd className="font-medium text-[#222B24] dark:text-[#F1F5F1]">{amount(need.shortage)}</dd>
+        <dd className="font-medium text-[#222B24] dark:text-[#F1F5F1]">
+          {need.shortage?.value === 0 ? t('Є вдома', 'In pantry') : amount(need.shortage)}
+        </dd>
       </div>
       {purchase && (
         <div className="flex flex-wrap gap-x-1">
@@ -44,6 +46,25 @@ export function GroceryQuantities({
   );
 }
 
+export function GroceryNeedsList({ needs, className }: { needs: GroceryNeed[]; className: string }) {
+  const { language } = useSettings();
+  return (
+    <ul className={className}>
+      {needs.map((need) => {
+        const item = pantryItems.get(need.pantryId);
+        return (
+          <li key={`${need.pantryId}-${need.required?.unit ?? 'taste'}`} className="py-2">
+            <p className="mb-1 text-sm font-medium text-[#222B24] dark:text-[#F1F5F1]">
+              {need.label?.[language] ?? (item ? localizePantryItem(item, language).label : need.pantryId)}
+            </p>
+            <GroceryQuantities need={need} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function GroceryReview({
   needs,
   storeSelected = true,
@@ -51,7 +72,7 @@ export function GroceryReview({
   needs: GroceryNeed[];
   storeSelected?: boolean;
 }) {
-  const { language, t } = useSettings();
+  const { t } = useSettings();
   if (needs.length === 0) return null;
 
   return (
@@ -69,19 +90,7 @@ export function GroceryReview({
           )}
         </p>
       )}
-      <ul className="mt-2 divide-y divide-[#E3EAE4] dark:divide-[#2A372D]">
-        {needs.map((need) => {
-          const item = pantryItems.get(need.pantryId);
-          return (
-            <li key={`${need.pantryId}-${need.required?.unit ?? 'taste'}`} className="py-2">
-              <p className="mb-1 font-medium text-[#222B24] dark:text-[#F1F5F1]">
-                {need.label?.[language] ?? (item ? localizePantryItem(item, language).label : need.pantryId)}
-              </p>
-              <GroceryQuantities need={need} />
-            </li>
-          );
-        })}
-      </ul>
+      <GroceryNeedsList needs={needs} className="mt-2 divide-y divide-[#E3EAE4] dark:divide-[#2A372D]" />
     </details>
   );
 }
