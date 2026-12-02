@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
+  Pencil,
   Plus,
   Refrigerator,
   Search,
 } from 'lucide-react';
 import { HOME_PANTRY_CATEGORIES, HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
+import { formatPantryQuantity, PANTRY_UNITS, UNKNOWN_PANTRY_STOCK } from '@/src/data/pantryStock';
 import {
   localizePantryCategory,
   localizePantryItem,
@@ -19,6 +20,7 @@ import type { AppRoute } from '@/src/types/navigation';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
 import { ScrollReveal } from '@/src/components/common/ScrollReveal';
+import { PantryStockDialog } from '@/src/components/pantry/PantryStockDialog';
 import { cn } from '@/src/lib/utils';
 
 interface PantryPageProps {
@@ -27,11 +29,16 @@ interface PantryPageProps {
 
 export function PantryPage({ onNavigate }: PantryPageProps) {
   const { language, t } = useSettings();
-  const { pantryIds, togglePantryId, setPantryIds } = useCart();
+  const { pantryIds, pantryStock, setPantryStock, setPantryIds } = useCart();
   const [activeCategory, setActiveCategory] = useState<
     HomePantryCategoryId | 'all'
   >('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [stocksOnly, setStocksOnly] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const stockFilter = useRef<HTMLButtonElement>(null);
+  const editingItem = HOME_PANTRY_ITEMS.find(({ id }) => id === editingId);
 
   const localizedCategories = HOME_PANTRY_CATEGORIES.map((c) =>
     localizePantryCategory(c, language)
@@ -42,13 +49,15 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
     return HOME_PANTRY_ITEMS.filter((item) => {
       const matchesCat =
         activeCategory === 'all' || item.category === activeCategory;
+      if (!matchesCat || (stocksOnly && !Object.hasOwn(pantryStock, item.id))) return false;
+
       const enItem = localizePantryItem(item, 'en');
-      const matchesSearch =
+      return (
         item.label.toLowerCase().includes(q) ||
-        enItem.label.toLowerCase().includes(q);
-      return matchesCat && matchesSearch;
+        enItem.label.toLowerCase().includes(q)
+      );
     }).map((item) => localizePantryItem(item, language));
-  }, [activeCategory, searchQuery, language]);
+  }, [activeCategory, searchQuery, stocksOnly, pantryStock, language]);
 
   const matchingRecipesCount = useMemo(() => {
     if (pantryIds.length === 0) return 0;
@@ -75,8 +84,8 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
             {t(
-              'Відмічайте продукти, що вже є у вашому холодильнику та на поличках — ми одразу врахуємо їх у каталозі рецептів і під час розрахунку бюджету.',
-              'Check off ingredients already waiting in your fridge and shelves — we instantly apply them to recipe matching and budget math.'
+              'Додавайте продукти, які вже є вдома, і вказуйте їхню кількість. Натисніть на продукт, щоб оновити запас.',
+              'Add ingredients you already have and enter their quantities. Select an item to update its stock.'
             )}
           </p>
         </div>
@@ -105,9 +114,21 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
       <ScrollReveal yOffset={16} amount="some">
         <div className="mt-8 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            ref={stockFilter}
+            type="button"
+            size="sm"
+            variant={stocksOnly ? 'default' : 'outline'}
+            aria-pressed={stocksOnly}
+            onClick={() => setStocksOnly((value) => !value)}
+          >
+            <Refrigerator className="h-4 w-4" aria-hidden="true" />
+            {t('Мої запаси', 'My stock')}
+          </Button>
           <button
             type="button"
             onClick={() => setActiveCategory('all')}
+            aria-pressed={activeCategory === 'all'}
             className={cn(
               'whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer',
               activeCategory === 'all'
@@ -123,6 +144,7 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
               key={category.id}
               type="button"
               onClick={() => setActiveCategory(category.id)}
+              aria-pressed={activeCategory === category.id}
               className={cn(
                 'whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer',
                 activeCategory === category.id
@@ -157,7 +179,8 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
 
       <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {filteredItems.map((item, index) => {
-          const isSelected = pantryIds.includes(item.id);
+          const stock = pantryStock[item.id];
+          const stockDescriptionId = `pantry-stock-${item.id}`;
           return (
             <ScrollReveal
               key={item.id}
@@ -166,28 +189,41 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
             >
               <button
                 type="button"
-                onClick={() => togglePantryId(item.id)}
-                aria-pressed={isSelected}
+                onClick={(event) => {
+                  editTrigger.current = event.currentTarget;
+                  if (!stock) setPantryStock(item.id, UNKNOWN_PANTRY_STOCK);
+                  setEditingId(item.id);
+                }}
+                aria-label={item.label}
+                aria-haspopup="dialog"
+                aria-describedby={stock ? stockDescriptionId : undefined}
                 className={cn(
                   'flex h-full w-full items-center justify-between gap-2.5 rounded-2xl border px-4 py-3.5 text-left transition-all duration-200 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
-                  isSelected
+                  stock
                     ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1]'
                     : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] text-[#5C695F] dark:text-[#A9B8AC] hover:border-[#7DA988] dark:hover:border-[#639470] hover:text-[#222B24] dark:hover:text-[#F1F5F1]'
                 )}
               >
-                <span className="text-sm font-medium leading-snug">
-                  {item.label}
+                <span className="min-w-0 break-words">
+                  <span className="block text-sm font-medium leading-snug">{item.label}</span>
+                  {stock && (
+                    <span id={stockDescriptionId} className="mt-1 block text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                      {stock.quantity === null
+                        ? t('Кількість не вказано', 'Quantity not specified')
+                        : `${formatPantryQuantity(stock.quantity, language)} ${PANTRY_UNITS[stock.unit][language]}`}
+                    </span>
+                  )}
                 </span>
                 <span
                   className={cn(
                     'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors',
-                    isSelected
-                      ? 'step-check-pop bg-[#568362] dark:bg-[#639470] text-white'
+                    stock
+                      ? 'bg-[#568362] dark:bg-[#639470] text-white'
                       : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#568362] dark:text-[#82B38E]'
                   )}
                 >
-                  {isSelected ? (
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  {stock ? (
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
@@ -197,6 +233,14 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
           );
         })}
       </div>
+
+      {filteredItems.length === 0 && (
+        <p role="status" className="rounded-2xl bg-[#EDF4EE] dark:bg-[#202A22] p-5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+          {stocksOnly && pantryIds.length === 0
+            ? t('Запасів поки немає. Вимкніть фільтр, щоб додати продукти.', 'Your pantry is empty. Turn off the filter to add items.')
+            : t('За цими фільтрами продуктів не знайдено.', 'No ingredients match these filters.')}
+        </p>
+      )}
 
       <ScrollReveal yOffset={20} amount="some">
         <div className="mt-10 flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
@@ -208,12 +252,12 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
             <span>
               {language === 'uk' ? (
                 <>
-                  У вас вдома відмічено <strong>{pantryIds.length}</strong> продуктів ·
+                  У запасах <strong>{pantryIds.length}</strong> продуктів ·
                   Підходить рецептів: <strong>{matchingRecipesCount}</strong>
                 </>
               ) : (
                 <>
-                  Pantry items checked: <strong>{pantryIds.length}</strong> · Matching
+                  Pantry items: <strong>{pantryIds.length}</strong> · Matching
                   recipes: <strong>{matchingRecipesCount}</strong>
                 </>
               )}
@@ -237,6 +281,24 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
           </div>
         </div>
       </ScrollReveal>
+
+      {editingItem && (
+        <PantryStockDialog
+          key={editingItem.id}
+          label={localizePantryItem(editingItem, language).label}
+          stock={pantryStock[editingItem.id] ?? UNKNOWN_PANTRY_STOCK}
+          onChange={(stock) => setPantryStock(editingItem.id, stock)}
+          onRemove={() => {
+            setPantryStock(editingItem.id, null);
+            setEditingId(null);
+          }}
+          onClose={() => setEditingId(null)}
+          restoreFocus={() => {
+            const target = editTrigger.current?.isConnected ? editTrigger.current : stockFilter.current;
+            target?.focus();
+          }}
+        />
+      )}
     </section>
   );
 }

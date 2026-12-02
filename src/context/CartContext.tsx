@@ -7,6 +7,12 @@ import {
   useState,
 } from 'react';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import {
+  isPantryQuantity,
+  isPantryUnit,
+  UNKNOWN_PANTRY_STOCK,
+  type PantryStock,
+} from '@/src/data/pantryStock';
 import { getStoreById, getStoreProductByPantryId, SUPERMARKETS } from '@/src/data/supermarkets';
 import { asRecord, readIds, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
 import type {
@@ -24,7 +30,7 @@ export interface ShoppingListItemDetail {
 
 interface CartState {
   selectedStoreId: SupermarketId | null;
-  pantryIds: string[];
+  pantryStock: Record<string, PantryStock>;
   quantities: Record<string, number>;
   checkedIds: Record<string, boolean>;
 }
@@ -32,6 +38,8 @@ interface CartState {
 interface CartContextValue extends CartState {
   setSelectedStoreId: (storeId: SupermarketId) => void;
   selectedStore: SupermarketInfo | null;
+  pantryIds: string[];
+  setPantryStock: (id: string, stock: PantryStock | null) => void;
   togglePantryId: (id: string) => void;
   setPantryIds: React.Dispatch<React.SetStateAction<string[]>>;
   cartItems: ShoppingListItemDetail[];
@@ -47,10 +55,29 @@ interface CartContextValue extends CartState {
 
 const CartContext = createContext<CartContextValue | null>(null);
 const CART_STORAGE_KEY = 'smakota-cart';
+const CART_STORAGE_VERSION = 2;
 const MAX_QUANTITY = 25;
 
+function restorePantryStock(saved: Record<string, unknown>): CartState['pantryStock'] {
+  if (saved.pantryStock === undefined) {
+    const ids = readIds(saved.pantryIds, HOME_PANTRY_ITEMS, ['onion', 'oil']);
+    return Object.fromEntries(ids.map((id) => [id, UNKNOWN_PANTRY_STOCK]));
+  }
+
+  const savedStock = asRecord(saved.pantryStock);
+  const stock: CartState['pantryStock'] = {};
+  for (const { id } of HOME_PANTRY_ITEMS) {
+    if (!Object.hasOwn(savedStock, id)) continue;
+    const { quantity, unit } = asRecord(savedStock[id]);
+    stock[id] = isPantryQuantity(quantity) && isPantryUnit(unit)
+      ? { quantity, unit }
+      : UNKNOWN_PANTRY_STOCK;
+  }
+  return stock;
+}
+
 function restoreCart(): CartState {
-  const saved = readStoredState(CART_STORAGE_KEY);
+  const saved = readStoredState(CART_STORAGE_KEY, [1, CART_STORAGE_VERSION]);
   const store = SUPERMARKETS.find(({ id }) => id === saved.selectedStoreId);
   const savedItems = asRecord(saved.items);
   const quantities: CartState['quantities'] = {};
@@ -67,7 +94,7 @@ function restoreCart(): CartState {
 
   return {
     selectedStoreId: store?.id ?? null,
-    pantryIds: readIds(saved.pantryIds, HOME_PANTRY_ITEMS, ['onion', 'oil']),
+    pantryStock: restorePantryStock(saved),
     quantities,
     checkedIds,
   };
@@ -75,7 +102,8 @@ function restoreCart(): CartState {
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState(restoreCart);
-  const { selectedStoreId, pantryIds, quantities, checkedIds } = state;
+  const { selectedStoreId, pantryStock, quantities, checkedIds } = state;
+  const pantryIds = useMemo(() => Object.keys(pantryStock), [pantryStock]);
   const selectedStore = getStoreById(selectedStoreId);
 
   useEffect(() => {
@@ -87,8 +115,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         items[product.pantryMatchId] = { quantity, checked: checkedIds[product.id] === true };
       }
     }
-    writeStoredState(CART_STORAGE_KEY, { selectedStoreId, pantryIds, items });
-  }, [selectedStore, selectedStoreId, pantryIds, quantities, checkedIds]);
+    writeStoredState(CART_STORAGE_KEY, { selectedStoreId, pantryStock, items }, CART_STORAGE_VERSION);
+  }, [selectedStore, selectedStoreId, pantryStock, quantities, checkedIds]);
 
   const setSelectedStoreId = useCallback((newStoreId: SupermarketId) => {
     setState((prev) => {
@@ -115,10 +143,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setPantryIds = useCallback<React.Dispatch<React.SetStateAction<string[]>>>((next) => {
-    setState((prev) => ({
-      ...prev,
-      pantryIds: typeof next === 'function' ? next(prev.pantryIds) : next,
-    }));
+    setState((prev) => {
+      const ids = typeof next === 'function' ? next(Object.keys(prev.pantryStock)) : next;
+      const pantryStock = Object.fromEntries(
+        ids.map((id) => [id, prev.pantryStock[id] ?? UNKNOWN_PANTRY_STOCK])
+      );
+      return { ...prev, pantryStock };
+    });
+  }, []);
+
+  const setPantryStock = useCallback((id: string, stock: PantryStock | null) => {
+    setState((prev) => {
+      const pantryStock = { ...prev.pantryStock };
+      if (stock === null) {
+        delete pantryStock[id];
+      } else {
+        pantryStock[id] = stock;
+      }
+      return { ...prev, pantryStock };
+    });
   }, []);
 
   const togglePantryId = useCallback((id: string) => {
@@ -209,6 +252,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setSelectedStoreId,
       selectedStore,
       pantryIds,
+      pantryStock,
+      setPantryStock,
       togglePantryId,
       setPantryIds,
       quantities,
@@ -228,6 +273,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setSelectedStoreId,
       selectedStore,
       pantryIds,
+      pantryStock,
+      setPantryStock,
       togglePantryId,
       setPantryIds,
       quantities,
