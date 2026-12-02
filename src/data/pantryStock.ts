@@ -1,0 +1,31 @@
+export const PANTRY_UNITS = {
+  g: { uk: 'г', en: 'g', step: 1 },
+  kg: { uk: 'кг', en: 'kg', step: 0.1 },
+  ml: { uk: 'мл', en: 'mL', step: 1 },
+  l: { uk: 'л', en: 'L', step: 0.1 },
+  pcs: { uk: 'шт.', en: 'pcs', step: 1 },
+} as const;
+
+export type PantryUnit = keyof typeof PANTRY_UNITS;
+export type PantryStock =
+  | { quantity: number; unit: PantryUnit }
+  | { quantity: null; unit: null };
+
+export const UNKNOWN_PANTRY_STOCK = { quantity: null, unit: null } satisfies PantryStock;
+
+export function isPantryUnit(value: unknown): value is PantryUnit {
+  return typeof value === 'string' && Object.hasOwn(PANTRY_UNITS, value);
+}
+
+export function isPantryQuantity(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+const quantityFormats = {
+  uk: new Intl.NumberFormat('uk-UA', { maximumSignificantDigits: 15, useGrouping: false }),
+  en: new Intl.NumberFormat('en-US', { maximumSignificantDigits: 15, useGrouping: false }),
+};
+
+export function formatPantryQuantity(quantity: number, language: 'uk' | 'en'): string {
+  return quantityFormats[language].format(quantity);
+}

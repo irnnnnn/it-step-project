@@ -22,20 +22,22 @@ export function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-export function readStoredState(key: string): Record<string, unknown> {
+export function readStoredState(key: string, versions: readonly number[] = [STORAGE_VERSION]): Record<string, unknown> {
   const raw = readLocalValue(key);
   if (raw === null) return {};
 
   try {
     const snapshot = asRecord(JSON.parse(raw));
-    return snapshot.version === STORAGE_VERSION ? asRecord(snapshot.data) : {};
+    return typeof snapshot.version === 'number' && versions.includes(snapshot.version)
+      ? asRecord(snapshot.data)
+      : {};
   } catch {
     return {};
   }
 }
 
-export function writeStoredState(key: string, data: object): void {
-  writeLocalValue(key, JSON.stringify({ version: STORAGE_VERSION, data }));
+export function writeStoredState(key: string, data: object, version = STORAGE_VERSION): void {
+  writeLocalValue(key, JSON.stringify({ version, data }));
 }
 
 export function readIds<T extends string>(
