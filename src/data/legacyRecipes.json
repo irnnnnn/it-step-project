@@ -8,7 +8,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 105,
-    "servingsLabel": "6 порцій",
+    "baseServings": 6,
     "nutrition": {
       "kcal": 245,
       "proteinG": 14,
@@ -60,81 +60,81 @@
     "ingredients": [
       {
         "name": "Яловичина на кістці",
-        "amount": "500 г",
+        "amount": {"value": 500, "unit": "g"},
         "pantryId": "beef"
       },
       {
         "name": "Вода",
-        "amount": "2,5 л"
+        "amount": {"value": 2500, "unit": "ml"}
       },
       {
         "name": "Буряк",
-        "amount": "300 г",
+        "amount": {"value": 300, "unit": "g"},
         "pantryId": "beetroot"
       },
       {
         "name": "Картопля",
-        "amount": "400 г",
+        "amount": {"value": 400, "unit": "g"},
         "pantryId": "potato"
       },
       {
         "name": "Морква",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Капуста",
-        "amount": "300 г",
+        "amount": {"value": 300, "unit": "g"},
         "pantryId": "cabbage"
       },
       {
         "name": "Томатна паста",
-        "amount": "40 г",
+        "amount": {"value": 40, "unit": "g"},
         "pantryId": "tomato_paste"
       },
       {
         "name": "Часник",
-        "amount": "3 зубчики",
+        "amount": {"value": 3, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Кріп",
-        "amount": "15 г",
+        "amount": {"value": 15, "unit": "g"},
         "pantryId": "dill"
       },
       {
         "name": "Лавровий лист",
-        "amount": "2 шт.",
+        "amount": {"value": 2, "unit": "piece"},
         "pantryId": "bay_leaf"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Яблучний оцет",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "vinegar"
       },
       {
         "name": "Сіль",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       },
       {
         "name": "Сметана",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "sour_cream"
       }
     ],
@@ -152,6 +152,7 @@
       {
         "stepNumber": "03",
         "instruction": "Пасеруйте цибулю й моркву на олії 5 хвилин. Додайте буряк, томатну пасту, оцет і 100 мл бульйону. Тушкуйте 12 хвилин під кришкою.",
+        "scaleMeasurements": true,
         "title": "Приготуйте засмажку"
       },
       {
@@ -173,87 +174,55 @@
     "english": {
       "title": "Traditional Ukrainian Borscht",
       "imageAlt": "Rich ruby Ukrainian borscht in a ceramic bowl with sour cream, dill, and rye bread",
-      "servingsLabel": "6 servings",
       "shortDescription": "Rich, aromatic borscht simmered with sweet beetroot, cabbage, tender potatoes, and fresh dill.",
       "ingredients": [
         {
-          "name": "Bone-in beef",
-          "amount": "500 g",
-          "pantryId": "beef"
+          "name": "Bone-in beef"
         },
         {
-          "name": "Water",
-          "amount": "2.5 L"
+          "name": "Water"
         },
         {
-          "name": "Beetroot",
-          "amount": "300 g",
-          "pantryId": "beetroot"
+          "name": "Beetroot"
         },
         {
-          "name": "Potatoes",
-          "amount": "400 g",
-          "pantryId": "potato"
+          "name": "Potatoes"
         },
         {
-          "name": "Carrots",
-          "amount": "120 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onions",
-          "amount": "120 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Cabbage",
-          "amount": "300 g",
-          "pantryId": "cabbage"
+          "name": "Cabbage"
         },
         {
-          "name": "Tomato paste",
-          "amount": "40 g",
-          "pantryId": "tomato_paste"
+          "name": "Tomato paste"
         },
         {
-          "name": "Garlic",
-          "amount": "3 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Dill",
-          "amount": "15 g",
-          "pantryId": "dill"
+          "name": "Dill"
         },
         {
-          "name": "Bay leaves",
-          "amount": "2 pcs",
-          "pantryId": "bay_leaf"
+          "name": "Bay leaves"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Apple cider vinegar",
-          "amount": "1 tbsp",
-          "pantryId": "vinegar"
+          "name": "Apple cider vinegar"
         },
         {
-          "name": "Salt",
-          "amount": "1 tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         },
         {
-          "name": "Sour cream",
-          "amount": "100 g",
-          "pantryId": "sour_cream"
+          "name": "Sour cream"
         }
       ],
       "steps": [
@@ -270,6 +239,7 @@
         {
           "stepNumber": "03",
           "instruction": "Saute onions and carrots in oil for 5 minutes. Add the beets, tomato paste, vinegar and 100 ml of broth. Simmer for 12 minutes under the lid.",
+          "scaleMeasurements": true,
           "title": "Sauté the vegetables"
         },
         {
@@ -299,7 +269,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 40,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 165,
       "proteinG": 4,
@@ -350,61 +320,61 @@
     "ingredients": [
       {
         "name": "Картопля",
-        "amount": "400 г",
+        "amount": {"value": 400, "unit": "g"},
         "pantryId": "potato"
       },
       {
         "name": "Кабачок",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "zucchini"
       },
       {
         "name": "Солодкий перець",
-        "amount": "200 г",
+        "amount": {"value": 200, "unit": "g"},
         "pantryId": "pepper"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Помідори",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Петрушка",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "parsley"
       },
       {
         "name": "Вода",
-        "amount": "100 мл"
+        "amount": {"value": 100, "unit": "ml"}
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -438,67 +408,43 @@
     "english": {
       "title": "Hearty Tomato Vegetable Ragout",
       "imageAlt": "Braised vegetable ragout with potatoes, zucchini, bell peppers, and fresh parsley",
-      "servingsLabel": "4 servings",
       "shortDescription": "Light, colorful braised vegetables simmered in a bright tomato sauce with fresh garden herbs.",
       "ingredients": [
         {
-          "name": "Potatoes",
-          "amount": "400 g",
-          "pantryId": "potato"
+          "name": "Potatoes"
         },
         {
-          "name": "Zucchini",
-          "amount": "250 g",
-          "pantryId": "zucchini"
+          "name": "Zucchini"
         },
         {
-          "name": "Sweet pepper",
-          "amount": "200 g",
-          "pantryId": "pepper"
+          "name": "Sweet pepper"
         },
         {
-          "name": "Carrots",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onions",
-          "amount": "100 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Tomatoes",
-          "amount": "250 g",
-          "pantryId": "tomato"
+          "name": "Tomatoes"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Parsley",
-          "amount": "10 g",
-          "pantryId": "parsley"
+          "name": "Parsley"
         },
         {
-          "name": "Water",
-          "amount": "100 mL"
+          "name": "Water"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -539,7 +485,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 70,
-    "servingsLabel": "5 порцій",
+    "baseServings": 5,
     "nutrition": {
       "kcal": 410,
       "proteinG": 21,
@@ -583,52 +529,52 @@
     "ingredients": [
       {
         "name": "Довгозернистий рис",
-        "amount": "400 г",
+        "amount": {"value": 400, "unit": "g"},
         "pantryId": "rice"
       },
       {
         "name": "Свиняча лопатка",
-        "amount": "500 г",
+        "amount": {"value": 500, "unit": "g"},
         "pantryId": "pork"
       },
       {
         "name": "Морква",
-        "amount": "280 г",
+        "amount": {"value": 280, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля",
-        "amount": "220 г",
+        "amount": {"value": 220, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Часник",
-        "amount": "1 голівка",
+        "amount": {"value": 1, "unit": "head"},
         "pantryId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "60 мл",
+        "amount": {"value": 60, "unit": "ml"},
         "pantryId": "oil"
       },
       {
         "name": "Зіра",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "cumin"
       },
       {
         "name": "Куркума",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "turmeric"
       },
       {
         "name": "Сіль",
-        "amount": "1½ ч. л.",
+        "amount": {"value": 1.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Гаряча вода",
-        "amount": "600 мл"
+        "amount": {"value": 600, "unit": "ml"}
       }
     ],
     "steps": [
@@ -645,6 +591,7 @@
       {
         "stepNumber": "03",
         "instruction": "Додайте моркву, зіру, куркуму та сіль. Помішуйте 5 хвилин, влийте 200 мл гарячої води й тушкуйте 15 хвилин.",
+        "scaleMeasurements": true,
         "title": "Приготуйте зірвак"
       },
       {
@@ -666,57 +613,37 @@
     "english": {
       "title": "Fragrant Homemade Plov",
       "imageAlt": "Fluffy golden plov with tender pork, julienned carrots, roasted garlic, and herbs",
-      "servingsLabel": "5 servings",
       "shortDescription": "Fluffy long-grain rice cooked with seared pork, sweet carrots, cumin, and a whole garlic bulb.",
       "ingredients": [
         {
-          "name": "Long-grain rice",
-          "amount": "400 g",
-          "pantryId": "rice"
+          "name": "Long-grain rice"
         },
         {
-          "name": "Pork shoulder",
-          "amount": "500 g",
-          "pantryId": "pork"
+          "name": "Pork shoulder"
         },
         {
-          "name": "Carrots",
-          "amount": "280 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onions",
-          "amount": "220 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Garlic",
-          "amount": "1 head",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "60 mL",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Cumin",
-          "amount": "1 tsp",
-          "pantryId": "cumin"
+          "name": "Cumin"
         },
         {
-          "name": "Turmeric",
-          "amount": "½ tsp",
-          "pantryId": "turmeric"
+          "name": "Turmeric"
         },
         {
-          "name": "Salt",
-          "amount": "1½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Hot water",
-          "amount": "600 mL"
+          "name": "Hot water"
         }
       ],
       "steps": [
@@ -733,6 +660,7 @@
         {
           "stepNumber": "03",
           "instruction": "Add carrots, cumin, turmeric and salt. Stir for 5 minutes, pour 200 ml of hot water and simmer for 15 minutes.",
+          "scaleMeasurements": true,
           "title": "Simmer the meat and spices"
         },
         {
@@ -762,7 +690,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 40,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 285,
       "proteinG": 34,
@@ -810,52 +738,52 @@
     "ingredients": [
       {
         "name": "Куряче філе",
-        "amount": "600 г",
+        "amount": {"value": 600, "unit": "g"},
         "pantryId": "chicken_fillet"
       },
       {
         "name": "Кабачок",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "zucchini"
       },
       {
         "name": "Помідори чері",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Морква",
-        "amount": "200 г",
+        "amount": {"value": 200, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Оливкова олія",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "olive_oil"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Чебрець",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "thyme"
       },
       {
         "name": "Лимон",
-        "amount": "½ шт.",
+        "amount": {"value": 0.5, "unit": "piece"},
         "pantryId": "lemon"
       },
       {
         "name": "Сіль",
-        "amount": "¾ ч. л.",
+        "amount": {"value": 0.75, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -889,58 +817,37 @@
     "english": {
       "title": "Herb-Roasted Chicken with Vegetables",
       "imageAlt": "Herb-roasted chicken breast fillet with zucchini, tomatoes, and fresh parsley",
-      "servingsLabel": "4 servings",
       "shortDescription": "Chicken fillet with thyme, zucchini, carrots and cherry tomatoes roasted on one tray.",
       "ingredients": [
         {
-          "name": "Chicken fillet",
-          "amount": "600 g",
-          "pantryId": "chicken_fillet"
+          "name": "Chicken fillet"
         },
         {
-          "name": "Zucchini",
-          "amount": "250 g",
-          "pantryId": "zucchini"
+          "name": "Zucchini"
         },
         {
-          "name": "Cherry tomatoes",
-          "amount": "250 g",
-          "pantryId": "tomato"
+          "name": "Cherry tomatoes"
         },
         {
-          "name": "Carrots",
-          "amount": "200 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "olive_oil"
+          "name": "Olive oil"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Thyme",
-          "amount": "1 tsp",
-          "pantryId": "thyme"
+          "name": "Thyme"
         },
         {
-          "name": "Lemon",
-          "amount": "½ pcs",
-          "pantryId": "lemon"
+          "name": "Lemon"
         },
         {
-          "name": "Salt",
-          "amount": "¾ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -981,7 +888,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 30,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 315,
       "proteinG": 20,
@@ -1029,52 +936,52 @@
     "ingredients": [
       {
         "name": "Кисломолочний сир 9%",
-        "amount": "400 г",
+        "amount": {"value": 400, "unit": "g"},
         "pantryId": "cottage_cheese"
       },
       {
         "name": "Яйця",
-        "amount": "1 шт.",
+        "amount": {"value": 1, "unit": "piece"},
         "pantryId": "eggs"
       },
       {
         "name": "Борошно для тіста",
-        "amount": "45 г",
+        "amount": {"value": 45, "unit": "g"},
         "pantryId": "flour"
       },
       {
         "name": "Борошно для обкачування",
-        "amount": "20 г",
+        "amount": {"value": 20, "unit": "g"},
         "pantryId": "flour"
       },
       {
         "name": "Цукор",
-        "amount": "25 г",
+        "amount": {"value": 25, "unit": "g"},
         "pantryId": "sugar"
       },
       {
         "name": "Сіль",
-        "amount": "1 дрібка",
+        "amount": {"value": 1, "unit": "pinch"},
         "pantryId": "salt"
       },
       {
         "name": "Вершкове масло",
-        "amount": "20 г",
+        "amount": {"value": 20, "unit": "g"},
         "pantryId": "butter"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "oil"
       },
       {
         "name": "Сметана",
-        "amount": "80 г",
+        "amount": {"value": 80, "unit": "g"},
         "pantryId": "sour_cream"
       },
       {
         "name": "Ягоди (свіжі або заморожені)",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "berries"
       }
     ],
@@ -1087,6 +994,7 @@
       {
         "stepNumber": "02",
         "instruction": "Змішайте сир, яйце, цукор, сіль і 45 г борошна. Залиште на 5 хвилин, щоб тісто стало щільнішим.",
+        "scaleMeasurements": true,
         "title": "Замісіть тісто"
       },
       {
@@ -1108,58 +1016,37 @@
     "english": {
       "title": "Tender Cottage Cheese Syrnyky with Berries",
       "imageAlt": "Golden homemade syrnyky pancakes with sour cream and fresh berries",
-      "servingsLabel": "3 servings",
       "shortDescription": "Golden curd-cheese pancakes served with sour cream and berries.",
       "ingredients": [
         {
-          "name": "9% curd cheese",
-          "amount": "400 g",
-          "pantryId": "cottage_cheese"
+          "name": "9% curd cheese"
         },
         {
-          "name": "Eggs",
-          "amount": "1 pc",
-          "pantryId": "eggs"
+          "name": "Eggs"
         },
         {
-          "name": "Flour for the dough",
-          "amount": "45 g",
-          "pantryId": "flour"
+          "name": "Flour for the dough"
         },
         {
-          "name": "Flour for dusting",
-          "amount": "20 g",
-          "pantryId": "flour"
+          "name": "Flour for dusting"
         },
         {
-          "name": "Sugar",
-          "amount": "25 g",
-          "pantryId": "sugar"
+          "name": "Sugar"
         },
         {
-          "name": "Salt",
-          "amount": "1 pinch",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Butter",
-          "amount": "20 g",
-          "pantryId": "butter"
+          "name": "Butter"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Sour cream",
-          "amount": "80 g",
-          "pantryId": "sour_cream"
+          "name": "Sour cream"
         },
         {
-          "name": "Berries (fresh or frozen)",
-          "amount": "100 g",
-          "pantryId": "berries"
+          "name": "Berries (fresh or frozen)"
         }
       ],
       "steps": [
@@ -1171,6 +1058,7 @@
         {
           "stepNumber": "02",
           "instruction": "Mix cottage cheese, egg, sugar, salt and 45 g of flour. Leave for 5 minutes so that the dough becomes thicker.",
+          "scaleMeasurements": true,
           "title": "Mix the dough"
         },
         {
@@ -1200,7 +1088,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 45,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 145,
       "proteinG": 3,
@@ -1250,52 +1138,52 @@
     "ingredients": [
       {
         "name": "Очищений гарбуз",
-        "amount": "600 г",
+        "amount": {"value": 600, "unit": "g"},
         "pantryId": "pumpkin"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Овочевий бульйон",
-        "amount": "600 мл",
+        "amount": {"value": 600, "unit": "ml"},
         "pantryId": "stock"
       },
       {
         "name": "Вершки 15%",
-        "amount": "100 мл",
+        "amount": {"value": 100, "unit": "ml"},
         "pantryId": "cream"
       },
       {
         "name": "Житній хліб",
-        "amount": "2 скибки",
+        "amount": {"value": 2, "unit": "slice"},
         "pantryId": "rye_bread"
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -1329,58 +1217,37 @@
     "english": {
       "title": "Velvety Pumpkin & Carrot Cream Soup",
       "imageAlt": "Warm pumpkin cream soup in a clay bowl served with toasted rye croutons",
-      "servingsLabel": "4 servings",
       "shortDescription": "Smooth pumpkin soup with cream and crisp rye croutons.",
       "ingredients": [
         {
-          "name": "Peeled pumpkin",
-          "amount": "600 g",
-          "pantryId": "pumpkin"
+          "name": "Peeled pumpkin"
         },
         {
-          "name": "Carrots",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onions",
-          "amount": "100 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Vegetable stock",
-          "amount": "600 mL",
-          "pantryId": "stock"
+          "name": "Vegetable stock"
         },
         {
-          "name": "15% cream",
-          "amount": "100 mL",
-          "pantryId": "cream"
+          "name": "15% cream"
         },
         {
-          "name": "Rye bread",
-          "amount": "2 slices",
-          "pantryId": "rye_bread"
+          "name": "Rye bread"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -1421,7 +1288,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 30,
-    "servingsLabel": "2 порції",
+    "baseServings": 2,
     "nutrition": {
       "kcal": 365,
       "proteinG": 11,
@@ -1465,42 +1332,42 @@
     "ingredients": [
       {
         "name": "Спагеті",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "pasta"
       },
       {
         "name": "Помідори",
-        "amount": "450 г",
+        "amount": {"value": 450, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Оливкова олія",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "olive_oil"
       },
       {
         "name": "Базилік",
-        "amount": "15 г",
+        "amount": {"value": 15, "unit": "g"},
         "pantryId": "basil"
       },
       {
         "name": "Пармезан",
-        "amount": "25 г",
+        "amount": {"value": 25, "unit": "g"},
         "pantryId": "parmesan"
       },
       {
         "name": "Сіль",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -1534,48 +1401,31 @@
     "english": {
       "title": "Garlic & Herb Tomato Pasta",
       "imageAlt": "Homemade pasta tossed with fresh tomatoes, garlic, and garden herbs",
-      "servingsLabel": "2 servings",
       "shortDescription": "Spaghetti in a ripe tomato sauce with fresh basil and grated parmesan.",
       "ingredients": [
         {
-          "name": "Spaghetti",
-          "amount": "250 g",
-          "pantryId": "pasta"
+          "name": "Spaghetti"
         },
         {
-          "name": "Tomatoes",
-          "amount": "450 g",
-          "pantryId": "tomato"
+          "name": "Tomatoes"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "olive_oil"
+          "name": "Olive oil"
         },
         {
-          "name": "Basil",
-          "amount": "15 g",
-          "pantryId": "basil"
+          "name": "Basil"
         },
         {
-          "name": "Parmesan",
-          "amount": "25 g",
-          "pantryId": "parmesan"
+          "name": "Parmesan"
         },
         {
-          "name": "Salt",
-          "amount": "1 tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -1616,7 +1466,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 50,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 345,
       "proteinG": 29,
@@ -1658,42 +1508,42 @@
     "ingredients": [
       {
         "name": "Картопля",
-        "amount": "700 г",
+        "amount": {"value": 700, "unit": "g"},
         "pantryId": "potato"
       },
       {
         "name": "Куряче філе",
-        "amount": "550 г",
+        "amount": {"value": 550, "unit": "g"},
         "pantryId": "chicken_fillet"
       },
       {
         "name": "Часник",
-        "amount": "4 зубчики",
+        "amount": {"value": 4, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Паприка солодка",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "paprika"
       },
       {
         "name": "Чебрець",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "thyme"
       },
       {
         "name": "Сіль",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -1727,48 +1577,31 @@
     "english": {
       "title": "One-Pan Garlic Chicken & Roasted Potatoes",
       "imageAlt": "Roasted chicken fillet with crispy golden potatoes and garlic",
-      "servingsLabel": "4 servings",
       "shortDescription": "Roasted chicken fillet and golden potatoes with garlic and thyme on one tray.",
       "ingredients": [
         {
-          "name": "Potatoes",
-          "amount": "700 g",
-          "pantryId": "potato"
+          "name": "Potatoes"
         },
         {
-          "name": "Chicken fillet",
-          "amount": "550 g",
-          "pantryId": "chicken_fillet"
+          "name": "Chicken fillet"
         },
         {
-          "name": "Garlic",
-          "amount": "4 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Sweet paprika",
-          "amount": "1 tsp",
-          "pantryId": "paprika"
+          "name": "Sweet paprika"
         },
         {
-          "name": "Thyme",
-          "amount": "1 tsp",
-          "pantryId": "thyme"
+          "name": "Thyme"
         },
         {
-          "name": "Salt",
-          "amount": "1 tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -1809,7 +1642,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 30,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 215,
       "proteinG": 27,
@@ -1852,37 +1685,37 @@
     "ingredients": [
       {
         "name": "Філе хека",
-        "amount": "600 г",
+        "amount": {"value": 600, "unit": "g"},
         "pantryId": "fish"
       },
       {
         "name": "Лимон",
-        "amount": "½ шт.",
+        "amount": {"value": 0.5, "unit": "piece"},
         "pantryId": "lemon"
       },
       {
         "name": "Помідори",
-        "amount": "200 г",
+        "amount": {"value": 200, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Кріп",
-        "amount": "15 г",
+        "amount": {"value": 15, "unit": "g"},
         "pantryId": "dill"
       },
       {
         "name": "Оливкова олія",
-        "amount": "1½ ст. л.",
+        "amount": {"value": 1.5, "unit": "tbsp"},
         "pantryId": "olive_oil"
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -1916,43 +1749,28 @@
     "english": {
       "title": "Lemon-Baked Hake with Tomatoes",
       "imageAlt": "Baked white fish fillet with fresh lemon slices, cherry tomatoes, and dill",
-      "servingsLabel": "3 servings",
       "shortDescription": "Light, protein-packed white fish baked with lemon and cherry tomatoes — ideal for keto menus.",
       "ingredients": [
         {
-          "name": "Hake fillets",
-          "amount": "600 g",
-          "pantryId": "fish"
+          "name": "Hake fillets"
         },
         {
-          "name": "Lemon",
-          "amount": "½ pcs",
-          "pantryId": "lemon"
+          "name": "Lemon"
         },
         {
-          "name": "Tomatoes",
-          "amount": "200 g",
-          "pantryId": "tomato"
+          "name": "Tomatoes"
         },
         {
-          "name": "Dill",
-          "amount": "15 g",
-          "pantryId": "dill"
+          "name": "Dill"
         },
         {
-          "name": "Olive oil",
-          "amount": "1½ tbsp",
-          "pantryId": "olive_oil"
+          "name": "Olive oil"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -1993,7 +1811,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 50,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 380,
       "proteinG": 26,
@@ -2038,51 +1856,51 @@
     "ingredients": [
       {
         "name": "Гречка",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "buckwheat"
       },
       {
         "name": "Фарш",
-        "amount": "450 г",
+        "amount": {"value": 450, "unit": "g"},
         "pantryId": "minced_meat"
       },
       {
         "name": "Цибуля",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Яйця",
-        "amount": "1 шт.",
+        "amount": {"value": 1, "unit": "piece"},
         "pantryId": "eggs"
       },
       {
         "name": "Томатна паста",
-        "amount": "35 г",
+        "amount": {"value": 35, "unit": "g"},
         "pantryId": "tomato_paste"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Вода",
-        "amount": "700 мл"
+        "amount": {"value": 700, "unit": "ml"}
       },
       {
         "name": "Сіль",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -2090,6 +1908,7 @@
       {
         "stepNumber": "01",
         "instruction": "Промийте гречку. Залийте 500 мл води, злегка посоліть і варіть під кришкою 15–18 хвилин.",
+        "scaleMeasurements": true,
         "title": "Зваріть гречку"
       },
       {
@@ -2105,6 +1924,7 @@
       {
         "stepNumber": "04",
         "instruction": "Пасеруйте решту цибулі й моркву 5 хвилин. Додайте томатну пасту та 200 мл води, доведіть до кипіння.",
+        "scaleMeasurements": true,
         "title": "Зробіть томатний соус"
       },
       {
@@ -2116,63 +1936,44 @@
     "english": {
       "title": "Buckwheat with Meatballs in Tomato Sauce",
       "imageAlt": "Fluffy buckwheat groats with tender chicken meatballs in rich tomato gravy",
-      "servingsLabel": "4 servings",
       "shortDescription": "Beloved comfort pairing of nutty roasted buckwheat and tender meatballs simmered in tomato gravy.",
       "ingredients": [
         {
-          "name": "Buckwheat",
-          "amount": "250 g",
-          "pantryId": "buckwheat"
+          "name": "Buckwheat"
         },
         {
-          "name": "Minced meat",
-          "amount": "450 g",
-          "pantryId": "minced_meat"
+          "name": "Minced meat"
         },
         {
-          "name": "Onions",
-          "amount": "120 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Carrots",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Eggs",
-          "amount": "1 pc",
-          "pantryId": "eggs"
+          "name": "Eggs"
         },
         {
-          "name": "Tomato paste",
-          "amount": "35 g",
-          "pantryId": "tomato_paste"
+          "name": "Tomato paste"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Water",
-          "amount": "700 mL"
+          "name": "Water"
         },
         {
-          "name": "Salt",
-          "amount": "1 tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
         {
           "stepNumber": "01",
           "instruction": "Wash the buckwheat. Pour 500 ml of water, add a little salt and cook covered for 15-18 minutes.",
+          "scaleMeasurements": true,
           "title": "Cook the buckwheat"
         },
         {
@@ -2188,6 +1989,7 @@
         {
           "stepNumber": "04",
           "instruction": "Sauté the remaining onions and carrots for 5 minutes. Add tomato paste and 200 ml of water, bring to a boil.",
+          "scaleMeasurements": true,
           "title": "Make the tomato sauce"
         },
         {
@@ -2207,7 +2009,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 30,
-    "servingsLabel": "2 порції",
+    "baseServings": 2,
     "nutrition": {
       "kcal": 270,
       "proteinG": 15,
@@ -2259,57 +2061,57 @@
     "ingredients": [
       {
         "name": "Яйця",
-        "amount": "4 шт.",
+        "amount": {"value": 4, "unit": "piece"},
         "pantryId": "eggs"
       },
       {
         "name": "Помідори",
-        "amount": "400 г",
+        "amount": {"value": 400, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Солодкий перець",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "pepper"
       },
       {
         "name": "Цибуля",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Оливкова олія",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "olive_oil"
       },
       {
         "name": "Паприка солодка",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "paprika"
       },
       {
         "name": "Зіра",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "cumin"
       },
       {
         "name": "Петрушка",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "parsley"
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Хліб пшеничний",
-        "amount": "2 скибки",
+        "amount": {"value": 2, "unit": "slice"},
         "pantryId": "white_bread"
       }
     ],
@@ -2343,63 +2145,40 @@
     "english": {
       "title": "Tomato & Bell Pepper Skillet Shakshuka",
       "imageAlt": "Poached eggs nestled in rich spiced tomato and pepper skillet sauce",
-      "servingsLabel": "2 servings",
       "shortDescription": "Eggs cooked in a thick tomato and sweet-pepper sauce with cumin and paprika.",
       "ingredients": [
         {
-          "name": "Eggs",
-          "amount": "4 pcs",
-          "pantryId": "eggs"
+          "name": "Eggs"
         },
         {
-          "name": "Tomatoes",
-          "amount": "400 g",
-          "pantryId": "tomato"
+          "name": "Tomatoes"
         },
         {
-          "name": "Sweet pepper",
-          "amount": "150 g",
-          "pantryId": "pepper"
+          "name": "Sweet pepper"
         },
         {
-          "name": "Onions",
-          "amount": "100 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Olive oil",
-          "amount": "1 tbsp",
-          "pantryId": "olive_oil"
+          "name": "Olive oil"
         },
         {
-          "name": "Sweet paprika",
-          "amount": "1 tsp",
-          "pantryId": "paprika"
+          "name": "Sweet paprika"
         },
         {
-          "name": "Cumin",
-          "amount": "½ tsp",
-          "pantryId": "cumin"
+          "name": "Cumin"
         },
         {
-          "name": "Parsley",
-          "amount": "10 g",
-          "pantryId": "parsley"
+          "name": "Parsley"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Wheat bread",
-          "amount": "2 slices",
-          "pantryId": "white_bread"
+          "name": "Wheat bread"
         }
       ],
       "steps": [
@@ -2440,7 +2219,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 15,
-    "servingsLabel": "2 порції",
+    "baseServings": 2,
     "nutrition": {
       "kcal": 195,
       "proteinG": 8,
@@ -2496,52 +2275,52 @@
     "ingredients": [
       {
         "name": "Огірки",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "cucumber"
       },
       {
         "name": "Помідори",
-        "amount": "300 г",
+        "amount": {"value": 300, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Зелений солодкий перець",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "pepper"
       },
       {
         "name": "Червона цибуля",
-        "amount": "50 г",
+        "amount": {"value": 50, "unit": "g"},
         "pantryId": "red_onion"
       },
       {
         "name": "Фета",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "feta"
       },
       {
         "name": "Оливки каламата",
-        "amount": "70 г",
+        "amount": {"value": 70, "unit": "g"},
         "pantryId": "olives"
       },
       {
         "name": "Оливкова олія",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "olive_oil"
       },
       {
         "name": "Червоний винний оцет",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "vinegar"
       },
       {
         "name": "Орегано",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "oregano"
       },
       {
         "name": "Сіль",
-        "amount": "1 дрібка",
+        "amount": {"value": 1, "unit": "pinch"},
         "pantryId": "salt"
       }
     ],
@@ -2575,58 +2354,37 @@
     "english": {
       "title": "Crisp Garden Salad with Cheese & Oil",
       "imageAlt": "Fresh salad of cucumbers, tomatoes, bell pepper, and cubed cheese",
-      "servingsLabel": "2 servings",
       "shortDescription": "Greek salad with tomatoes, cucumbers, feta, olives and oregano.",
       "ingredients": [
         {
-          "name": "Cucumbers",
-          "amount": "250 g",
-          "pantryId": "cucumber"
+          "name": "Cucumbers"
         },
         {
-          "name": "Tomatoes",
-          "amount": "300 g",
-          "pantryId": "tomato"
+          "name": "Tomatoes"
         },
         {
-          "name": "Green bell pepper",
-          "amount": "150 g",
-          "pantryId": "pepper"
+          "name": "Green bell pepper"
         },
         {
-          "name": "Red onion",
-          "amount": "50 g",
-          "pantryId": "red_onion"
+          "name": "Red onion"
         },
         {
-          "name": "Feta",
-          "amount": "120 g",
-          "pantryId": "feta"
+          "name": "Feta"
         },
         {
-          "name": "Kalamata olives",
-          "amount": "70 g",
-          "pantryId": "olives"
+          "name": "Kalamata olives"
         },
         {
-          "name": "Olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "olive_oil"
+          "name": "Olive oil"
         },
         {
-          "name": "Red wine vinegar",
-          "amount": "1 tbsp",
-          "pantryId": "vinegar"
+          "name": "Red wine vinegar"
         },
         {
-          "name": "Oregano",
-          "amount": "½ tsp",
-          "pantryId": "oregano"
+          "name": "Oregano"
         },
         {
-          "name": "Salt",
-          "amount": "1 pinch",
-          "pantryId": "salt"
+          "name": "Salt"
         }
       ],
       "steps": [
@@ -2667,7 +2425,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 30,
-    "servingsLabel": "2 порції",
+    "baseServings": 2,
     "nutrition": {
       "kcal": 390,
       "proteinG": 31,
@@ -2715,52 +2473,52 @@
     "ingredients": [
       {
         "name": "Лаваш",
-        "amount": "1 великий лист",
+        "amount": {"value": 1, "unit": "large_sheet"},
         "pantryId": "lavash"
       },
       {
         "name": "Куряче філе",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "chicken_fillet"
       },
       {
         "name": "Огірки",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "cucumber"
       },
       {
         "name": "Помідори",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Твердий сир",
-        "amount": "60 г",
+        "amount": {"value": 60, "unit": "g"},
         "pantryId": "hard_cheese"
       },
       {
         "name": "Сметана",
-        "amount": "45 г",
+        "amount": {"value": 45, "unit": "g"},
         "pantryId": "sour_cream"
       },
       {
         "name": "Часник",
-        "amount": "1 зубчик",
+        "amount": {"value": 1, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "oil"
       },
       {
         "name": "Паприка солодка",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "paprika"
       },
       {
         "name": "Сіль",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "salt"
       }
     ],
@@ -2794,58 +2552,37 @@
     "english": {
       "title": "Crispy Chicken & Veggie Lavash Wrap",
       "imageAlt": "Golden toasted lavash wrap filled with seared chicken, cheese, and fresh cucumber",
-      "servingsLabel": "2 servings",
       "shortDescription": "Quick high-protein lunch or snack made from crisp toasted lavash, chicken, cheese, and fresh veggies.",
       "ingredients": [
         {
-          "name": "Lavash flatbread",
-          "amount": "1 large sheet",
-          "pantryId": "lavash"
+          "name": "Lavash flatbread"
         },
         {
-          "name": "Chicken fillet",
-          "amount": "250 g",
-          "pantryId": "chicken_fillet"
+          "name": "Chicken fillet"
         },
         {
-          "name": "Cucumbers",
-          "amount": "120 g",
-          "pantryId": "cucumber"
+          "name": "Cucumbers"
         },
         {
-          "name": "Tomatoes",
-          "amount": "120 g",
-          "pantryId": "tomato"
+          "name": "Tomatoes"
         },
         {
-          "name": "Hard cheese",
-          "amount": "60 g",
-          "pantryId": "hard_cheese"
+          "name": "Hard cheese"
         },
         {
-          "name": "Sour cream",
-          "amount": "45 g",
-          "pantryId": "sour_cream"
+          "name": "Sour cream"
         },
         {
-          "name": "Garlic",
-          "amount": "1 clove",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Sweet paprika",
-          "amount": "½ tsp",
-          "pantryId": "paprika"
+          "name": "Sweet paprika"
         },
         {
-          "name": "Salt",
-          "amount": "¼ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         }
       ],
       "steps": [
@@ -2886,7 +2623,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 18,
-    "servingsLabel": "2 порції",
+    "baseServings": 2,
     "nutrition": {
       "kcal": 295,
       "proteinG": 9,
@@ -2930,36 +2667,36 @@
     "ingredients": [
       {
         "name": "Вівсяні пластівці",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "oats"
       },
       {
         "name": "Молоко",
-        "amount": "350 мл",
+        "amount": {"value": 350, "unit": "ml"},
         "pantryId": "milk"
       },
       {
         "name": "Вода",
-        "amount": "100 мл"
+        "amount": {"value": 100, "unit": "ml"}
       },
       {
         "name": "Банани",
-        "amount": "1 шт.",
+        "amount": {"value": 1, "unit": "piece"},
         "pantryId": "bananas"
       },
       {
         "name": "Ягоди (свіжі або заморожені)",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "berries"
       },
       {
         "name": "Вершкове масло",
-        "amount": "15 г",
+        "amount": {"value": 15, "unit": "g"},
         "pantryId": "butter"
       },
       {
         "name": "Сіль",
-        "amount": "1 дрібка",
+        "amount": {"value": 1, "unit": "pinch"},
         "pantryId": "salt"
       }
     ],
@@ -2993,42 +2730,28 @@
     "english": {
       "title": "Creamy Milk Porridge with Banana & Berries",
       "imageAlt": "Warm morning porridge topped with caramelized banana slices and berries",
-      "servingsLabel": "2 servings",
       "shortDescription": "Milk oatmeal with mashed banana, berries and a little butter.",
       "ingredients": [
         {
-          "name": "Rolled oats",
-          "amount": "120 g",
-          "pantryId": "oats"
+          "name": "Rolled oats"
         },
         {
-          "name": "Milk",
-          "amount": "350 mL",
-          "pantryId": "milk"
+          "name": "Milk"
         },
         {
-          "name": "Water",
-          "amount": "100 mL"
+          "name": "Water"
         },
         {
-          "name": "Bananas",
-          "amount": "1 pc",
-          "pantryId": "bananas"
+          "name": "Bananas"
         },
         {
-          "name": "Berries (fresh or frozen)",
-          "amount": "100 g",
-          "pantryId": "berries"
+          "name": "Berries (fresh or frozen)"
         },
         {
-          "name": "Butter",
-          "amount": "15 g",
-          "pantryId": "butter"
+          "name": "Butter"
         },
         {
-          "name": "Salt",
-          "amount": "1 pinch",
-          "pantryId": "salt"
+          "name": "Salt"
         }
       ],
       "steps": [
@@ -3069,7 +2792,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 27,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 255,
       "proteinG": 32,
@@ -3117,47 +2840,47 @@
     "ingredients": [
       {
         "name": "Індичка",
-        "amount": "500 г",
+        "amount": {"value": 500, "unit": "g"},
         "pantryId": "turkey"
       },
       {
         "name": "Солодкий перець",
-        "amount": "300 г",
+        "amount": {"value": 300, "unit": "g"},
         "pantryId": "pepper"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Паприка солодка",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "paprika"
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -3191,53 +2914,34 @@
     "english": {
       "title": "Skillet Turkey with Sweet Peppers & Carrots",
       "imageAlt": "Skillet Turkey with Sweet Peppers & Carrots",
-      "servingsLabel": "3 servings",
       "shortDescription": "Lean high-protein weeknight stir-fry in one skillet with crisp bell peppers and carrots.",
       "ingredients": [
         {
-          "name": "Turkey",
-          "amount": "500 g",
-          "pantryId": "turkey"
+          "name": "Turkey"
         },
         {
-          "name": "Sweet pepper",
-          "amount": "300 g",
-          "pantryId": "pepper"
+          "name": "Sweet pepper"
         },
         {
-          "name": "Carrots",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onions",
-          "amount": "100 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Sweet paprika",
-          "amount": "½ tsp",
-          "pantryId": "paprika"
+          "name": "Sweet paprika"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -3281,7 +2985,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 60,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 330,
       "proteinG": 19,
@@ -3325,51 +3029,51 @@
     "ingredients": [
       {
         "name": "Капуста",
-        "amount": "700 г",
+        "amount": {"value": 700, "unit": "g"},
         "pantryId": "cabbage"
       },
       {
         "name": "Свиняча лопатка",
-        "amount": "400 г",
+        "amount": {"value": 400, "unit": "g"},
         "pantryId": "pork"
       },
       {
         "name": "Морква",
-        "amount": "110 г",
+        "amount": {"value": 110, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Томатна паста",
-        "amount": "35 г",
+        "amount": {"value": 35, "unit": "g"},
         "pantryId": "tomato_paste"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Вода",
-        "amount": "180 мл"
+        "amount": {"value": 180, "unit": "ml"}
       },
       {
         "name": "Лавровий лист",
-        "amount": "1 шт.",
+        "amount": {"value": 1, "unit": "piece"},
         "pantryId": "bay_leaf"
       },
       {
         "name": "Сіль",
-        "amount": "¾ ч. л.",
+        "amount": {"value": 0.75, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -3403,57 +3107,37 @@
     "english": {
       "title": "Braised Cabbage with Pork & Tomato",
       "imageAlt": "Braised Cabbage with Pork & Tomato",
-      "servingsLabel": "4 servings",
       "shortDescription": "Classic Ukrainian home-style comfort dish of slow-braised cabbage and tender pork shoulder.",
       "ingredients": [
         {
-          "name": "Cabbage",
-          "amount": "700 g",
-          "pantryId": "cabbage"
+          "name": "Cabbage"
         },
         {
-          "name": "Pork shoulder",
-          "amount": "400 g",
-          "pantryId": "pork"
+          "name": "Pork shoulder"
         },
         {
-          "name": "Carrots",
-          "amount": "110 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onions",
-          "amount": "120 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Tomato paste",
-          "amount": "35 g",
-          "pantryId": "tomato_paste"
+          "name": "Tomato paste"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Water",
-          "amount": "180 mL"
+          "name": "Water"
         },
         {
-          "name": "Bay leaves",
-          "amount": "1 pc",
-          "pantryId": "bay_leaf"
+          "name": "Bay leaves"
         },
         {
-          "name": "Salt",
-          "amount": "¾ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -3497,7 +3181,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 35,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 325,
       "proteinG": 28,
@@ -3537,32 +3221,32 @@
     "ingredients": [
       {
         "name": "Курячі стегна зі шкірою",
-        "amount": "700 г",
+        "amount": {"value": 700, "unit": "g"},
         "pantryId": "chicken_thigh"
       },
       {
         "name": "Часник",
-        "amount": "3 зубчики",
+        "amount": {"value": 3, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Паприка солодка",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "paprika"
       },
       {
         "name": "Сіль",
-        "amount": "¾ ч. л.",
+        "amount": {"value": 0.75, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -3596,38 +3280,25 @@
     "english": {
       "title": "Crispy Air-Fryer Paprika Chicken Thighs",
       "imageAlt": "Crispy Air-Fryer Paprika Chicken Thighs",
-      "servingsLabel": "4 servings",
       "shortDescription": "Air-fried chicken thighs with crisp skin, paprika and garlic.",
       "ingredients": [
         {
-          "name": "Skin-on chicken thighs",
-          "amount": "700 g",
-          "pantryId": "chicken_thigh"
+          "name": "Skin-on chicken thighs"
         },
         {
-          "name": "Garlic",
-          "amount": "3 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Sweet paprika",
-          "amount": "1 tsp",
-          "pantryId": "paprika"
+          "name": "Sweet paprika"
         },
         {
-          "name": "Salt",
-          "amount": "¾ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -3671,7 +3342,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 35,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 395,
       "proteinG": 11,
@@ -3712,42 +3383,42 @@
     "ingredients": [
       {
         "name": "Картопля",
-        "amount": "700 г",
+        "amount": {"value": 700, "unit": "g"},
         "pantryId": "potato"
       },
       {
         "name": "Копчений бекон",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "bacon_salo"
       },
       {
         "name": "Цибуля",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Кріп",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "dill"
       },
       {
         "name": "Сіль",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       },
       {
         "name": "Вода",
-        "amount": "1 л"
+        "amount": {"value": 1000, "unit": "ml"}
       }
     ],
     "steps": [
@@ -3780,47 +3451,31 @@
     "english": {
       "title": "Country-Style Fried Potatoes with Bacon & Dill",
       "imageAlt": "Country-Style Fried Potatoes with Bacon & Dill",
-      "servingsLabel": "3 servings",
       "shortDescription": "Golden crisp skillet potatoes tossed with smoky bacon, sweet onions, and fresh garden dill.",
       "ingredients": [
         {
-          "name": "Potatoes",
-          "amount": "700 g",
-          "pantryId": "potato"
+          "name": "Potatoes"
         },
         {
-          "name": "Smoked bacon",
-          "amount": "150 g",
-          "pantryId": "bacon_salo"
+          "name": "Smoked bacon"
         },
         {
-          "name": "Onions",
-          "amount": "100 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Dill",
-          "amount": "10 g",
-          "pantryId": "dill"
+          "name": "Dill"
         },
         {
-          "name": "Salt",
-          "amount": "¼ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         },
         {
-          "name": "Water",
-          "amount": "1 L"
+          "name": "Water"
         }
       ],
       "steps": [
@@ -3864,7 +3519,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 15,
-    "servingsLabel": "2 порції",
+    "baseServings": 2,
     "nutrition": {
       "kcal": 310,
       "proteinG": 20,
@@ -3909,42 +3564,42 @@
     "ingredients": [
       {
         "name": "Яйця",
-        "amount": "4 шт.",
+        "amount": {"value": 4, "unit": "piece"},
         "pantryId": "eggs"
       },
       {
         "name": "Молоко",
-        "amount": "60 мл",
+        "amount": {"value": 60, "unit": "ml"},
         "pantryId": "milk"
       },
       {
         "name": "Твердий сир",
-        "amount": "60 г",
+        "amount": {"value": 60, "unit": "g"},
         "pantryId": "hard_cheese"
       },
       {
         "name": "Вершкове масло",
-        "amount": "15 г",
+        "amount": {"value": 15, "unit": "g"},
         "pantryId": "butter"
       },
       {
         "name": "Петрушка",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "parsley"
       },
       {
         "name": "Помідори",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Сіль",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "1 дрібка",
+        "amount": {"value": 1, "unit": "pinch"},
         "pantryId": "black_pepper"
       }
     ],
@@ -3978,48 +3633,31 @@
     "english": {
       "title": "Fluffy Cheese & Tomato Herb Omelette",
       "imageAlt": "Fluffy Cheese & Tomato Herb Omelette",
-      "servingsLabel": "2 servings",
       "shortDescription": "A folded omelette filled with melted cheese and fresh parsley.",
       "ingredients": [
         {
-          "name": "Eggs",
-          "amount": "4 pcs",
-          "pantryId": "eggs"
+          "name": "Eggs"
         },
         {
-          "name": "Milk",
-          "amount": "60 mL",
-          "pantryId": "milk"
+          "name": "Milk"
         },
         {
-          "name": "Hard cheese",
-          "amount": "60 g",
-          "pantryId": "hard_cheese"
+          "name": "Hard cheese"
         },
         {
-          "name": "Butter",
-          "amount": "15 g",
-          "pantryId": "butter"
+          "name": "Butter"
         },
         {
-          "name": "Parsley",
-          "amount": "10 g",
-          "pantryId": "parsley"
+          "name": "Parsley"
         },
         {
-          "name": "Tomatoes",
-          "amount": "120 g",
-          "pantryId": "tomato"
+          "name": "Tomatoes"
         },
         {
-          "name": "Salt",
-          "amount": "¼ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "1 pinch",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -4063,7 +3701,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 35,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 280,
       "proteinG": 9,
@@ -4110,51 +3748,51 @@
     "ingredients": [
       {
         "name": "Гречка",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "buckwheat"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Солодкий перець",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "pepper"
       },
       {
         "name": "Томатна паста",
-        "amount": "25 г",
+        "amount": {"value": 25, "unit": "g"},
         "pantryId": "tomato_paste"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1½ ст. л.",
+        "amount": {"value": 1.5, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Петрушка",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "parsley"
       },
       {
         "name": "Вода",
-        "amount": "550 мл"
+        "amount": {"value": 550, "unit": "ml"}
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -4188,57 +3826,37 @@
     "english": {
       "title": "Merchant-Style Vegetable Buckwheat",
       "imageAlt": "Merchant-Style Vegetable Buckwheat",
-      "servingsLabel": "3 servings",
       "shortDescription": "Buckwheat with carrots, sweet pepper and tomato paste cooked in one pan.",
       "ingredients": [
         {
-          "name": "Buckwheat",
-          "amount": "250 g",
-          "pantryId": "buckwheat"
+          "name": "Buckwheat"
         },
         {
-          "name": "Carrots",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onions",
-          "amount": "100 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Sweet pepper",
-          "amount": "150 g",
-          "pantryId": "pepper"
+          "name": "Sweet pepper"
         },
         {
-          "name": "Tomato paste",
-          "amount": "25 g",
-          "pantryId": "tomato_paste"
+          "name": "Tomato paste"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1½ tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Parsley",
-          "amount": "10 g",
-          "pantryId": "parsley"
+          "name": "Parsley"
         },
         {
-          "name": "Water",
-          "amount": "550 mL"
+          "name": "Water"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -4282,7 +3900,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 35,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 460,
       "proteinG": 28,
@@ -4327,47 +3945,47 @@
     "ingredients": [
       {
         "name": "Пене",
-        "amount": "300 г",
+        "amount": {"value": 300, "unit": "g"},
         "pantryId": "pasta"
       },
       {
         "name": "Куряче філе",
-        "amount": "350 г",
+        "amount": {"value": 350, "unit": "g"},
         "pantryId": "chicken_fillet"
       },
       {
         "name": "Сметана 15%",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "sour_cream"
       },
       {
         "name": "Твердий сир",
-        "amount": "70 г",
+        "amount": {"value": 70, "unit": "g"},
         "pantryId": "hard_cheese"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Петрушка",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "parsley"
       },
       {
         "name": "Сіль",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -4375,6 +3993,7 @@
       {
         "stepNumber": "01",
         "instruction": "Зваріть пене в підсоленій воді до стану аль денте. Перед зливанням збережіть 150 мл води з каструлі.",
+        "scaleMeasurements": true,
         "title": "Відваріть пене"
       },
       {
@@ -4390,6 +4009,7 @@
       {
         "stepNumber": "04",
         "instruction": "Змішайте сметану із 75 мл води з-під пасти. Влийте до курки й прогрійте без кипіння, потім вмішайте сир.",
+        "scaleMeasurements": true,
         "title": "Приготуйте соус"
       },
       {
@@ -4401,59 +4021,41 @@
     "english": {
       "title": "Creamy Sour-Cream Chicken & Cheese Pasta",
       "imageAlt": "Creamy Sour-Cream Chicken & Cheese Pasta",
-      "servingsLabel": "3 servings",
       "shortDescription": "Penne with pan-seared chicken and a smooth sour-cream and cheese sauce.",
       "ingredients": [
         {
-          "name": "Penne",
-          "amount": "300 g",
-          "pantryId": "pasta"
+          "name": "Penne"
         },
         {
-          "name": "Chicken fillet",
-          "amount": "350 g",
-          "pantryId": "chicken_fillet"
+          "name": "Chicken fillet"
         },
         {
-          "name": "15% soured cream",
-          "amount": "150 g",
-          "pantryId": "sour_cream"
+          "name": "15% soured cream"
         },
         {
-          "name": "Hard cheese",
-          "amount": "70 g",
-          "pantryId": "hard_cheese"
+          "name": "Hard cheese"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Parsley",
-          "amount": "10 g",
-          "pantryId": "parsley"
+          "name": "Parsley"
         },
         {
-          "name": "Salt",
-          "amount": "1 tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
         {
           "stepNumber": "01",
           "instruction": "Cook the penne in salted water until al dente. Save 150 ml of water from the pan before draining.",
+          "scaleMeasurements": true,
           "title": "Cook the penne"
         },
         {
@@ -4469,6 +4071,7 @@
         {
           "stepNumber": "04",
           "instruction": "Mix sour cream with 75 ml of water from under the pasta. Pour into the chicken and heat through without boiling, then stir in the cheese.",
+          "scaleMeasurements": true,
           "title": "Make the sauce"
         },
         {
@@ -4491,7 +4094,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 65,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 245,
       "proteinG": 19,
@@ -4538,47 +4141,47 @@
     "ingredients": [
       {
         "name": "Кисломолочний сир",
-        "amount": "500 г",
+        "amount": {"value": 500, "unit": "g"},
         "pantryId": "cottage_cheese"
       },
       {
         "name": "Яйця",
-        "amount": "2 шт.",
+        "amount": {"value": 2, "unit": "piece"},
         "pantryId": "eggs"
       },
       {
         "name": "Яблука",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "apples"
       },
       {
         "name": "Сметана",
-        "amount": "60 г",
+        "amount": {"value": 60, "unit": "g"},
         "pantryId": "sour_cream"
       },
       {
         "name": "Манна крупа",
-        "amount": "45 г",
+        "amount": {"value": 45, "unit": "g"},
         "pantryId": "semolina"
       },
       {
         "name": "Цукор",
-        "amount": "45 г",
+        "amount": {"value": 45, "unit": "g"},
         "pantryId": "sugar"
       },
       {
         "name": "Вершкове масло",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "butter"
       },
       {
         "name": "Кориця",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "cinnamon"
       },
       {
         "name": "Сіль",
-        "amount": "1 дрібка",
+        "amount": {"value": 1, "unit": "pinch"},
         "pantryId": "salt"
       }
     ],
@@ -4612,53 +4215,34 @@
     "english": {
       "title": "Flourless Cottage Cheese & Apple Bake",
       "imageAlt": "Flourless Cottage Cheese & Apple Bake",
-      "servingsLabel": "4 servings",
       "shortDescription": "Baked curd-cheese casserole with apples, semolina and cinnamon.",
       "ingredients": [
         {
-          "name": "Cottage cheese",
-          "amount": "500 g",
-          "pantryId": "cottage_cheese"
+          "name": "Cottage cheese"
         },
         {
-          "name": "Eggs",
-          "amount": "2 pcs",
-          "pantryId": "eggs"
+          "name": "Eggs"
         },
         {
-          "name": "Apples",
-          "amount": "250 g",
-          "pantryId": "apples"
+          "name": "Apples"
         },
         {
-          "name": "Sour cream",
-          "amount": "60 g",
-          "pantryId": "sour_cream"
+          "name": "Sour cream"
         },
         {
-          "name": "Semolina",
-          "amount": "45 g",
-          "pantryId": "semolina"
+          "name": "Semolina"
         },
         {
-          "name": "Sugar",
-          "amount": "45 g",
-          "pantryId": "sugar"
+          "name": "Sugar"
         },
         {
-          "name": "Butter",
-          "amount": "10 g",
-          "pantryId": "butter"
+          "name": "Butter"
         },
         {
-          "name": "Cinnamon",
-          "amount": "½ tsp",
-          "pantryId": "cinnamon"
+          "name": "Cinnamon"
         },
         {
-          "name": "Salt",
-          "amount": "1 pinch",
-          "pantryId": "salt"
+          "name": "Salt"
         }
       ],
       "steps": [
@@ -4702,7 +4286,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 30,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 220,
       "proteinG": 8,
@@ -4751,47 +4335,47 @@
     "ingredients": [
       {
         "name": "Кабачок",
-        "amount": "500 г",
+        "amount": {"value": 500, "unit": "g"},
         "pantryId": "zucchini"
       },
       {
         "name": "Яйця",
-        "amount": "1 шт.",
+        "amount": {"value": 1, "unit": "piece"},
         "pantryId": "eggs"
       },
       {
         "name": "Борошно",
-        "amount": "50 г",
+        "amount": {"value": 50, "unit": "g"},
         "pantryId": "flour"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Сметана",
-        "amount": "90 г",
+        "amount": {"value": 90, "unit": "g"},
         "pantryId": "sour_cream"
       },
       {
         "name": "Кріп",
-        "amount": "12 г",
+        "amount": {"value": 12, "unit": "g"},
         "pantryId": "dill"
       },
       {
         "name": "Часник",
-        "amount": "1 зубчик",
+        "amount": {"value": 1, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -4825,53 +4409,34 @@
     "english": {
       "title": "Crispy Zucchini Fritters with Sour Cream",
       "imageAlt": "Crispy Zucchini Fritters with Sour Cream",
-      "servingsLabel": "3 servings",
       "shortDescription": "Golden zucchini fritters with a sour cream, dill and garlic dip.",
       "ingredients": [
         {
-          "name": "Zucchini",
-          "amount": "500 g",
-          "pantryId": "zucchini"
+          "name": "Zucchini"
         },
         {
-          "name": "Eggs",
-          "amount": "1 pc",
-          "pantryId": "eggs"
+          "name": "Eggs"
         },
         {
-          "name": "Flour",
-          "amount": "50 g",
-          "pantryId": "flour"
+          "name": "Flour"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Sour cream",
-          "amount": "90 g",
-          "pantryId": "sour_cream"
+          "name": "Sour cream"
         },
         {
-          "name": "Dill",
-          "amount": "12 g",
-          "pantryId": "dill"
+          "name": "Dill"
         },
         {
-          "name": "Garlic",
-          "amount": "1 clove",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -4915,7 +4480,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 105,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 425,
       "proteinG": 27,
@@ -4962,67 +4527,67 @@
     "ingredients": [
       {
         "name": "Яловича лопатка",
-        "amount": "500 г",
+        "amount": {"value": 500, "unit": "g"},
         "pantryId": "beef"
       },
       {
         "name": "Картопля",
-        "amount": "700 г",
+        "amount": {"value": 700, "unit": "g"},
         "pantryId": "potato"
       },
       {
         "name": "Цибуля",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Томатна паста",
-        "amount": "35 г",
+        "amount": {"value": 35, "unit": "g"},
         "pantryId": "tomato_paste"
       },
       {
         "name": "Яловичий бульйон",
-        "amount": "350 мл",
+        "amount": {"value": 350, "unit": "ml"},
         "pantryId": "stock"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Паприка солодка",
-        "amount": "2 ч. л.",
+        "amount": {"value": 2, "unit": "tsp"},
         "pantryId": "paprika"
       },
       {
         "name": "Лавровий лист",
-        "amount": "1 шт.",
+        "amount": {"value": 1, "unit": "piece"},
         "pantryId": "bay_leaf"
       },
       {
         "name": "Вершкове масло",
-        "amount": "35 г",
+        "amount": {"value": 35, "unit": "g"},
         "pantryId": "butter"
       },
       {
         "name": "Молоко",
-        "amount": "120 мл",
+        "amount": {"value": 120, "unit": "ml"},
         "pantryId": "milk"
       },
       {
         "name": "Сіль",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       },
       {
         "name": "Вода",
-        "amount": "1 л"
+        "amount": {"value": 1000, "unit": "ml"}
       }
     ],
     "steps": [
@@ -5055,72 +4620,46 @@
     "english": {
       "title": "Slow-Braised Beef Goulash with Mash",
       "imageAlt": "Slow-Braised Beef Goulash with Mash",
-      "servingsLabel": "4 servings",
       "shortDescription": "Melt-in-your-mouth braised beef simmered in tomato gravy alongside buttery potato mash.",
       "ingredients": [
         {
-          "name": "Beef chuck",
-          "amount": "500 g",
-          "pantryId": "beef"
+          "name": "Beef chuck"
         },
         {
-          "name": "Potatoes",
-          "amount": "700 g",
-          "pantryId": "potato"
+          "name": "Potatoes"
         },
         {
-          "name": "Onions",
-          "amount": "150 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Tomato paste",
-          "amount": "35 g",
-          "pantryId": "tomato_paste"
+          "name": "Tomato paste"
         },
         {
-          "name": "Beef stock",
-          "amount": "350 mL",
-          "pantryId": "stock"
+          "name": "Beef stock"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Sweet paprika",
-          "amount": "2 tsp",
-          "pantryId": "paprika"
+          "name": "Sweet paprika"
         },
         {
-          "name": "Bay leaves",
-          "amount": "1 pc",
-          "pantryId": "bay_leaf"
+          "name": "Bay leaves"
         },
         {
-          "name": "Butter",
-          "amount": "35 g",
-          "pantryId": "butter"
+          "name": "Butter"
         },
         {
-          "name": "Milk",
-          "amount": "120 mL",
-          "pantryId": "milk"
+          "name": "Milk"
         },
         {
-          "name": "Salt",
-          "amount": "1 tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         },
         {
-          "name": "Water",
-          "amount": "1 L"
+          "name": "Water"
         }
       ],
       "steps": [
@@ -5164,7 +4703,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 10,
-    "servingsLabel": "2 порції",
+    "baseServings": 2,
     "nutrition": {
       "kcal": 165,
       "proteinG": 5,
@@ -5202,22 +4741,22 @@
     "ingredients": [
       {
         "name": "Банани",
-        "amount": "2 шт.",
+        "amount": {"value": 2, "unit": "piece"},
         "pantryId": "bananas"
       },
       {
         "name": "Ягоди (свіжі або заморожені)",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "berries"
       },
       {
         "name": "Молоко",
-        "amount": "300 мл",
+        "amount": {"value": 300, "unit": "ml"},
         "pantryId": "milk"
       },
       {
         "name": "Йогурт натуральний",
-        "amount": "80 г",
+        "amount": {"value": 80, "unit": "g"},
         "pantryId": "yogurt"
       }
     ],
@@ -5251,28 +4790,19 @@
     "english": {
       "title": "Berry & Banana Milk Smoothie",
       "imageAlt": "Berry & Banana Milk Smoothie",
-      "servingsLabel": "2 servings",
       "shortDescription": "A chilled smoothie with banana, berries, milk and plain yoghurt.",
       "ingredients": [
         {
-          "name": "Bananas",
-          "amount": "2 pcs",
-          "pantryId": "bananas"
+          "name": "Bananas"
         },
         {
-          "name": "Berries (fresh or frozen)",
-          "amount": "150 g",
-          "pantryId": "berries"
+          "name": "Berries (fresh or frozen)"
         },
         {
-          "name": "Milk",
-          "amount": "300 mL",
-          "pantryId": "milk"
+          "name": "Milk"
         },
         {
-          "name": "Plain yoghurt",
-          "amount": "80 g",
-          "pantryId": "yogurt"
+          "name": "Plain yoghurt"
         }
       ],
       "steps": [
@@ -5316,7 +4846,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 65,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 135,
       "proteinG": 3,
@@ -5360,37 +4890,37 @@
     "ingredients": [
       {
         "name": "Буряк",
-        "amount": "450 г",
+        "amount": {"value": 450, "unit": "g"},
         "pantryId": "beetroot"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Сметана",
-        "amount": "70 г",
+        "amount": {"value": 70, "unit": "g"},
         "pantryId": "sour_cream"
       },
       {
         "name": "Лимон",
-        "amount": "½ шт.",
+        "amount": {"value": 0.5, "unit": "piece"},
         "pantryId": "lemon"
       },
       {
         "name": "Сіль",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "1 дрібка",
+        "amount": {"value": 1, "unit": "pinch"},
         "pantryId": "black_pepper"
       },
       {
         "name": "Вода",
-        "amount": "1,5 л"
+        "amount": {"value": 1500, "unit": "ml"}
       }
     ],
     "steps": [
@@ -5423,42 +4953,28 @@
     "english": {
       "title": "Grated Beetroot Salad with Garlic & Sour Cream",
       "imageAlt": "Grated Beetroot Salad with Garlic & Sour Cream",
-      "servingsLabel": "3 servings",
       "shortDescription": "Simple, budget-friendly Ukrainian classic salad that pairs wonderfully with any main course.",
       "ingredients": [
         {
-          "name": "Beetroot",
-          "amount": "450 g",
-          "pantryId": "beetroot"
+          "name": "Beetroot"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sour cream",
-          "amount": "70 g",
-          "pantryId": "sour_cream"
+          "name": "Sour cream"
         },
         {
-          "name": "Lemon",
-          "amount": "½ pcs",
-          "pantryId": "lemon"
+          "name": "Lemon"
         },
         {
-          "name": "Salt",
-          "amount": "¼ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "1 pinch",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         },
         {
-          "name": "Water",
-          "amount": "1.5 L"
+          "name": "Water"
         }
       ],
       "steps": [
@@ -5502,7 +5018,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 45,
-    "servingsLabel": "5 порцій",
+    "baseServings": 5,
     "nutrition": {
       "kcal": 190,
       "proteinG": 15,
@@ -5545,52 +5061,52 @@
     "ingredients": [
       {
         "name": "Фарш",
-        "amount": "350 г",
+        "amount": {"value": 350, "unit": "g"},
         "pantryId": "minced_meat"
       },
       {
         "name": "Картопля",
-        "amount": "400 г",
+        "amount": {"value": 400, "unit": "g"},
         "pantryId": "potato"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Кріп і петрушка",
-        "amount": "15 г",
+        "amount": {"value": 15, "unit": "g"},
         "pantryId": "herbs"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "oil"
       },
       {
         "name": "Лавровий лист",
-        "amount": "1 шт.",
+        "amount": {"value": 1, "unit": "piece"},
         "pantryId": "bay_leaf"
       },
       {
         "name": "Сіль",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       },
       {
         "name": "Вода",
-        "amount": "1,7 л"
+        "amount": {"value": 1700, "unit": "ml"}
       }
     ],
     "steps": [
@@ -5623,57 +5139,37 @@
     "english": {
       "title": "Light Chicken Meatball & Potato Soup",
       "imageAlt": "Light Chicken Meatball & Potato Soup",
-      "servingsLabel": "5 servings",
       "shortDescription": "Gentle everyday soup ready in 30 minutes that kids and grown-ups equally adore.",
       "ingredients": [
         {
-          "name": "Minced meat",
-          "amount": "350 g",
-          "pantryId": "minced_meat"
+          "name": "Minced meat"
         },
         {
-          "name": "Potatoes",
-          "amount": "400 g",
-          "pantryId": "potato"
+          "name": "Potatoes"
         },
         {
-          "name": "Carrots",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onions",
-          "amount": "120 g",
-          "pantryId": "onion"
+          "name": "Onions"
         },
         {
-          "name": "Dill & parsley",
-          "amount": "15 g",
-          "pantryId": "herbs"
+          "name": "Dill & parsley"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Bay leaves",
-          "amount": "1 pc",
-          "pantryId": "bay_leaf"
+          "name": "Bay leaves"
         },
         {
-          "name": "Salt",
-          "amount": "1 tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         },
         {
-          "name": "Water",
-          "amount": "1.7 L"
+          "name": "Water"
         }
       ],
       "steps": [
@@ -5717,7 +5213,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 15,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 110,
       "proteinG": 2,
@@ -5766,42 +5262,42 @@
     "ingredients": [
       {
         "name": "Капуста",
-        "amount": "350 г",
+        "amount": {"value": 350, "unit": "g"},
         "pantryId": "cabbage"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Огірки",
-        "amount": "140 г",
+        "amount": {"value": 140, "unit": "g"},
         "pantryId": "cucumber"
       },
       {
         "name": "Лимон",
-        "amount": "½ шт.",
+        "amount": {"value": 0.5, "unit": "piece"},
         "pantryId": "lemon"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Кріп",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "dill"
       },
       {
         "name": "Сіль",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "1 дрібка",
+        "amount": {"value": 1, "unit": "pinch"},
         "pantryId": "black_pepper"
       }
     ],
@@ -5835,48 +5331,31 @@
     "english": {
       "title": "Crisp Cabbage, Cucumber & Carrot Slaw",
       "imageAlt": "Crisp Cabbage, Cucumber & Carrot Slaw",
-      "servingsLabel": "3 servings",
       "shortDescription": "Crisp cabbage, carrot and cucumber salad with lemon dressing.",
       "ingredients": [
         {
-          "name": "Cabbage",
-          "amount": "350 g",
-          "pantryId": "cabbage"
+          "name": "Cabbage"
         },
         {
-          "name": "Carrots",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Cucumbers",
-          "amount": "140 g",
-          "pantryId": "cucumber"
+          "name": "Cucumbers"
         },
         {
-          "name": "Lemon",
-          "amount": "½ pcs",
-          "pantryId": "lemon"
+          "name": "Lemon"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "2 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Dill",
-          "amount": "10 g",
-          "pantryId": "dill"
+          "name": "Dill"
         },
         {
-          "name": "Salt",
-          "amount": "¼ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "1 pinch",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -5920,7 +5399,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 15,
-    "servingsLabel": "2 порції",
+    "baseServings": 2,
     "nutrition": {
       "kcal": 320,
       "proteinG": 13,
@@ -5963,37 +5442,37 @@
     "ingredients": [
       {
         "name": "Хліб пшеничний",
-        "amount": "4 скибки",
+        "amount": {"value": 4, "unit": "slice"},
         "pantryId": "white_bread"
       },
       {
         "name": "Твердий сир",
-        "amount": "80 г",
+        "amount": {"value": 80, "unit": "g"},
         "pantryId": "hard_cheese"
       },
       {
         "name": "Помідори",
-        "amount": "120 г",
+        "amount": {"value": 120, "unit": "g"},
         "pantryId": "tomato"
       },
       {
         "name": "Вершкове масло",
-        "amount": "20 г",
+        "amount": {"value": 20, "unit": "g"},
         "pantryId": "butter"
       },
       {
         "name": "Часник",
-        "amount": "1 зубчик",
+        "amount": {"value": 1, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Орегано",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "oregano"
       },
       {
         "name": "Чорний перець",
-        "amount": "1 дрібка",
+        "amount": {"value": 1, "unit": "pinch"},
         "pantryId": "black_pepper"
       }
     ],
@@ -6027,43 +5506,28 @@
     "english": {
       "title": "Warm Melted Cheese & Tomato Garlic Toasts",
       "imageAlt": "Warm Melted Cheese & Tomato Garlic Toasts",
-      "servingsLabel": "2 servings",
       "shortDescription": "Crisp bread with tomatoes, garlic butter and melted cheese.",
       "ingredients": [
         {
-          "name": "Wheat bread",
-          "amount": "4 slices",
-          "pantryId": "white_bread"
+          "name": "Wheat bread"
         },
         {
-          "name": "Hard cheese",
-          "amount": "80 g",
-          "pantryId": "hard_cheese"
+          "name": "Hard cheese"
         },
         {
-          "name": "Tomatoes",
-          "amount": "120 g",
-          "pantryId": "tomato"
+          "name": "Tomatoes"
         },
         {
-          "name": "Butter",
-          "amount": "20 g",
-          "pantryId": "butter"
+          "name": "Butter"
         },
         {
-          "name": "Garlic",
-          "amount": "1 clove",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Oregano",
-          "amount": "¼ tsp",
-          "pantryId": "oregano"
+          "name": "Oregano"
         },
         {
-          "name": "Black pepper",
-          "amount": "1 pinch",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -6107,7 +5571,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 30,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 415,
       "proteinG": 28,
@@ -6153,42 +5617,42 @@
     "ingredients": [
       {
         "name": "Свиняча корейка без кістки",
-        "amount": "450 г",
+        "amount": {"value": 450, "unit": "g"},
         "pantryId": "pork"
       },
       {
         "name": "Кабачок",
-        "amount": "300 г",
+        "amount": {"value": 300, "unit": "g"},
         "pantryId": "zucchini"
       },
       {
         "name": "Твердий сир",
-        "amount": "60 г",
+        "amount": {"value": 60, "unit": "g"},
         "pantryId": "hard_cheese"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Петрушка",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "parsley"
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -6222,48 +5686,31 @@
     "english": {
       "title": "Keto Garlic Pork & Zucchini Skillet",
       "imageAlt": "Keto Garlic Pork & Zucchini Skillet",
-      "servingsLabel": "3 servings",
       "shortDescription": "Rich low-carb keto skillet dinner cooked in one pan with melted cheese and fresh herbs.",
       "ingredients": [
         {
-          "name": "Boneless pork loin",
-          "amount": "450 g",
-          "pantryId": "pork"
+          "name": "Boneless pork loin"
         },
         {
-          "name": "Zucchini",
-          "amount": "300 g",
-          "pantryId": "zucchini"
+          "name": "Zucchini"
         },
         {
-          "name": "Hard cheese",
-          "amount": "60 g",
-          "pantryId": "hard_cheese"
+          "name": "Hard cheese"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Sunflower / olive oil",
-          "amount": "1 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower / olive oil"
         },
         {
-          "name": "Parsley",
-          "amount": "10 g",
-          "pantryId": "parsley"
+          "name": "Parsley"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -6307,7 +5754,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 30,
-    "servingsLabel": "3 порції",
+    "baseServings": 3,
     "nutrition": {
       "kcal": 440,
       "proteinG": 11,
@@ -6318,32 +5765,32 @@
     "ingredients": [
       {
         "name": "Кукурудзяна крупа дрібного помелу",
-        "amount": "110 г",
+        "amount": {"value": 110, "unit": "g"},
         "pantryId": "cornmeal"
       },
       {
         "name": "Сметана 20%",
-        "amount": "250 г",
+        "amount": {"value": 250, "unit": "g"},
         "pantryId": "sour_cream"
       },
       {
         "name": "Молоко",
-        "amount": "300 мл",
+        "amount": {"value": 300, "unit": "ml"},
         "pantryId": "milk"
       },
       {
         "name": "Бринза",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "brynza"
       },
       {
         "name": "Вершкове масло",
-        "amount": "15 г",
+        "amount": {"value": 15, "unit": "g"},
         "pantryId": "butter"
       },
       {
         "name": "Сіль",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "salt"
       }
     ],
@@ -6377,38 +5824,25 @@
     "english": {
       "title": "Hutsul banosh with brynza",
       "imageAlt": "Hutsul banosh with brynza",
-      "servingsLabel": "3 servings",
       "shortDescription": "Creamy cornmeal porridge with sour cream, milk and crumbled salty brynza.",
       "ingredients": [
         {
-          "name": "Fine cornmeal",
-          "amount": "110 g",
-          "pantryId": "cornmeal"
+          "name": "Fine cornmeal"
         },
         {
-          "name": "20% sour cream",
-          "amount": "250 g",
-          "pantryId": "sour_cream"
+          "name": "20% sour cream"
         },
         {
-          "name": "Milk",
-          "amount": "300 ml",
-          "pantryId": "milk"
+          "name": "Milk"
         },
         {
-          "name": "Brynza",
-          "amount": "100 g",
-          "pantryId": "brynza"
+          "name": "Brynza"
         },
         {
-          "name": "Butter",
-          "amount": "15 g",
-          "pantryId": "butter"
+          "name": "Butter"
         },
         {
-          "name": "Salt",
-          "amount": "¼ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         }
       ],
       "steps": [
@@ -6481,7 +5915,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 40,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 238,
       "proteinG": 9,
@@ -6492,62 +5926,62 @@
     "ingredients": [
       {
         "name": "Овочевий бульйон",
-        "amount": "1,4 л",
+        "amount": {"value": 1400, "unit": "ml"},
         "pantryId": "stock"
       },
       {
         "name": "Щавель",
-        "amount": "130 г",
+        "amount": {"value": 130, "unit": "g"},
         "pantryId": "sorrel"
       },
       {
         "name": "Картопля",
-        "amount": "350 г",
+        "amount": {"value": 350, "unit": "g"},
         "pantryId": "potato"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Цибуля ріпчаста",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Зелена цибуля",
-        "amount": "25 г",
+        "amount": {"value": 25, "unit": "g"},
         "pantryId": "spring_onion"
       },
       {
         "name": "Яйця",
-        "amount": "4 шт.",
+        "amount": {"value": 4, "unit": "piece"},
         "pantryId": "eggs"
       },
       {
         "name": "Кріп",
-        "amount": "15 г",
+        "amount": {"value": 15, "unit": "g"},
         "pantryId": "dill"
       },
       {
         "name": "Соняшникова олія",
-        "amount": "1 ст. л.",
+        "amount": {"value": 1, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Сметана для подачі",
-        "amount": "80 г",
+        "amount": {"value": 80, "unit": "g"},
         "pantryId": "sour_cream"
       },
       {
         "name": "Сіль",
-        "amount": "½ ч. л.",
+        "amount": {"value": 0.5, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       }
     ],
@@ -6586,68 +6020,43 @@
     "english": {
       "title": "Ukrainian green borscht with sorrel",
       "imageAlt": "Ukrainian green borscht with sorrel",
-      "servingsLabel": "4 servings",
       "shortDescription": "A bright spring soup with tangy sorrel, tender potatoes, herbs and boiled eggs.",
       "ingredients": [
         {
-          "name": "Vegetable stock",
-          "amount": "1.4 L",
-          "pantryId": "stock"
+          "name": "Vegetable stock"
         },
         {
-          "name": "Sorrel",
-          "amount": "130 g",
-          "pantryId": "sorrel"
+          "name": "Sorrel"
         },
         {
-          "name": "Potatoes",
-          "amount": "350 g",
-          "pantryId": "potato"
+          "name": "Potatoes"
         },
         {
-          "name": "Carrots",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrots"
         },
         {
-          "name": "Onion",
-          "amount": "100 g",
-          "pantryId": "onion"
+          "name": "Onion"
         },
         {
-          "name": "Spring onions",
-          "amount": "25 g",
-          "pantryId": "spring_onion"
+          "name": "Spring onions"
         },
         {
-          "name": "Eggs",
-          "amount": "4 pcs",
-          "pantryId": "eggs"
+          "name": "Eggs"
         },
         {
-          "name": "Dill",
-          "amount": "15 g",
-          "pantryId": "dill"
+          "name": "Dill"
         },
         {
-          "name": "Sunflower oil",
-          "amount": "1 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower oil"
         },
         {
-          "name": "Sour cream to serve",
-          "amount": "80 g",
-          "pantryId": "sour_cream"
+          "name": "Sour cream to serve"
         },
         {
-          "name": "Salt",
-          "amount": "½ tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         }
       ],
       "steps": [
@@ -6734,7 +6143,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 85,
-    "servingsLabel": "4 порції",
+    "baseServings": 4,
     "nutrition": {
       "kcal": 302,
       "proteinG": 11,
@@ -6745,61 +6154,61 @@
     "ingredients": [
       {
         "name": "Білоголова капуста",
-        "amount": "1 невеликий качан",
+        "amount": {"value": 1, "unit": "small_head"},
         "pantryId": "cabbage"
       },
       {
         "name": "Гречана крупа",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "buckwheat"
       },
       {
         "name": "Печериці",
-        "amount": "350 г",
+        "amount": {"value": 350, "unit": "g"},
         "pantryId": "mushrooms"
       },
       {
         "name": "Цибуля",
-        "amount": "150 г",
+        "amount": {"value": 150, "unit": "g"},
         "pantryId": "onion"
       },
       {
         "name": "Морква",
-        "amount": "100 г",
+        "amount": {"value": 100, "unit": "g"},
         "pantryId": "carrot"
       },
       {
         "name": "Часник",
-        "amount": "2 зубчики",
+        "amount": {"value": 2, "unit": "clove"},
         "pantryId": "garlic"
       },
       {
         "name": "Подрібнені консервовані томати",
-        "amount": "400 г",
+        "amount": {"value": 400, "unit": "g"},
         "pantryId": "tinned_tomatoes"
       },
       {
         "name": "Соняшникова олія",
-        "amount": "2 ст. л.",
+        "amount": {"value": 2, "unit": "tbsp"},
         "pantryId": "oil"
       },
       {
         "name": "Вода",
-        "amount": "420 мл"
+        "amount": {"value": 420, "unit": "ml"}
       },
       {
         "name": "Сіль",
-        "amount": "1 ч. л.",
+        "amount": {"value": 1, "unit": "tsp"},
         "pantryId": "salt"
       },
       {
         "name": "Чорний перець",
-        "amount": "¼ ч. л.",
+        "amount": {"value": 0.25, "unit": "tsp"},
         "pantryId": "black_pepper"
       },
       {
         "name": "Петрушка",
-        "amount": "10 г",
+        "amount": {"value": 10, "unit": "g"},
         "pantryId": "parsley"
       }
     ],
@@ -6812,7 +6221,8 @@
       {
         "stepNumber": "02",
         "title": "Зваріть гречку",
-        "instruction": "Промийте гречку й залийте 270 мл із відміряної води. Варіть під кришкою 12–15 хвилин, доки вбереться вода. Дайте трохи охолонути."
+        "instruction": "Промийте гречку й залийте 270 мл із відміряної води. Варіть під кришкою 12–15 хвилин, доки вбереться вода. Дайте трохи охолонути.",
+        "scaleMeasurements": true
       },
       {
         "stepNumber": "03",
@@ -6827,7 +6237,8 @@
       {
         "stepNumber": "05",
         "title": "Приготуйте томатний соус",
-        "instruction": "Розігрійте духовку до 185 °C. У решті олії пасеруйте цибулю 4 хвилини, додайте часник на 30 секунд. Влийте томати й 150 мл води, приправте сіллю та перцем і проваріть 5 хвилин."
+        "instruction": "Розігрійте духовку до 185 °C. У решті олії пасеруйте цибулю 4 хвилини, додайте часник на 30 секунд. Влийте томати й 150 мл води, приправте сіллю та перцем і проваріть 5 хвилин.",
+        "scaleMeasurements": true
       },
       {
         "stepNumber": "06",
@@ -6838,67 +6249,43 @@
     "english": {
       "title": "Ukrainian cabbage rolls with buckwheat and mushrooms",
       "imageAlt": "Ukrainian cabbage rolls with buckwheat and mushrooms",
-      "servingsLabel": "4 servings",
       "shortDescription": "Tender cabbage leaves wrapped around buckwheat and browned mushrooms, baked in tomato sauce.",
       "ingredients": [
         {
-          "name": "White cabbage",
-          "amount": "1 small head",
-          "pantryId": "cabbage"
+          "name": "White cabbage"
         },
         {
-          "name": "Buckwheat groats",
-          "amount": "150 g",
-          "pantryId": "buckwheat"
+          "name": "Buckwheat groats"
         },
         {
-          "name": "Button mushrooms",
-          "amount": "350 g",
-          "pantryId": "mushrooms"
+          "name": "Button mushrooms"
         },
         {
-          "name": "Onion",
-          "amount": "150 g",
-          "pantryId": "onion"
+          "name": "Onion"
         },
         {
-          "name": "Carrot",
-          "amount": "100 g",
-          "pantryId": "carrot"
+          "name": "Carrot"
         },
         {
-          "name": "Garlic",
-          "amount": "2 cloves",
-          "pantryId": "garlic"
+          "name": "Garlic"
         },
         {
-          "name": "Crushed canned tomatoes",
-          "amount": "400 g",
-          "pantryId": "tinned_tomatoes"
+          "name": "Crushed canned tomatoes"
         },
         {
-          "name": "Sunflower oil",
-          "amount": "2 tbsp",
-          "pantryId": "oil"
+          "name": "Sunflower oil"
         },
         {
-          "name": "Water",
-          "amount": "420 ml"
+          "name": "Water"
         },
         {
-          "name": "Salt",
-          "amount": "1 tsp",
-          "pantryId": "salt"
+          "name": "Salt"
         },
         {
-          "name": "Black pepper",
-          "amount": "¼ tsp",
-          "pantryId": "black_pepper"
+          "name": "Black pepper"
         },
         {
-          "name": "Parsley",
-          "amount": "10 g",
-          "pantryId": "parsley"
+          "name": "Parsley"
         }
       ],
       "steps": [
@@ -6910,7 +6297,8 @@
         {
           "stepNumber": "02",
           "title": "Cook the buckwheat",
-          "instruction": "Rinse the buckwheat and add 270 ml of the measured water. Cover and simmer for 12–15 minutes until the water is absorbed. Let it cool slightly."
+          "instruction": "Rinse the buckwheat and add 270 ml of the measured water. Cover and simmer for 12–15 minutes until the water is absorbed. Let it cool slightly.",
+          "scaleMeasurements": true
         },
         {
           "stepNumber": "03",
@@ -6925,7 +6313,8 @@
         {
           "stepNumber": "05",
           "title": "Make the tomato sauce",
-          "instruction": "Preheat the oven to 185°C. Sauté the remaining onion in the rest of the oil for 4 minutes, then add the garlic for 30 seconds. Add the tomatoes, 150 ml water, salt and pepper, and simmer for 5 minutes."
+          "instruction": "Preheat the oven to 185°C. Sauté the remaining onion in the rest of the oil for 4 minutes, then add the garlic for 30 seconds. Add the tomatoes, 150 ml water, salt and pepper, and simmer for 5 minutes.",
+          "scaleMeasurements": true
         },
         {
           "stepNumber": "06",
