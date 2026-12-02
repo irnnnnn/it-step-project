@@ -1,6 +1,9 @@
 [
   {
     "id": "ukrainian-borscht",
+    "origin": "UA",
+    "difficulty": "medium",
+    "dishType": "soup",
     "category": "Обід",
     "title": "Український домашній борщ",
     "imageSrc": "/src/assets/images/recipe_ukrainian_borscht_1795555483773.jpg",
@@ -262,6 +265,9 @@
   },
   {
     "id": "vegetable-ragout",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Рагу з овочів у томатному соусі",
     "imageSrc": "/src/assets/images/recipe_vegetable_ragout_1795555484614.jpg",
@@ -478,6 +484,9 @@
   },
   {
     "id": "homemade-plov",
+    "origin": "central_asia",
+    "difficulty": "medium",
+    "dishType": "main",
     "category": "Обід",
     "title": "Ароматний домашній плов",
     "imageSrc": "/src/assets/images/recipe_homemade_plov_1795555485035.jpg",
@@ -683,6 +692,9 @@
   },
   {
     "id": "herb-chicken-veggies",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Куряче філе з запеченими овочами та зеленню",
     "imageSrc": "/src/assets/images/editorial_hero_dish_1795555066340.jpg",
@@ -881,6 +893,9 @@
   },
   {
     "id": "breakfast-syrnyky",
+    "origin": "UA",
+    "difficulty": "easy",
+    "dishType": "dessert",
     "category": "Сніданок",
     "title": "Ніжні сирники з ягодами та сметаною",
     "imageSrc": "/src/assets/images/editorial_breakfast_syrnyky_1795555067128.jpg",
@@ -1080,6 +1095,9 @@
   },
   {
     "id": "pumpkin-cream-soup",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "soup",
     "category": "Обід",
     "title": "Оксамитовий крем-суп із гарбуза та моркви",
     "imageSrc": "/src/assets/images/editorial_lunch_soup_1795555067277.jpg",
@@ -1280,6 +1298,9 @@
   },
   {
     "id": "tomato-basil-pasta",
+    "origin": "IT",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Паста з томатами, часником та зеленню",
     "imageSrc": "/src/assets/images/editorial_dinner_pasta_1795555068197.jpg",
@@ -1457,6 +1478,9 @@
   },
   {
     "id": "roasted-chicken-potatoes",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Запечена картопля з курячим філе та часником",
     "imageSrc": "/src/assets/images/recipe_roasted_chicken_potatoes_1795554592208.jpg",
@@ -1633,6 +1657,9 @@
   },
   {
     "id": "baked-hake-lemon",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Запечене філе хека з лимоном та томатами",
     "imageSrc": "/src/assets/images/recipe_baked_fish_lemon_1795807983012.jpg",
@@ -1802,6 +1829,9 @@
   },
   {
     "id": "buckwheat-meatballs",
+    "origin": "home",
+    "difficulty": "medium",
+    "dishType": "main",
     "category": "Обід",
     "title": "Гречка з курячими тюфтельками в томаті",
     "imageSrc": "/src/assets/images/recipe_buckwheat_meatballs_1795807983619.jpg",
@@ -2000,6 +2030,9 @@
   },
   {
     "id": "shakshuka-skillet",
+    "origin": "maghreb",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Сніданок",
     "title": "Шакшука з томатами, перцем і зеленню",
     "imageSrc": "/src/assets/images/recipe_shakshuka_eggs_1795807984066.jpg",
@@ -2210,6 +2243,9 @@
   },
   {
     "id": "greek-fresh-salad",
+    "origin": "GR",
+    "difficulty": "easy",
+    "dishType": "salad",
     "category": "Перекус",
     "title": "Свіжий овочевий салат із сиром та олією",
     "imageSrc": "/src/assets/images/recipe_fresh_veggie_salad_1795807985368.jpg",
@@ -2409,6 +2445,9 @@
   },
   {
     "id": "crispy-chicken-lavash",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "starter",
     "category": "Перекус",
     "title": "Хрусткий рол у лаваші з куркою та овочами",
     "imageSrc": "/src/assets/images/recipe_lavash_roll_1795807984960.jpg",
@@ -2607,6 +2646,9 @@
   },
   {
     "id": "oatmeal-banana-berries",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Сніданок",
     "title": "Молочна каша з бананом та ягодами",
     "imageSrc": "/src/assets/images/recipe_oatmeal_banana_berries_1795807985799.jpg",
@@ -2774,6 +2816,9 @@
   },
   {
     "id": "turkey-stirfry-pepper",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Індичка на сковороді з солодким перцем і морквою",
     "imageSrc": "/src/assets/images/recipes/turkey-stirfry-pepper.webp",
@@ -2966,6 +3011,9 @@
   },
   {
     "id": "pork-cabbage-stew",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Обід",
     "title": "Тушкована капуста зі свининою та томатом",
     "imageSrc": "/src/assets/images/recipes/pork-cabbage-stew.webp",
@@ -3162,6 +3210,9 @@
   },
   {
     "id": "airfryer-chicken-thighs",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Хрусткі курячі стегна в аерогрилі з паприкою",
     "imageSrc": "/src/assets/images/recipes/airfryer-chicken-thighs.webp",
@@ -3323,6 +3374,9 @@
   },
   {
     "id": "potato-bacon-skillet",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Смажена картопля з беконом, цибулею та кропом",
     "imageSrc": "/src/assets/images/recipes/potato-bacon-skillet.webp",
@@ -3500,6 +3554,9 @@
   },
   {
     "id": "cheese-omelette-herbs",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Сніданок",
     "title": "Пишний омлет із сиром, молоком і помідорами",
     "imageSrc": "/src/assets/images/recipes/cheese-omelette-herbs.webp",
@@ -3681,6 +3738,9 @@
   },
   {
     "id": "vegan-buckwheat-veggies",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Обід",
     "title": "Гречка по-купецьки з овочами (пісна)",
     "imageSrc": "/src/assets/images/recipes/vegan-buckwheat-veggies.webp",
@@ -3880,6 +3940,9 @@
   },
   {
     "id": "pasta-creamy-chicken",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Паста у сметанному соусі з куркою та сиром",
     "imageSrc": "/src/assets/images/recipes/pasta-creamy-chicken.webp",
@@ -4074,6 +4137,9 @@
   },
   {
     "id": "cottage-cheese-apple-bake",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "dessert",
     "category": "Сніданок",
     "title": "Сирна запіканка з яблуками без борошна",
     "imageSrc": "/src/assets/images/recipes/cottage-cheese-apple-bake.webp",
@@ -4266,6 +4332,9 @@
   },
   {
     "id": "zucchini-fritters",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "starter",
     "category": "Сніданок",
     "title": "Хрусткі кабачкові оладки зі сметаною та кропом",
     "imageSrc": "/src/assets/images/recipes/zucchini-fritters.webp",
@@ -4460,6 +4529,9 @@
   },
   {
     "id": "beef-goulash-puree",
+    "origin": "home",
+    "difficulty": "medium",
+    "dishType": "main",
     "category": "Обід",
     "title": "Гуляш із яловичини з картопляним пюре",
     "imageSrc": "/src/assets/images/recipes/beef-goulash-puree.webp",
@@ -4683,6 +4755,9 @@
   },
   {
     "id": "banana-berry-smoothie",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "drink",
     "category": "Перекус",
     "title": "Ягідно-банановий смузі на молоці",
     "imageSrc": "/src/assets/images/recipes/banana-berry-smoothie.webp",
@@ -4826,6 +4901,9 @@
   },
   {
     "id": "beetroot-garlic-salad",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "salad",
     "category": "Перекус",
     "title": "Салат із відвареного буряка з часником та сметаною",
     "imageSrc": "/src/assets/images/recipes/beetroot-garlic-salad.webp",
@@ -4998,6 +5076,9 @@
   },
   {
     "id": "meatball-soup",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "soup",
     "category": "Обід",
     "title": "Легкий суп із курячими фрикадельками та картоплею",
     "imageSrc": "/src/assets/images/recipes/meatball-soup.webp",
@@ -5193,6 +5274,9 @@
   },
   {
     "id": "cabbage-carrot-salad",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "salad",
     "category": "Перекус",
     "title": "Хрусткий салат із молодої капусти, огірка та моркви",
     "imageSrc": "/src/assets/images/recipes/cabbage-carrot-salad.webp",
@@ -5372,6 +5456,9 @@
   },
   {
     "id": "garlic-cheese-toasts",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "starter",
     "category": "Перекус",
     "title": "Гарячі грінки з сиром, помідорами та часником",
     "imageSrc": "/src/assets/images/recipes/garlic-cheese-toasts.webp",
@@ -5544,6 +5631,9 @@
   },
   {
     "id": "keto-pork-zucchini",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
     "category": "Вечеря",
     "title": "Свинина з кабачками, часником і сиром на сковороді",
     "imageSrc": "/src/assets/images/recipes/keto-pork-zucchini.webp",
@@ -5727,6 +5817,9 @@
   },
   {
     "id": "banosh-brynza",
+    "origin": "UA",
+    "difficulty": "easy",
+    "dishType": "main",
     "title": "Гуцульський банош із бринзою",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/banosh-brynza.webp",
@@ -5888,6 +5981,9 @@
   },
   {
     "id": "green-borscht-sorrel",
+    "origin": "UA",
+    "difficulty": "easy",
+    "dishType": "soup",
     "title": "Зелений борщ зі щавлем",
     "category": "Обід",
     "imageSrc": "/src/assets/images/recipes/green-borscht-sorrel.webp",
@@ -6116,6 +6212,9 @@
   },
   {
     "id": "buckwheat-mushroom-holubtsi",
+    "origin": "UA",
+    "difficulty": "medium",
+    "dishType": "main",
     "title": "Пісні голубці з гречкою та грибами",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/buckwheat-mushroom-holubtsi.webp",

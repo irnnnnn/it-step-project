@@ -1,0 +1,124 @@
+import type { PantryStock } from '@/src/data/pantryStock';
+import type { PlannerRecipe, RecipeDifficulty, RecipeDishType } from '@/src/data/plannerRecipes';
+import type { DietStyleId, SupermarketInfo } from '@/src/types/supermarket';
+import {
+  compareRecipeMatches,
+  getCompatibleRecipe,
+  getRecipeMatch,
+  isCompatibleDiet,
+  type RecipeApplianceFilter,
+  type RecipeRestrictions,
+} from '@/src/lib/recipeMatching';
+import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
+
+const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
+
+export interface RecipeCatalogFilters {
+  meal: PlannerRecipe['category'] | 'any';
+  diet: DietStyleId;
+  maxMinutes: string;
+  difficulty: RecipeDifficulty | 'any';
+  maxCalories: string;
+  maxPrice: string;
+  maxMissing: string;
+  origin: string;
+  appliance: RecipeApplianceFilter;
+  dishType: RecipeDishType | 'any';
+  pantryOnly: boolean;
+}
+
+export const DEFAULT_RECIPE_FILTERS: RecipeCatalogFilters = {
+  meal: 'any',
+  diet: 'no_limits',
+  maxMinutes: '',
+  difficulty: 'any',
+  maxCalories: '',
+  maxPrice: '',
+  maxMissing: '',
+  origin: 'any',
+  appliance: 'any',
+  dishType: 'any',
+  pantryOnly: false,
+};
+
+export type RecipeCatalogSort = 'pantry' | 'price' | 'price_desc' | 'calories' | 'calories_desc' | 'time' | 'time_desc';
+
+function normalizeQuery(text: string): string {
+  return text.toLowerCase().replaceAll(/[’ʼ`‘]/gu, "'")
+    .normalize('NFD').replaceAll(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').trim();
+}
+
+export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo) {
+  const prices = getRecipePriceIndex(store);
+  return recipes.map((recipe) => {
+    const searchFields = [recipe, recipe.english].flatMap(({ title, shortDescription, ingredients }) =>
+      [title, shortDescription, ...ingredients.map(({ name }) => name)].map(normalizeQuery)
+    );
+    return {
+      ...getRecipeMatch(recipe, recipe.baseServings, pantry, store),
+      price: estimateRecipeServingCost(recipe, prices),
+      totalMinutes: recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0),
+      searchFields,
+    };
+  });
+}
+
+type CatalogEntry = ReturnType<typeof buildRecipeCatalog>[number];
+
+function belowLimit(rawLimit: string, value: number): boolean {
+  return rawLimit === '' || value <= Number(rawLimit);
+}
+
+function comparePrice(a: CatalogEntry, b: CatalogEntry, direction: 1 | -1): number {
+  return Number(a.price.unpriced > 0) - Number(b.price.unpriced > 0) ||
+    direction * (a.price.amountUah - b.price.amountUah);
+}
+
+const sorters: Record<RecipeCatalogSort, (a: CatalogEntry, b: CatalogEntry) => number> = {
+  pantry: compareRecipeMatches,
+  price: (a, b) => comparePrice(a, b, 1),
+  price_desc: (a, b) => comparePrice(a, b, -1),
+  calories: (a, b) => a.recipe.nutrition.kcal - b.recipe.nutrition.kcal,
+  calories_desc: (a, b) => b.recipe.nutrition.kcal - a.recipe.nutrition.kcal,
+  time: (a, b) => a.totalMinutes - b.totalMinutes,
+  time_desc: (a, b) => b.totalMinutes - a.totalMinutes,
+};
+
+export function filterRecipeCatalog(
+  catalog: readonly CatalogEntry[],
+  filters: RecipeCatalogFilters,
+  search: string,
+  sort: RecipeCatalogSort,
+  restrictions: RecipeRestrictions,
+) {
+  const query = normalizeQuery(search);
+  let blockedByPreferences = false;
+
+  const entries = catalog.flatMap((entry) => {
+    const { recipe, price, totalMinutes, missingIngredients, fullyCovered, searchFields } = entry;
+    if (
+      (query && !searchFields.some((field) => field.includes(query))) ||
+      (filters.meal !== 'any' && recipe.category !== filters.meal) ||
+      !isCompatibleDiet(recipe, filters.diet) ||
+      (filters.difficulty !== 'any' && recipe.difficulty !== filters.difficulty) ||
+      (filters.origin !== 'any' && recipe.origin !== filters.origin) ||
+      (filters.dishType !== 'any' && recipe.dishType !== filters.dishType) ||
+      !belowLimit(filters.maxMinutes, totalMinutes) ||
+      !belowLimit(filters.maxCalories, recipe.nutrition.kcal) ||
+      !belowLimit(filters.maxMissing, missingIngredients) ||
+      (filters.maxPrice !== '' && (price.unpriced > 0 || !belowLimit(filters.maxPrice, price.amountUah))) ||
+      (filters.pantryOnly && !fullyCovered)
+    ) return [];
+
+    const compatible = getCompatibleRecipe(recipe, restrictions, filters.appliance);
+    if (compatible) return [compatible === recipe ? entry : { ...entry, recipe: compatible }];
+    if (filters.appliance === 'any' || getCompatibleRecipe(recipe, unrestricted, filters.appliance)) {
+      blockedByPreferences = true;
+    }
+    return [];
+  });
+
+  const compare = sorters[sort];
+  entries.sort((a, b) => compare(a, b) || compareRecipeMatches(a, b));
+  return { entries, blockedByPreferences: entries.length === 0 && blockedByPreferences };
+}
