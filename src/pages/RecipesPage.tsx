@@ -24,6 +24,7 @@ import { FoodImage } from '@/src/components/common/FoodImage';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { formatServings } from '@/src/lib/recipePortions';
+import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { cn } from '@/src/lib/utils';
 
 type MealFilter = 'Усі' | 'Сніданок' | 'Обід' | 'Вечеря' | 'Перекус';
@@ -43,7 +44,7 @@ interface RecipesPageProps {
 
 export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const { language, t } = useSettings();
-  const { pantryIds } = useCart();
+  const { pantryStock } = useCart();
   const [mealFilter, setMealFilter] = useState<MealFilter>('Усі');
   const [dietFilter, setDietFilter] = useState<DietStyleId>('no_limits');
   const [sortByPantry, setSortByPantry] = useState(true);
@@ -61,7 +62,6 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
 
   const filteredRecipes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const available = new Set(pantryIds);
 
     const list = PLANNER_RECIPES.filter((recipe) => {
       if (mealFilter !== 'Усі' && recipe.category !== mealFilter) {
@@ -83,16 +83,17 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
         enRecipe.ingredients.some((i) => i.name.toLowerCase().includes(q));
       return inTitle || inDesc || inIng;
     }).map((recipe) => {
-      const pantryHits = recipe.pantryIds.filter((id) => available.has(id)).length;
-      return { recipe, pantryHits };
+      const { covered, coverage, total } = calculateGroceries(
+        [{ recipe, servings: recipe.baseServings }],
+        pantryStock,
+      );
+      return { recipe, covered, coverage, total };
     });
 
     if (sortByPantry) {
       list.sort((a, b) => {
-        if (b.pantryHits !== a.pantryHits) {
-          return b.pantryHits - a.pantryHits;
-        }
-        return a.recipe.cookingTimeMinutes - b.recipe.cookingTimeMinutes;
+        return b.covered - a.covered || b.coverage - a.coverage ||
+          a.recipe.cookingTimeMinutes - b.recipe.cookingTimeMinutes;
       });
     } else {
       list.sort(
@@ -101,7 +102,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
     }
 
     return list;
-  }, [mealFilter, dietFilter, sortByPantry, searchQuery, pantryIds]);
+  }, [mealFilter, dietFilter, sortByPantry, searchQuery, pantryStock]);
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -120,9 +121,10 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
             {t('База рецептів', 'Recipe Catalog')}
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
-            {language === 'uk'
-              ? `Добірка домашніх та популярних страв із часом приготування, розрахунком КБЖУ й покроковими інструкціями — сортується за наявними продуктами у вас вдома (${pantryIds.length} шт.).`
-              : `A curated collection of homemade and everyday dishes with cooking times, macros, and step-by-step instructions — sorted by your ${pantryIds.length} pantry items.`}
+            {t(
+              'Добірка страв із КБЖУ та покроковими інструкціями. Підбір враховує кількість продуктів у ваших запасах.',
+              'Browse recipes with nutrition and step-by-step instructions. Matching uses the quantities in your pantry.'
+            )}
           </p>
         </div>
 
@@ -235,7 +237,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
 
       {filteredRecipes.length > 0 ? (
         <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {filteredRecipes.slice(0, visibleCount).map(({ recipe, pantryHits }) => {
+          {filteredRecipes.slice(0, visibleCount).map(({ recipe, covered, total }) => {
             const localized = localizeRecipe(recipe, language);
             return (
               <RecipeCard
@@ -256,11 +258,11 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                   <div className="pt-4">
                     <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
                       <span>{localized.category}</span>
-                      {pantryHits > 0 && (
+                      {total > 0 && (
                         <span className="normal-case font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                           {language === 'uk'
-                            ? `Удома є ${pantryHits} з ${recipe.pantryIds.length}`
-                            : `At home: ${pantryHits} of ${recipe.pantryIds.length}`}
+                            ? `Достатньо вдома: ${covered} з ${total}`
+                            : `Enough in pantry: ${covered} of ${total}`}
                         </span>
                       )}
                     </div>

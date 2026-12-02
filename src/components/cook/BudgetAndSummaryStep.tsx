@@ -17,10 +17,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { getStoreProductByPantryId } from '@/src/data/supermarkets';
 import { BUDGET_MAX, BUDGET_MIN, DIET_STYLES, KITCHEN_APPLIANCES, RECIPE_VIBES } from '@/src/data/planner';
 import {
-  calculateRecipeBuyCostUah,
   PLANNER_RECIPES,
   type PlannerRecipe,
 } from '@/src/data/plannerRecipes';
@@ -51,6 +49,8 @@ import { FoodImage } from '@/src/components/common/FoodImage';
 import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
+import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
+import { calculateGroceries, getPlannedServings, type RecipeSelection } from '@/src/lib/groceryRequirements';
 import { cn } from '@/src/lib/utils';
 
 const BUDGET_STEP = 100;
@@ -224,7 +224,6 @@ interface SummaryStepProps {
   selectedVibes: RecipeVibeId[];
   selectedAllergens: AllergenId[];
   selectedDislikes: DislikedFoodId[];
-  selectedPantryIds: string[];
   weeklyBudget: number;
   onSelectRecipe: (recipe: DemoRecipe) => void;
   onGoToStoreStep: () => void;
@@ -245,7 +244,6 @@ export function SummaryStep({
   selectedVibes,
   selectedAllergens,
   selectedDislikes,
-  selectedPantryIds,
   weeklyBudget,
   onSelectRecipe,
   onGoToStoreStep,
@@ -268,7 +266,11 @@ export function SummaryStep({
     subtotalUah,
     addItem,
     setQuantity,
-    setBulkItems,
+    pantryStock,
+    pantryIds,
+    plannedGroceries,
+    planLoading,
+    planUnavailable,
   } = useCart();
 
   const {
@@ -280,10 +282,7 @@ export function SummaryStep({
   const [recipeFilter, setRecipeFilter] = useState<RecipeFilterMode>('all');
   const [recipeSearch, setRecipeSearch] = useState('');
 
-  const effectivePortions = Math.max(
-    1,
-    Math.round(diners.adults + diners.children * 0.6)
-  );
+  const effectivePortions = getPlannedServings(diners);
 
   // Filter & rank recipes based on pantry items, allergies, dislikes, diet, vibes, meals, appliances
   const matchedRecipes = useMemo(() => {
@@ -307,9 +306,6 @@ export function SummaryStep({
 
       return true;
     }).map((recipe) => {
-      const pantryHits = recipe.pantryIds.filter((id) =>
-        selectedPantryIds.includes(id)
-      ).length;
       const vibeHits = recipe.vibes.filter((v) =>
         selectedVibes.includes(v)
       ).length;
@@ -320,23 +316,17 @@ export function SummaryStep({
         selectedAppliances.includes(a)
       ).length;
 
-      const { missingPantryIds, estimatedBuyUah } = calculateRecipeBuyCostUah(
-        recipe,
-        selectedPantryIds,
-        selectedStore
-      );
+      const groceries = calculateGroceries([{ recipe, servings: effectivePortions }], pantryStock, selectedStore);
 
       return {
         recipe,
-        pantryHits,
-        missingPantryIds,
-        estimatedBuyUah,
+        groceries,
         score:
-          pantryHits * 4 +
+          groceries.coverage * 4 +
           vibeHits * 2 +
           mealHits * 3 +
           applianceHits * 2 -
-          estimatedBuyUah * 0.005,
+          groceries.estimatedBuyUah * 0.005,
       };
     });
 
@@ -346,75 +336,34 @@ export function SummaryStep({
     selectedAllergens,
     selectedDislikes,
     selectedDiet,
-    selectedPantryIds,
-    selectedVibes,
+      selectedVibes,
     selectedMeals,
     selectedAppliances,
+    pantryStock,
+    effectivePortions,
     selectedStore,
   ]);
 
-  const syncShoppingListFromRecipes = (
-    recipeIds: string[],
-    store: SupermarketInfo | null
-  ) => {
-    if (!store) return;
-    const neededProductIds = new Set<string>();
-    const selectedSet = new Set(recipeIds);
+  const autoPickRecipesWithinBudget = () => {
+    const targetCount = Math.min(Math.max(3, selectedDays.length), matchedRecipes.length);
+    const chosen: RecipeSelection[] = [];
 
-    PLANNER_RECIPES.forEach((recipe) => {
-      if (!selectedSet.has(recipe.id)) return;
-      recipe.ingredients.forEach((ing) => {
-        if (!ing.pantryId || selectedPantryIds.includes(ing.pantryId)) return;
-        const storeProd = getStoreProductByPantryId(store, ing.pantryId);
-        if (storeProd) {
-          neededProductIds.add(storeProd.id);
-        }
-      });
-    });
-
-    setBulkItems(Array.from(neededProductIds));
-  };
-
-  const autoPickRecipesWithinBudget = (store: SupermarketInfo | null) => {
-    const targetCount = Math.min(
-      Math.max(3, selectedDays.length),
-      matchedRecipes.length
-    );
-
-    const chosenIds: string[] = [];
-    const accumulatedProductIds = new Set<string>();
-    let accumulatedCost = 0;
-
-    for (const item of matchedRecipes) {
-      if (chosenIds.length >= targetCount) break;
-      let marginalCost = 0;
-      const candidateProductIds: string[] = [];
-
-      if (store) {
-        item.missingPantryIds.forEach((pid) => {
-          const prod = getStoreProductByPantryId(store, pid);
-          if (prod && !accumulatedProductIds.has(prod.id)) {
-            candidateProductIds.push(prod.id);
-            marginalCost += prod.priceUah;
-          }
-        });
-      }
-
-      if (accumulatedCost + marginalCost <= weeklyBudget || chosenIds.length === 0) {
-        chosenIds.push(item.recipe.id);
-        candidateProductIds.forEach((id) => accumulatedProductIds.add(id));
-        accumulatedCost += marginalCost;
+    for (const { recipe } of matchedRecipes) {
+      if (chosen.length >= targetCount) break;
+      const candidate = { recipe, servings: effectivePortions };
+      const combined = calculateGroceries([...chosen, candidate], pantryStock, selectedStore);
+      if (combined.estimatedBuyUah <= weeklyBudget || chosen.length === 0) {
+        chosen.push(candidate);
       }
     }
 
-    setPlannedRecipeIds(chosenIds);
-    syncShoppingListFromRecipes(chosenIds, store);
+    setPlannedRecipeIds(chosen.map(({ recipe }) => recipe.id));
   };
 
   useEffect(() => {
     if (selectedStore && !hasInitializedPlan && matchedRecipes.length > 0) {
       setHasInitializedPlan(true);
-      autoPickRecipesWithinBudget(selectedStore);
+      autoPickRecipesWithinBudget();
       return;
     }
 
@@ -429,16 +378,15 @@ export function SummaryStep({
       ? plannedRecipeIds.filter((id) => id !== recipe.id)
       : [...plannedRecipeIds, recipe.id];
     setPlannedRecipeIds(nextIds);
-    syncShoppingListFromRecipes(nextIds, selectedStore);
   };
 
   const displayedRecipes = useMemo(() => {
     const q = recipeSearch.trim().toLowerCase();
-    return matchedRecipes.filter(({ recipe, pantryHits }) => {
+    return matchedRecipes.filter(({ recipe, groceries }) => {
       if (recipeFilter === 'planned' && !plannedRecipeIds.includes(recipe.id)) {
         return false;
       }
-      if (recipeFilter === 'pantry_best' && pantryHits === 0) {
+      if (recipeFilter === 'pantry_best' && groceries.coverage === 0) {
         return false;
       }
       if (!q) return true;
@@ -558,8 +506,8 @@ export function SummaryStep({
               </span>
               <span>
                 {language === 'uk'
-                  ? `Удома є ${selectedPantryIds.length} продуктів · Страв у плані: ${plannedRecipeIds.length}`
-                  : `At home: ${selectedPantryIds.length} items · Planned dishes: ${plannedRecipeIds.length}`}
+                  ? `Удома є ${pantryIds.length} продуктів · Страв у плані: ${plannedRecipeIds.length}`
+                  : `At home: ${pantryIds.length} items · Planned dishes: ${plannedRecipeIds.length}`}
               </span>
             </div>
             <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#FDFCFA] dark:bg-[#181F1A]">
@@ -586,7 +534,7 @@ export function SummaryStep({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => autoPickRecipesWithinBudget(selectedStore)}
+                onClick={() => autoPickRecipesWithinBudget()}
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{t('Автопідбір під бюджет', 'Auto-fit to budget')}</span>
@@ -787,7 +735,7 @@ export function SummaryStep({
 
         {displayedRecipes.length > 0 ? (
           <div className="mt-7 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {displayedRecipes.map(({ recipe, pantryHits, estimatedBuyUah }, index) => {
+            {displayedRecipes.map(({ recipe, groceries: { covered, total, review, estimatedBuyUah } }, index) => {
               const isPlanned = plannedRecipeIds.includes(recipe.id);
               const localized = localizeRecipe(recipe, language);
               return (
@@ -823,11 +771,9 @@ export function SummaryStep({
                         <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
                           <span>{localized.category}</span>
                           <span className="normal-case font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
-                            {pantryHits > 0
-                              ? language === 'uk'
-                                ? `Є вдома: ${pantryHits} з ${recipe.pantryIds.length}`
-                                : `At home: ${pantryHits} of ${recipe.pantryIds.length}`
-                              : t('Усе потрібно докупити', 'Needs store run')}
+                            {language === 'uk'
+                              ? `Достатньо вдома: ${covered} з ${total}`
+                              : `Enough in pantry: ${covered} of ${total}`}
                           </span>
                         </div>
 
@@ -914,7 +860,9 @@ export function SummaryStep({
                               ? language === 'uk'
                                 ? `У план (~${estimatedBuyUah.toFixed(0)} ₴)`
                                 : `Add (~${estimatedBuyUah.toFixed(0)} UAH)`
-                              : t('У план (0 ₴)', 'Add (0 UAH)')}
+                              : review.length > 0
+                                ? t('У план · уточнити кількість', 'Add · review quantities')
+                                : t('У план (0 ₴)', 'Add (0 UAH)')}
                           </span>
                         </>
                       )}
@@ -967,8 +915,8 @@ export function SummaryStep({
             </h3>
             <p className="mt-1 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
               {t(
-                'У сумі враховані лише відсутні продукти. Ціни з одеських каталогів мають посилання на джерело, решту позначено як довідкові оцінки.',
-                'The total covers missing ingredients. Odesa catalog prices link to their sources. Other prices are marked as reference estimates.'
+                'Сума враховує упаковки у списку. Позиції для ручного уточнення відображаються окремо.',
+                'The total covers packs in the list. Items that need manual review are shown separately.'
               )}
             </p>
           </div>
@@ -979,10 +927,19 @@ export function SummaryStep({
           </Button>
         </div>
 
+        <div className="mt-4">
+          <GroceryReview needs={plannedGroceries.review} />
+        </div>
+        {planLoading && (
+          <p role="status" className="mt-4 text-sm">{t('Розраховуємо покупки…', 'Calculating shopping list…')}</p>
+        )}
+        {planUnavailable && (
+          <p role="status" className="mt-4 text-sm">{t('Не вдалося завантажити рецепти плану.', 'Could not load the planned recipes.')}</p>
+        )}
         {cartItems.length > 0 ? (
           <div className="mt-6 rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-5 sm:p-7">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {cartItems.map(({ product, quantity, lineTotalUah }) => {
+              {cartItems.map(({ product, quantity, lineTotalUah, planned }) => {
                 const localizedProd = localizeProduct(product, language);
                 return (
                   <div
@@ -996,6 +953,11 @@ export function SummaryStep({
                       <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                         {localizedProd.unit} · {formatPrice(localizedProd.priceUah)}
                       </div>
+                      {planned && (
+                        <div className="mt-2">
+                          <GroceryQuantities need={planned.need} purchase={{ pack: planned.pack, quantity }} />
+                        </div>
+                      )}
                       <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                         <ProductPriceSource source={product.priceSource} />
                       </p>
@@ -1056,10 +1018,12 @@ export function SummaryStep({
         ) : (
           <div className="mt-6 rounded-2xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-6 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
             {plannedRecipeIds.length > 0
-              ? t(
-                  'Чудово! Усі необхідні продукти для обраних страв вже є у вас вдома — докупка не потрібна (0,00 ₴).',
-                  'Great! Every ingredient for your planned dishes is already at home — no extra purchases needed.'
-                )
+              ? !planLoading && !planUnavailable && plannedGroceries.purchases.length === 0 && plannedGroceries.review.length === 0
+                ? t(
+                    'Виміряних запасів достатньо для обраних страв.',
+                    'Your measured pantry stock covers the planned dishes.'
+                  )
+                : t('У кошику поки немає упаковок.', 'There are no packs in the basket yet.')
               : t(
                   'Додайте хоча б один рецепт до плану вище, щоб сформувати список покупок і підрахувати бюджет.',
                   'Add at least one recipe to your plan above to build your shopping list and calculate budget.'

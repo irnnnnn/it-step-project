@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Check, Clock, Minus, Plus, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useSettings } from '@/src/context/SettingsContext';
+import { useCart } from '@/src/context/CartContext';
 import { localizeRecipe } from '@/src/data/translations';
 import type { DemoRecipe } from '@/src/types/navigation';
 import {
@@ -12,6 +13,8 @@ import {
 } from '@/src/components/ui/dialog';
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
+import { GroceryReview } from '@/src/components/shopping/GroceryQuantities';
+import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import {
   calculateRecipeNutritionTotal,
   formatIngredientAmount,
@@ -24,12 +27,14 @@ import { cn } from '@/src/lib/utils';
 interface RecipeStepsDialogProps {
   recipe: DemoRecipe | null;
   open: boolean;
+  initialServings?: number;
   onOpenChange: (open: boolean) => void;
 }
 
 export function RecipeStepsDialog({
   recipe,
   open,
+  initialServings,
   onOpenChange,
 }: RecipeStepsDialogProps) {
   if (!recipe) {
@@ -37,18 +42,21 @@ export function RecipeStepsDialog({
   }
 
   return (
-    <RecipeDetails key={recipe.id} recipe={recipe} open={open} onOpenChange={onOpenChange} />
+    <RecipeDetails key={recipe.id} recipe={recipe} open={open} initialServings={initialServings} onOpenChange={onOpenChange} />
   );
 }
 
 function RecipeDetails({
   recipe,
   open,
+  initialServings,
   onOpenChange,
 }: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
   const { language, t } = useSettings();
+  const { pantryStock } = useCart();
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
-  const [servings, setServings] = useState(recipe.baseServings);
+  const [servings, setServings] = useState(initialServings ?? recipe.baseServings);
+  const { review } = useMemo(() => calculateGroceries([{ recipe, servings }], pantryStock), [recipe, servings, pantryStock]);
   const localized = localizeRecipe(recipe, language);
   const totalNutrition = calculateRecipeNutritionTotal(localized.nutrition, servings);
   const nutritionRows = [
@@ -236,6 +244,9 @@ function RecipeDetails({
                   </li>
                 ))}
               </ul>
+              <div className="mt-4">
+                <GroceryReview needs={review} storeSelected={false} />
+              </div>
             </motion.div>
 
             <div className="lg:col-span-7">

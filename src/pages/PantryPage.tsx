@@ -22,6 +22,7 @@ import { Button } from '@/src/components/ui/button';
 import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 import { PantryStockDialog } from '@/src/components/pantry/PantryStockDialog';
 import { cn } from '@/src/lib/utils';
+import { calculateGroceries } from '@/src/lib/groceryRequirements';
 
 interface PantryPageProps {
   onNavigate: (route: AppRoute) => void;
@@ -62,9 +63,9 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
   const matchingRecipesCount = useMemo(() => {
     if (pantryIds.length === 0) return 0;
     return PLANNER_RECIPES.filter((recipe) =>
-      recipe.pantryIds.some((id) => pantryIds.includes(id))
+      calculateGroceries([{ recipe, servings: recipe.baseServings }], pantryStock).coverage > 0
     ).length;
-  }, [pantryIds]);
+  }, [pantryIds.length, pantryStock]);
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">

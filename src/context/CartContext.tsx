@@ -1,43 +1,45 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { usePlanner } from '@/src/context/PlannerContext';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import {
   isPantryQuantity,
   isPantryUnit,
   UNKNOWN_PANTRY_STOCK,
   type PantryStock,
 } from '@/src/data/pantryStock';
-import { getStoreById, getStoreProductByPantryId, SUPERMARKETS } from '@/src/data/supermarkets';
+import { getStoreById, SUPERMARKETS } from '@/src/data/supermarkets';
 import { asRecord, readIds, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
-import type {
-  SupermarketId,
-  SupermarketInfo,
-  SupermarketProduct,
-} from '@/src/types/supermarket';
+import { calculateGroceries, getPlannedServings, type GroceryPurchase } from '@/src/lib/groceryRequirements';
+import type { SupermarketId, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
 
 export interface ShoppingListItemDetail {
   product: SupermarketProduct;
   quantity: number;
   lineTotalUah: number;
   checked: boolean;
+  planned?: GroceryPurchase;
+}
+
+interface CartEntry {
+  quantity?: number;
+  basis?: string;
+  checkedQuantity?: number;
+  checkedUnit?: string;
 }
 
 interface CartState {
   selectedStoreId: SupermarketId | null;
   pantryStock: Record<string, PantryStock>;
-  quantities: Record<string, number>;
-  checkedIds: Record<string, boolean>;
+  entries: Record<string, CartEntry>;
+  legacyEntries: boolean;
 }
 
-interface CartContextValue extends CartState {
+interface CartContextValue {
+  selectedStoreId: SupermarketId | null;
   setSelectedStoreId: (storeId: SupermarketId) => void;
   selectedStore: SupermarketInfo | null;
+  pantryStock: Record<string, PantryStock>;
   pantryIds: string[];
   setPantryStock: (id: string, stock: PantryStock | null) => void;
   togglePantryId: (id: string) => void;
@@ -45,18 +47,19 @@ interface CartContextValue extends CartState {
   cartItems: ShoppingListItemDetail[];
   totalItemsCount: number;
   subtotalUah: number;
+  plannedGroceries: ReturnType<typeof calculateGroceries>;
+  planLoading: boolean;
+  planUnavailable: boolean;
   addItem: (productId: string) => void;
   setQuantity: (productId: string, qty: number) => void;
   removeItem: (productId: string) => void;
-  setBulkItems: (productIds: string[]) => void;
   toggleChecked: (productId: string) => void;
   clearCart: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 const CART_STORAGE_KEY = 'smakota-cart';
-const CART_STORAGE_VERSION = 2;
-const MAX_QUANTITY = 25;
+const CART_STORAGE_VERSION = 3;
 
 function restorePantryStock(saved: Record<string, unknown>): CartState['pantryStock'] {
   if (saved.pantryStock === undefined) {
@@ -77,69 +80,109 @@ function restorePantryStock(saved: Record<string, unknown>): CartState['pantrySt
 }
 
 function restoreCart(): CartState {
-  const saved = readStoredState(CART_STORAGE_KEY, [1, CART_STORAGE_VERSION]);
+  const saved = readStoredState(CART_STORAGE_KEY, [1, 2, CART_STORAGE_VERSION]);
   const store = SUPERMARKETS.find(({ id }) => id === saved.selectedStoreId);
-  const savedItems = asRecord(saved.items);
-  const quantities: CartState['quantities'] = {};
-  const checkedIds: CartState['checkedIds'] = {};
+  const legacy = saved.entries === undefined;
+  const savedEntries = asRecord(legacy ? saved.items : saved.entries);
+  const entries: CartState['entries'] = {};
 
   for (const product of store?.products ?? []) {
-    const item = asRecord(savedItems[product.pantryMatchId]);
-    const quantity = readInteger(item.quantity, 1, MAX_QUANTITY);
-    if (quantity === undefined) continue;
+    const id = product.pantryMatchId;
+    if (!Object.hasOwn(savedEntries, id)) continue;
+    const item = asRecord(savedEntries[id]);
+    const quantity = readInteger(item.quantity, legacy ? 1 : 0, Number.MAX_SAFE_INTEGER);
+    const checkedQuantity = legacy && item.checked === true
+      ? quantity
+      : readInteger(item.checkedQuantity, 1, Number.MAX_SAFE_INTEGER);
+    const checkedUnit = legacy ? product.unit : item.checkedUnit;
 
-    quantities[product.id] = quantity;
-    if (item.checked === true) checkedIds[product.id] = true;
+    entries[id] = {
+      quantity,
+      basis: typeof item.basis === 'string' ? item.basis : undefined,
+      checkedQuantity,
+      checkedUnit: typeof checkedUnit === 'string' ? checkedUnit : undefined,
+    };
   }
 
   return {
     selectedStoreId: store?.id ?? null,
     pantryStock: restorePantryStock(saved),
-    quantities,
-    checkedIds,
+    entries,
+    legacyEntries: saved.legacyEntries === true || (legacy && Object.keys(entries).length > 0),
   };
 }
 
+function purchaseBasis(purchase: GroceryPurchase): string {
+  const { shortage } = purchase.need;
+  return [shortage.value, shortage.unit, purchase.pack.value, purchase.pack.unit].join('/');
+}
+
+function cartQuantity(entry?: CartEntry, purchase?: GroceryPurchase): number {
+  const suggested = purchase?.quantity ?? 0;
+  if (entry?.quantity === undefined) return suggested;
+  if (entry.basis === undefined) return Math.max(entry.quantity, suggested);
+  return purchase && entry.basis === purchaseBasis(purchase) ? entry.quantity : suggested;
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { diners, plannedRecipeIds } = usePlanner();
   const [state, setState] = useState(restoreCart);
-  const { selectedStoreId, pantryStock, quantities, checkedIds } = state;
+  const [catalog, setCatalog] = useState<PlannerRecipe[] | null>(null);
+  const [planUnavailable, setPlanUnavailable] = useState(false);
+  const { selectedStoreId, pantryStock, entries, legacyEntries } = state;
   const pantryIds = useMemo(() => Object.keys(pantryStock), [pantryStock]);
   const selectedStore = getStoreById(selectedStoreId);
+  const hasPlan = plannedRecipeIds.length > 0;
+  const planLoading = hasPlan && !catalog && !planUnavailable;
 
   useEffect(() => {
-    // Pantry IDs identify the same ingredient even when a store's product IDs change.
-    const items: Record<string, { quantity: number; checked: boolean }> = {};
-    for (const product of selectedStore?.products ?? []) {
-      const quantity = quantities[product.id];
-      if (quantity > 0) {
-        items[product.pantryMatchId] = { quantity, checked: checkedIds[product.id] === true };
+    if (!hasPlan || catalog) return;
+    let active = true;
+    setPlanUnavailable(false);
+    import('@/src/data/plannerRecipes').then(({ PLANNER_RECIPES }) => {
+      if (active) setCatalog(PLANNER_RECIPES);
+    }).catch(() => {
+      if (active) setPlanUnavailable(true);
+    });
+    return () => { active = false; };
+  }, [hasPlan, catalog]);
+
+  const servings = getPlannedServings(diners);
+  const plan = useMemo(() => {
+    const ids = new Set(plannedRecipeIds);
+    return (catalog ?? []).filter(({ id }) => ids.has(id)).map((recipe) => ({ recipe, servings }));
+  }, [catalog, plannedRecipeIds, servings]);
+
+  const plannedGroceries = useMemo(() =>
+    calculateGroceries(plan, pantryStock, selectedStore),
+  [plan, pantryStock, selectedStore]);
+  const suggestions = useMemo(() => new Map(
+    plannedGroceries.purchases.map((purchase) => [purchase.need.pantryId, purchase])
+  ), [plannedGroceries]);
+
+  useEffect(() => {
+    if (!legacyEntries || (hasPlan && !catalog)) return;
+    const formerlyGenerated = new Set(plan.flatMap(({ recipe }) => recipe.pantryIds));
+    setState((prev) => {
+      if (!prev.legacyEntries) return prev;
+      const next = { ...prev.entries };
+      for (const id of formerlyGenerated) {
+        const entry = next[id];
+        // The previous planner added one pack per missing ingredient, without recording its source.
+        if (entry?.quantity === 1 && !prev.pantryStock[id]) {
+          next[id] = { ...entry, quantity: undefined };
+        }
       }
-    }
-    writeStoredState(CART_STORAGE_KEY, { selectedStoreId, pantryStock, items }, CART_STORAGE_VERSION);
-  }, [selectedStore, selectedStoreId, pantryStock, quantities, checkedIds]);
+      return { ...prev, entries: next, legacyEntries: false };
+    });
+  }, [legacyEntries, hasPlan, catalog, plan]);
+
+  useEffect(() => {
+    writeStoredState(CART_STORAGE_KEY, { selectedStoreId, pantryStock, entries, legacyEntries }, CART_STORAGE_VERSION);
+  }, [selectedStoreId, pantryStock, entries, legacyEntries]);
 
   const setSelectedStoreId = useCallback((newStoreId: SupermarketId) => {
-    setState((prev) => {
-      if (prev.selectedStoreId === newStoreId) return prev;
-
-      const oldStore = getStoreById(prev.selectedStoreId);
-      const newStore = getStoreById(newStoreId);
-      if (!oldStore || !newStore) return { ...prev, selectedStoreId: newStoreId };
-
-      const quantities: CartState['quantities'] = {};
-      const checkedIds: CartState['checkedIds'] = {};
-      for (const oldProduct of oldStore.products) {
-        const quantity = prev.quantities[oldProduct.id];
-        if (!quantity) continue;
-
-        const newProduct = getStoreProductByPantryId(newStore, oldProduct.pantryMatchId);
-        if (!newProduct) continue;
-
-        quantities[newProduct.id] = quantity;
-        if (prev.checkedIds[oldProduct.id]) checkedIds[newProduct.id] = true;
-      }
-      return { ...prev, selectedStoreId: newStoreId, quantities, checkedIds };
-    });
+    setState((prev) => prev.selectedStoreId === newStoreId ? prev : { ...prev, selectedStoreId: newStoreId });
   }, []);
 
   const setPantryIds = useCallback<React.Dispatch<React.SetStateAction<string[]>>>((next) => {
@@ -170,126 +213,86 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   }, [setPantryIds]);
 
-  const addItem = useCallback((productId: string) => {
-    setState((prev) => ({
-      ...prev,
-      quantities: {
-        ...prev.quantities,
-        [productId]: Math.min(MAX_QUANTITY, (prev.quantities[productId] ?? 0) + 1),
-      },
-    }));
-  }, []);
-
-  const removeItem = useCallback((productId: string) => {
+  const changeQuantity = useCallback((productId: string, update: (quantity: number) => number) => {
     setState((prev) => {
-      const quantities = { ...prev.quantities };
-      const checkedIds = { ...prev.checkedIds };
-      delete quantities[productId];
-      delete checkedIds[productId];
-      return { ...prev, quantities, checkedIds };
+      const product = getStoreById(prev.selectedStoreId)?.products.find(({ id }) => id === productId);
+      if (!product) return prev;
+      const id = product.pantryMatchId;
+      const planned = suggestions.get(id);
+      const quantity = update(cartQuantity(prev.entries[id], planned));
+      if (!Number.isSafeInteger(quantity)) return prev;
+
+      const entries = { ...prev.entries };
+      if (planned) {
+        entries[id] = { quantity: Math.max(0, quantity), basis: purchaseBasis(planned) };
+      } else if (quantity > 0) {
+        entries[id] = { quantity };
+      } else {
+        delete entries[id];
+      }
+      return { ...prev, entries };
     });
-  }, []);
+  }, [suggestions]);
 
-  const setQuantity = useCallback((productId: string, qty: number) => {
-    if (qty <= 0) {
-      removeItem(productId);
-      return;
-    }
-
-    setState((prev) => ({
-      ...prev,
-      quantities: { ...prev.quantities, [productId]: Math.min(MAX_QUANTITY, qty) },
-    }));
-  }, [removeItem]);
-
-  const setBulkItems = useCallback((productIds: string[]) => {
-    const quantities = Object.fromEntries(productIds.map((id) => [id, 1]));
-    setState((prev) => ({ ...prev, quantities, checkedIds: {} }));
-  }, []);
+  const addItem = useCallback((id: string) => changeQuantity(id, (quantity) => quantity + 1), [changeQuantity]);
+  const setQuantity = useCallback((id: string, qty: number) => changeQuantity(id, () => qty), [changeQuantity]);
+  const removeItem = useCallback((id: string) => setQuantity(id, 0), [setQuantity]);
 
   const toggleChecked = useCallback((productId: string) => {
-    setState((prev) => ({
-      ...prev,
-      checkedIds: { ...prev.checkedIds, [productId]: !prev.checkedIds[productId] },
-    }));
-  }, []);
+    setState((prev) => {
+      const product = getStoreById(prev.selectedStoreId)?.products.find(({ id }) => id === productId);
+      if (!product) return prev;
+      const id = product.pantryMatchId;
+      const entry = prev.entries[id];
+      const quantity = cartQuantity(entry, suggestions.get(id));
+      if (quantity <= 0) return prev;
+
+      const checked = entry?.checkedQuantity === quantity && entry.checkedUnit === product.unit;
+      const next = { ...entry, checkedQuantity: checked ? undefined : quantity, checkedUnit: product.unit };
+      return { ...prev, entries: { ...prev.entries, [id]: next } };
+    });
+  }, [suggestions]);
 
   const clearCart = useCallback(() => {
-    setState((prev) => ({ ...prev, quantities: {}, checkedIds: {} }));
-  }, []);
+    const entries = Object.fromEntries([...suggestions].map(([id, purchase]) =>
+      [id, { quantity: 0, basis: purchaseBasis(purchase) }]
+    ));
+    setState((prev) => ({ ...prev, entries, legacyEntries: false }));
+  }, [suggestions]);
 
   const cartItems = useMemo<ShoppingListItemDetail[]>(() => {
-    if (!selectedStore) return [];
-    return selectedStore.products
-      .filter((product) => (quantities[product.id] ?? 0) > 0)
-      .map((product) => {
-        const quantity = quantities[product.id];
-        return {
-          product,
-          quantity,
-          lineTotalUah: Math.round(product.priceUah * quantity * 100) / 100,
-          checked: Boolean(checkedIds[product.id]),
-        };
+    const rows: ShoppingListItemDetail[] = [];
+    for (const product of selectedStore?.products ?? []) {
+      const id = product.pantryMatchId;
+      const planned = suggestions.get(id);
+      const entry = entries[id];
+      const quantity = cartQuantity(entry, planned);
+      if (quantity <= 0) continue;
+
+      rows.push({
+        product,
+        planned,
+        quantity,
+        lineTotalUah: Math.round(product.priceUah * quantity * 100) / 100,
+        checked: entry?.checkedQuantity === quantity && entry.checkedUnit === product.unit,
       });
-  }, [selectedStore, quantities, checkedIds]);
+    }
+    return rows;
+  }, [selectedStore, entries, suggestions]);
 
-  const totalItemsCount = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
-    [cartItems]
-  );
-
-  const subtotalUah = useMemo(
-    () =>
-      Math.round(
-        cartItems.reduce((sum, item) => sum + item.lineTotalUah, 0) * 100
-      ) / 100,
-    [cartItems]
-  );
-
-  const value = useMemo<CartContextValue>(
-    () => ({
-      selectedStoreId,
-      setSelectedStoreId,
-      selectedStore,
-      pantryIds,
-      pantryStock,
-      setPantryStock,
-      togglePantryId,
-      setPantryIds,
-      quantities,
-      checkedIds,
-      cartItems,
-      totalItemsCount,
-      subtotalUah,
-      addItem,
-      setQuantity,
-      removeItem,
-      setBulkItems,
-      toggleChecked,
-      clearCart,
-    }),
-    [
-      selectedStoreId,
-      setSelectedStoreId,
-      selectedStore,
-      pantryIds,
-      pantryStock,
-      setPantryStock,
-      togglePantryId,
-      setPantryIds,
-      quantities,
-      checkedIds,
-      cartItems,
-      totalItemsCount,
-      subtotalUah,
-      addItem,
-      setQuantity,
-      removeItem,
-      setBulkItems,
-      toggleChecked,
-      clearCart,
-    ]
-  );
+  const totalItemsCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotalUah = Math.round(cartItems.reduce((sum, item) => sum + item.lineTotalUah, 0) * 100) / 100;
+  const value = useMemo<CartContextValue>(() => ({
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryIds,
+    setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah,
+    plannedGroceries, planLoading, planUnavailable: hasPlan && planUnavailable,
+    addItem, setQuantity, removeItem, toggleChecked, clearCart,
+  }), [
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryIds,
+    setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah,
+    plannedGroceries, planLoading, planUnavailable, hasPlan,
+    addItem, setQuantity, removeItem, toggleChecked, clearCart,
+  ]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

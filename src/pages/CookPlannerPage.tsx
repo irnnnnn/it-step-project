@@ -58,6 +58,7 @@ import {
   SummaryStep,
 } from '@/src/components/cook/BudgetAndSummaryStep';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
+import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { cn } from '@/src/lib/utils';
 
 interface CookPlannerPageProps {
@@ -153,10 +154,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   };
 
   const totalPeople = diners.adults + diners.children;
-  const effectivePortions = Math.max(
-    1,
-    Math.round(diners.adults + diners.children * 0.6)
-  );
+  const effectivePortions = getPlannedServings(diners);
 
   const localizedStores = SUPERMARKETS.map((s) => localizeStore(s, language));
   const localizedSelectedStore = selectedStore
@@ -900,6 +898,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               selectedPantryIds={pantryIds}
               onTogglePantryItem={togglePantryId}
               onClearPantry={() => setPantryIds([])}
+              onEditPantry={() => onNavigate('/pantry')}
               onBack={() => goToStep('dislikes')}
               onNext={() => goToStep('budget')}
             />
@@ -932,7 +931,6 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               selectedVibes={selectedVibes}
               selectedAllergens={selectedAllergens}
               selectedDislikes={selectedDislikes}
-              selectedPantryIds={pantryIds}
               weeklyBudget={weeklyBudget}
               onSelectRecipe={setActiveRecipe}
               onGoToStoreStep={() => goToStep('supermarket')}
@@ -946,6 +944,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
 
       <RecipeStepsDialog
         recipe={activeRecipe}
+        initialServings={effectivePortions}
         open={activeRecipe !== null}
         onOpenChange={(open) => {
           if (!open) setActiveRecipe(null);

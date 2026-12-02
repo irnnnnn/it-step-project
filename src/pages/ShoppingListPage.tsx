@@ -23,6 +23,8 @@ import { Button } from '@/src/components/ui/button';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { StoreShoppingActions } from '@/src/components/shopping/StoreShoppingActions';
+import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
+import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { cn } from '@/src/lib/utils';
 
 interface ShoppingListPageProps {
@@ -43,6 +45,9 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     removeItem,
     toggleChecked,
     clearCart,
+    plannedGroceries,
+    planLoading,
+    planUnavailable,
   } = useCart();
   const { hasReachedSummary, setActiveStep } = usePlanner();
 
@@ -100,11 +105,12 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     if (cartItems.length === 0) return;
     const lines = [
       `${t('Список покупок', 'Shopping list')} (${activeStore.name})`,
-      ...cartItems.map(({ product, quantity, lineTotalUah, checked }) => {
+      ...cartItems.map(({ product, quantity, lineTotalUah, checked, planned }) => {
         const p = localizeProduct(product, language);
-        return `${checked ? '[x]' : '[ ]'} ${p.name} (${p.unit}) × ${quantity} — ${formatPrice(
-          lineTotalUah
-        )}`;
+        const need = planned
+          ? ` · ${t('Докупити', 'Still needed')} ${formatIngredientAmount(planned.need.shortage, language)}`
+          : '';
+        return `${checked ? '[x]' : '[ ]'} ${p.name} (${p.unit}) × ${quantity} — ${formatPrice(lineTotalUah)}${need}`;
       }),
       `${t('Орієнтовна сума:', 'Estimated total:')} ${formatPrice(subtotalUah)}`,
     ];
@@ -279,7 +285,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
               </div>
 
               <ul className="divide-y divide-[#E3EAE4] dark:divide-[#2A372D]">
-                {cartItems.map(({ product, quantity, lineTotalUah, checked }) => {
+                {cartItems.map(({ product, quantity, lineTotalUah, checked, planned }) => {
                   const localizedProd = localizeProduct(product, language);
                   const searchName = HOME_PANTRY_ITEMS.find((item) => item.id === product.pantryMatchId)
                     ?.label ?? product.name;
@@ -324,6 +330,11 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                             </span>
                           </span>
                         </button>
+                        {planned && (
+                          <div className="ml-[2.375rem] mt-2">
+                            <GroceryQuantities need={planned.need} purchase={{ pack: planned.pack, quantity }} />
+                          </div>
+                        )}
                         <div className="ml-[2.375rem] mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                           <ProductPriceSource source={product.priceSource} />
                           <a
@@ -385,6 +396,10 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                 })}
               </ul>
             </div>
+          ) : planLoading ? (
+            <p role="status" className="rounded-2xl bg-[#EDF4EE] dark:bg-[#202A22] p-5 text-sm">
+              {t('Розраховуємо покупки…', 'Calculating shopping list…')}
+            </p>
           ) : (
             <div className="rounded-3xl border border-dashed border-[#C2D1C5] dark:border-[#3A4B3E] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-10 text-center">
               <ListChecks
@@ -406,6 +421,12 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                 </Button>
               </div>
             </div>
+          )}
+          <GroceryReview needs={plannedGroceries.review} />
+          {planUnavailable && (
+            <p role="status" className="text-sm">
+              {t('Не вдалося завантажити рецепти плану.', 'Could not load the planned recipes.')}
+            </p>
           )}
         </div>
 
