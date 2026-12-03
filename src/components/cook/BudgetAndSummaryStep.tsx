@@ -56,6 +56,7 @@ import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { assessMenuCoverage, fillEmptyMenuSlots, getCompatibleMenuSelections, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
 import { compareRecipeMatches, getCompatibleRecipe, getRecipeMatch } from '@/src/lib/recipeMatching';
+import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { cn } from '@/src/lib/utils';
 
 const BUDGET_STEP = 100;
@@ -297,6 +298,7 @@ export function SummaryStep({
     saveMenuEntry,
     hasInitializedPlan,
     recipeRestrictions,
+    recipeSubstitutions,
   } = usePlanner();
   const [recipeFilter, setRecipeFilter] = useState<RecipeFilterMode>('all');
   const [recipeSearch, setRecipeSearch] = useState('');
@@ -306,7 +308,7 @@ export function SummaryStep({
 
   const matchedRecipes = useMemo(() => {
     return PLANNER_RECIPES.flatMap((recipe) => {
-      const compatible = getCompatibleRecipe(recipe, recipeRestrictions);
+      const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), recipeRestrictions);
       if (!compatible) return [];
       const vibeHits = recipe.vibes.filter((v) => selectedVibes.includes(v)).length;
       const mealHits = recipe.meals.filter((m) => selectedMeals.includes(m)).length;
@@ -314,6 +316,7 @@ export function SummaryStep({
     }).sort(compareRecipeMatches);
   }, [
     recipeRestrictions,
+    recipeSubstitutions,
       selectedVibes,
     selectedMeals,
     pantryStock,
@@ -812,7 +815,7 @@ export function SummaryStep({
                           aria-hidden="true"
                         />
                         <span>
-                          {localized.nutrition.kcal} {t('ккал', 'kcal')}
+                          {localized.nutrition.kcal.toLocaleString(language, { maximumFractionDigits: 1 })} {t('ккал', 'kcal')}
                         </span>
                       </span>
                     </div>

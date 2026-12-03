@@ -13,6 +13,7 @@ import { PRODUCT_CATEGORY_EN } from '@/src/data/translations';
 import { asRecord, parseStoredState, readIds, readInteger, readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getMenuRecipeSelections } from '@/src/lib/mealPlan';
+import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import type { CartBudgetQuantities } from '@/src/lib/menuBudget';
 import {
   compareShoppingBaskets, getBasketNeeds, getPackAmount, getPurchaseBasis, priceShoppingBasket, sumShoppingPrices,
@@ -56,6 +57,7 @@ interface CartContextValue {
   subtotalUah: number;
   getBudgetCartQuantities: CartBudgetQuantities;
   plannedGroceries: ReturnType<typeof calculateGroceries>;
+  plannedSubstitutes: ReadonlyMap<string, ReadonlyMap<string, { uk: string; en: string }>>;
   planLoading: boolean;
   planUnavailable: boolean;
   addItem: (productId: string) => void;
@@ -213,7 +215,7 @@ function useStoredCart() {
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { menuEntries, recipeRestrictions } = usePlanner();
+  const { menuEntries, recipeRestrictions, recipeSubstitutions } = usePlanner();
   const [state, setState] = useStoredCart();
   const [catalog, setCatalog] = useState<PlannerRecipe[] | null>(null);
   const [planUnavailable, setPlanUnavailable] = useState(false);
@@ -236,8 +238,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [hasPlan, catalog]);
 
   const recipesById = useMemo(() => new Map((catalog ?? []).map((recipe) => [recipe.id, recipe])), [catalog]);
-  const plan = useMemo(() => getMenuRecipeSelections(menuEntries, recipesById, recipeRestrictions),
-    [menuEntries, recipesById, recipeRestrictions]);
+  const plan = useMemo(() => getMenuRecipeSelections(menuEntries, recipesById, recipeRestrictions, (recipe) =>
+    applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions)),
+  [menuEntries, recipesById, recipeRestrictions, recipeSubstitutions]);
+
+  const plannedSubstitutes = useMemo(() => {
+    const labels = new Map<string, Map<string, { uk: string; en: string }>>();
+    for (const { recipe } of plan) {
+      for (const [index, rule] of Object.entries(recipe.ingredientVariant?.applied ?? {})) {
+        const ingredient = recipe.ingredients[Number(index)];
+        const english = recipe.english.ingredients[Number(index)];
+        if (!ingredient?.pantryId || !english) continue;
+        const variants = labels.get(ingredient.pantryId) ?? new Map<string, { uk: string; en: string }>();
+        variants.set(rule, {
+          uk: [ingredient.name, ingredient.note].filter(Boolean).join(' · '),
+          en: [english.name, english.note].filter(Boolean).join(' · '),
+        });
+        labels.set(ingredient.pantryId, variants);
+      }
+    }
+    return labels;
+  }, [plan]);
 
   const plannedGroceries = useMemo(() =>
     calculateGroceries(plan, pantryStock, selectedStore),
@@ -448,14 +469,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<CartContextValue>(() => ({
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryIds,
     setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
-    plannedGroceries, planLoading, planUnavailable: hasPlan && planUnavailable,
+    plannedGroceries, plannedSubstitutes, planLoading, planUnavailable: hasPlan && planUnavailable,
     addItem, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,
   }), [
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryIds,
     setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
-    plannedGroceries, planLoading, planUnavailable, hasPlan,
+    plannedGroceries, plannedSubstitutes, planLoading, planUnavailable, hasPlan,
     addItem, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,

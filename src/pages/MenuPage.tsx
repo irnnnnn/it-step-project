@@ -17,6 +17,7 @@ import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { getCompatibleMenuSelections, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
+import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { formatServings } from '@/src/lib/recipePortions';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
 import { cn } from '@/src/lib/utils';
@@ -28,7 +29,7 @@ const dayIndex = new Map(WEEK_DAYS.map(({ id }, index) => [id, index]));
 
 export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { menuEntries, updateMenu, saveMenuEntry, recipeRestrictions, selectedDays, diners, weeklyBudget } = usePlanner();
+  const { menuEntries, updateMenu, saveMenuEntry, recipeRestrictions, recipeSubstitutions, selectedDays, diners, weeklyBudget } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, plannedGroceries, planLoading, planUnavailable,
     pantryStock, getBudgetCartQuantities } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
@@ -45,7 +46,9 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const labelByMeal = MEAL_OPTIONS.map((meal) => localizeMeal(meal, language));
   const defaultServings = getPlannedServings(diners);
 
-  const recipes = useMemo(() => PLANNER_RECIPES.flatMap((recipe) => getCompatibleRecipe(recipe, recipeRestrictions) ?? []), [recipeRestrictions]);
+  const recipes = useMemo(() => PLANNER_RECIPES.flatMap((recipe) =>
+    getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), recipeRestrictions) ?? []),
+  [recipeRestrictions, recipeSubstitutions]);
   const recipesById = useMemo(() => new Map(recipes.map((recipe) => [recipe.id, recipe])), [recipes]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
   const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(pantryStock, priceStore, getBudgetCartQuantities),
@@ -59,7 +62,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     const cost = recipe ? estimateRecipeServingCost(recipe, priceIndex) : null;
     return {
       entry, recipe,
-      calories: recipe ? recipe.nutrition.kcal * entry.servings : 0,
+      calories: recipe ? Math.round(recipe.nutrition.kcal * entry.servings) : 0,
       cost: cost ? { amountUah: cost.amountUah * entry.servings, unpriced: cost.unpriced } : null,
     };
   }), [menuEntries, recipesById, priceIndex]);

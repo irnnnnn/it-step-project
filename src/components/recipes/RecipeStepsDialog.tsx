@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Clock, CookingPot, Minus, Plus, Users } from 'lucide-react';
+import { Check, Clock, CookingPot, Minus, Plus, RefreshCw, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useCart } from '@/src/context/CartContext';
+import { usePlanner } from '@/src/context/PlannerContext';
+import type { PlannerRecipe } from '@/src/data/plannerRecipes';
+import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeRecipe } from '@/src/data/translations';
 import type { DemoRecipe, RecipeStep } from '@/src/types/navigation';
 import {
@@ -19,7 +22,12 @@ import { RecipeNoteField } from '@/src/components/recipes/RecipeNoteField';
 import { CookingMode } from '@/src/components/recipes/CookingMode';
 import { RecipeIngredientList } from '@/src/components/recipes/RecipeIngredientList';
 import { CookingRecordForm } from '@/src/components/recipes/CookingRecordForm';
+import { IngredientSubstitutionDialog } from '@/src/components/recipes/IngredientSubstitutionDialog';
+import { ScheduleSubstitutedRecipe } from '@/src/components/menu/ScheduleSubstitutedRecipe';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
+import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
+import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
+import { applyRecipeSubstitutions, getSubstitutionRules, substitutionsByRecipe } from '@/src/lib/recipeSubstitutions';
 import { cookingAttemptId, createCookingSession, getStepTimerPresets, loadCookingSession, saveCookingSession } from '@/src/lib/cookingSession';
 import { newInventoryId, type CookedDish } from '@/src/lib/inventoryTransactions';
 import {
@@ -52,13 +60,19 @@ export function RecipeStepsDialog({
 }
 
 function RecipeDetails({
-  recipe,
+  recipe: inputRecipe,
   open,
   initialServings,
   onOpenChange,
 }: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
   const { language, t } = useSettings();
-  const { pantryStock, cookingHistory } = useCart();
+  const { pantryStock, cookingHistory, selectedStore } = useCart();
+  const { recipeRestrictions, recipeSubstitutions, menuEntries } = usePlanner();
+  const source = inputRecipe.ingredientVariant?.source ?? inputRecipe;
+  const choices = recipeSubstitutions[source.id];
+  const recipe = useMemo(() => applyRecipeSubstitutions(source, choices, recipeRestrictions), [source, choices, recipeRestrictions]);
+  const [substitutionIndex, setSubstitutionIndex] = useState<number | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [session, setSession] = useState(() => loadCookingSession(recipe));
   const [cooking, setCooking] = useState(false);
   const [recordAttempt, setRecordAttempt] = useState<string | null>(null);
@@ -72,6 +86,10 @@ function RecipeDetails({
   const { review } = useMemo(() => calculateGroceries([{ recipe, servings }], pantryStock), [recipe, servings, pantryStock]);
   const localized = localizeRecipe(recipe, language);
   const totalNutrition = calculateRecipeNutritionTotal(localized.nutrition, servings);
+  const planned = menuEntries.some(({ recipeId }) => recipeId === recipe.id);
+  const scheduledRecipe = !planned && recipe.ingredientVariant && 'meals' in recipe
+    ? getCompatibleRecipe(recipe as PlannerRecipe, recipeRestrictions) : null;
+  const estimate = recipe.ingredientVariant ? estimateRecipeServingCost(recipe, getRecipePriceIndex(selectedStore ?? SUPERMARKETS[0])) : null;
   const nutritionRows = [
     { key: 'kcal', label: t('Калорії', 'Calories'), unit: t('ккал', 'kcal') },
     { key: 'proteinG', label: t('Білки', 'Protein'), unit: t('г', 'g') },
@@ -128,7 +146,7 @@ function RecipeDetails({
     setSession(pending);
   }
 
-  return (
+  return (<>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={cooking || recordAttempt ? 'h-[min(44rem,90dvh)] max-w-2xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-none' : undefined}>
         {recordAttempt ? (
@@ -289,12 +307,17 @@ function RecipeDetails({
                   {nutritionRows.map(({ key, label, unit }) => (
                     <tr key={key}>
                       <th scope="row" className="py-1 text-left font-medium">{label}</th>
-                      <td className="py-1 pl-2 text-right font-semibold">{localized.nutrition[key]} {unit}</td>
-                      <td className="py-1 pl-2 text-right font-semibold">{totalNutrition[key]} {unit}</td>
+                      <td className="py-1 pl-2 text-right font-semibold">{localized.nutrition[key].toLocaleString(language, { maximumFractionDigits: 1 })} {unit}</td>
+                      <td className="py-1 pl-2 text-right font-semibold">{totalNutrition[key].toLocaleString(language, { maximumFractionDigits: 1, useGrouping: false })} {unit}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {recipe.ingredientVariant && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                {recipe.ingredientVariant.nutrition === 'partial'
+                  ? t('Для частини замін бракує даних КБЖУ.', 'Nutrition data is incomplete for some substitutions.')
+                  : t('КБЖУ з урахуванням замін. Значення орієнтовні.', 'Estimated nutrition includes your substitutions.')}
+              </p>}
             </motion.div>
           </div>
 
@@ -308,7 +331,26 @@ function RecipeDetails({
               <h3 className="font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
                 {t('Інгредієнти', 'Ingredients')}
               </h3>
-              <RecipeIngredientList ingredients={localized.ingredients} baseServings={recipe.baseServings} servings={servings} className="mt-4" />
+              <RecipeIngredientList ingredients={localized.ingredients} baseServings={recipe.baseServings} servings={servings} className="mt-4"
+                renderAction={(index) => getSubstitutionRules(source, index).length > 0 ? (
+                  <Button type="button" variant="ghost" size="sm" className="mt-1 min-h-10 px-0 text-xs text-[#487253] dark:text-[#9AC9A6]"
+                    aria-label={t(`Чим замінити? · ${localized.ingredients[index].name}`, `What can I substitute? · ${localized.ingredients[index].name}`)}
+                    onClick={() => setSubstitutionIndex(index)}>
+                    <RefreshCw className="size-3.5" aria-hidden="true" />
+                    {recipe.ingredientVariant?.applied[index] ? t('Заміна застосована', 'Substitution applied') : t('Чим замінити?', 'What can I substitute?')}
+                  </Button>
+                ) : null} />
+              {!substitutionsByRecipe.has(recipe.id) && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                {t('Для цього рецепта поки немає перевірених замін.', 'There are currently no verified substitutions for this recipe.')}
+              </p>}
+              {estimate && <div className="mt-3 space-y-2 text-sm">
+                <p>{t('Орієнтовна вартість порції', 'Estimated cost per serving')} · {estimate.unpriced && !estimate.amountUah ? t('Потрібно уточнити', 'Estimate incomplete')
+                  : `${estimate.unpriced ? t('від', 'from') : '≈'} ${estimate.amountUah.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('₴', 'UAH')}`}</p>
+                {planned && <p role="status" className="text-xs text-[#487253] dark:text-[#9AC9A6]">{t('Список покупок враховує заміни.', 'Your shopping list includes these substitutions.')}</p>}
+                {scheduledRecipe && <Button type="button" variant="outline" size="sm" onClick={() => setScheduleOpen(true)}>
+                  {t('Додати до меню', 'Add to menu')}
+                </Button>}
+              </div>}
               <div className="mt-4">
                 <GroceryReview needs={review} storeSelected={false} />
               </div>
@@ -434,5 +476,7 @@ function RecipeDetails({
         </>}
       </DialogContent>
     </Dialog>
-  );
+    {substitutionIndex !== null && <IngredientSubstitutionDialog source={source} index={substitutionIndex} servings={servings} onClose={() => setSubstitutionIndex(null)} />}
+    {scheduleOpen && scheduledRecipe && <ScheduleSubstitutedRecipe recipe={scheduledRecipe} servings={servings} onClose={() => setScheduleOpen(false)} onSave={() => setScheduleOpen(false)} />}
+  </>);
 }
