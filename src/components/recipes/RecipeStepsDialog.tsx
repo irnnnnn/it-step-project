@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
-import { Check, Clock, Minus, Plus, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Clock, CookingPot, Minus, Plus, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useCart } from '@/src/context/CartContext';
 import { localizeRecipe } from '@/src/data/translations';
-import type { DemoRecipe } from '@/src/types/navigation';
+import type { DemoRecipe, RecipeStep } from '@/src/types/navigation';
 import {
   Dialog,
   DialogContent,
@@ -16,12 +16,13 @@ import { FoodImage } from '@/src/components/common/FoodImage';
 import { GroceryReview } from '@/src/components/shopping/GroceryQuantities';
 import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeButton';
 import { RecipeNoteField } from '@/src/components/recipes/RecipeNoteField';
+import { CookingMode } from '@/src/components/recipes/CookingMode';
+import { RecipeIngredientList } from '@/src/components/recipes/RecipeIngredientList';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
+import { createCookingSession, getStepTimerPresets, loadCookingSession, saveCookingSession } from '@/src/lib/cookingSession';
 import {
   calculateRecipeNutritionTotal,
-  formatIngredientAmount,
   formatServings,
-  scaleIngredientAmount,
   scaleStepMeasurements,
 } from '@/src/lib/recipePortions';
 import { cn } from '@/src/lib/utils';
@@ -44,7 +45,7 @@ export function RecipeStepsDialog({
   }
 
   return (
-    <RecipeDetails key={recipe.id} recipe={recipe} open={open} initialServings={initialServings} onOpenChange={onOpenChange} />
+    <RecipeDetails key={`${recipe.id}:${recipe.methodLabel?.en ?? ''}`} recipe={recipe} open={open} initialServings={initialServings} onOpenChange={onOpenChange} />
   );
 }
 
@@ -56,8 +57,13 @@ function RecipeDetails({
 }: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
   const { language, t } = useSettings();
   const { pantryStock } = useCart();
-  const [completedSteps, setCompletedSteps] = useState<string[]>([]);
+  const [session, setSession] = useState(() => loadCookingSession(recipe));
+  const [cooking, setCooking] = useState(false);
   const [servings, setServings] = useState(initialServings ?? recipe.baseServings);
+  const [servingsEdited, setServingsEdited] = useState(false);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const completedSteps = session.completed;
+  const presets = useMemo(() => Object.fromEntries(recipe.steps.map((step) => [step.stepNumber, getStepTimerPresets(step)])), [recipe.steps]);
   const { review } = useMemo(() => calculateGroceries([{ recipe, servings }], pantryStock), [recipe, servings, pantryStock]);
   const localized = localizeRecipe(recipe, language);
   const totalNutrition = calculateRecipeNutritionTotal(localized.nutrition, servings);
@@ -72,17 +78,42 @@ function RecipeDetails({
       ? Math.round((completedSteps.length / localized.steps.length) * 100)
       : 0;
 
-  const toggleStep = (stepNumber: string) => {
-    setCompletedSteps((prev) =>
-      prev.includes(stepNumber)
-        ? prev.filter((item) => item !== stepNumber)
-        : [...prev, stepNumber]
-    );
-  };
+  useEffect(() => {
+    saveCookingSession(recipe, session);
+  }, [recipe, session]);
+
+  function toggleStep(stepNumber: string) {
+    setSession((previous) => previous.completed.includes(stepNumber)
+      ? { ...previous, finished: false, completed: previous.completed.filter((item) => item !== stepNumber) }
+      : { ...previous, completed: [...previous.completed, stepNumber] });
+  }
+
+  function formatInstruction(step: RecipeStep, quantity: number) {
+    return step.scaleMeasurements ? scaleStepMeasurements(step.instruction, recipe.baseServings, quantity, language) : step.instruction;
+  }
+
+  function startCooking() {
+    const quantity = !session.finished && !servingsEdited ? session.servings ?? servings : servings;
+    setServings(quantity);
+    const firstIncomplete = recipe.steps.findIndex(({ stepNumber }) => !completedSteps.includes(stepNumber));
+    setSession((previous) => previous.finished ? createCookingSession(quantity) : {
+      ...previous,
+      servings: quantity,
+      index: previous.servings === null ? Math.max(0, firstIncomplete) : previous.index,
+    });
+    setCooking(true);
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={cooking ? 'h-[min(44rem,90dvh)] max-w-2xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-none' : undefined}>
+        {cooking ? (
+          <CookingMode recipe={localized} presets={presets} session={session} setSession={setSession} formatInstruction={formatInstruction}
+            onBack={() => {
+              setCooking(false);
+              window.requestAnimationFrame(() => startButton.current?.focus());
+            }} />
+        ) : <>
         <div className="overflow-y-auto">
           <div className="grid grid-cols-1 gap-6 border-b border-[#E3EAE4] dark:border-[#2A372D] p-6 sm:grid-cols-12 sm:p-8">
             <motion.div
@@ -150,6 +181,18 @@ function RecipeDetails({
                 {localized.shortDescription}
               </DialogDescription>
 
+              {localized.steps.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Button ref={startButton} type="button" onClick={startCooking}>
+                  <CookingPot className="size-4" aria-hidden="true" />
+                  {session.finished ? t('Готувати знову', 'Cook again')
+                    : session.servings !== null ? t('Продовжити готувати', 'Resume cooking') : t('Почати готувати', 'Start cooking')}
+                </Button>
+                {!session.finished && session.servings !== null && <span className="text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
+                  {t(`Крок ${session.index + 1} із ${localized.steps.length}`, `Step ${session.index + 1} of ${localized.steps.length}`)}
+                  {' · '}{formatServings(servingsEdited ? servings : session.servings, language)}
+                </span>}
+              </div>}
+
               <div className="mt-4 flex flex-wrap items-center gap-3 text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
@@ -180,7 +223,7 @@ function RecipeDetails({
                   size="icon"
                   aria-label={t('Зменшити кількість порцій', 'Decrease servings')}
                   disabled={servings === 1}
-                  onClick={() => setServings((count) => Math.max(1, count - 1))}
+                  onClick={() => { setServings((count) => Math.max(1, count - 1)); setServingsEdited(true); }}
                 >
                   <Minus className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -193,7 +236,7 @@ function RecipeDetails({
                   variant="ghost"
                   size="icon"
                   aria-label={t('Збільшити кількість порцій', 'Increase servings')}
-                  onClick={() => setServings((count) => count + 1)}
+                  onClick={() => { setServings((count) => count + 1); setServingsEdited(true); }}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -231,29 +274,7 @@ function RecipeDetails({
               <h3 className="font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
                 {t('Інгредієнти', 'Ingredients')}
               </h3>
-              <ul className="mt-4 divide-y divide-[#E3EAE4] dark:divide-[#2A372D] rounded-2xl bg-[#EDF4EE]/65 dark:bg-[#202A22]/85 px-5 py-2">
-                {localized.ingredients.map((item, index) => (
-                  <li
-                    key={`${index}-${item.name}`}
-                    className="flex items-baseline justify-between gap-4 py-3 text-sm"
-                  >
-                    <span className="text-[#222B24] dark:text-[#F1F5F1]">
-                      {item.name}
-                      {item.note && (
-                        <span className="mt-0.5 block text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                          {item.note}
-                        </span>
-                      )}
-                    </span>
-                    <span className="max-w-[45%] shrink-0 text-right font-medium tabular-nums text-[#568362] dark:text-[#82B38E]">
-                      {formatIngredientAmount(
-                        scaleIngredientAmount(item.amount, recipe.baseServings, servings),
-                        language
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <RecipeIngredientList ingredients={localized.ingredients} baseServings={recipe.baseServings} servings={servings} className="mt-4" />
               <div className="mt-4">
                 <GroceryReview needs={review} storeSelected={false} />
               </div>
@@ -328,9 +349,7 @@ function RecipeDetails({
                                 : 'text-[#5C695F] dark:text-[#A9B8AC]'
                             )}
                           >
-                            {step.scaleMeasurements
-                              ? scaleStepMeasurements(step.instruction, recipe.baseServings, servings, language)
-                              : step.instruction}
+                            {formatInstruction(step, servings)}
                           </p>
                         </div>
                       </button>
@@ -378,6 +397,7 @@ function RecipeDetails({
             </Button>
           </div>
         </div>
+        </>}
       </DialogContent>
     </Dialog>
   );
