@@ -25,6 +25,13 @@ export function isPantryQuantity(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
+export function parsePantryQuantity(input: string): number | null {
+  const text = input.trim();
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text)) return null;
+  const value = Number(text.replace(',', '.'));
+  return isPantryQuantity(value) ? value : null;
+}
+
 const quantityFormats = {
   uk: new Intl.NumberFormat('uk-UA', { maximumSignificantDigits: 15, useGrouping: false }),
   en: new Intl.NumberFormat('en-US', { maximumSignificantDigits: 15, useGrouping: false }),

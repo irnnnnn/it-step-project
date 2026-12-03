@@ -6,6 +6,7 @@ import {
   isPantryQuantity,
   isPantryUnit,
   PANTRY_UNITS,
+  parsePantryQuantity,
   UNKNOWN_PANTRY_STOCK,
   type PantryStock,
   type PantryUnit,
@@ -20,13 +21,6 @@ interface PantryStockDialogProps {
   onRemove: () => void;
   onClose: () => void;
   restoreFocus: () => void;
-}
-
-function parseQuantity(input: string): number | null {
-  const text = input.trim();
-  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text)) return null;
-  const number = Number(text.replace(',', '.'));
-  return isPantryQuantity(number) ? number : null;
 }
 
 export function PantryStockDialog({
@@ -46,9 +40,9 @@ export function PantryStockDialog({
     stock.quantity === null ? '' : formatPantryQuantity(stock.quantity, language)
   );
   const [unit, setUnit] = useState<PantryUnit>(stock.unit ?? 'g');
-  const invalid = draft.trim() !== '' && parseQuantity(draft) === null;
+  const invalid = draft.trim() !== '' && parsePantryQuantity(draft) === null;
   const step = PANTRY_UNITS[unit].step;
-  const quantity = parseQuantity(draft) ?? 0;
+  const quantity = parsePantryQuantity(draft) ?? 0;
 
   function updateQuantity(input: string) {
     setDraft(input);
@@ -57,7 +51,7 @@ export function PantryStockDialog({
       return;
     }
 
-    const value = parseQuantity(input);
+    const value = parsePantryQuantity(input);
     if (value !== null) onChange({ quantity: value, unit });
   }
 
@@ -101,7 +95,7 @@ export function PantryStockDialog({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="w-9 rounded-r-none"
+                  className="w-11 rounded-r-none"
                   aria-label={t('Зменшити кількість', 'Decrease quantity')}
                   disabled={quantity <= step}
                   onClick={() => adjustQuantity(-step)}
@@ -118,13 +112,13 @@ export function PantryStockDialog({
                   aria-invalid={invalid}
                   aria-describedby={invalid || stock.quantity === null ? messageId : undefined}
                   placeholder="—"
-                  className="min-w-0 flex-1 border-x border-[#E3EAE4] dark:border-[#3A4B3E] bg-transparent px-1 text-center text-sm tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#568362]"
+                  className="min-w-0 flex-1 border-x border-[#E3EAE4] dark:border-[#3A4B3E] bg-transparent px-1 text-center text-base tabular-nums sm:text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#568362]"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="w-9 rounded-l-none"
+                  className="w-11 rounded-l-none"
                   aria-label={t('Збільшити кількість', 'Increase quantity')}
                   onClick={() => adjustQuantity(step)}
                 >

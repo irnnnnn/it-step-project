@@ -31,7 +31,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const { language, t } = useSettings();
   const { menuEntries, updateMenu, saveMenuEntry, recipeRestrictions, recipeSubstitutions, selectedDays, diners, weeklyBudget } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, plannedGroceries, planLoading, planUnavailable,
-    pantryStock, getBudgetCartQuantities } = useCart();
+    planningPantryStock, getBudgetCartQuantities } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
     WEEK_DAYS.find(({ id }) => menuEntries.some((entry) => entry.day === id))?.id ??
     WEEK_DAYS.find(({ id }) => selectedDays.includes(id))?.id ?? 'mon'
@@ -51,8 +51,8 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   [recipeRestrictions, recipeSubstitutions]);
   const recipesById = useMemo(() => new Map(recipes.map((recipe) => [recipe.id, recipe])), [recipes]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
-  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(pantryStock, priceStore, getBudgetCartQuantities),
-    [pantryStock, priceStore, getBudgetCartQuantities]);
+  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, priceStore, getBudgetCartQuantities),
+    [planningPantryStock, priceStore, getBudgetCartQuantities]);
   const budgetQuote = useMemo(() => evaluateBudget(getCompatibleMenuSelections(menuEntries, recipesById)),
     [evaluateBudget, menuEntries, recipesById]);
   const selectionsForEdit = useMemo(() => editor ? getCompatibleMenuSelections(menuEntries, recipesById, editor.id) : [],

@@ -51,6 +51,7 @@ interface PlannerState {
   selectedVibes: RecipeVibeId[];
   selectedAllergens: AllergenId[];
   selectedDislikes: DislikedFoodId[];
+  usePantryForPlan: boolean;
   weeklyBudget: number;
   menuEntries: MenuEntry[];
   hasInitializedPlan: boolean;
@@ -72,6 +73,7 @@ interface PlannerContextValue extends PlannerState {
   setSelectedAllergens: PlannerSetter<'selectedAllergens'>;
   setSelectedDislikes: PlannerSetter<'selectedDislikes'>;
   setWeeklyBudget: PlannerSetter<'weeklyBudget'>;
+  confirmPantryForPlan: (usePantry: boolean) => void;
   updateMenu: PlannerSetter<'menuEntries'>;
   saveMenuEntry: (draft: MenuEntryDraft) => void;
   setRecipeSubstitution: (recipeId: string, index: number, ruleId: string | null) => void;
@@ -121,6 +123,7 @@ function restorePlanner(saved: Record<string, unknown>): PlannerState {
     selectedVibes: readIds(saved.selectedVibes, RECIPE_VIBES, ['home_classic']),
     selectedAllergens: readIds(saved.selectedAllergens, MAJOR_ALLERGENS, []),
     selectedDislikes: readIds(saved.selectedDislikes, COMMON_DISLIKES, []),
+    usePantryForPlan: saved.usePantryForPlan !== false,
     weeklyBudget: readInteger(saved.weeklyBudget, BUDGET_MIN, BUDGET_MAX) ?? 3500,
     menuEntries,
     hasInitializedPlan,
@@ -183,6 +186,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setSelectedAllergens: setter('selectedAllergens'),
       setSelectedDislikes: setter('selectedDislikes'),
       setWeeklyBudget: setter('weeklyBudget'),
+      confirmPantryForPlan: (usePantryForPlan: boolean) => setState((prev) => ({ ...prev, usePantryForPlan, activeStep: 'budget' })),
       updateMenu,
       requestAutoFill: () => setState((prev) => ({ ...prev, hasInitializedPlan: false })),
       saveMenuEntry: (draft: MenuEntryDraft) => {

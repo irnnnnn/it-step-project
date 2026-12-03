@@ -34,14 +34,18 @@ export function groupPantryItems(items: readonly HomePantryItem[], language: App
   });
 }
 
-export function getPantryAddSuggestions(pantry: object, recentIds: readonly string[]) {
-  const available = (id: string) => byId.has(id) && !Object.hasOwn(pantry, id);
-  const recent = [...new Set(recentIds)].filter(available).slice(0, 6);
-  const common = [...new Set(commonIds)].filter((id) => available(id) && !recent.includes(id)).slice(0, 24);
-  const shown = new Set([...recent, ...common]);
+export function getPantryAddSuggestions(recentIds: readonly string[], usage: Readonly<Record<string, number>>) {
+  const frequent = Object.entries(usage)
+    .filter(([id, count]) => count > 1 && byId.has(id))
+    .sort(([idA, a], [idB, b]) => b - a || idA.localeCompare(idB))
+    .slice(0, 6).map(([id]) => id);
+  const recent = [...new Set(recentIds)].filter((id) => byId.has(id) && !frequent.includes(id)).slice(0, 6);
+  const common = commonIds.filter((id) => !recent.includes(id) && !frequent.includes(id)).slice(0, 24);
+  const shown = new Set([...recent, ...frequent, ...common]);
   return {
     recent: recent.map((id) => byId.get(id)!),
+    frequent: frequent.map((id) => byId.get(id)!),
     common: common.map((id) => byId.get(id)!),
-    remaining: HOME_PANTRY_ITEMS.filter(({ id }) => available(id) && !shown.has(id)),
+    remaining: HOME_PANTRY_ITEMS.filter(({ id }) => !shown.has(id)),
   };
 }

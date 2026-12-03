@@ -35,6 +35,7 @@ interface CartState {
   pantryStock: Record<string, PantryStock>;
   unmatchedPantryStock: UnmatchedPantryStock[];
   recentPantryIds: string[];
+  pantryAddCounts: Readonly<Record<string, number>>;
   entries: Record<string, CartEntry>;
   customItems: CustomShoppingItem[];
   legacyEntries: boolean;
@@ -47,12 +48,12 @@ interface CartContextValue {
   selectedStore: SupermarketInfo | null;
   pantryStock: Record<string, PantryStock>;
   unmatchedPantryStock: UnmatchedPantryStock[];
-  pantryIds: string[];
   recentPantryIds: string[];
-  addPantryItems: (ids: readonly string[]) => Promise<number>;
+  pantryAddCounts: Readonly<Record<string, number>>;
+  planningPantryStock: Readonly<Record<string, PantryStock>>;
+  addPantryItems: (items: Readonly<Record<string, PantryStock>>) => Promise<number>;
   setPantryStock: (id: string, stock: PantryStock | null) => void;
-  togglePantryId: (id: string) => void;
-  setPantryIds: React.Dispatch<React.SetStateAction<string[]>>;
+  clearPantry: () => void;
   cartItems: ShoppingListItemDetail[];
   customItems: CustomShoppingItem[];
   addCustomItem: (item: Pick<CustomShoppingItem, 'name' | 'quantity' | 'category'>) => void;
@@ -85,6 +86,7 @@ interface CartContextValue {
 const CartContext = createContext<CartContextValue | null>(null);
 const CART_STORAGE_KEY = 'smakota-cart';
 const CART_STORAGE_VERSION = 5;
+const NO_PLANNING_STOCK: Readonly<Record<string, PantryStock>> = Object.freeze({});
 const CART_READ_VERSIONS = [1, 2, 3, 4, CART_STORAGE_VERSION];
 const allStoreProducts = new Map(SUPERMARKETS.flatMap((store) => store.products.map((product) => [product.pantryMatchId, product] as const)));
 
@@ -139,6 +141,11 @@ function restoreCart(saved: Record<string, unknown>): CartState {
       checkedId: typeof checkedId === 'string' ? checkedId : undefined }];
   });
 
+  const pantryAddCounts = Object.fromEntries(Object.entries(asRecord(saved.pantryAddCounts)).flatMap(([id, value]) => {
+    const count = readInteger(value, 1, Number.MAX_SAFE_INTEGER);
+    return pantryItemIds.has(id) && count !== undefined ? [[id, count]] : [];
+  }));
+
   return {
     selectedStoreId: store?.id ?? null,
     ...restorePantryData(saved),
@@ -146,6 +153,7 @@ function restoreCart(saved: Record<string, unknown>): CartState {
       Array.isArray(saved.recentPantryIds) ? saved.recentPantryIds.map((id) => typeof id === 'string' ? canonicalIngredientId(id) : id) : [],
       HOME_PANTRY_ITEMS, [],
     )),
+    pantryAddCounts,
     entries,
     customItems,
     legacyEntries: saved.legacyEntries === true || (legacy && Object.keys(entries).length > 0),
@@ -209,12 +217,12 @@ function useStoredCart() {
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { menuEntries, recipeRestrictions, recipeSubstitutions } = usePlanner();
+  const { menuEntries, recipeRestrictions, recipeSubstitutions, usePantryForPlan } = usePlanner();
   const [state, setState] = useStoredCart();
   const [catalog, setCatalog] = useState<PlannerRecipe[] | null>(null);
   const [planUnavailable, setPlanUnavailable] = useState(false);
-  const { selectedStoreId, pantryStock, unmatchedPantryStock, recentPantryIds, entries, customItems, legacyEntries, cookingHistory } = state;
-  const pantryIds = useMemo(() => Object.keys(pantryStock), [pantryStock]);
+  const { selectedStoreId, pantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, entries, customItems, legacyEntries, cookingHistory } = state;
+  const planningPantryStock = usePantryForPlan ? pantryStock : NO_PLANNING_STOCK;
   const selectedStore = getStoreById(selectedStoreId);
   const hasPlan = menuEntries.length > 0;
   const planLoading = hasPlan && !catalog && !planUnavailable;
@@ -255,13 +263,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [plan]);
 
   const plannedGroceries = useMemo(() =>
-    calculateGroceries(plan, pantryStock, selectedStore),
-  [plan, pantryStock, selectedStore]);
+    calculateGroceries(plan, planningPantryStock, selectedStore),
+  [plan, planningPantryStock, selectedStore]);
   const suggestions = useMemo(() => new Map(
     plannedGroceries.purchases.map((purchase) => [purchase.need.pantryId, purchase])
   ), [plannedGroceries]);
-  const basketNeeds = useMemo(() => getBasketNeeds(plannedGroceries.needs, entries, pantryStock),
-    [plannedGroceries.needs, entries, pantryStock]);
+  const basketNeeds = useMemo(() => getBasketNeeds(plannedGroceries.needs, entries, planningPantryStock),
+    [plannedGroceries.needs, entries, planningPantryStock]);
   const storeComparison = useMemo(() => compareShoppingBaskets(SUPERMARKETS, basketNeeds, entries), [basketNeeds, entries]);
   const activeProjection = useMemo(() => selectedStore ? priceShoppingBasket(selectedStore, basketNeeds, entries) : null,
     [selectedStore, basketNeeds, entries]);
@@ -309,30 +317,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => prev.selectedStoreId === newStoreId ? prev : { ...prev, selectedStoreId: newStoreId });
   }, [setState]);
 
-  const setPantryIds = useCallback<React.Dispatch<React.SetStateAction<string[]>>>((next) => {
-    setState((prev) => {
-      const ids = typeof next === 'function' ? next(Object.keys(prev.pantryStock)) : next;
-      const pantryStock = Object.fromEntries(
-        ids.map((id) => [id, prev.pantryStock[id] ?? UNKNOWN_PANTRY_STOCK])
-      );
-      const added = ids.filter((id) => !Object.hasOwn(prev.pantryStock, id));
-      return {
-        ...prev, pantryStock,
-        unmatchedPantryStock: Array.isArray(next) && next.length === 0 ? [] : prev.unmatchedPantryStock,
-        recentPantryIds: rememberPantryItems(prev.recentPantryIds, added),
-      };
-    });
+  const clearPantry = useCallback(() => {
+    setState((prev) => ({ ...prev, pantryStock: {}, unmatchedPantryStock: [] }));
   }, [setState]);
 
-  const addPantryItems = useCallback<CartContextValue['addPantryItems']>(async (ids) => {
+  const addPantryItems = useCallback<CartContextValue['addPantryItems']>(async (items) => {
     let count = 0;
     await setState((prev) => {
-      const added = [...new Set(ids)].filter((id) => pantryItemIds.has(id) && !Object.hasOwn(prev.pantryStock, id));
+      const added = Object.keys(items).filter((id) => pantryItemIds.has(id) && !Object.hasOwn(prev.pantryStock, id));
       count = added.length;
       if (!count) return prev;
       const pantryStock = { ...prev.pantryStock };
-      for (const id of added) pantryStock[id] = UNKNOWN_PANTRY_STOCK;
-      return { ...prev, pantryStock, recentPantryIds: rememberPantryItems(prev.recentPantryIds, added) };
+      const pantryAddCounts = { ...prev.pantryAddCounts };
+      for (const id of added) {
+        const { quantity, unit } = items[id];
+        pantryStock[id] = isPantryQuantity(quantity) && isPantryUnit(unit) ? { quantity, unit } : UNKNOWN_PANTRY_STOCK;
+        pantryAddCounts[id] = Math.min(Number.MAX_SAFE_INTEGER, (pantryAddCounts[id] ?? 0) + 1);
+      }
+      return { ...prev, pantryStock, pantryAddCounts, recentPantryIds: rememberPantryItems(prev.recentPantryIds, added) };
     });
     return count;
   }, [setState]);
@@ -345,15 +347,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       } else {
         pantryStock[id] = stock;
       }
-      return { ...prev, pantryStock, recentPantryIds: rememberPantryItems(prev.recentPantryIds, [id]) };
+      return { ...prev, pantryStock };
     });
   }, [setState]);
-
-  const togglePantryId = useCallback((id: string) => {
-    setPantryIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  }, [setPantryIds]);
 
   const changeQuantity = useCallback((productId: string, update: (quantity: number) => number) => {
     setState((prev) => {
@@ -363,7 +359,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const id = product.pantryMatchId;
       const planned = suggestions.get(id);
       const latest = getBasketNeeds(plannedGroceries.needs.filter(({ pantryId }) => pantryId === id),
-        prev.entries[id] ? { [id]: prev.entries[id] } : {}, prev.pantryStock);
+        prev.entries[id] ? { [id]: prev.entries[id] } : {}, usePantryForPlan ? prev.pantryStock : NO_PLANNING_STOCK);
       const row = store && [...priceShoppingBasket(store, latest, prev.entries).priced.values()][0];
       const quantity = update(row ? row.quantity : 0);
       if (!Number.isSafeInteger(quantity)) return prev;
@@ -379,7 +375,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return { ...prev, entries };
     });
-  }, [suggestions, plannedGroceries.needs, setState]);
+  }, [suggestions, plannedGroceries.needs, usePantryForPlan, setState]);
 
   const addItem = useCallback((id: string) => changeQuantity(id, (quantity) => quantity + 1), [changeQuantity]);
   const setQuantity = useCallback((id: string, qty: number) => changeQuantity(id, () => qty), [changeQuantity]);
@@ -410,7 +406,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const resetShoppingSetup = useCallback((resetPantry: boolean) => {
     setState((previous) => ({
-      ...restoreCart(resetPantry ? {} : { pantryStock: previous.pantryStock, unmatchedPantryStock: previous.unmatchedPantryStock, recentPantryIds: previous.recentPantryIds }),
+      ...restoreCart(resetPantry ? {} : { pantryStock: previous.pantryStock, unmatchedPantryStock: previous.unmatchedPantryStock, recentPantryIds: previous.recentPantryIds, pantryAddCounts: previous.pantryAddCounts }),
       cookingHistory: previous.cookingHistory,
     }));
   }, [setState]);
@@ -440,8 +436,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const { deductions, pantryStock } = previewConsumption(prev.pantryStock, ingredients);
       if (JSON.stringify(deductions) !== JSON.stringify(expected)) return prev;
       const record: CookedDish = { ...draft, deductions, reversed: false };
-      return { ...prev, pantryStock, cookingHistory: [record, ...prev.cookingHistory],
-        recentPantryIds: rememberPantryItems(prev.recentPantryIds, deductions.map(({ pantryId }) => pantryId)) };
+      return { ...prev, pantryStock, cookingHistory: [record, ...prev.cookingHistory] };
     });
     return next.cookingHistory.find(({ id }) => id === draft.id) ?? null;
   }, [setState]);
@@ -467,31 +462,40 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     let transferred = false;
     await setState((prev) => {
       const store = getStoreById(prev.selectedStoreId);
-      const groceries = calculateGroceries(plan, prev.pantryStock, store);
-      const needs = getBasketNeeds(groceries.needs, prev.entries, prev.pantryStock);
+      const stockForPlan = usePantryForPlan ? prev.pantryStock : NO_PLANNING_STOCK;
+      const groceries = calculateGroceries(plan, stockForPlan, store);
+      const needs = getBasketNeeds(groceries.needs, prev.entries, stockForPlan);
       const rows = store ? [...priceShoppingBasket(store, needs, prev.entries).priced.values()] : [];
       const latest = getPurchasedItems(rows, prev.entries, prev.customItems);
       const result = transferPurchases(prev.pantryStock, prev.entries, prev.customItems, latest, transfers);
       if (!result) return prev;
+      if (!usePantryForPlan) {
+        // A transferred purchase fulfills its list entry even when this plan ignores pantry stock.
+        const planned = new Map(rows.flatMap(({ product, planned }) => planned ? [[product.pantryMatchId, planned.need] as const] : []));
+        for (const { source, id } of transfers) {
+          const need = source === 'store' ? planned.get(id) : undefined;
+          if (need) result.entries[id] = { quantity: 0, basis: getPurchaseBasis(need) };
+        }
+      }
       transferred = true;
       return { ...prev, ...result, recentPantryIds: rememberPantryItems(prev.recentPantryIds, transfers.map(({ pantryId }) => pantryId)) };
     });
     return transferred;
-  }, [plan, setState]);
+  }, [plan, usePantryForPlan, setState]);
 
   const totalItemsCount = [...cartItems, ...customItems].reduce((sum, item) => sum + item.quantity, 0);
   const subtotalUah = sumShoppingPrices(cartItems);
   const basketMissing = activeProjection?.missing.length ?? 0;
   const value = useMemo<CartContextValue>(() => ({
-    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, unmatchedPantryStock, pantryIds, recentPantryIds, addPantryItems,
-    setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, planningPantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
+    setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
     plannedGroceries, plannedSubstitutes, planLoading, planUnavailable: hasPlan && planUnavailable,
     addItem, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,
   }), [
-    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, unmatchedPantryStock, pantryIds, recentPantryIds, addPantryItems,
-    setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, planningPantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
+    setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
     plannedGroceries, plannedSubstitutes, planLoading, planUnavailable, hasPlan,
     addItem, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
