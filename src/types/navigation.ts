@@ -29,7 +29,11 @@ interface RecipeIngredientText {
 
 export interface RecipeIngredient extends RecipeIngredientText {
   amount: RecipeAmount | null;
+  ingredientId?: string;
+  /** Compatibility for consumers of tracked pantry ingredients. */
   pantryId?: string;
+  alternativeIngredientIds?: string[];
+  measurementBasis?: 'cooked';
 }
 
 export interface RecipeStep {

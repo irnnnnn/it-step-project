@@ -1,10 +1,9 @@
-import { ADDITIONAL_PRODUCTS } from '@/src/data/products';
+import { INGREDIENTS } from '@/src/data/ingredients';
 import type {
   AllergenOption,
   DietStyleOption,
   DislikedFoodOption,
   HomePantryCategory,
-  HomePantryItem,
   KitchenAppliance,
   MealOption,
   RecipeVibeOption,
@@ -230,56 +229,4 @@ export const HOME_PANTRY_CATEGORIES: HomePantryCategory[] = [
   { id: 'seasonings', label: 'Олії, соуси та спеції' },
 ];
 
-export const HOME_PANTRY_ITEMS: HomePantryItem[] = [
-  // М'ясо, птиця та риба (всі види)
-  { id: 'chicken_fillet', label: 'Куряче філе', category: 'meat' },
-  { id: 'chicken_thigh', label: 'Куряче стегно / гомілка', category: 'meat' },
-  { id: 'pork', label: 'Свинина', category: 'meat' },
-  { id: 'beef', label: 'Яловичина', category: 'meat' },
-  { id: 'turkey', label: 'Індичка', category: 'meat' },
-  { id: 'minced_meat', label: 'Фарш', category: 'meat' },
-  { id: 'bacon_salo', label: 'Сало / бекон', category: 'meat' },
-  { id: 'fish', label: 'Риба', category: 'meat' },
-
-  // Овочі та зелень
-  { id: 'potato', label: 'Картопля', category: 'vegetables' },
-  { id: 'carrot', label: 'Морква', category: 'vegetables' },
-  { id: 'onion', label: 'Цибуля', category: 'vegetables' },
-  { id: 'beetroot', label: 'Буряк', category: 'vegetables' },
-  { id: 'cabbage', label: 'Капуста', category: 'vegetables' },
-  { id: 'tomato', label: 'Помідори', category: 'vegetables' },
-  { id: 'cucumber', label: 'Огірки', category: 'vegetables' },
-  { id: 'zucchini', label: 'Кабачок', category: 'vegetables' },
-  { id: 'pepper', label: 'Солодкий перець', category: 'vegetables' },
-  { id: 'garlic', label: 'Часник', category: 'vegetables' },
-  { id: 'pumpkin', label: 'Гарбуз', category: 'vegetables' },
-  { id: 'herbs', label: 'Кріп і петрушка', category: 'vegetables' },
-
-  // Фрукти та ягоди
-  { id: 'apples', label: 'Яблука', category: 'fruits' },
-  { id: 'bananas', label: 'Банани', category: 'fruits' },
-  { id: 'lemon', label: 'Лимон', category: 'fruits' },
-  { id: 'berries', label: 'Ягоди (свіжі або заморожені)', category: 'fruits' },
-
-  // Хліб та випічка
-  { id: 'white_bread', label: 'Хліб пшеничний', category: 'bread' },
-  { id: 'rye_bread', label: 'Житній хліб', category: 'bread' },
-  { id: 'lavash', label: 'Лаваш', category: 'bread' },
-
-  // Молочні продукти та яйця
-  { id: 'eggs', label: 'Яйця', category: 'dairy' },
-  { id: 'milk', label: 'Молоко', category: 'dairy' },
-  { id: 'sour_cream', label: 'Сметана', category: 'dairy' },
-  { id: 'cottage_cheese', label: 'Кисломолочний сир', category: 'dairy' },
-  { id: 'hard_cheese', label: 'Твердий сир', category: 'dairy' },
-  { id: 'butter', label: 'Вершкове масло', category: 'dairy' },
-
-  // Крупи, макарони та бакалія
-  { id: 'rice', label: 'Рис', category: 'pantry' },
-  { id: 'buckwheat', label: 'Гречка', category: 'pantry' },
-  { id: 'pasta', label: 'Макарони', category: 'pantry' },
-  { id: 'flour', label: 'Борошно', category: 'pantry' },
-  { id: 'oil', label: 'Олія соняшникова', category: 'seasonings' },
-  { id: 'tomato_paste', label: 'Томатна паста', category: 'seasonings' },
-  ...ADDITIONAL_PRODUCTS,
-];
+export const HOME_PANTRY_ITEMS = INGREDIENTS.filter(({ kind }) => !kind);

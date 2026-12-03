@@ -1,3 +1,4 @@
+import { PRICE_REGION } from '@/src/data/retailTypes';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { SupermarketProduct } from '@/src/types/supermarket';
 
@@ -23,7 +24,7 @@ export function ProductPriceSource({ source }: { source?: SupermarketProduct['pr
       title={source.offerName}
       className="underline underline-offset-2"
     >
-      {t(`Одеса · перевірено ${verifiedDate}`, `Odesa · checked ${verifiedDate}`)}
+      {PRICE_REGION[language]} {t(`· перевірено ${verifiedDate}`, `· checked ${verifiedDate}`)}
       {endDate && t(` · акція до ${endDate}`, ` · offer through ${endDate}`)}
     </a>
   );

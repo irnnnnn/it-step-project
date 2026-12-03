@@ -1,3 +1,4 @@
+import { ingredientSearchNames, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
 import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -89,11 +90,11 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     return rawActiveStore.products.filter((product) => !inListIds.has(product.id));
   }, [rawActiveStore, cartItems]);
 
-  const normalizedQuery = productQuery.trim().toLowerCase();
+  const normalizedQuery = normalizeRecipeSearch(productQuery);
   const matchingProducts = availableToQuickAdd
     .filter((product) =>
-      product.name.toLowerCase().includes(normalizedQuery) ||
-      localizeProduct(product, 'en').name.toLowerCase().includes(normalizedQuery)
+      [product.name, localizeProduct(product, 'en').name, ...ingredientSearchNames(product.pantryMatchId)]
+        .some((name) => normalizeRecipeSearch(name).includes(normalizedQuery))
     )
     .map((product) => localizeProduct(product, language));
   const selectedQuickProduct = matchingProducts.find((product) => product.id === quickAddProductId)

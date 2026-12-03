@@ -1,16 +1,13 @@
-import productData from '@/src/data/additionalProducts.json';
-import type {
-  HomePantryItem,
-  ProductCategory,
-  SupermarketProduct,
-} from '@/src/types/supermarket';
+import { getIngredient } from '@/src/data/ingredients';
+import priceSnapshot from '@/src/data/odesaPrices.json';
+import seeds from '@/src/data/productReferenceSeeds.json';
+import { PRICE_REGION, type RecordedPrice, type RetailPackage, type RetailProduct } from '@/src/data/retailTypes';
+import { readGroceryPackage } from '@/src/lib/measurementUnits';
+import { getVerifiedPriceSource, type PriceSnapshot } from '@/src/lib/priceSnapshot';
+import type { HomePantryItem, ProductCategory, SupermarketId, SupermarketProduct } from '@/src/types/supermarket';
 
-type CatalogProduct = HomePantryItem & Pick<
-  SupermarketProduct,
-  'unit' | 'priceUah' | 'allergens'
->;
-
-export const ADDITIONAL_PRODUCTS = productData as CatalogProduct[];
+export const PRODUCT_REFERENCE_SEEDS = seeds;
+export const PRICE_SNAPSHOT: PriceSnapshot = priceSnapshot as PriceSnapshot;
 
 const STORE_CATEGORIES: Record<HomePantryItem['category'], Exclude<ProductCategory, 'Усі'>> = {
   meat: 'М’ясо, птиця та риба',
@@ -22,15 +19,77 @@ const STORE_CATEGORIES: Record<HomePantryItem['category'], Exclude<ProductCatego
   seasonings: 'Олії, соуси та спеції',
 };
 
-export function additionalStoreProducts(prefix: string, priceMultiplier: number): SupermarketProduct[] {
-  return ADDITIONAL_PRODUCTS.map((product) => ({
-    id: `${prefix}-${product.id}`,
-    name: product.label,
-    nameEn: product.labelEn,
-    unit: product.unit,
-    category: STORE_CATEGORIES[product.category],
-    priceUah: Math.round(product.priceUah * priceMultiplier * 10) / 10,
-    allergens: product.allergens,
-    pantryMatchId: product.id,
+type PriceEntry = { product: RetailProduct; package: RetailPackage; price: RecordedPrice };
+
+function makePackage(productId: string, label: string, basis: RetailPackage['basis']): RetailPackage {
+  const amount = readGroceryPackage(label);
+  if (!amount) throw new Error(`Unsupported package for ${productId} (${label}).`);
+  return { id: `${productId}/${basis}/${amount.value}${amount.unit}`, productId, label, amount, basis };
+}
+
+export function getRecordedOffers(storeId: SupermarketId): Map<string, PriceEntry> {
+  return new Map(Object.entries(PRICE_SNAPSHOT.stores[storeId] ?? {}).flatMap(([ingredientId, row]) => {
+    const source = getVerifiedPriceSource(storeId, row.url);
+    if (!source) return [];
+    // Use the listing title and source because category pages can list multiple distinct items.
+    const id = `${storeId}/catalog/${ingredientId}/${encodeURIComponent(row.name)}`;
+    const product: RetailProduct = { id, ingredientId, storeId, name: row.name, identity: 'catalog' };
+    const pack = makePackage(id, row.unit, row.basis ?? 'as_sold');
+    const price: RecordedPrice = {
+      packageId: pack.id, storeId, region: PRICE_REGION.id, amountUah: row.priceUah,
+      status: 'verified', asOf: row.checkedOn ?? PRICE_SNAPSHOT.checkedOn, validThrough: row.validThrough, source,
+    };
+    return [[ingredientId, { product, package: pack, price }]];
   }));
+}
+
+function isActiveOffer(offer: PriceEntry, today: string) {
+  const { price } = offer;
+  return price.status === 'verified' && price.asOf <= today && (!price.validThrough || price.validThrough >= today);
+}
+
+function projectPriceEntry(legacySlot: string, entry: PriceEntry): SupermarketProduct {
+  const { product, package: pack, price } = entry;
+  const ingredient = getIngredient(product.ingredientId);
+  if (!ingredient || ingredient.kind) throw new Error(`Missing retail ingredient ${product.ingredientId}.`);
+  return {
+    id: `${product.storeId}-${legacySlot}`, retailProduct: product, package: pack, price,
+    name: product.name, nameEn: ingredient.labelEn,
+    unit: pack.label, priceUah: price.amountUah, category: STORE_CATEGORIES[ingredient.category], allergens: ingredient.allergens,
+    pantryMatchId: ingredient.id,
+    ...(price.status === 'verified' && { priceSource: {
+      checkedOn: price.asOf, region: price.region, url: price.source.url, offerName: product.name, validThrough: price.validThrough,
+    } }),
+  };
+}
+
+export function buildPriceCatalog(
+  storeId: SupermarketId,
+  coefficient: number,
+  overrides: Partial<Record<string, number>> = {},
+  today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date()),
+): SupermarketProduct[] {
+  const active = new Map([...getRecordedOffers(storeId)].filter(([, offer]) => isActiveOffer(offer, today)));
+  const referenced = PRODUCT_REFERENCE_SEEDS.map(({ ingredientId, legacySlot, unit, priceUah }) => {
+    const recorded = active.get(ingredientId);
+    if (recorded) {
+      active.delete(ingredientId);
+      return projectPriceEntry(legacySlot, recorded);
+    }
+    const ingredient = getIngredient(ingredientId);
+    if (!ingredient) throw new Error(`Missing reference ingredient ${ingredientId}.`);
+    const product: RetailProduct = {
+      id: `${storeId}/reference/${ingredientId}`, storeId, ingredientId, name: ingredient.label, identity: 'reference',
+    };
+    const pack = makePackage(product.id, unit, 'as_sold');
+    const localCoefficient = overrides[ingredientId] === undefined ? coefficient : 1;
+    const basePriceUah = overrides[ingredientId] ?? priceUah;
+    const price: RecordedPrice = {
+      packageId: pack.id, storeId, region: PRICE_REGION.id, status: 'estimate',
+      amountUah: Math.round(basePriceUah * localCoefficient * 10) / 10, asOf: null,
+      source: { kind: 'reference_model', basePriceUah, coefficient: localCoefficient },
+    };
+    return projectPriceEntry(legacySlot, { product, package: pack, price });
+  });
+  return [...referenced, ...[...active].map(([ingredientId, offer]) => projectPriceEntry(ingredientId, offer))];
 }

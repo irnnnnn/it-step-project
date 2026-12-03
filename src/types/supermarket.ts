@@ -1,3 +1,5 @@
+import type { RecordedPrice, RetailPackage, RetailProduct } from '@/src/data/retailTypes';
+
 export type SupermarketId =
   | 'atb'
   | 'silpo'
@@ -24,7 +26,12 @@ export interface SupermarketProduct {
   unit: string;
   category: Exclude<ProductCategory, 'Усі'>;
   priceUah: number;
-  priceSource?: { checkedOn: string; url: string; offerName: string; validThrough?: string };
+  priceSource?: {
+    checkedOn: string; url: string; offerName: string; validThrough?: string; region?: RecordedPrice['region'];
+  };
+  retailProduct?: RetailProduct;
+  package?: RetailPackage;
+  price?: RecordedPrice;
   allergens?: AllergenId[];
   pantryMatchId: string;
 }

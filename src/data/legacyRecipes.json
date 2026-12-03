@@ -43,102 +43,89 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "beef",
-      "beetroot",
-      "potato",
-      "carrot",
-      "onion",
-      "cabbage",
-      "tomato_paste",
-      "garlic",
-      "dill",
-      "bay_leaf",
-      "oil",
-      "vinegar",
-      "salt",
-      "black_pepper",
-      "sour_cream"
-    ],
     "ingredients": [
       {
         "name": "Яловичина на кістці",
         "amount": {"value": 500, "unit": "g"},
-        "pantryId": "beef"
+        "ingredientId": "beef"
       },
       {
         "name": "Вода",
-        "amount": {"value": 2500, "unit": "ml"}
+        "amount": {"value": 2500, "unit": "ml"},
+        "ingredientId": "water"
       },
       {
         "name": "Буряк",
         "amount": {"value": 300, "unit": "g"},
-        "pantryId": "beetroot"
+        "ingredientId": "beetroot"
       },
       {
         "name": "Картопля",
         "amount": {"value": 400, "unit": "g"},
-        "pantryId": "potato"
+        "ingredientId": "potato"
       },
       {
         "name": "Морква",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Капуста",
         "amount": {"value": 300, "unit": "g"},
-        "pantryId": "cabbage"
+        "ingredientId": "cabbage"
       },
       {
         "name": "Томатна паста",
         "amount": {"value": 40, "unit": "g"},
-        "pantryId": "tomato_paste"
+        "ingredientId": "tomato_paste"
       },
       {
         "name": "Часник",
         "amount": {"value": 3, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Кріп",
         "amount": {"value": 15, "unit": "g"},
-        "pantryId": "dill"
+        "ingredientId": "dill"
       },
       {
         "name": "Лавровий лист",
         "amount": {"value": 2, "unit": "piece"},
-        "pantryId": "bay_leaf"
+        "ingredientId": "bay_leaf"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Яблучний оцет",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "vinegar"
+        "ingredientId": "apple_cider_vinegar"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       },
       {
         "name": "Сметана",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       }
     ],
     "steps": [
@@ -310,78 +297,69 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "potato",
-      "zucchini",
-      "pepper",
-      "carrot",
-      "onion",
-      "tomato",
-      "oil",
-      "garlic",
-      "parsley",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Картопля",
         "amount": {"value": 400, "unit": "g"},
-        "pantryId": "potato"
+        "ingredientId": "potato"
       },
       {
         "name": "Кабачок",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "zucchini"
+        "ingredientId": "zucchini"
       },
       {
         "name": "Солодкий перець",
         "amount": {"value": 200, "unit": "g"},
-        "pantryId": "pepper"
+        "ingredientId": "pepper"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Помідори",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Петрушка",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "parsley"
+        "ingredientId": "parsley"
       },
       {
         "name": "Вода",
-        "amount": {"value": 100, "unit": "ml"}
+        "amount": {"value": 100, "unit": "ml"},
+        "ingredientId": "water"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -524,66 +502,60 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "rice",
-      "pork",
-      "carrot",
-      "onion",
-      "garlic",
-      "oil",
-      "cumin",
-      "turmeric",
-      "salt"
-    ],
     "ingredients": [
       {
         "name": "Довгозернистий рис",
         "amount": {"value": 400, "unit": "g"},
-        "pantryId": "rice"
+        "ingredientId": "long_grain_rice"
       },
       {
         "name": "Свиняча лопатка",
         "amount": {"value": 500, "unit": "g"},
-        "pantryId": "pork"
+        "ingredientId": "pork_shoulder"
       },
       {
         "name": "Морква",
         "amount": {"value": 280, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 220, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Часник",
         "amount": {"value": 1, "unit": "head"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 60, "unit": "ml"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Зіра",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "cumin"
+        "ingredientId": "cumin"
       },
       {
         "name": "Куркума",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "turmeric"
+        "ingredientId": "turmeric"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
-        "name": "Гаряча вода",
-        "amount": {"value": 600, "unit": "ml"}
+        "name": "Вода",
+        "amount": {"value": 600, "unit": "ml"},
+        "note": "гаряча",
+        "ingredientId": "water"
       }
     ],
     "steps": [
@@ -652,7 +624,8 @@
           "name": "Salt"
         },
         {
-          "name": "Hot water"
+          "name": "Water",
+          "note": "hot"
         }
       ],
       "steps": [
@@ -735,68 +708,56 @@
     "appliances": [
       "oven"
     ],
-    "pantryIds": [
-      "chicken_fillet",
-      "zucchini",
-      "tomato",
-      "carrot",
-      "olive_oil",
-      "garlic",
-      "thyme",
-      "lemon",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Куряче філе",
         "amount": {"value": 600, "unit": "g"},
-        "pantryId": "chicken_fillet"
+        "ingredientId": "chicken_fillet"
       },
       {
         "name": "Кабачок",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "zucchini"
+        "ingredientId": "zucchini"
       },
       {
         "name": "Помідори чері",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Морква",
         "amount": {"value": 200, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Оливкова олія",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "olive_oil"
+        "ingredientId": "olive_oil"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Чебрець",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "thyme"
+        "ingredientId": "thyme"
       },
       {
         "name": "Лимон",
         "amount": {"value": 0.5, "unit": "piece"},
-        "pantryId": "lemon"
+        "ingredientId": "lemon"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.75, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -936,67 +897,59 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "cottage_cheese",
-      "eggs",
-      "flour",
-      "sugar",
-      "salt",
-      "butter",
-      "oil",
-      "sour_cream",
-      "berries"
-    ],
     "ingredients": [
       {
         "name": "Кисломолочний сир 9%",
         "amount": {"value": 400, "unit": "g"},
-        "pantryId": "cottage_cheese"
+        "ingredientId": "cottage_cheese"
       },
       {
         "name": "Яйця",
         "amount": {"value": 1, "unit": "piece"},
-        "pantryId": "eggs"
+        "ingredientId": "eggs"
       },
       {
         "name": "Борошно для тіста",
         "amount": {"value": 45, "unit": "g"},
-        "pantryId": "flour"
+        "ingredientId": "flour"
       },
       {
         "name": "Борошно для обкачування",
         "amount": {"value": 20, "unit": "g"},
-        "pantryId": "flour"
+        "ingredientId": "flour"
       },
       {
         "name": "Цукор",
         "amount": {"value": 25, "unit": "g"},
-        "pantryId": "sugar"
+        "ingredientId": "sugar"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "pinch"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Вершкове масло",
         "amount": {"value": 20, "unit": "g"},
-        "pantryId": "butter"
+        "ingredientId": "butter"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Сметана",
         "amount": {"value": 80, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       },
       {
         "name": "Ягоди (свіжі або заморожені)",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "berries"
+        "ingredientId": "berries"
       }
     ],
     "steps": [
@@ -1140,68 +1093,59 @@
       "stove",
       "blender"
     ],
-    "pantryIds": [
-      "pumpkin",
-      "carrot",
-      "onion",
-      "garlic",
-      "oil",
-      "stock",
-      "cream",
-      "rye_bread",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Очищений гарбуз",
         "amount": {"value": 600, "unit": "g"},
-        "pantryId": "pumpkin"
+        "ingredientId": "pumpkin"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Овочевий бульйон",
         "amount": {"value": 600, "unit": "ml"},
-        "pantryId": "stock"
+        "ingredientId": "vegetable_stock"
       },
       {
         "name": "Вершки 15%",
         "amount": {"value": 100, "unit": "ml"},
-        "pantryId": "cream"
+        "ingredientId": "light_cream"
       },
       {
         "name": "Житній хліб",
         "amount": {"value": 2, "unit": "slice"},
-        "pantryId": "rye_bread"
+        "ingredientId": "rye_bread"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -1338,56 +1282,46 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "pasta",
-      "tomato",
-      "garlic",
-      "olive_oil",
-      "basil",
-      "parmesan",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Спагеті",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "pasta"
+        "ingredientId": "pasta"
       },
       {
         "name": "Помідори",
         "amount": {"value": 450, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Оливкова олія",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "olive_oil"
+        "ingredientId": "olive_oil"
       },
       {
         "name": "Базилік",
         "amount": {"value": 15, "unit": "g"},
-        "pantryId": "basil"
+        "ingredientId": "basil"
       },
       {
         "name": "Пармезан",
         "amount": {"value": 25, "unit": "g"},
-        "pantryId": "parmesan"
+        "ingredientId": "parmesan"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -1517,56 +1451,49 @@
     "appliances": [
       "oven"
     ],
-    "pantryIds": [
-      "potato",
-      "chicken_fillet",
-      "garlic",
-      "oil",
-      "paprika",
-      "thyme",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Картопля",
         "amount": {"value": 700, "unit": "g"},
-        "pantryId": "potato"
+        "ingredientId": "potato"
       },
       {
         "name": "Куряче філе",
         "amount": {"value": 550, "unit": "g"},
-        "pantryId": "chicken_fillet"
+        "ingredientId": "chicken_fillet"
       },
       {
         "name": "Часник",
         "amount": {"value": 4, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Паприка солодка",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "paprika"
+        "ingredientId": "paprika"
       },
       {
         "name": "Чебрець",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "thyme"
+        "ingredientId": "thyme"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -1698,50 +1625,41 @@
     "appliances": [
       "oven"
     ],
-    "pantryIds": [
-      "fish",
-      "lemon",
-      "tomato",
-      "dill",
-      "olive_oil",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Філе хека",
         "amount": {"value": 600, "unit": "g"},
-        "pantryId": "fish"
+        "ingredientId": "hake"
       },
       {
         "name": "Лимон",
         "amount": {"value": 0.5, "unit": "piece"},
-        "pantryId": "lemon"
+        "ingredientId": "lemon"
       },
       {
         "name": "Помідори",
         "amount": {"value": 200, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Кріп",
         "amount": {"value": 15, "unit": "g"},
-        "pantryId": "dill"
+        "ingredientId": "dill"
       },
       {
         "name": "Оливкова олія",
         "amount": {"value": 1.5, "unit": "tbsp"},
-        "pantryId": "olive_oil"
+        "ingredientId": "olive_oil"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -1870,66 +1788,59 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "buckwheat",
-      "minced_meat",
-      "onion",
-      "carrot",
-      "eggs",
-      "tomato_paste",
-      "oil",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Гречка",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "buckwheat"
+        "ingredientId": "buckwheat"
       },
       {
         "name": "Фарш",
         "amount": {"value": 450, "unit": "g"},
-        "pantryId": "minced_meat"
+        "ingredientId": "minced_meat"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Яйця",
         "amount": {"value": 1, "unit": "piece"},
-        "pantryId": "eggs"
+        "ingredientId": "eggs"
       },
       {
         "name": "Томатна паста",
         "amount": {"value": 35, "unit": "g"},
-        "pantryId": "tomato_paste"
+        "ingredientId": "tomato_paste"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Вода",
-        "amount": {"value": 700, "unit": "ml"}
+        "amount": {"value": 700, "unit": "ml"},
+        "ingredientId": "water"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -2076,74 +1987,61 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "eggs",
-      "tomato",
-      "pepper",
-      "onion",
-      "garlic",
-      "olive_oil",
-      "paprika",
-      "cumin",
-      "parsley",
-      "salt",
-      "white_bread"
-    ],
     "ingredients": [
       {
         "name": "Яйця",
         "amount": {"value": 4, "unit": "piece"},
-        "pantryId": "eggs"
+        "ingredientId": "eggs"
       },
       {
         "name": "Помідори",
         "amount": {"value": 400, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Солодкий перець",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "pepper"
+        "ingredientId": "pepper"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Оливкова олія",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "olive_oil"
+        "ingredientId": "olive_oil"
       },
       {
         "name": "Паприка солодка",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "paprika"
+        "ingredientId": "paprika"
       },
       {
         "name": "Зіра",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "cumin"
+        "ingredientId": "cumin"
       },
       {
         "name": "Петрушка",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "parsley"
+        "ingredientId": "parsley"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Хліб пшеничний",
         "amount": {"value": 2, "unit": "slice"},
-        "pantryId": "white_bread"
+        "ingredientId": "white_bread"
       }
     ],
     "steps": [
@@ -2287,68 +2185,56 @@
       "onion"
     ],
     "appliances": [],
-    "pantryIds": [
-      "cucumber",
-      "tomato",
-      "pepper",
-      "red_onion",
-      "feta",
-      "olives",
-      "olive_oil",
-      "vinegar",
-      "oregano",
-      "salt"
-    ],
     "ingredients": [
       {
         "name": "Огірки",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "cucumber"
+        "ingredientId": "cucumber"
       },
       {
         "name": "Помідори",
         "amount": {"value": 300, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Зелений солодкий перець",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "pepper"
+        "ingredientId": "pepper"
       },
       {
         "name": "Червона цибуля",
         "amount": {"value": 50, "unit": "g"},
-        "pantryId": "red_onion"
+        "ingredientId": "red_onion"
       },
       {
         "name": "Фета",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "feta"
+        "ingredientId": "feta"
       },
       {
         "name": "Оливки каламата",
         "amount": {"value": 70, "unit": "g"},
-        "pantryId": "olives"
+        "ingredientId": "olives"
       },
       {
         "name": "Оливкова олія",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "olive_oil"
+        "ingredientId": "olive_oil"
       },
       {
         "name": "Червоний винний оцет",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "vinegar"
+        "ingredientId": "vinegar"
       },
       {
         "name": "Орегано",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "oregano"
+        "ingredientId": "oregano"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "pinch"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       }
     ],
     "steps": [
@@ -2488,68 +2374,59 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "lavash",
-      "chicken_fillet",
-      "cucumber",
-      "tomato",
-      "hard_cheese",
-      "sour_cream",
-      "garlic",
-      "oil",
-      "paprika",
-      "salt"
-    ],
     "ingredients": [
       {
         "name": "Лаваш",
         "amount": {"value": 1, "unit": "large_sheet"},
-        "pantryId": "lavash"
+        "ingredientId": "lavash"
       },
       {
         "name": "Куряче філе",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "chicken_fillet"
+        "ingredientId": "chicken_fillet"
       },
       {
         "name": "Огірки",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "cucumber"
+        "ingredientId": "cucumber"
       },
       {
         "name": "Помідори",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Твердий сир",
         "amount": {"value": 60, "unit": "g"},
-        "pantryId": "hard_cheese"
+        "ingredientId": "hard_cheese"
       },
       {
         "name": "Сметана",
         "amount": {"value": 45, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       },
       {
         "name": "Часник",
         "amount": {"value": 1, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Паприка солодка",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "paprika"
+        "ingredientId": "paprika"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       }
     ],
     "steps": [
@@ -2687,48 +2564,41 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "oats",
-      "milk",
-      "bananas",
-      "berries",
-      "butter",
-      "salt"
-    ],
     "ingredients": [
       {
         "name": "Вівсяні пластівці",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "oats"
+        "ingredientId": "oats"
       },
       {
         "name": "Молоко",
         "amount": {"value": 350, "unit": "ml"},
-        "pantryId": "milk"
+        "ingredientId": "milk"
       },
       {
         "name": "Вода",
-        "amount": {"value": 100, "unit": "ml"}
+        "amount": {"value": 100, "unit": "ml"},
+        "ingredientId": "water"
       },
       {
         "name": "Банани",
         "amount": {"value": 1, "unit": "piece"},
-        "pantryId": "bananas"
+        "ingredientId": "bananas"
       },
       {
         "name": "Ягоди (свіжі або заморожені)",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "berries"
+        "ingredientId": "berries"
       },
       {
         "name": "Вершкове масло",
         "amount": {"value": 15, "unit": "g"},
-        "pantryId": "butter"
+        "ingredientId": "butter"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "pinch"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       }
     ],
     "steps": [
@@ -2859,62 +2729,54 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "turkey",
-      "pepper",
-      "carrot",
-      "onion",
-      "garlic",
-      "oil",
-      "paprika",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Індичка",
         "amount": {"value": 500, "unit": "g"},
-        "pantryId": "turkey"
+        "ingredientId": "turkey"
       },
       {
         "name": "Солодкий перець",
         "amount": {"value": 300, "unit": "g"},
-        "pantryId": "pepper"
+        "ingredientId": "pepper"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Паприка солодка",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "paprika"
+        "ingredientId": "paprika"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -3051,66 +2913,59 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "cabbage",
-      "pork",
-      "carrot",
-      "onion",
-      "tomato_paste",
-      "oil",
-      "bay_leaf",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Капуста",
         "amount": {"value": 700, "unit": "g"},
-        "pantryId": "cabbage"
+        "ingredientId": "cabbage"
       },
       {
         "name": "Свиняча лопатка",
         "amount": {"value": 400, "unit": "g"},
-        "pantryId": "pork"
+        "ingredientId": "pork_shoulder"
       },
       {
         "name": "Морква",
         "amount": {"value": 110, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Томатна паста",
         "amount": {"value": 35, "unit": "g"},
-        "pantryId": "tomato_paste"
+        "ingredientId": "tomato_paste"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Вода",
-        "amount": {"value": 180, "unit": "ml"}
+        "amount": {"value": 180, "unit": "ml"},
+        "ingredientId": "water"
       },
       {
         "name": "Лавровий лист",
         "amount": {"value": 1, "unit": "piece"},
-        "pantryId": "bay_leaf"
+        "ingredientId": "bay_leaf"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.75, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -3249,44 +3104,39 @@
     "appliances": [
       "airfryer"
     ],
-    "pantryIds": [
-      "chicken_thigh",
-      "garlic",
-      "oil",
-      "paprika",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Курячі стегна зі шкірою",
         "amount": {"value": 700, "unit": "g"},
-        "pantryId": "chicken_thigh"
+        "ingredientId": "chicken_thigh"
       },
       {
         "name": "Часник",
         "amount": {"value": 3, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Паприка солодка",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "paprika"
+        "ingredientId": "paprika"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.75, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -3413,54 +3263,46 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "potato",
-      "bacon_salo",
-      "onion",
-      "garlic",
-      "dill",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Картопля",
         "amount": {"value": 700, "unit": "g"},
-        "pantryId": "potato"
+        "ingredientId": "potato"
       },
       {
         "name": "Копчений бекон",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "bacon_salo"
+        "ingredientId": "smoked_bacon"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Кріп",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "dill"
+        "ingredientId": "dill"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       },
       {
         "name": "Вода",
-        "amount": {"value": 1000, "unit": "ml"}
+        "amount": {"value": 1000, "unit": "ml"},
+        "ingredientId": "water"
       }
     ],
     "steps": [
@@ -3595,56 +3437,46 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "eggs",
-      "milk",
-      "hard_cheese",
-      "butter",
-      "parsley",
-      "tomato",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Яйця",
         "amount": {"value": 4, "unit": "piece"},
-        "pantryId": "eggs"
+        "ingredientId": "eggs"
       },
       {
         "name": "Молоко",
         "amount": {"value": 60, "unit": "ml"},
-        "pantryId": "milk"
+        "ingredientId": "milk"
       },
       {
         "name": "Твердий сир",
         "amount": {"value": 60, "unit": "g"},
-        "pantryId": "hard_cheese"
+        "ingredientId": "hard_cheese"
       },
       {
         "name": "Вершкове масло",
         "amount": {"value": 15, "unit": "g"},
-        "pantryId": "butter"
+        "ingredientId": "butter"
       },
       {
         "name": "Петрушка",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "parsley"
+        "ingredientId": "parsley"
       },
       {
         "name": "Помідори",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 1, "unit": "pinch"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -3781,66 +3613,59 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "buckwheat",
-      "carrot",
-      "onion",
-      "pepper",
-      "tomato_paste",
-      "oil",
-      "parsley",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Гречка",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "buckwheat"
+        "ingredientId": "buckwheat"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Солодкий перець",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "pepper"
+        "ingredientId": "pepper"
       },
       {
         "name": "Томатна паста",
         "amount": {"value": 25, "unit": "g"},
-        "pantryId": "tomato_paste"
+        "ingredientId": "tomato_paste"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1.5, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Петрушка",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "parsley"
+        "ingredientId": "parsley"
       },
       {
         "name": "Вода",
-        "amount": {"value": 550, "unit": "ml"}
+        "amount": {"value": 550, "unit": "ml"},
+        "ingredientId": "water"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -3981,62 +3806,54 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "pasta",
-      "chicken_fillet",
-      "sour_cream",
-      "hard_cheese",
-      "garlic",
-      "oil",
-      "parsley",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Пене",
         "amount": {"value": 300, "unit": "g"},
-        "pantryId": "pasta"
+        "ingredientId": "pasta"
       },
       {
         "name": "Куряче філе",
         "amount": {"value": 350, "unit": "g"},
-        "pantryId": "chicken_fillet"
+        "ingredientId": "chicken_fillet"
       },
       {
         "name": "Сметана 15%",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       },
       {
         "name": "Твердий сир",
         "amount": {"value": 70, "unit": "g"},
-        "pantryId": "hard_cheese"
+        "ingredientId": "hard_cheese"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Петрушка",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "parsley"
+        "ingredientId": "parsley"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -4180,62 +3997,51 @@
     "appliances": [
       "oven"
     ],
-    "pantryIds": [
-      "cottage_cheese",
-      "eggs",
-      "apples",
-      "sour_cream",
-      "semolina",
-      "sugar",
-      "butter",
-      "cinnamon",
-      "salt"
-    ],
     "ingredients": [
       {
         "name": "Кисломолочний сир",
         "amount": {"value": 500, "unit": "g"},
-        "pantryId": "cottage_cheese"
+        "ingredientId": "cottage_cheese"
       },
       {
         "name": "Яйця",
         "amount": {"value": 2, "unit": "piece"},
-        "pantryId": "eggs"
+        "ingredientId": "eggs"
       },
       {
         "name": "Яблука",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "apples"
+        "ingredientId": "apples"
       },
       {
         "name": "Сметана",
         "amount": {"value": 60, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       },
       {
         "name": "Манна крупа",
         "amount": {"value": 45, "unit": "g"},
-        "pantryId": "semolina"
+        "ingredientId": "semolina"
       },
       {
         "name": "Цукор",
         "amount": {"value": 45, "unit": "g"},
-        "pantryId": "sugar"
+        "ingredientId": "sugar"
       },
       {
         "name": "Вершкове масло",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "butter"
+        "ingredientId": "butter"
       },
       {
         "name": "Кориця",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "cinnamon"
+        "ingredientId": "cinnamon"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "pinch"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       }
     ],
     "steps": [
@@ -4377,62 +4183,54 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "zucchini",
-      "eggs",
-      "flour",
-      "oil",
-      "sour_cream",
-      "dill",
-      "garlic",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Кабачок",
         "amount": {"value": 500, "unit": "g"},
-        "pantryId": "zucchini"
+        "ingredientId": "zucchini"
       },
       {
         "name": "Яйця",
         "amount": {"value": 1, "unit": "piece"},
-        "pantryId": "eggs"
+        "ingredientId": "eggs"
       },
       {
         "name": "Борошно",
         "amount": {"value": 50, "unit": "g"},
-        "pantryId": "flour"
+        "ingredientId": "flour"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Сметана",
         "amount": {"value": 90, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       },
       {
         "name": "Кріп",
         "amount": {"value": 12, "unit": "g"},
-        "pantryId": "dill"
+        "ingredientId": "dill"
       },
       {
         "name": "Часник",
         "amount": {"value": 1, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -4569,84 +4367,74 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "beef",
-      "potato",
-      "onion",
-      "tomato_paste",
-      "stock",
-      "oil",
-      "paprika",
-      "bay_leaf",
-      "butter",
-      "milk",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Яловича лопатка",
         "amount": {"value": 500, "unit": "g"},
-        "pantryId": "beef"
+        "ingredientId": "beef"
       },
       {
         "name": "Картопля",
         "amount": {"value": 700, "unit": "g"},
-        "pantryId": "potato"
+        "ingredientId": "potato"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Томатна паста",
         "amount": {"value": 35, "unit": "g"},
-        "pantryId": "tomato_paste"
+        "ingredientId": "tomato_paste"
       },
       {
         "name": "Яловичий бульйон",
         "amount": {"value": 350, "unit": "ml"},
-        "pantryId": "stock"
+        "ingredientId": "beef_stock"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Паприка солодка",
         "amount": {"value": 2, "unit": "tsp"},
-        "pantryId": "paprika"
+        "ingredientId": "paprika"
       },
       {
         "name": "Лавровий лист",
         "amount": {"value": 1, "unit": "piece"},
-        "pantryId": "bay_leaf"
+        "ingredientId": "bay_leaf"
       },
       {
         "name": "Вершкове масло",
         "amount": {"value": 35, "unit": "g"},
-        "pantryId": "butter"
+        "ingredientId": "butter"
       },
       {
         "name": "Молоко",
         "amount": {"value": 120, "unit": "ml"},
-        "pantryId": "milk"
+        "ingredientId": "milk"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       },
       {
         "name": "Вода",
-        "amount": {"value": 1000, "unit": "ml"}
+        "amount": {"value": 1000, "unit": "ml"},
+        "ingredientId": "water"
       }
     ],
     "steps": [
@@ -4794,32 +4582,26 @@
     "appliances": [
       "blender"
     ],
-    "pantryIds": [
-      "bananas",
-      "berries",
-      "milk",
-      "yogurt"
-    ],
     "ingredients": [
       {
         "name": "Банани",
         "amount": {"value": 2, "unit": "piece"},
-        "pantryId": "bananas"
+        "ingredientId": "bananas"
       },
       {
         "name": "Ягоди (свіжі або заморожені)",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "berries"
+        "ingredientId": "berries"
       },
       {
         "name": "Молоко",
         "amount": {"value": 300, "unit": "ml"},
-        "pantryId": "milk"
+        "ingredientId": "milk"
       },
       {
         "name": "Йогурт натуральний",
         "amount": {"value": 80, "unit": "g"},
-        "pantryId": "yogurt"
+        "ingredientId": "yogurt"
       }
     ],
     "steps": [
@@ -4944,48 +4726,41 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "beetroot",
-      "garlic",
-      "sour_cream",
-      "lemon",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Буряк",
         "amount": {"value": 450, "unit": "g"},
-        "pantryId": "beetroot"
+        "ingredientId": "beetroot"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Сметана",
         "amount": {"value": 70, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       },
       {
         "name": "Лимон",
         "amount": {"value": 0.5, "unit": "piece"},
-        "pantryId": "lemon"
+        "ingredientId": "lemon"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 1, "unit": "pinch"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       },
       {
         "name": "Вода",
-        "amount": {"value": 1500, "unit": "ml"}
+        "amount": {"value": 1500, "unit": "ml"},
+        "ingredientId": "water"
       }
     ],
     "steps": [
@@ -5115,66 +4890,59 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "minced_meat",
-      "potato",
-      "carrot",
-      "onion",
-      "herbs",
-      "oil",
-      "bay_leaf",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Фарш",
         "amount": {"value": 350, "unit": "g"},
-        "pantryId": "minced_meat"
+        "ingredientId": "minced_meat"
       },
       {
         "name": "Картопля",
         "amount": {"value": 400, "unit": "g"},
-        "pantryId": "potato"
+        "ingredientId": "potato"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Кріп і петрушка",
         "amount": {"value": 15, "unit": "g"},
-        "pantryId": "herbs"
+        "ingredientId": "herbs"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Лавровий лист",
         "amount": {"value": 1, "unit": "piece"},
-        "pantryId": "bay_leaf"
+        "ingredientId": "bay_leaf"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       },
       {
         "name": "Вода",
-        "amount": {"value": 1700, "unit": "ml"}
+        "amount": {"value": 1700, "unit": "ml"},
+        "ingredientId": "water"
       }
     ],
     "steps": [
@@ -5313,56 +5081,49 @@
     "allergens": [],
     "dislikableIngredients": [],
     "appliances": [],
-    "pantryIds": [
-      "cabbage",
-      "carrot",
-      "cucumber",
-      "lemon",
-      "oil",
-      "dill",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Капуста",
         "amount": {"value": 350, "unit": "g"},
-        "pantryId": "cabbage"
+        "ingredientId": "cabbage"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Огірки",
         "amount": {"value": 140, "unit": "g"},
-        "pantryId": "cucumber"
+        "ingredientId": "cucumber"
       },
       {
         "name": "Лимон",
         "amount": {"value": 0.5, "unit": "piece"},
-        "pantryId": "lemon"
+        "ingredientId": "lemon"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Кріп",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "dill"
+        "ingredientId": "dill"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 1, "unit": "pinch"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -5497,50 +5258,41 @@
     "appliances": [
       "oven"
     ],
-    "pantryIds": [
-      "white_bread",
-      "hard_cheese",
-      "tomato",
-      "butter",
-      "garlic",
-      "oregano",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Хліб пшеничний",
         "amount": {"value": 4, "unit": "slice"},
-        "pantryId": "white_bread"
+        "ingredientId": "white_bread"
       },
       {
         "name": "Твердий сир",
         "amount": {"value": 80, "unit": "g"},
-        "pantryId": "hard_cheese"
+        "ingredientId": "hard_cheese"
       },
       {
         "name": "Помідори",
         "amount": {"value": 120, "unit": "g"},
-        "pantryId": "tomato"
+        "ingredientId": "tomato"
       },
       {
         "name": "Вершкове масло",
         "amount": {"value": 20, "unit": "g"},
-        "pantryId": "butter"
+        "ingredientId": "butter"
       },
       {
         "name": "Часник",
         "amount": {"value": 1, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Орегано",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "oregano"
+        "ingredientId": "oregano"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 1, "unit": "pinch"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -5674,56 +5426,49 @@
     "appliances": [
       "stove"
     ],
-    "pantryIds": [
-      "pork",
-      "zucchini",
-      "hard_cheese",
-      "garlic",
-      "oil",
-      "parsley",
-      "salt",
-      "black_pepper"
-    ],
     "ingredients": [
       {
         "name": "Свиняча корейка без кістки",
         "amount": {"value": 450, "unit": "g"},
-        "pantryId": "pork"
+        "ingredientId": "pork_loin"
       },
       {
         "name": "Кабачок",
         "amount": {"value": 300, "unit": "g"},
-        "pantryId": "zucchini"
+        "ingredientId": "zucchini"
       },
       {
         "name": "Твердий сир",
         "amount": {"value": 60, "unit": "g"},
-        "pantryId": "hard_cheese"
+        "ingredientId": "hard_cheese"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Олія соняшникова / оливкова",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil",
+        "alternativeIngredientIds": [
+          "olive_oil"
+        ]
       },
       {
         "name": "Петрушка",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "parsley"
+        "ingredientId": "parsley"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -5839,32 +5584,32 @@
       {
         "name": "Кукурудзяна крупа дрібного помелу",
         "amount": {"value": 110, "unit": "g"},
-        "pantryId": "cornmeal"
+        "ingredientId": "cornmeal"
       },
       {
         "name": "Сметана 20%",
         "amount": {"value": 250, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       },
       {
         "name": "Молоко",
         "amount": {"value": 300, "unit": "ml"},
-        "pantryId": "milk"
+        "ingredientId": "milk"
       },
       {
         "name": "Бринза",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "brynza"
+        "ingredientId": "brynza"
       },
       {
         "name": "Вершкове масло",
         "amount": {"value": 15, "unit": "g"},
-        "pantryId": "butter"
+        "ingredientId": "butter"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       }
     ],
     "steps": [
@@ -5967,14 +5712,6 @@
       "dairy"
     ],
     "dislikableIngredients": [],
-    "pantryIds": [
-      "cornmeal",
-      "sour_cream",
-      "milk",
-      "brynza",
-      "butter",
-      "salt"
-    ],
     "credits": {
       "generatedImage": true
     }
@@ -6003,62 +5740,62 @@
       {
         "name": "Овочевий бульйон",
         "amount": {"value": 1400, "unit": "ml"},
-        "pantryId": "stock"
+        "ingredientId": "vegetable_stock"
       },
       {
         "name": "Щавель",
         "amount": {"value": 130, "unit": "g"},
-        "pantryId": "sorrel"
+        "ingredientId": "sorrel"
       },
       {
         "name": "Картопля",
         "amount": {"value": 350, "unit": "g"},
-        "pantryId": "potato"
+        "ingredientId": "potato"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Цибуля ріпчаста",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Зелена цибуля",
         "amount": {"value": 25, "unit": "g"},
-        "pantryId": "spring_onion"
+        "ingredientId": "spring_onion"
       },
       {
         "name": "Яйця",
         "amount": {"value": 4, "unit": "piece"},
-        "pantryId": "eggs"
+        "ingredientId": "eggs"
       },
       {
         "name": "Кріп",
         "amount": {"value": 15, "unit": "g"},
-        "pantryId": "dill"
+        "ingredientId": "dill"
       },
       {
         "name": "Соняшникова олія",
         "amount": {"value": 1, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil"
       },
       {
         "name": "Сметана для подачі",
         "amount": {"value": 80, "unit": "g"},
-        "pantryId": "sour_cream"
+        "ingredientId": "sour_cream"
       },
       {
         "name": "Сіль",
         "amount": {"value": 0.5, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       }
     ],
     "steps": [
@@ -6192,20 +5929,6 @@
     "dislikableIngredients": [
       "onion"
     ],
-    "pantryIds": [
-      "stock",
-      "sorrel",
-      "potato",
-      "carrot",
-      "onion",
-      "spring_onion",
-      "eggs",
-      "dill",
-      "oil",
-      "sour_cream",
-      "salt",
-      "black_pepper"
-    ],
     "credits": {
       "generatedImage": true
     }
@@ -6234,61 +5957,62 @@
       {
         "name": "Білоголова капуста",
         "amount": {"value": 1, "unit": "small_head"},
-        "pantryId": "cabbage"
+        "ingredientId": "cabbage"
       },
       {
         "name": "Гречана крупа",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "buckwheat"
+        "ingredientId": "buckwheat"
       },
       {
         "name": "Печериці",
         "amount": {"value": 350, "unit": "g"},
-        "pantryId": "mushrooms"
+        "ingredientId": "mushrooms"
       },
       {
         "name": "Цибуля",
         "amount": {"value": 150, "unit": "g"},
-        "pantryId": "onion"
+        "ingredientId": "onion"
       },
       {
         "name": "Морква",
         "amount": {"value": 100, "unit": "g"},
-        "pantryId": "carrot"
+        "ingredientId": "carrot"
       },
       {
         "name": "Часник",
         "amount": {"value": 2, "unit": "clove"},
-        "pantryId": "garlic"
+        "ingredientId": "garlic"
       },
       {
         "name": "Подрібнені консервовані томати",
         "amount": {"value": 400, "unit": "g"},
-        "pantryId": "tinned_tomatoes"
+        "ingredientId": "tinned_tomatoes"
       },
       {
         "name": "Соняшникова олія",
         "amount": {"value": 2, "unit": "tbsp"},
-        "pantryId": "oil"
+        "ingredientId": "oil"
       },
       {
         "name": "Вода",
-        "amount": {"value": 420, "unit": "ml"}
+        "amount": {"value": 420, "unit": "ml"},
+        "ingredientId": "water"
       },
       {
         "name": "Сіль",
         "amount": {"value": 1, "unit": "tsp"},
-        "pantryId": "salt"
+        "ingredientId": "salt"
       },
       {
         "name": "Чорний перець",
         "amount": {"value": 0.25, "unit": "tsp"},
-        "pantryId": "black_pepper"
+        "ingredientId": "black_pepper"
       },
       {
         "name": "Петрушка",
         "amount": {"value": 10, "unit": "g"},
-        "pantryId": "parsley"
+        "ingredientId": "parsley"
       }
     ],
     "steps": [
@@ -6425,19 +6149,6 @@
       "mushrooms",
       "onion",
       "garlic"
-    ],
-    "pantryIds": [
-      "cabbage",
-      "buckwheat",
-      "mushrooms",
-      "onion",
-      "carrot",
-      "garlic",
-      "tinned_tomatoes",
-      "oil",
-      "salt",
-      "black_pepper",
-      "parsley"
     ],
     "credits": {
       "generatedImage": true

@@ -36,7 +36,11 @@ export function createMenuBudgetEvaluator(
     const unresolved = new Set<string>();
     const estimatedIngredients = new Set<string>();
 
-    for (const { pantryId, label, shortage } of review) {
+    for (const { pantryId, label, shortage, manualReview } of review) {
+      if (manualReview) {
+        unresolved.add(pantryId);
+        continue;
+      }
       if (label && isPlainCookingWater(label.en)) continue;
       if (!shortage && (pantry[pantryId]?.quantity ?? 0) > 0) continue;
       const pack = priceIndex.get(pantryId)?.pack;
