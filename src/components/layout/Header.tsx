@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, Moon, Sun, UtensilsCrossed } from 'lucide-react';
+import { BookMarked, Menu, Moon, Sun, UtensilsCrossed } from 'lucide-react';
 import { BRAND_NAME, NAV_ITEMS } from '@/src/data/home';
 import { BRAND_EN, NAV_EN } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
@@ -46,7 +46,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA]/95 dark:bg-[#111612]/95 backdrop-blur-sm transition-colors duration-200">
-      <div className="mx-auto flex h-17 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-5 lg:px-8 xl:gap-8">
+      <div className="mx-auto flex h-17 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 xl:gap-8 xl:px-8">
         <a
           href="/"
           onClick={(e) => handleLinkClick(e, '/')}
@@ -61,7 +61,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
 
         <nav
           aria-label={t('Головна навігація', 'Main navigation')}
-          className="hidden items-center gap-4 lg:flex xl:gap-7"
+          className="hidden items-center gap-3 lg:flex xl:gap-5"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = currentRoute === item.href;
@@ -69,6 +69,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
               <a
                 key={item.href}
                 href={item.href}
+                title={item.href === '/cookbook' ? formatNavLabel(item.href, item.label) : undefined}
                 onClick={(e) => handleLinkClick(e, item.href)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
@@ -78,7 +79,12 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
                     : 'text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1]'
                 )}
               >
-                {formatNavLabel(item.href, item.label)}
+                {item.href === '/cookbook' ? (
+                  <>
+                    <BookMarked className="size-5 xl:hidden" aria-hidden="true" />
+                    <span className="sr-only xl:not-sr-only">{formatNavLabel(item.href, item.label)}</span>
+                  </>
+                ) : formatNavLabel(item.href, item.label)}
               </a>
             );
           })}
@@ -141,7 +147,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
             type="button"
             size="lg"
             onClick={() => onNavigate('/cook')}
-            className="cta-header-btn hidden md:inline-flex px-6 shadow-[0_8px_22px_-8px_rgba(86,131,98,0.52)] hover:shadow-[0_12px_28px_-8px_rgba(86,131,98,0.65)]"
+            className="cta-header-btn hidden md:inline-flex px-6 lg:px-4 xl:px-6 shadow-[0_8px_22px_-8px_rgba(86,131,98,0.52)] hover:shadow-[0_12px_28px_-8px_rgba(86,131,98,0.65)]"
           >
             {t('Що приготувати?', 'What to cook?')}
           </Button>

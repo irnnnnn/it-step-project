@@ -37,6 +37,7 @@ export const NAV_EN: Record<NavItem['href'], string> = {
   '/cook': 'What to cook?',
   '/pantry': 'My Pantry',
   '/recipes': 'Recipes',
+  '/cookbook': 'My Cookbook',
   '/menu': 'My Menu',
   '/shopping-list': 'Shopping List',
 };

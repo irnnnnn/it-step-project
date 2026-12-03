@@ -14,6 +14,8 @@ import {
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { GroceryReview } from '@/src/components/shopping/GroceryQuantities';
+import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeButton';
+import { RecipeNoteField } from '@/src/components/recipes/RecipeNoteField';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import {
   calculateRecipeNutritionTotal,
@@ -130,8 +132,11 @@ function RecipeDetails({
               transition={{ duration: 0.28, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
               className="flex flex-col justify-center sm:col-span-7 sm:pr-8"
             >
-              <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
-                {localized.category}
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
+                  {localized.category}
+                </div>
+                <FavoriteRecipeButton recipeId={recipe.id} title={localized.title} />
               </div>
 
               <DialogTitle className="mt-2">{localized.title}</DialogTitle>
@@ -252,6 +257,10 @@ function RecipeDetails({
               <div className="mt-4">
                 <GroceryReview needs={review} storeSelected={false} />
               </div>
+              <details className="mt-4 rounded-xl border border-[#E3EAE4] p-3 dark:border-[#2A372D]">
+                <summary className="cursor-pointer text-sm font-semibold">{t('Нотатки до рецепта', 'Recipe notes')}</summary>
+                <div className="mt-3"><RecipeNoteField recipeId={recipe.id} /></div>
+              </details>
             </motion.div>
 
             <div className="lg:col-span-7">

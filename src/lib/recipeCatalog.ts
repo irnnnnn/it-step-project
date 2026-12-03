@@ -10,6 +10,7 @@ import {
   type RecipeRestrictions,
 } from '@/src/lib/recipeMatching';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
+import { getRecipeSearchFields, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
 
 const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
 
@@ -43,22 +44,14 @@ export const DEFAULT_RECIPE_FILTERS: RecipeCatalogFilters = {
 
 export type RecipeCatalogSort = 'pantry' | 'price' | 'price_desc' | 'calories' | 'calories_desc' | 'time' | 'time_desc';
 
-function normalizeQuery(text: string): string {
-  return text.toLowerCase().replaceAll(/[’ʼ`‘]/gu, "'")
-    .normalize('NFD').replaceAll(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').trim();
-}
-
 export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo) {
   const prices = getRecipePriceIndex(store);
   return recipes.map((recipe) => {
-    const searchFields = [recipe, recipe.english].flatMap(({ title, shortDescription, ingredients }) =>
-      [title, shortDescription, ...ingredients.map(({ name }) => name)].map(normalizeQuery)
-    );
     return {
       ...getRecipeMatch(recipe, recipe.baseServings, pantry, store),
       price: estimateRecipeServingCost(recipe, prices),
       totalMinutes: recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0),
-      searchFields,
+      searchFields: getRecipeSearchFields(recipe),
     };
   });
 }
@@ -91,7 +84,7 @@ export function filterRecipeCatalog(
   sort: RecipeCatalogSort,
   restrictions: RecipeRestrictions,
 ) {
-  const query = normalizeQuery(search);
+  const query = normalizeRecipeSearch(search);
   let blockedByPreferences = false;
 
   const entries = catalog.flatMap((entry) => {

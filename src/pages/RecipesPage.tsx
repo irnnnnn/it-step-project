@@ -233,6 +233,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
             return (
               <RecipeCard
                 key={recipe.id}
+                favorite={{ recipeId: recipe.id, title: localized.title, inset: true }}
                 className="group flex flex-col justify-between rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-4 transition-colors hover:border-[#7DA988] dark:hover:border-[#639470]"
               >
                 <button

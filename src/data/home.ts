@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Головна', href: '/' },
   { label: 'Мої продукти', href: '/pantry' },
   { label: 'Рецепти', href: '/recipes' },
+  { label: 'Моя кулінарна книга', href: '/cookbook' },
   { label: 'Моє меню', href: '/menu' },
   { label: 'Список покупок', href: '/shopping-list' },
 ];

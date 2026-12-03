@@ -1,6 +1,7 @@
 import { CopyPlus, Pencil, Trash2 } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { FoodImage } from '@/src/components/common/FoodImage';
+import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeButton';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import type { MenuEntry } from '@/src/lib/mealPlan';
 import { formatServings } from '@/src/lib/recipePortions';
@@ -28,7 +29,8 @@ export function MenuDishCard({
   const removeLabel = t('Видалити страву', 'Remove dish');
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-xl border border-[#E3EAE4] bg-[#FDFCFA] dark:border-[#3A4B3E] dark:bg-[#181F1A]">
+    <article className="relative min-w-0 overflow-hidden rounded-xl border border-[#E3EAE4] bg-[#FDFCFA] dark:border-[#3A4B3E] dark:bg-[#181F1A]">
+      {recipe && <FavoriteRecipeButton recipeId={recipe.id} title={title} className="absolute right-3 top-3 z-10 size-8" />}
       {recipe ? (
         <button type="button" onClick={onOpen} className="group block w-full cursor-pointer px-2.5 pt-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#568362]">
           <FoodImage src={recipe.imageSrc} alt="" aspectClassName="aspect-[16/9]" className="rounded-lg" />

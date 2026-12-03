@@ -49,10 +49,11 @@ import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
 import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
 import { PantryMatchBadge, RecipeShoppingEstimate } from '@/src/components/recipes/RecipeMatchDetails';
 import { MenuEntryDialog } from '@/src/components/menu/MenuEntryDialog';
+import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeButton';
 import { MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
 import { MenuCoverageStatus } from '@/src/components/menu/MenuCoverageStatus';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
-import { assessMenuCoverage, fillEmptyMenuSlots, getCompatibleMenuSelections, getMenuSlots, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { assessMenuCoverage, fillEmptyMenuSlots, getCompatibleMenuSelections, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
 import { compareRecipeMatches, getCompatibleRecipe, getRecipeMatch } from '@/src/lib/recipeMatching';
 import { cn } from '@/src/lib/utils';
@@ -351,10 +352,7 @@ export function SummaryStep({
   }, [selectedStore, hasInitializedPlan, autoPickRecipesWithinBudget]);
 
   const handleScheduleRecipe = (recipe: PlannerRecipe) => {
-    const matchingSlots = slots.filter(({ meal }) => recipe.meals.includes(meal));
-    const slot = matchingSlots.find((slot) => !menuEntries.some(({ day, meal }) => day === slot.day && meal === slot.meal))
-      ?? matchingSlots[0] ?? { day: slots[0]?.day ?? 'mon', meal: recipe.meals[0] ?? 'lunch' };
-    setEditor({ ...slot, recipeId: recipe.id, servings: effectivePortions });
+    setEditor(getRecipeMenuDraft(recipe, slots, menuEntries, effectivePortions));
   };
 
   const displayedRecipes = useMemo(() => {
@@ -741,12 +739,13 @@ export function SummaryStep({
                     whileHover={{ y: -3 }}
                     transition={{ type: 'spring', stiffness: 360, damping: 28 }}
                     className={cn(
-                      'group flex w-full flex-col justify-between rounded-3xl border p-4 transition-colors',
+                      'group relative flex w-full flex-col justify-between rounded-3xl border p-4 transition-colors',
                       isPlanned
                         ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE]/45 dark:bg-[#202A22]/85'
                         : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A]'
                     )}
                   >
+                  <FavoriteRecipeButton recipeId={recipe.id} title={localized.title} className="absolute right-6 top-6 z-10" />
                   <div>
                     <button
                       type="button"
