@@ -17,13 +17,14 @@ const controlClass = 'h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-
 interface MenuEntryDialogProps {
   initial: MenuEntryDraft;
   recipes: readonly PlannerRecipe[];
+  fixedRecipe?: boolean;
   weeklyBudget: number;
   estimateChange: (recipe: PlannerRecipe, servings: number) => MenuBudgetQuote;
   onSave: (draft: MenuEntryDraft) => void;
   onClose: () => void;
 }
 
-export function MenuEntryDialog({ initial, recipes, weeklyBudget, estimateChange, onSave, onClose }: MenuEntryDialogProps) {
+export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, estimateChange, onSave, onClose }: MenuEntryDialogProps) {
   const { language, t } = useSettings();
   const [recipeId, setRecipeId] = useState(initial.recipeId);
   const [day, setDay] = useState<WeekDayId>(initial.day);
@@ -67,10 +68,11 @@ export function MenuEntryDialog({ initial, recipes, weeklyBudget, estimateChange
         <form onSubmit={submit} className="space-y-5 overflow-y-auto p-5 sm:p-7">
           <div className="space-y-1.5 pr-10">
             <DialogTitle>{initial.id ? t('Змінити страву в меню', 'Edit planned dish') : t('Додати страву до меню', 'Add a dish to the menu')}</DialogTitle>
-            <DialogDescription>{t('Оберіть рецепт, день, прийом їжі та кількість порцій.', 'Choose a recipe, day, meal and number of servings.')}</DialogDescription>
+            <DialogDescription>{fixedRecipe && chosenRecipe ? recipeTitle(chosenRecipe)
+              : t('Оберіть рецепт, день, прийом їжі та кількість порцій.', 'Choose a recipe, day, meal and number of servings.')}</DialogDescription>
           </div>
 
-          <div className="space-y-3">
+          {!fixedRecipe && <div className="space-y-3">
             <label className={labelClass}>
               {t('Пошук рецепта', 'Find a recipe')}
               <span className="relative">
@@ -91,7 +93,7 @@ export function MenuEntryDialog({ initial, recipes, weeklyBudget, estimateChange
                 {t('За цим запитом і поточними налаштуваннями рецептів немає.', 'No recipes match this search and your current settings.')}
               </p>
             )}
-          </div>
+          </div>}
 
           <div className="grid grid-cols-2 gap-3">
             <label className={labelClass}>

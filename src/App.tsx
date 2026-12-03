@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react';
 import type { AppRoute } from '@/src/types/navigation';
 import { CartProvider } from '@/src/context/CartContext';
 import { PlannerProvider } from '@/src/context/PlannerContext';
+import { CookbookProvider } from '@/src/context/CookbookContext';
 import { SettingsProvider, useSettings } from '@/src/context/SettingsContext';
 import { Header } from '@/src/components/layout/Header';
 import { Footer } from '@/src/components/layout/Footer';
@@ -21,6 +22,9 @@ const RecipesPage = lazy(() =>
 const MenuPage = lazy(() =>
   import('@/src/pages/MenuPage').then(({ MenuPage }) => ({ default: MenuPage }))
 );
+const CookbookPage = lazy(() =>
+  import('@/src/pages/CookbookPage').then(({ CookbookPage }) => ({ default: CookbookPage }))
+);
 
 function PageLoading() {
   const { t } = useSettings();
@@ -36,6 +40,7 @@ const VALID_ROUTES: AppRoute[] = [
   '/cook',
   '/pantry',
   '/recipes',
+  '/cookbook',
   '/menu',
   '/shopping-list',
 ];
@@ -86,6 +91,8 @@ export default function App() {
         return <PantryPage onNavigate={navigate} />;
       case '/recipes':
         return <RecipesPage onNavigate={navigate} />;
+      case '/cookbook':
+        return <CookbookPage onNavigate={navigate} />;
       case '/menu':
         return <MenuPage onNavigate={navigate} />;
       case '/shopping-list':
@@ -98,15 +105,17 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <PlannerProvider>
           <CartProvider>
-            <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
-              <Header currentRoute={currentRoute} onNavigate={navigate} />
+            <CookbookProvider>
+              <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
+                <Header currentRoute={currentRoute} onNavigate={navigate} />
 
-              <main className="flex-1">
-                <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>
-              </main>
+                <main className="flex-1">
+                  <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>
+                </main>
 
-              <Footer onNavigate={navigate} />
-            </div>
+                <Footer onNavigate={navigate} />
+              </div>
+            </CookbookProvider>
           </CartProvider>
         </PlannerProvider>
       </MotionConfig>

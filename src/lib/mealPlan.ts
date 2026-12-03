@@ -85,6 +85,13 @@ export function getCompatibleMenuSelections(entries: readonly MenuEntry[], recip
 const sameSlot = (a: MealSlot, b: MealSlot) => a.day === b.day && a.meal === b.meal;
 const dayOrder = new Map(WEEK_DAYS.map(({ id }, index) => [id, index]));
 
+export function getRecipeMenuDraft(recipe: PlannerRecipe, slots: MealSlot[], entries: MenuEntry[], servings: number): MenuEntryDraft {
+  const matching = slots.filter(({ meal }) => recipe.meals.includes(meal));
+  const slot = matching.find((slot) => !entries.some((entry) => sameSlot(entry, slot)))
+    ?? matching[0] ?? { day: slots[0]?.day ?? 'mon', meal: recipe.meals[0] ?? 'lunch' };
+  return { ...slot, recipeId: recipe.id, servings };
+}
+
 interface SearchPlan {
   additions: Omit<MenuEntry, 'id'>[];
   selections: RecipeSelection[];

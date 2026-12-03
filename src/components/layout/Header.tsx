@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, Moon, Sun, UtensilsCrossed } from 'lucide-react';
+import { BookMarked, Menu, Moon, Sun, UtensilsCrossed } from 'lucide-react';
 import { BRAND_NAME, NAV_ITEMS } from '@/src/data/home';
 import { BRAND_EN, NAV_EN } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
@@ -61,7 +61,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
 
         <nav
           aria-label={t('Головна навігація', 'Main navigation')}
-          className="hidden items-center gap-4 lg:flex xl:gap-7"
+          className="hidden items-center gap-4 lg:flex xl:gap-5"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = currentRoute === item.href;
@@ -69,6 +69,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
               <a
                 key={item.href}
                 href={item.href}
+                title={item.href === '/cookbook' ? formatNavLabel(item.href, item.label) : undefined}
                 onClick={(e) => handleLinkClick(e, item.href)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
@@ -78,7 +79,12 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
                     : 'text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1]'
                 )}
               >
-                {formatNavLabel(item.href, item.label)}
+                {item.href === '/cookbook' ? (
+                  <>
+                    <BookMarked className="size-5 xl:hidden" aria-hidden="true" />
+                    <span className="sr-only xl:not-sr-only">{formatNavLabel(item.href, item.label)}</span>
+                  </>
+                ) : formatNavLabel(item.href, item.label)}
               </a>
             );
           })}

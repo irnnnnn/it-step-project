@@ -59,7 +59,7 @@ export function FeaturedRecipesSection({
           {DEMO_RECIPES.map((recipe) => {
             const localized = localizeRecipe(recipe, language);
             return (
-              <RecipeCard key={recipe.id} className="group flex min-w-0 flex-col">
+              <RecipeCard key={recipe.id} favorite={{ recipeId: recipe.id, title: localized.title }} className="group flex min-w-0 flex-col">
                 <button
                   type="button"
                   onClick={() => onSelectRecipe(recipe)}
