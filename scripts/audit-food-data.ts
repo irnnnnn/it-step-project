@@ -1,0 +1,147 @@
+import { INGREDIENTS, LEGACY_INGREDIENT_IDS, getIngredient } from '@/src/data/ingredients';
+import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights';
+import { ingredientSubstitutionRules } from '@/src/data/ingredientSubstitutionRules';
+import { HOME_PANTRY_CATEGORIES } from '@/src/data/planner';
+import { RAW_RECIPES } from '@/src/data/plannerRecipes';
+import { getRecordedOffers, PRICE_SNAPSHOT, PRODUCT_REFERENCE_SEEDS } from '@/src/data/products';
+import { PRICE_REGION } from '@/src/data/retailTypes';
+import { SUPERMARKETS } from '@/src/data/supermarkets';
+import { readGroceryPackage } from '@/src/lib/measurementUnits';
+import { validatePriceSnapshot } from '@/src/lib/priceSnapshot';
+import { normalizeRecipeSearch } from '@/src/lib/recipeSearch';
+import type { RecipeUnit } from '@/src/types/navigation';
+
+const errors: string[] = [];
+const units = new Set<RecipeUnit>(['g', 'ml', 'piece', 'tsp', 'tbsp', 'clove', 'pinch', 'slice', 'sprig', 'head', 'small_head', 'large_sheet']);
+const unique = (ids: readonly string[], location: string) => {
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) errors.push(`${location}: duplicate ${id}`);
+    seen.add(id);
+  }
+};
+const positive = (value: number) => Number.isFinite(value) && value > 0;
+const normalizedLabels = (labels: string[]) => labels.map(normalizeRecipeSearch);
+const categoryIds = new Set<string>(HOME_PANTRY_CATEGORIES.map(({ id }) => id));
+
+unique(INGREDIENTS.map(({ id }) => id), 'ingredient IDs');
+unique(normalizedLabels(INGREDIENTS.map(({ label }) => label)), 'Ukrainian ingredient labels');
+unique(normalizedLabels(INGREDIENTS.map(({ labelEn }) => labelEn)), 'English ingredient labels');
+for (const { id, label, labelEn, category, kind, synonyms } of INGREDIENTS) {
+  if (!/^[a-z][a-z0-9_]*$/.test(id) || !label.trim() || !labelEn.trim() || !categoryIds.has(category) ||
+    (kind !== undefined && kind !== 'household' && kind !== 'supply')) errors.push(`Invalid ingredient definition: ${id}`);
+  for (const language of ['uk', 'en'] as const) {
+    const aliases = normalizedLabels([...(synonyms?.[language] ?? [])]);
+    if (aliases.some((alias) => !alias)) errors.push(`Empty ${language} synonym for ${id}`);
+    unique(aliases, `${id} ${language} synonyms`);
+  }
+}
+for (const [alias, canonical] of Object.entries(LEGACY_INGREDIENT_IDS)) {
+  if (getIngredient(alias) || !getIngredient(canonical) || getIngredient(canonical)?.kind) errors.push(`Invalid legacy alias: ${alias} → ${canonical}`);
+}
+
+let ingredientLines = 0;
+let cookedLines = 0;
+let householdLines = 0;
+let supplyLines = 0;
+const recipes = new Map(RAW_RECIPES.map((recipe) => [recipe.id, recipe]));
+unique(RAW_RECIPES.map(({ id }) => id), 'recipe IDs');
+for (const recipe of RAW_RECIPES) {
+  if (!recipe.id || !Number.isSafeInteger(recipe.baseServings) || recipe.baseServings < 1 ||
+    recipe.ingredients.length !== recipe.english.ingredients.length) errors.push(`Invalid recipe or parallel translations: ${recipe.id}`);
+  for (const [index, line] of recipe.ingredients.entries()) {
+    ingredientLines++;
+    const where = `${recipe.id} ingredient ${index + 1}`;
+    const definition = getIngredient(line.ingredientId);
+    if (!definition) errors.push(`${where}: missing ingredient ${line.ingredientId}`);
+    if (definition?.kind === 'household') householdLines++;
+    if (definition?.kind === 'supply') supplyLines++;
+    const en = recipe.english.ingredients[index];
+    if (!line.name?.trim() || !en?.name?.trim() || Boolean(line.note?.trim()) !== Boolean(en?.note?.trim())) errors.push(`${where}: incomplete bilingual preparation text`);
+    if (line.amount !== null && (!line.amount || !positive(line.amount.value) || !units.has(line.amount.unit))) errors.push(`${where}: invalid measurement`);
+    if (line.measurementBasis !== undefined) {
+      cookedLines++;
+      if (line.measurementBasis !== 'cooked' || !line.amount || !line.note?.trim() || !en?.note?.trim()) errors.push(`${where}: unsupported preparation basis`);
+    }
+    for (const id of line.alternativeIngredientIds ?? []) {
+      if (!getIngredient(id) || id === line.ingredientId) errors.push(`${where}: invalid alternative ${id}`);
+    }
+    for (const allergen of definition?.allergens ?? []) {
+      if (!recipe.allergens.includes(allergen)) errors.push(`${where}: recipe is missing ${allergen}`);
+    }
+  }
+}
+
+unique(ingredientSubstitutionRules.map(({ id }) => id), 'substitution rule IDs');
+for (const { id, from, to, units: allowed, ratio, recipeIds } of ingredientSubstitutionRules) {
+  if (!getIngredient(from) || !getIngredient(to) || from === to || !positive(ratio) || !allowed.length ||
+    allowed.some((unit) => !units.has(unit))) errors.push(`Invalid substitution: ${id}`);
+  for (const recipeId of recipeIds) {
+    if (!recipes.get(recipeId)?.ingredients.some(({ ingredientId, amount }) => ingredientId === from && amount && allowed.includes(amount.unit))) {
+      errors.push(`Substitution ${id} has no matching ingredient in ${recipeId}`);
+    }
+  }
+}
+for (const [id, weights] of Object.entries(INGREDIENT_PORTION_WEIGHTS)) {
+  if (!getIngredient(id) || !weights || Object.entries(weights).some(([unit, value]) => !units.has(unit as RecipeUnit) || !positive(value))) {
+    errors.push(`Invalid reference portion weight: ${id}`);
+  }
+}
+
+unique(PRODUCT_REFERENCE_SEEDS.map(({ ingredientId }) => ingredientId), 'reference ingredient IDs');
+unique(PRODUCT_REFERENCE_SEEDS.map(({ legacySlot }) => legacySlot), 'legacy store slots');
+for (const { ingredientId, unit, priceUah } of PRODUCT_REFERENCE_SEEDS) {
+  const ingredient = getIngredient(ingredientId);
+  if (!ingredient || ingredient.kind || !readGroceryPackage(unit) || !positive(priceUah)) errors.push(`Invalid reference estimate: ${ingredientId}`);
+}
+
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date());
+try {
+  validatePriceSnapshot(PRICE_SNAPSHOT, SUPERMARKETS, today);
+} catch (error) {
+  errors.push(String(error));
+}
+
+unique(SUPERMARKETS.map(({ id }) => id), 'supermarket IDs');
+let observed = 0;
+let expired = 0;
+let estimates = 0;
+for (const store of SUPERMARKETS) {
+  unique(store.products.map(({ id }) => id), `${store.id} compatibility IDs`);
+  const offers = getRecordedOffers(store.id);
+  const ids = new Set(store.products.map(({ pantryMatchId }) => pantryMatchId));
+  for (const [ingredientId, { product, package: pack, price }] of offers) {
+    observed++;
+    if (price.status === 'verified' && price.validThrough && price.validThrough < today) expired++;
+    const active = price.status === 'verified' && price.asOf <= today && (!price.validThrough || price.validThrough >= today);
+    if ((active && !ids.has(ingredientId)) || product.ingredientId !== ingredientId || product.storeId !== store.id || product.identity !== 'catalog' ||
+      pack.productId !== product.id || price.packageId !== pack.id || price.storeId !== store.id || price.status !== 'verified' ||
+      price.region !== PRICE_REGION.id || !positive(price.amountUah)) errors.push(`Invalid observed offer: ${store.id}/${ingredientId}`);
+  }
+  for (const product of store.products) {
+    const { retailProduct, package: pack, price, priceSource, pantryMatchId } = product;
+    if (!retailProduct || !pack || !price || retailProduct.ingredientId !== pantryMatchId || retailProduct.storeId !== store.id ||
+      pack.productId !== retailProduct.id || price.packageId !== pack.id || price.storeId !== store.id || price.region !== PRICE_REGION.id ||
+      !getIngredient(pantryMatchId) || price.amountUah !== product.priceUah || product.unit !== pack.label ||
+      (price.status === 'verified') !== Boolean(priceSource)) {
+      errors.push(`Broken retailer/product/package/price relation: ${product.id}`);
+      continue;
+    }
+    if (price.status === 'estimate') {
+      estimates++;
+      if (retailProduct.identity !== 'reference' || price.asOf !== null || price.source.kind !== 'reference_model' ||
+        !positive(price.source.basePriceUah) || !positive(price.source.coefficient) ||
+        price.amountUah !== Math.round(price.source.basePriceUah * price.source.coefficient * 10) / 10) {
+        errors.push(`Invalid estimate provenance: ${product.id}`);
+      }
+    }
+  }
+}
+if (errors.length) {
+  for (const error of errors) console.error(error);
+  process.exitCode = 1;
+} else {
+  console.log(`Data audit passed. ${INGREDIENTS.length} ingredient identities, ${RAW_RECIPES.length} recipes, ${ingredientLines} ingredient lines.`);
+  console.log(`${householdLines} household lines, ${supplyLines} supply line, ${cookedLines} cooked-basis lines.`);
+  console.log(`${SUPERMARKETS.length} retailers, ${observed} sourced price records (${expired} expired promotions), ${estimates} active reference estimates.`);
+}

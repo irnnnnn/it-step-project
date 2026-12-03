@@ -31,7 +31,7 @@ export function getSubstitutionRules(recipe: DemoRecipe, index: number): readonl
   const ingredient = source.ingredients[index];
   const amount = ingredient?.amount;
   return amount ? (substitutionsByRecipe.get(source.id) ?? []).filter((rule) =>
-    ingredient.pantryId === rule.from && rule.units.includes(amount.unit)) : [];
+    (ingredient.ingredientId ?? ingredient.pantryId) === rule.from && rule.units.includes(amount.unit)) : [];
 }
 
 export function isSubstitutionCompatible(recipe: DemoRecipe, rule: IngredientSubstitutionRule, settings: RecipeRestrictions): boolean {
@@ -67,7 +67,7 @@ export function applyRecipeSubstitutions<T extends DemoRecipe>(recipe: T, choice
   const nutrition: RecipeNutrition = { ...source.nutrition };
   let partial = false;
   for (const { index, rule, amount } of selected) {
-    ingredients[index] = { name: rule.name.uk, note: rule.ingredientNote?.uk, amount, pantryId: rule.to };
+    ingredients[index] = { name: rule.name.uk, note: rule.ingredientNote?.uk, amount, ingredientId: rule.to, pantryId: rule.to };
     englishIngredients[index] = { name: rule.name.en, note: rule.ingredientNote?.en };
     if (rule.nutrition === 'same') continue;
     const original = source.ingredients[index].amount;

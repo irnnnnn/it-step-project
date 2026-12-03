@@ -1,3 +1,4 @@
+import { getIngredient } from '@/src/data/ingredients';
 import legacyRecipes from '@/src/data/legacyRecipes.json';
 import worldRecipes from '@/src/data/worldRecipes.json';
 import type { DemoRecipe } from '@/src/types/navigation';
@@ -33,7 +34,16 @@ export interface PlannerRecipe extends DemoRecipe {
   pantryIds: string[];
 }
 
-export const PLANNER_RECIPES = [
-  ...(legacyRecipes as PlannerRecipe[]),
-  ...(worldRecipes as PlannerRecipe[]),
-];
+export type CatalogRecipe = Omit<PlannerRecipe, 'ingredients' | 'pantryIds'> & {
+  ingredients: (Omit<DemoRecipe['ingredients'][number], 'pantryId' | 'ingredientId'> & { ingredientId: string })[];
+};
+
+export const RAW_RECIPES = [...legacyRecipes, ...worldRecipes] as CatalogRecipe[];
+
+export const PLANNER_RECIPES: PlannerRecipe[] = RAW_RECIPES.map((recipe) => {
+  const ingredients = recipe.ingredients.map((ingredient) => ({
+    ...ingredient,
+    pantryId: getIngredient(ingredient.ingredientId)?.kind ? undefined : ingredient.ingredientId,
+  }));
+  return { ...recipe, ingredients, pantryIds: [...new Set(ingredients.flatMap(({ pantryId }) => pantryId ? [pantryId] : []))] };
+});

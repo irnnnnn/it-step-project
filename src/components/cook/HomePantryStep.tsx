@@ -1,3 +1,4 @@
+import { searchPantryItems } from '@/src/lib/pantryCatalog';
 import { useState } from 'react';
 import {
   Apple,
@@ -12,7 +13,7 @@ import {
   Soup,
   Wheat,
 } from 'lucide-react';
-import { HOME_PANTRY_CATEGORIES, HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import { HOME_PANTRY_CATEGORIES } from '@/src/data/planner';
 import {
   localizePantryCategory,
   localizePantryItem,
@@ -61,11 +62,7 @@ export function HomePantryStep({
 }: HomePantryStepProps) {
   const { language, t } = useSettings();
   const [query, setQuery] = useState('');
-  const normalizedQuery = query.trim().toLowerCase();
-  const matchingItems = HOME_PANTRY_ITEMS.filter((item) =>
-    item.label.toLowerCase().includes(normalizedQuery) ||
-    localizePantryItem(item, 'en').label.toLowerCase().includes(normalizedQuery)
-  );
+  const matchingItems = searchPantryItems(query);
 
   return (
     <div className="mt-10 space-y-10">

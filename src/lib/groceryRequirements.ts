@@ -1,4 +1,6 @@
-import type { PantryStock, PantryUnit } from '@/src/data/pantryStock';
+import { getIngredient } from '@/src/data/ingredients';
+import { normalizeRecipeAmount, normalizeStock, readGroceryPackage } from '@/src/lib/measurementUnits';
+import type { PantryStock } from '@/src/data/pantryStock';
 import type { DemoRecipe, RecipeAmount, RecipeUnit } from '@/src/types/navigation';
 import type { DinersState, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
 import { scaleIngredientAmount } from '@/src/lib/recipePortions';
@@ -13,6 +15,7 @@ export interface GroceryNeed {
   label?: { uk: string; en: string };
   required: RecipeAmount | null;
   shortage: RecipeAmount | null;
+  manualReview?: true;
 }
 
 export interface GroceryPurchase {
@@ -22,39 +25,10 @@ export interface GroceryPurchase {
   quantity: number;
 }
 
-const stockUnits: Record<PantryUnit, readonly [RecipeUnit, number]> = {
-  g: ['g', 1],
-  kg: ['g', 1000],
-  ml: ['ml', 1],
-  l: ['ml', 1000],
-  pcs: ['piece', 1],
-};
-
-const packageUnits: Record<string, PantryUnit> = {
-  г: 'g', кг: 'kg', мл: 'ml', л: 'l', шт: 'pcs', 'шт.': 'pcs',
-};
+export { normalizeRecipeAmount, normalizeStock, readGroceryPackage } from '@/src/lib/measurementUnits';
 
 export function getPlannedServings({ adults, children }: DinersState): number {
   return Math.max(1, Math.round(adults + children * 0.6));
-}
-
-export function normalizeStock(value: number, unit: PantryUnit): RecipeAmount {
-  const [baseUnit, multiplier] = stockUnits[unit];
-  return { value: value * multiplier, unit: baseUnit };
-}
-
-export function normalizeRecipeAmount(amount: RecipeAmount): RecipeAmount {
-  // The catalog's measuring teaspoons and tablespoons use metric volumes.
-  if (amount.unit === 'tsp') return { value: amount.value * 5, unit: 'ml' };
-  if (amount.unit === 'tbsp') return { value: amount.value * 15, unit: 'ml' };
-  return amount;
-}
-
-export function readGroceryPackage(unit: string): RecipeAmount | null {
-  const match = unit.trim().match(/^(\d+(?:[.,]\d+)?)\s*(г|кг|мл|л|шт\.?)$/u);
-  if (!match) return null;
-  const value = Number(match[1].replace(',', '.'));
-  return Number.isFinite(value) && value > 0 ? normalizeStock(value, packageUnits[match[2]]) : null;
 }
 
 // Remove floating-point tails before comparing equal stocks or rounding up packages.
@@ -75,7 +49,8 @@ export function createGroceryCalculator(
   store: SupermarketInfo | null,
 ) {
   const storeProducts = new Map(store?.products.map((product) =>
-    [product.pantryMatchId, { product, pack: readGroceryPackage(product.unit) }] as const
+    [product.pantryMatchId, { product, pack: product.package?.basis === 'prepared' ? null
+      : product.package?.amount ?? readGroceryPackage(product.unit) }] as const
   ));
   return (selections: readonly RecipeSelection[]) => calculateGroceriesWithProducts(selections, pantry, storeProducts);
 }
@@ -88,14 +63,28 @@ function calculateGroceriesWithProducts(
   const quantities = new Map<string, Map<RecipeUnit, number>>();
   const toTaste = new Set<string>();
   const untracked = new Map<string, NonNullable<GroceryNeed['label']>>();
+  const manual = new Map<string, GroceryNeed>();
 
   for (const { recipe, servings } of selections) {
     for (const [index, ingredient] of recipe.ingredients.entries()) {
-      const id = ingredient.pantryId ?? `ingredient:${ingredient.name.toLowerCase().trim()}`;
-      if (!ingredient.pantryId && !untracked.has(id)) {
-        untracked.set(id, { uk: ingredient.name, en: recipe.english.ingredients[index]?.name ?? ingredient.name });
-      }
+      const canonicalId = ingredient.ingredientId ?? ingredient.pantryId;
+      const definition = getIngredient(canonicalId);
+      if (definition?.kind === 'household') continue;
+      const id = canonicalId ?? `ingredient:${ingredient.name.toLowerCase().trim()}`;
+      const translated = recipe.english.ingredients[index];
+      const label = { uk: ingredient.name, en: translated?.name ?? ingredient.name };
       const scaled = scaleIngredientAmount(ingredient.amount, recipe.baseServings, servings);
+      if (ingredient.measurementBasis === 'cooked' || definition?.kind === 'supply') {
+        const prepared = ingredient.measurementBasis === 'cooked';
+        const required = scaled ? normalizeRecipeAmount(scaled) : null;
+        const key = `${id}/${prepared ? 'cooked' : 'supply'}/${required?.unit ?? ''}`;
+        const previous = manual.get(key)?.required;
+        if (required && previous) required.value += previous.value;
+        manual.set(key, { pantryId: id, required, shortage: required, manualReview: true, label: prepared
+          ? { uk: `${label.uk} (після приготування)`, en: `${label.en} (cooked quantity)` } : label });
+        continue;
+      }
+      if (!canonicalId && !untracked.has(id)) untracked.set(id, label);
       if (!scaled) {
         toTaste.add(id);
         continue;
@@ -161,5 +150,7 @@ function calculateGroceriesWithProducts(
     review.push(need);
   }
 
+  needs.push(...manual.values());
+  review.push(...manual.values());
   return { needs, purchases, review, covered, coverage, total, estimatedBuyUah: totalKopiykas / 100 };
 }

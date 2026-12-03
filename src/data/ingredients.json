@@ -1,0 +1,2642 @@
+[
+  {
+    "id": "chicken_fillet",
+    "label": "Куряче філе",
+    "labelEn": "Chicken fillet",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "куряча грудка",
+        "філе курки",
+        "курка",
+        "курятина"
+      ],
+      "en": [
+        "chicken breast"
+      ]
+    }
+  },
+  {
+    "id": "chicken_thigh",
+    "label": "Куряче стегно / гомілка",
+    "labelEn": "Chicken thighs / drumsticks",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "курячі ніжки",
+        "куряча гомілка",
+        "стегенце"
+      ],
+      "en": [
+        "chicken drumsticks",
+        "chicken legs"
+      ]
+    }
+  },
+  {
+    "id": "pork",
+    "label": "Свинина",
+    "labelEn": "Pork",
+    "category": "meat"
+  },
+  {
+    "id": "beef",
+    "label": "Яловичина",
+    "labelEn": "Beef",
+    "category": "meat"
+  },
+  {
+    "id": "turkey",
+    "label": "Індичка",
+    "labelEn": "Turkey",
+    "category": "meat"
+  },
+  {
+    "id": "minced_meat",
+    "label": "Фарш",
+    "labelEn": "Minced meat",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "мелений фарш",
+        "мелене м’ясо"
+      ],
+      "en": [
+        "ground meat",
+        "mince"
+      ]
+    }
+  },
+  {
+    "id": "bacon_salo",
+    "label": "Сало або бекон (вид не уточнено)",
+    "labelEn": "Bacon or salo (unspecified)",
+    "category": "meat"
+  },
+  {
+    "id": "fish",
+    "label": "Риба (вид не уточнено)",
+    "labelEn": "Fish (unspecified)",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ],
+    "synonyms": {
+      "uk": [
+        "біла риба",
+        "риба без уточнення"
+      ],
+      "en": [
+        "white fish",
+        "fish fillet"
+      ]
+    }
+  },
+  {
+    "id": "potato",
+    "label": "Картопля",
+    "labelEn": "Potatoes",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "бульба",
+        "бараболя",
+        "картоплина"
+      ],
+      "en": [
+        "potatoes",
+        "spud"
+      ]
+    }
+  },
+  {
+    "id": "carrot",
+    "label": "Морква",
+    "labelEn": "Carrots",
+    "category": "vegetables"
+  },
+  {
+    "id": "onion",
+    "label": "Цибуля",
+    "labelEn": "Onions",
+    "category": "vegetables"
+  },
+  {
+    "id": "beetroot",
+    "label": "Буряк",
+    "labelEn": "Beetroot",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "буряки",
+        "бурячок"
+      ],
+      "en": [
+        "beets"
+      ]
+    }
+  },
+  {
+    "id": "cabbage",
+    "label": "Капуста",
+    "labelEn": "Cabbage",
+    "category": "vegetables"
+  },
+  {
+    "id": "tomato",
+    "label": "Помідори",
+    "labelEn": "Tomatoes",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "томат",
+        "томати",
+        "помідор"
+      ],
+      "en": [
+        "tomatoes"
+      ]
+    }
+  },
+  {
+    "id": "cucumber",
+    "label": "Огірки",
+    "labelEn": "Cucumbers",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "огірок"
+      ],
+      "en": [
+        "cucumbers"
+      ]
+    }
+  },
+  {
+    "id": "zucchini",
+    "label": "Кабачок",
+    "labelEn": "Zucchini",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "цукіні",
+        "кабачки"
+      ],
+      "en": [
+        "courgette",
+        "summer squash"
+      ]
+    }
+  },
+  {
+    "id": "pepper",
+    "label": "Солодкий перець",
+    "labelEn": "Sweet pepper",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "болгарський перець",
+        "паприка свіжа"
+      ],
+      "en": [
+        "bell pepper",
+        "sweet pepper",
+        "capsicum"
+      ]
+    }
+  },
+  {
+    "id": "garlic",
+    "label": "Часник",
+    "labelEn": "Garlic",
+    "category": "vegetables"
+  },
+  {
+    "id": "pumpkin",
+    "label": "Гарбуз",
+    "labelEn": "Pumpkin",
+    "category": "vegetables"
+  },
+  {
+    "id": "herbs",
+    "label": "Суміш кропу й петрушки",
+    "labelEn": "Dill and parsley mix",
+    "category": "vegetables"
+  },
+  {
+    "id": "apples",
+    "label": "Яблука",
+    "labelEn": "Apples",
+    "category": "fruits",
+    "synonyms": {
+      "uk": [
+        "яблуко"
+      ],
+      "en": [
+        "apple"
+      ]
+    }
+  },
+  {
+    "id": "bananas",
+    "label": "Банани",
+    "labelEn": "Bananas",
+    "category": "fruits",
+    "synonyms": {
+      "uk": [
+        "банан"
+      ],
+      "en": [
+        "banana"
+      ]
+    }
+  },
+  {
+    "id": "lemon",
+    "label": "Лимон",
+    "labelEn": "Lemon",
+    "category": "fruits"
+  },
+  {
+    "id": "berries",
+    "label": "Ягоди (свіжі або заморожені)",
+    "labelEn": "Berries (fresh or frozen)",
+    "category": "fruits",
+    "synonyms": {
+      "uk": [
+        "заморожені ягоди",
+        "ягідна суміш"
+      ],
+      "en": [
+        "mixed berries",
+        "frozen berries"
+      ]
+    }
+  },
+  {
+    "id": "white_bread",
+    "label": "Хліб пшеничний",
+    "labelEn": "Wheat bread",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "rye_bread",
+    "label": "Житній хліб",
+    "labelEn": "Rye bread",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "lavash",
+    "label": "Лаваш",
+    "labelEn": "Lavash flatbread",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "eggs",
+    "label": "Яйця",
+    "labelEn": "Eggs",
+    "category": "dairy",
+    "allergens": [
+      "eggs"
+    ],
+    "synonyms": {
+      "uk": [
+        "яйце",
+        "курячі яйця"
+      ],
+      "en": [
+        "egg"
+      ]
+    }
+  },
+  {
+    "id": "milk",
+    "label": "Молоко",
+    "labelEn": "Milk",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "sour_cream",
+    "label": "Сметана",
+    "labelEn": "Sour cream",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "cottage_cheese",
+    "label": "Кисломолочний сир",
+    "labelEn": "Cottage cheese",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ],
+    "synonyms": {
+      "uk": [
+        "домашній сир",
+        "творог"
+      ],
+      "en": [
+        "farmer cheese",
+        "quark"
+      ]
+    }
+  },
+  {
+    "id": "hard_cheese",
+    "label": "Твердий сир",
+    "labelEn": "Hard cheese",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "butter",
+    "label": "Вершкове масло",
+    "labelEn": "Butter",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ],
+    "synonyms": {
+      "uk": [
+        "масло вершкове"
+      ],
+      "en": [
+        "butter"
+      ]
+    }
+  },
+  {
+    "id": "rice",
+    "label": "Рис",
+    "labelEn": "Rice",
+    "category": "pantry"
+  },
+  {
+    "id": "buckwheat",
+    "label": "Гречка",
+    "labelEn": "Buckwheat",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "гречана крупа",
+        "гречка ядриця"
+      ],
+      "en": [
+        "buckwheat groats"
+      ]
+    }
+  },
+  {
+    "id": "pasta",
+    "label": "Макарони",
+    "labelEn": "Pasta",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ],
+    "synonyms": {
+      "uk": [
+        "спагеті",
+        "пенне",
+        "паста"
+      ],
+      "en": [
+        "spaghetti",
+        "penne",
+        "macaroni"
+      ]
+    }
+  },
+  {
+    "id": "flour",
+    "label": "Борошно",
+    "labelEn": "Flour",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ],
+    "synonyms": {
+      "uk": [
+        "пшеничне борошно",
+        "мука"
+      ],
+      "en": [
+        "all purpose flour",
+        "plain flour"
+      ]
+    }
+  },
+  {
+    "id": "oil",
+    "label": "Олія соняшникова",
+    "labelEn": "Sunflower oil",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "соняшникова олія",
+        "олія рослинна",
+        "рафінована олія"
+      ],
+      "en": [
+        "sunflower oil",
+        "vegetable oil"
+      ]
+    }
+  },
+  {
+    "id": "tomato_paste",
+    "label": "Томатна паста",
+    "labelEn": "Tomato paste",
+    "category": "seasonings"
+  },
+  {
+    "id": "eggplant",
+    "label": "Баклажан",
+    "labelEn": "Aubergine",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "баклажани",
+        "синенькі"
+      ],
+      "en": [
+        "aubergine"
+      ]
+    }
+  },
+  {
+    "id": "avocado",
+    "label": "Авокадо",
+    "labelEn": "Avocado",
+    "category": "vegetables"
+  },
+  {
+    "id": "basil",
+    "label": "Базилік",
+    "labelEn": "Basil",
+    "category": "vegetables"
+  },
+  {
+    "id": "bean_sprouts",
+    "label": "Паростки бобових",
+    "labelEn": "Bean sprouts",
+    "category": "vegetables"
+  },
+  {
+    "id": "celeriac",
+    "label": "Корінь селери",
+    "labelEn": "Celeriac",
+    "category": "vegetables",
+    "allergens": [
+      "celery"
+    ]
+  },
+  {
+    "id": "celery",
+    "label": "Селера стеблова",
+    "labelEn": "Celery",
+    "category": "vegetables",
+    "allergens": [
+      "celery"
+    ]
+  },
+  {
+    "id": "cilantro",
+    "label": "Кінза",
+    "labelEn": "Cilantro",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "коріандр свіжий",
+        "зелень коріандру"
+      ],
+      "en": [
+        "coriander leaves",
+        "fresh coriander"
+      ]
+    }
+  },
+  {
+    "id": "chives",
+    "label": "Цибуля-різанець",
+    "labelEn": "Chives",
+    "category": "vegetables"
+  },
+  {
+    "id": "kale",
+    "label": "Листова капуста кейл",
+    "labelEn": "Kale",
+    "category": "vegetables"
+  },
+  {
+    "id": "corn",
+    "label": "Кукурудза солодка",
+    "labelEn": "Sweetcorn",
+    "category": "vegetables"
+  },
+  {
+    "id": "dill",
+    "label": "Кріп",
+    "labelEn": "Dill",
+    "category": "vegetables"
+  },
+  {
+    "id": "green_beans",
+    "label": "Стручкова квасоля",
+    "labelEn": "Green beans",
+    "category": "vegetables"
+  },
+  {
+    "id": "horseradish",
+    "label": "Корінь хрону",
+    "labelEn": "Horseradish root",
+    "category": "vegetables"
+  },
+  {
+    "id": "leek",
+    "label": "Цибуля-порей",
+    "labelEn": "Leek",
+    "category": "vegetables"
+  },
+  {
+    "id": "lettuce",
+    "label": "Листовий салат",
+    "labelEn": "Lettuce",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "листя салату",
+        "салатна зелень"
+      ],
+      "en": [
+        "leaf lettuce"
+      ]
+    }
+  },
+  {
+    "id": "mint",
+    "label": "М’ята",
+    "labelEn": "Mint",
+    "category": "vegetables"
+  },
+  {
+    "id": "mushrooms",
+    "label": "Печериці",
+    "labelEn": "Button mushrooms",
+    "category": "vegetables"
+  },
+  {
+    "id": "parsley",
+    "label": "Петрушка",
+    "labelEn": "Parsley",
+    "category": "vegetables"
+  },
+  {
+    "id": "green_peas",
+    "label": "Зелений горошок",
+    "labelEn": "Green peas",
+    "category": "vegetables"
+  },
+  {
+    "id": "radish",
+    "label": "Редиска",
+    "labelEn": "Radishes",
+    "category": "vegetables"
+  },
+  {
+    "id": "red_onion",
+    "label": "Червона цибуля",
+    "labelEn": "Red onion",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "синя цибуля",
+        "фіолетова цибуля"
+      ],
+      "en": [
+        "purple onion"
+      ]
+    }
+  },
+  {
+    "id": "shallot",
+    "label": "Цибуля-шалот",
+    "labelEn": "Shallot",
+    "category": "vegetables"
+  },
+  {
+    "id": "spinach",
+    "label": "Шпинат",
+    "labelEn": "Spinach",
+    "category": "vegetables"
+  },
+  {
+    "id": "spring_onion",
+    "label": "Зелена цибуля",
+    "labelEn": "Spring onions",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "зелена цибуля",
+        "цибуля перо"
+      ],
+      "en": [
+        "scallion",
+        "green onion"
+      ]
+    }
+  },
+  {
+    "id": "swede",
+    "label": "Бруква",
+    "labelEn": "Swede",
+    "category": "vegetables"
+  },
+  {
+    "id": "sweet_potato",
+    "label": "Батат",
+    "labelEn": "Sweet potato",
+    "category": "vegetables"
+  },
+  {
+    "id": "yam",
+    "label": "Ямс",
+    "labelEn": "Yam",
+    "category": "vegetables"
+  },
+  {
+    "id": "chilli",
+    "label": "Перець чилі",
+    "labelEn": "Chilli pepper",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "чилі",
+        "чілі",
+        "перець чилі"
+      ],
+      "en": [
+        "chili",
+        "hot pepper"
+      ]
+    }
+  },
+  {
+    "id": "ginger",
+    "label": "Імбир",
+    "labelEn": "Ginger",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "імбирний корінь"
+      ],
+      "en": [
+        "ginger root"
+      ]
+    }
+  },
+  {
+    "id": "cherries",
+    "label": "Вишні",
+    "labelEn": "Cherries",
+    "category": "fruits"
+  },
+  {
+    "id": "kiwi",
+    "label": "Ківі",
+    "labelEn": "Kiwifruit",
+    "category": "fruits"
+  },
+  {
+    "id": "lime",
+    "label": "Лайм",
+    "labelEn": "Lime",
+    "category": "fruits"
+  },
+  {
+    "id": "passion_fruit",
+    "label": "Маракуя",
+    "labelEn": "Passion fruit",
+    "category": "fruits"
+  },
+  {
+    "id": "plantain",
+    "label": "Плантан",
+    "labelEn": "Plantain",
+    "category": "fruits"
+  },
+  {
+    "id": "whole_chicken",
+    "label": "Ціла курка",
+    "labelEn": "Whole chicken",
+    "category": "meat"
+  },
+  {
+    "id": "cod",
+    "label": "Філе тріски",
+    "labelEn": "Cod fillet",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "salt_cod",
+    "label": "Солона тріска",
+    "labelEn": "Salt cod",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "ham",
+    "label": "Шинка",
+    "labelEn": "Ham",
+    "category": "meat"
+  },
+  {
+    "id": "herring",
+    "label": "Маринований оселедець",
+    "labelEn": "Pickled herring",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "lamb",
+    "label": "Баранина",
+    "labelEn": "Lamb",
+    "category": "meat"
+  },
+  {
+    "id": "pork_ribs",
+    "label": "Свинячі ребра",
+    "labelEn": "Pork ribs",
+    "category": "meat"
+  },
+  {
+    "id": "smoked_ribs",
+    "label": "Копчені ребра",
+    "labelEn": "Smoked pork ribs",
+    "category": "meat"
+  },
+  {
+    "id": "shrimp",
+    "label": "Креветки",
+    "labelEn": "Prawns",
+    "category": "meat",
+    "allergens": [
+      "shellfish"
+    ]
+  },
+  {
+    "id": "salmon",
+    "label": "Лосось",
+    "labelEn": "Salmon",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "salmon_bones",
+    "label": "Суповий набір із лосося",
+    "labelEn": "Salmon soup cuts",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "sardines",
+    "label": "Сардини",
+    "labelEn": "Sardines",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "sausage",
+    "label": "Ковбаса",
+    "labelEn": "Sausage",
+    "category": "meat"
+  },
+  {
+    "id": "smoked_sausage",
+    "label": "Ковбаса копчена",
+    "labelEn": "Smoked sausage",
+    "category": "meat"
+  },
+  {
+    "id": "tuna",
+    "label": "Тунець консервований",
+    "labelEn": "Canned tuna",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "veal",
+    "label": "Телятина",
+    "labelEn": "Veal",
+    "category": "meat"
+  },
+  {
+    "id": "lamb_fat",
+    "label": "Курдючний жир",
+    "labelEn": "Lamb tail fat",
+    "category": "meat"
+  },
+  {
+    "id": "brynza",
+    "label": "Бринза",
+    "labelEn": "Brynza",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "cream",
+    "label": "Вершки",
+    "labelEn": "Cream",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "buttermilk",
+    "label": "Маслянка",
+    "labelEn": "Buttermilk",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ],
+    "synonyms": {
+      "uk": [
+        "маслянка",
+        "пахта"
+      ],
+      "en": [
+        "cultured buttermilk"
+      ]
+    }
+  },
+  {
+    "id": "feta",
+    "label": "Фета",
+    "labelEn": "Feta",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "ghee",
+    "label": "Масло гхі",
+    "labelEn": "Ghee",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "gruyere",
+    "label": "Сир грюєр",
+    "labelEn": "Gruyère",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "kefir",
+    "label": "Кефір",
+    "labelEn": "Kefir",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "mozzarella",
+    "label": "Моцарела",
+    "labelEn": "Mozzarella",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "parmesan",
+    "label": "Пармезан",
+    "labelEn": "Parmesan",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "pecorino",
+    "label": "Пекоріно",
+    "labelEn": "Pecorino",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "suluguni",
+    "label": "Сулугуні",
+    "labelEn": "Suluguni",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "yogurt",
+    "label": "Йогурт натуральний",
+    "labelEn": "Plain yoghurt",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ],
+    "synonyms": {
+      "uk": [
+        "йогурт натуральний",
+        "грецький йогурт",
+        "йогурт без цукру"
+      ],
+      "en": [
+        "yoghurt",
+        "plain yogurt",
+        "greek yogurt"
+      ]
+    }
+  },
+  {
+    "id": "breadcrumbs",
+    "label": "Панірувальні сухарі",
+    "labelEn": "Breadcrumbs",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "panko",
+    "label": "Сухарі панко",
+    "labelEn": "Panko breadcrumbs",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "pita",
+    "label": "Піта",
+    "labelEn": "Pita bread",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "puff_pastry",
+    "label": "Тісто листкове",
+    "labelEn": "Puff pastry",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "pastry_discs",
+    "label": "Тісто для емпанад",
+    "labelEn": "Empanada discs",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "filo",
+    "label": "Тісто філо",
+    "labelEn": "Filo pastry",
+    "category": "bread",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "almonds",
+    "label": "Мигдаль",
+    "labelEn": "Almonds",
+    "category": "pantry",
+    "allergens": [
+      "tree_nuts"
+    ]
+  },
+  {
+    "id": "barley",
+    "label": "Перлова крупа",
+    "labelEn": "Pearl barley",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "baking_powder",
+    "label": "Розпушувач",
+    "labelEn": "Baking powder",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "розпушувач тіста",
+        "пекарський порошок"
+      ],
+      "en": [
+        "baking powder"
+      ]
+    }
+  },
+  {
+    "id": "soda",
+    "label": "Харчова сода",
+    "labelEn": "Baking soda",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "харчова сода"
+      ],
+      "en": [
+        "bicarbonate of soda",
+        "baking soda"
+      ]
+    }
+  },
+  {
+    "id": "beer",
+    "label": "Пиво світле",
+    "labelEn": "Pale beer",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "black_beans",
+    "label": "Чорна квасоля",
+    "labelEn": "Black beans",
+    "category": "pantry"
+  },
+  {
+    "id": "cashews",
+    "label": "Кеш’ю",
+    "labelEn": "Cashews",
+    "category": "pantry",
+    "allergens": [
+      "tree_nuts"
+    ]
+  },
+  {
+    "id": "chickpeas",
+    "label": "Нут",
+    "labelEn": "Chickpeas",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "нут",
+        "турецький горох"
+      ],
+      "en": [
+        "garbanzo",
+        "chick peas"
+      ]
+    }
+  },
+  {
+    "id": "cocoa",
+    "label": "Какао-порошок",
+    "labelEn": "Cocoa powder",
+    "category": "pantry"
+  },
+  {
+    "id": "coconut_flakes",
+    "label": "Кокосова стружка",
+    "labelEn": "Desiccated coconut",
+    "category": "pantry"
+  },
+  {
+    "id": "coconut_milk",
+    "label": "Кокосове молоко",
+    "labelEn": "Coconut milk",
+    "category": "pantry"
+  },
+  {
+    "id": "corn_starch",
+    "label": "Кукурудзяний крохмаль",
+    "labelEn": "Cornstarch",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "кукурудзяний крохмаль"
+      ],
+      "en": [
+        "cornflour thickener",
+        "maize starch"
+      ]
+    }
+  },
+  {
+    "id": "cornmeal",
+    "label": "Кукурудзяна крупа",
+    "labelEn": "Cornmeal",
+    "category": "pantry"
+  },
+  {
+    "id": "corn_flour",
+    "label": "Кукурудзяне борошно",
+    "labelEn": "Corn flour",
+    "category": "pantry"
+  },
+  {
+    "id": "fava_beans",
+    "label": "Боби фава",
+    "labelEn": "Fava beans",
+    "category": "pantry"
+  },
+  {
+    "id": "kidney_beans",
+    "label": "Червона квасоля",
+    "labelEn": "Red kidney beans",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "червона квасоля",
+        "червона квасоля кіндні"
+      ],
+      "en": [
+        "red beans",
+        "red kidney beans"
+      ]
+    }
+  },
+  {
+    "id": "lentils",
+    "label": "Сочевиця",
+    "labelEn": "Lentils",
+    "category": "pantry"
+  },
+  {
+    "id": "oats",
+    "label": "Вівсяні пластівці",
+    "labelEn": "Rolled oats",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ],
+    "synonyms": {
+      "uk": [
+        "вівсянка",
+        "геркулес",
+        "вівсяні пластівці"
+      ],
+      "en": [
+        "oatmeal",
+        "rolled oats"
+      ]
+    }
+  },
+  {
+    "id": "peanuts",
+    "label": "Арахіс",
+    "labelEn": "Peanuts",
+    "category": "pantry",
+    "allergens": [
+      "peanuts"
+    ]
+  },
+  {
+    "id": "peanut_butter",
+    "label": "Арахісова паста",
+    "labelEn": "Peanut butter",
+    "category": "pantry",
+    "allergens": [
+      "peanuts"
+    ]
+  },
+  {
+    "id": "pistachios",
+    "label": "Фісташки",
+    "labelEn": "Pistachios",
+    "category": "pantry",
+    "allergens": [
+      "tree_nuts"
+    ]
+  },
+  {
+    "id": "potato_starch",
+    "label": "Картопляний крохмаль",
+    "labelEn": "Potato starch",
+    "category": "pantry"
+  },
+  {
+    "id": "prunes",
+    "label": "Чорнослив",
+    "labelEn": "Prunes",
+    "category": "pantry"
+  },
+  {
+    "id": "raisins",
+    "label": "Родзинки",
+    "labelEn": "Raisins",
+    "category": "pantry"
+  },
+  {
+    "id": "rennet",
+    "label": "Сичужний фермент",
+    "labelEn": "Rennet",
+    "category": "pantry"
+  },
+  {
+    "id": "rice_flour",
+    "label": "Рисове борошно",
+    "labelEn": "Rice flour",
+    "category": "pantry"
+  },
+  {
+    "id": "rice_noodles",
+    "label": "Рисова локшина",
+    "labelEn": "Rice noodles",
+    "category": "pantry"
+  },
+  {
+    "id": "rye_starter",
+    "label": "Житня закваска",
+    "labelEn": "Rye starter",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "shirataki",
+    "label": "Локшина ширатакі",
+    "labelEn": "Shirataki noodles",
+    "category": "pantry"
+  },
+  {
+    "id": "split_peas",
+    "label": "Горох колотий",
+    "labelEn": "Split peas",
+    "category": "pantry"
+  },
+  {
+    "id": "sugar",
+    "label": "Цукор",
+    "labelEn": "Sugar",
+    "category": "pantry"
+  },
+  {
+    "id": "brown_sugar",
+    "label": "Коричневий цукор",
+    "labelEn": "Brown sugar",
+    "category": "pantry"
+  },
+  {
+    "id": "palm_sugar",
+    "label": "Пальмовий цукор",
+    "labelEn": "Palm sugar",
+    "category": "pantry"
+  },
+  {
+    "id": "pearl_sugar",
+    "label": "Перлинний цукор",
+    "labelEn": "Pearl sugar",
+    "category": "pantry"
+  },
+  {
+    "id": "icing_sugar",
+    "label": "Цукрова пудра",
+    "labelEn": "Icing sugar",
+    "category": "pantry"
+  },
+  {
+    "id": "tenkasu",
+    "label": "Хрусткі крихти темпури",
+    "labelEn": "Tempura crumbs",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "tofu",
+    "label": "Тофу",
+    "labelEn": "Tofu",
+    "category": "pantry",
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "id": "black_gram",
+    "label": "Боби урад дал",
+    "labelEn": "Urad dal",
+    "category": "pantry"
+  },
+  {
+    "id": "walnuts",
+    "label": "Волоські горіхи",
+    "labelEn": "Walnuts",
+    "category": "pantry",
+    "allergens": [
+      "tree_nuts"
+    ]
+  },
+  {
+    "id": "wholemeal_flour",
+    "label": "Цільнозернове борошно",
+    "labelEn": "Wholemeal flour",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "yeast",
+    "label": "Дріжджі (вид не уточнено)",
+    "labelEn": "Yeast (unspecified)",
+    "category": "pantry"
+  },
+  {
+    "id": "buckwheat_flour",
+    "label": "Гречане борошно",
+    "labelEn": "Buckwheat flour",
+    "category": "pantry"
+  },
+  {
+    "id": "tinned_tomatoes",
+    "label": "Томати консервовані",
+    "labelEn": "Tinned tomatoes",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "консервовані помідори",
+        "томати у власному соку"
+      ],
+      "en": [
+        "tinned tomatoes",
+        "canned tomatoes"
+      ]
+    }
+  },
+  {
+    "id": "white_beans",
+    "label": "Біла квасоля",
+    "labelEn": "White beans",
+    "category": "pantry"
+  },
+  {
+    "id": "stock",
+    "label": "Бульйон (вид не уточнено)",
+    "labelEn": "Stock (unspecified)",
+    "category": "pantry"
+  },
+  {
+    "id": "bay_leaf",
+    "label": "Лавровий лист",
+    "labelEn": "Bay leaves",
+    "category": "seasonings"
+  },
+  {
+    "id": "olive_oil",
+    "label": "Оливкова олія",
+    "labelEn": "Olive oil",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "оливкова олія",
+        "олія оливкова"
+      ],
+      "en": [
+        "extra virgin",
+        "evoo"
+      ]
+    }
+  },
+  {
+    "id": "salt",
+    "label": "Сіль",
+    "labelEn": "Salt",
+    "category": "seasonings"
+  },
+  {
+    "id": "black_pepper",
+    "label": "Чорний перець",
+    "labelEn": "Black pepper",
+    "category": "seasonings"
+  },
+  {
+    "id": "sugar_syrup",
+    "label": "Золотий сироп",
+    "labelEn": "Golden syrup",
+    "category": "seasonings"
+  },
+  {
+    "id": "honey",
+    "label": "Мед",
+    "labelEn": "Honey",
+    "category": "seasonings",
+    "allergens": [
+      "honey"
+    ]
+  },
+  {
+    "id": "mustard",
+    "label": "Гірчиця",
+    "labelEn": "Mustard",
+    "category": "seasonings",
+    "allergens": [
+      "mustard"
+    ]
+  },
+  {
+    "id": "mustard_seed",
+    "label": "Зерна гірчиці",
+    "labelEn": "Mustard seeds",
+    "category": "seasonings",
+    "allergens": [
+      "mustard"
+    ],
+    "synonyms": {
+      "uk": [
+        "насіння гірчиці",
+        "гірчичне зерно"
+      ],
+      "en": [
+        "whole mustard seeds"
+      ]
+    }
+  },
+  {
+    "id": "vinegar",
+    "label": "Оцет",
+    "labelEn": "Vinegar",
+    "category": "seasonings"
+  },
+  {
+    "id": "black_vinegar",
+    "label": "Рисовий чорний оцет",
+    "labelEn": "Black rice vinegar",
+    "category": "seasonings"
+  },
+  {
+    "id": "cumin",
+    "label": "Зіра",
+    "labelEn": "Cumin",
+    "category": "seasonings"
+  },
+  {
+    "id": "turmeric",
+    "label": "Куркума",
+    "labelEn": "Turmeric",
+    "category": "seasonings"
+  },
+  {
+    "id": "paprika",
+    "label": "Паприка солодка",
+    "labelEn": "Sweet paprika",
+    "category": "seasonings"
+  },
+  {
+    "id": "hot_paprika",
+    "label": "Паприка гостра",
+    "labelEn": "Hot paprika",
+    "category": "seasonings"
+  },
+  {
+    "id": "ajwain",
+    "label": "Аджвайн",
+    "labelEn": "Ajwain seeds",
+    "category": "seasonings"
+  },
+  {
+    "id": "chilli_flakes",
+    "label": "Пластівці чилі",
+    "labelEn": "Chilli flakes",
+    "category": "seasonings"
+  },
+  {
+    "id": "allspice",
+    "label": "Перець духмяний",
+    "labelEn": "Allspice",
+    "category": "seasonings"
+  },
+  {
+    "id": "asafoetida",
+    "label": "Асафетида",
+    "labelEn": "Asafoetida",
+    "category": "seasonings"
+  },
+  {
+    "id": "caraway",
+    "label": "Кмин",
+    "labelEn": "Caraway",
+    "category": "seasonings"
+  },
+  {
+    "id": "cardamom",
+    "label": "Кардамон",
+    "labelEn": "Cardamom",
+    "category": "seasonings"
+  },
+  {
+    "id": "cinnamon",
+    "label": "Кориця",
+    "labelEn": "Cinnamon",
+    "category": "seasonings"
+  },
+  {
+    "id": "coriander",
+    "label": "Насіння коріандру",
+    "labelEn": "Coriander seeds",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "коріандр мелений",
+        "коріандр зернами"
+      ],
+      "en": [
+        "ground coriander",
+        "coriander seed"
+      ]
+    }
+  },
+  {
+    "id": "curry_powder",
+    "label": "Суміш карі",
+    "labelEn": "Curry powder",
+    "category": "seasonings"
+  },
+  {
+    "id": "curry_leaves",
+    "label": "Листя карі",
+    "labelEn": "Curry leaves",
+    "category": "seasonings"
+  },
+  {
+    "id": "fenugreek",
+    "label": "Пажитник",
+    "labelEn": "Fenugreek",
+    "category": "seasonings"
+  },
+  {
+    "id": "garam_masala",
+    "label": "Гарам масала",
+    "labelEn": "Garam masala",
+    "category": "seasonings"
+  },
+  {
+    "id": "harissa",
+    "label": "Хариса",
+    "labelEn": "Harissa",
+    "category": "seasonings"
+  },
+  {
+    "id": "juniper",
+    "label": "Ягоди ялівцю",
+    "labelEn": "Juniper berries",
+    "category": "seasonings"
+  },
+  {
+    "id": "khmeli_suneli",
+    "label": "Хмелі-сунелі",
+    "labelEn": "Khmeli suneli",
+    "category": "seasonings"
+  },
+  {
+    "id": "marjoram",
+    "label": "Майоран",
+    "labelEn": "Marjoram",
+    "category": "seasonings"
+  },
+  {
+    "id": "nutmeg",
+    "label": "Мускатний горіх",
+    "labelEn": "Nutmeg",
+    "category": "seasonings"
+  },
+  {
+    "id": "oregano",
+    "label": "Орегано",
+    "labelEn": "Oregano",
+    "category": "seasonings"
+  },
+  {
+    "id": "saffron",
+    "label": "Шафран",
+    "labelEn": "Saffron",
+    "category": "seasonings"
+  },
+  {
+    "id": "sumac",
+    "label": "Сумах",
+    "labelEn": "Sumac",
+    "category": "seasonings"
+  },
+  {
+    "id": "tarragon",
+    "label": "Естрагон",
+    "labelEn": "Tarragon",
+    "category": "seasonings"
+  },
+  {
+    "id": "thyme",
+    "label": "Чебрець",
+    "labelEn": "Thyme",
+    "category": "seasonings"
+  },
+  {
+    "id": "sichuan_pepper",
+    "label": "Сичуанський перець",
+    "labelEn": "Sichuan pepper",
+    "category": "seasonings"
+  },
+  {
+    "id": "white_pepper",
+    "label": "Білий перець",
+    "labelEn": "White pepper",
+    "category": "seasonings"
+  },
+  {
+    "id": "vanilla",
+    "label": "Ваніль",
+    "labelEn": "Vanilla",
+    "category": "seasonings"
+  },
+  {
+    "id": "gochujang",
+    "label": "Паста кочуджан",
+    "labelEn": "Gochujang",
+    "category": "seasonings",
+    "allergens": [
+      "gluten",
+      "soy"
+    ]
+  },
+  {
+    "id": "soy_sauce",
+    "label": "Соєвий соус",
+    "labelEn": "Soy sauce",
+    "category": "seasonings",
+    "allergens": [
+      "gluten",
+      "soy"
+    ]
+  },
+  {
+    "id": "sesame",
+    "label": "Кунжут",
+    "labelEn": "Sesame seeds",
+    "category": "seasonings",
+    "allergens": [
+      "sesame"
+    ]
+  },
+  {
+    "id": "sesame_oil",
+    "label": "Кунжутна олія",
+    "labelEn": "Sesame oil",
+    "category": "seasonings",
+    "allergens": [
+      "sesame"
+    ]
+  },
+  {
+    "id": "tahini",
+    "label": "Кунжутна паста тахіні",
+    "labelEn": "Tahini",
+    "category": "seasonings",
+    "allergens": [
+      "sesame"
+    ],
+    "synonyms": {
+      "uk": [
+        "тахіна",
+        "кунжутна паста"
+      ],
+      "en": [
+        "sesame paste"
+      ]
+    }
+  },
+  {
+    "id": "fish_sauce",
+    "label": "Рибний соус",
+    "labelEn": "Fish sauce",
+    "category": "seasonings",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "dashi",
+    "label": "Бульйон даші",
+    "labelEn": "Dashi stock",
+    "category": "seasonings",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "miso",
+    "label": "Паста місо",
+    "labelEn": "Miso paste",
+    "category": "seasonings",
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "id": "doubanjiang",
+    "label": "Паста доубаньцзян",
+    "labelEn": "Doubanjiang",
+    "category": "seasonings",
+    "allergens": [
+      "soy",
+      "gluten"
+    ]
+  },
+  {
+    "id": "douchi",
+    "label": "Ферментовані чорні соєві боби",
+    "labelEn": "Fermented black soybeans",
+    "category": "seasonings",
+    "allergens": [
+      "soy"
+    ]
+  },
+  {
+    "id": "kombu",
+    "label": "Водорості комбу",
+    "labelEn": "Kombu",
+    "category": "seasonings"
+  },
+  {
+    "id": "wakame",
+    "label": "Водорості вакаме",
+    "labelEn": "Wakame",
+    "category": "seasonings"
+  },
+  {
+    "id": "bonito_flakes",
+    "label": "Стружка боніто",
+    "labelEn": "Bonito flakes",
+    "category": "seasonings",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "shrimp_paste",
+    "label": "Креветкова паста",
+    "labelEn": "Shrimp paste",
+    "category": "seasonings",
+    "allergens": [
+      "shellfish"
+    ]
+  },
+  {
+    "id": "okonomi_sauce",
+    "label": "Соус окономі",
+    "labelEn": "Okonomi sauce",
+    "category": "seasonings",
+    "allergens": [
+      "soy",
+      "gluten"
+    ]
+  },
+  {
+    "id": "worcestershire",
+    "label": "Вустерський соус",
+    "labelEn": "Worcestershire sauce",
+    "category": "seasonings",
+    "allergens": [
+      "fish"
+    ]
+  },
+  {
+    "id": "tamarind",
+    "label": "Тамариндова паста",
+    "labelEn": "Tamarind paste",
+    "category": "seasonings"
+  },
+  {
+    "id": "pepper_paste",
+    "label": "Паста із солодкого перцю",
+    "labelEn": "Sweet pepper paste",
+    "category": "seasonings"
+  },
+  {
+    "id": "pomegranate_molasses",
+    "label": "Гранатовий сироп",
+    "labelEn": "Pomegranate molasses",
+    "category": "seasonings"
+  },
+  {
+    "id": "pandan",
+    "label": "Листя пандана",
+    "labelEn": "Pandan leaves",
+    "category": "seasonings"
+  },
+  {
+    "id": "capers",
+    "label": "Каперси",
+    "labelEn": "Capers",
+    "category": "seasonings"
+  },
+  {
+    "id": "pickles",
+    "label": "Квашені огірки",
+    "labelEn": "Brined cucumbers",
+    "category": "seasonings"
+  },
+  {
+    "id": "pickled_ginger",
+    "label": "Маринований імбир",
+    "labelEn": "Pickled ginger",
+    "category": "seasonings"
+  },
+  {
+    "id": "sauerkraut",
+    "label": "Квашена капуста",
+    "labelEn": "Sauerkraut",
+    "category": "seasonings"
+  },
+  {
+    "id": "pickled_cabbage",
+    "label": "Маринована червона капуста",
+    "labelEn": "Pickled red cabbage",
+    "category": "seasonings"
+  },
+  {
+    "id": "olives",
+    "label": "Оливки",
+    "labelEn": "Olives",
+    "category": "seasonings"
+  },
+  {
+    "id": "lingonberry_jam",
+    "label": "Брусничний джем",
+    "labelEn": "Lingonberry jam",
+    "category": "seasonings"
+  },
+  {
+    "id": "mayonnaise",
+    "label": "Майонез",
+    "labelEn": "Mayonnaise",
+    "category": "seasonings",
+    "allergens": [
+      "eggs"
+    ]
+  },
+  {
+    "id": "tomato_sauce",
+    "label": "Томатний соус",
+    "labelEn": "Tomato sauce",
+    "category": "seasonings"
+  },
+  {
+    "id": "lizano",
+    "label": "Соус лісано",
+    "labelEn": "Salsa Lizano",
+    "category": "seasonings"
+  },
+  {
+    "id": "gravy",
+    "label": "М’ясна підлива",
+    "labelEn": "Meat gravy",
+    "category": "seasonings"
+  },
+  {
+    "id": "red_wine",
+    "label": "Червоне сухе вино",
+    "labelEn": "Dry red wine",
+    "category": "seasonings"
+  },
+  {
+    "id": "white_wine",
+    "label": "Біле сухе вино",
+    "labelEn": "Dry white wine",
+    "category": "seasonings"
+  },
+  {
+    "id": "cooking_wine",
+    "label": "Кулінарне рисове вино",
+    "labelEn": "Rice wine for cooking",
+    "category": "seasonings"
+  },
+  {
+    "id": "sherry",
+    "label": "Херес",
+    "labelEn": "Sherry",
+    "category": "seasonings"
+  },
+  {
+    "id": "semolina",
+    "label": "Манна крупа",
+    "labelEn": "Semolina",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ]
+  },
+  {
+    "id": "chicken_stock",
+    "label": "Курячий бульйон",
+    "labelEn": "Chicken stock",
+    "category": "pantry"
+  },
+  {
+    "id": "beef_stock",
+    "label": "Яловичий бульйон",
+    "labelEn": "Beef stock",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "бульйон з яловичини"
+      ],
+      "en": [
+        "beef broth"
+      ]
+    }
+  },
+  {
+    "id": "porcini",
+    "label": "Білі гриби сушені",
+    "labelEn": "Dried porcini",
+    "category": "pantry"
+  },
+  {
+    "id": "shiitake",
+    "label": "Гриби шиїтаке",
+    "labelEn": "Shiitake mushrooms",
+    "category": "pantry"
+  },
+  {
+    "id": "baked_beans",
+    "label": "Квасоля в томатному соусі",
+    "labelEn": "Baked beans",
+    "category": "pantry"
+  },
+  {
+    "id": "pomegranate_seeds",
+    "label": "Гранатові зерна сушені",
+    "labelEn": "Dried pomegranate seeds",
+    "category": "pantry"
+  },
+  {
+    "id": "beef_mince",
+    "label": "Яловичий фарш",
+    "labelEn": "Minced beef",
+    "category": "meat"
+  },
+  {
+    "id": "pork_mince",
+    "label": "Свинячий фарш",
+    "labelEn": "Minced pork",
+    "category": "meat"
+  },
+  {
+    "id": "guanciale",
+    "label": "Гуанчале",
+    "labelEn": "Guanciale",
+    "category": "meat"
+  },
+  {
+    "id": "napa_cabbage",
+    "label": "Пекінська капуста",
+    "labelEn": "Napa cabbage",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "пекінка",
+        "китайська капуста"
+      ],
+      "en": [
+        "chinese cabbage",
+        "napa"
+      ]
+    }
+  },
+  {
+    "id": "sour_cabbage",
+    "label": "Квашений качан капусти",
+    "labelEn": "Whole soured cabbage",
+    "category": "seasonings"
+  },
+  {
+    "id": "mirin",
+    "label": "Мірін",
+    "labelEn": "Mirin",
+    "category": "seasonings"
+  },
+  {
+    "id": "amchur",
+    "label": "Амчур (порошок манго)",
+    "labelEn": "Amchur",
+    "category": "seasonings"
+  },
+  {
+    "id": "aonori",
+    "label": "Водорості аонорі",
+    "labelEn": "Aonori flakes",
+    "category": "seasonings"
+  },
+  {
+    "id": "savory",
+    "label": "Чабер",
+    "labelEn": "Savory",
+    "category": "seasonings"
+  },
+  {
+    "id": "sorrel",
+    "label": "Щавель",
+    "labelEn": "Sorrel",
+    "category": "vegetables"
+  },
+  {
+    "id": "water",
+    "label": "Вода",
+    "labelEn": "Water",
+    "category": "pantry",
+    "kind": "household",
+    "synonyms": {
+      "uk": [
+        "вода питна"
+      ],
+      "en": [
+        "tap water",
+        "drinking water"
+      ]
+    }
+  },
+  {
+    "id": "smoking_wood_chips",
+    "label": "Тріска для копчення",
+    "labelEn": "Smoking wood chips",
+    "category": "seasonings",
+    "kind": "supply",
+    "synonyms": {
+      "uk": [
+        "тріска для коптильні"
+      ],
+      "en": [
+        "wood smoking chips"
+      ]
+    }
+  },
+  {
+    "id": "hake",
+    "label": "Філе хека",
+    "labelEn": "Hake fillets",
+    "category": "meat",
+    "allergens": [
+      "fish"
+    ],
+    "synonyms": {
+      "uk": [
+        "мерлуза",
+        "філе хека"
+      ],
+      "en": [
+        "hake fillet",
+        "merluza"
+      ]
+    }
+  },
+  {
+    "id": "smoked_bacon",
+    "label": "Копчений бекон",
+    "labelEn": "Smoked bacon",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "бекон копчений",
+        "сирокопчений бекон"
+      ],
+      "en": [
+        "dry-cured smoked bacon"
+      ]
+    }
+  },
+  {
+    "id": "bacon",
+    "label": "Бекон",
+    "labelEn": "Bacon",
+    "category": "meat"
+  },
+  {
+    "id": "salted_salo",
+    "label": "Солоне сало",
+    "labelEn": "Salted salo",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "солене сало"
+      ],
+      "en": [
+        "salted pork fat"
+      ]
+    }
+  },
+  {
+    "id": "smoked_pork_fat",
+    "label": "Копчене сало",
+    "labelEn": "Smoked pork fat",
+    "category": "meat"
+  },
+  {
+    "id": "lard",
+    "label": "Смалець",
+    "labelEn": "Lard",
+    "category": "meat"
+  },
+  {
+    "id": "mutton_fat",
+    "label": "Баранячий жир",
+    "labelEn": "Mutton fat",
+    "category": "meat"
+  },
+  {
+    "id": "pork_belly",
+    "label": "Свиняча грудинка",
+    "labelEn": "Pork belly",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "свинячий підчеревок"
+      ],
+      "en": [
+        "pork breast",
+        "pork side"
+      ]
+    }
+  },
+  {
+    "id": "vegetable_stock",
+    "label": "Овочевий бульйон",
+    "labelEn": "Vegetable stock",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "овочевий відвар"
+      ],
+      "en": [
+        "vegetable broth",
+        "veggie stock"
+      ]
+    }
+  },
+  {
+    "id": "fresh_white_cheese",
+    "label": "Свіжий білий сир",
+    "labelEn": "Fresh white cheese",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "white_brined_cheese",
+    "label": "Білий розсільний сир",
+    "labelEn": "White brined cheese",
+    "category": "dairy",
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "soybean_sprouts",
+    "label": "Паростки сої",
+    "labelEn": "Soybean sprouts",
+    "category": "vegetables",
+    "allergens": [
+      "soy"
+    ],
+    "synonyms": {
+      "uk": [
+        "соєві паростки"
+      ],
+      "en": [
+        "soy sprouts"
+      ]
+    }
+  },
+  {
+    "id": "garlic_chives",
+    "label": "Цибуля запашна",
+    "labelEn": "Garlic chives",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "часникова цибуля",
+        "джусай"
+      ],
+      "en": [
+        "Chinese chives",
+        "Chinese leeks"
+      ]
+    }
+  },
+  {
+    "id": "dried_chilli",
+    "label": "Сушений перець чилі",
+    "labelEn": "Dried chilli peppers",
+    "category": "seasonings"
+  },
+  {
+    "id": "dried_mint",
+    "label": "Сушена м’ята",
+    "labelEn": "Dried mint",
+    "category": "seasonings"
+  },
+  {
+    "id": "dried_herbs",
+    "label": "Суміш сушених трав",
+    "labelEn": "Dried mixed herbs",
+    "category": "seasonings"
+  },
+  {
+    "id": "fresh_yeast",
+    "label": "Свіжі пресовані дріжджі",
+    "labelEn": "Fresh compressed yeast",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "мокрі дріжджі",
+        "пресовані дріжджі"
+      ],
+      "en": [
+        "compressed yeast",
+        "cake yeast"
+      ]
+    }
+  },
+  {
+    "id": "dry_yeast",
+    "label": "Сухі дріжджі",
+    "labelEn": "Dry yeast",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "сухі дріжджі",
+        "інстантні дріжджі"
+      ],
+      "en": [
+        "active dry yeast",
+        "instant yeast"
+      ]
+    }
+  },
+  {
+    "id": "toor_dal",
+    "label": "Тур-дал (колотий голубиний горох)",
+    "labelEn": "Toor dal (split pigeon peas)",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "голубиний горох",
+        "тур дал"
+      ],
+      "en": [
+        "pigeon peas",
+        "tuvar dal",
+        "arhar dal"
+      ]
+    }
+  },
+  {
+    "id": "green_lentils",
+    "label": "Зелена сочевиця",
+    "labelEn": "Green lentils",
+    "category": "pantry"
+  },
+  {
+    "id": "red_lentils",
+    "label": "Червона сочевиця",
+    "labelEn": "Red lentils",
+    "category": "pantry"
+  },
+  {
+    "id": "sake",
+    "label": "Саке",
+    "labelEn": "Sake",
+    "category": "seasonings"
+  },
+  {
+    "id": "shaoxing_wine",
+    "label": "Шаосінське вино",
+    "labelEn": "Shaoxing wine",
+    "category": "seasonings"
+  },
+  {
+    "id": "aj_amarillo",
+    "label": "Перець ахі амарильйо",
+    "labelEn": "Ají amarillo pepper",
+    "category": "vegetables"
+  },
+  {
+    "id": "canned_green_peas",
+    "label": "Консервований зелений горошок",
+    "labelEn": "Canned green peas",
+    "category": "pantry"
+  },
+  {
+    "id": "serrano_ham",
+    "label": "Хамон серрано",
+    "labelEn": "Serrano ham",
+    "category": "meat"
+  },
+  {
+    "id": "prosciutto",
+    "label": "Прошуто крудо",
+    "labelEn": "Prosciutto crudo",
+    "category": "meat"
+  },
+  {
+    "id": "smoked_chicken_ham",
+    "label": "Варено-копчена куряча шинка",
+    "labelEn": "Smoked cooked chicken ham",
+    "category": "meat"
+  },
+  {
+    "id": "cooked_ham",
+    "label": "Варена шинка",
+    "labelEn": "Cooked ham",
+    "category": "meat"
+  },
+  {
+    "id": "dried_shiitake",
+    "label": "Сушені шиїтаке",
+    "labelEn": "Dried shiitake",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "гриби шиітаке сушені"
+      ],
+      "en": [
+        "dried shiitake mushrooms",
+        "dried shiitake"
+      ]
+    }
+  },
+  {
+    "id": "apple_cider_vinegar",
+    "label": "Яблучний оцет",
+    "labelEn": "Apple cider vinegar",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "яблучний оцет"
+      ],
+      "en": [
+        "cider vinegar",
+        "ACV"
+      ]
+    }
+  },
+  {
+    "id": "precooked_corn_flour",
+    "label": "Попередньо оброблене кукурудзяне борошно",
+    "labelEn": "Precooked corn flour",
+    "category": "pantry"
+  },
+  {
+    "id": "short_grain_rice",
+    "label": "Короткозернистий рис",
+    "labelEn": "Short-grain rice",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "круглозернистий рис"
+      ],
+      "en": [
+        "short grain rice",
+        "round grain rice"
+      ]
+    }
+  },
+  {
+    "id": "long_grain_rice",
+    "label": "Довгозернистий рис",
+    "labelEn": "Long-grain rice",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "довгий рис"
+      ],
+      "en": [
+        "long grain rice"
+      ]
+    }
+  },
+  {
+    "id": "light_cream",
+    "label": "Нежирні вершки",
+    "labelEn": "Single cream",
+    "category": "dairy",
+    "synonyms": {
+      "uk": [
+        "вершки 10%",
+        "вершки 15%"
+      ],
+      "en": [
+        "pouring cream"
+      ]
+    },
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "whipping_cream",
+    "label": "Вершки для збивання",
+    "labelEn": "Whipping cream",
+    "category": "dairy",
+    "synonyms": {
+      "uk": [
+        "жирні вершки",
+        "вершки 33%"
+      ],
+      "en": [
+        "double cream",
+        "heavy cream"
+      ]
+    },
+    "allergens": [
+      "dairy"
+    ]
+  },
+  {
+    "id": "basmati_rice",
+    "label": "Рис басматі",
+    "labelEn": "Basmati rice",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "басматі"
+      ],
+      "en": [
+        "basmati"
+      ]
+    }
+  },
+  {
+    "id": "jasmine_rice",
+    "label": "Рис жасмин",
+    "labelEn": "Jasmine rice",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "жасминовий рис"
+      ],
+      "en": [
+        "Thai fragrant rice"
+      ]
+    }
+  },
+  {
+    "id": "carnaroli_rice",
+    "label": "Рис карнаролі",
+    "labelEn": "Carnaroli rice",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "рис для ризото"
+      ],
+      "en": [
+        "risotto rice"
+      ]
+    }
+  },
+  {
+    "id": "sweet_soy_sauce",
+    "label": "Солодкий соєвий соус",
+    "labelEn": "Sweet soy sauce",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "кечап маніс"
+      ],
+      "en": [
+        "kecap manis",
+        "ketjap manis"
+      ]
+    },
+    "allergens": [
+      "gluten",
+      "soy"
+    ]
+  },
+  {
+    "id": "dark_soy_sauce",
+    "label": "Темний соєвий соус",
+    "labelEn": "Dark soy sauce",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [],
+      "en": [
+        "dark soya sauce"
+      ]
+    },
+    "allergens": [
+      "gluten",
+      "soy"
+    ]
+  },
+  {
+    "id": "celery_leaf",
+    "label": "Листя селери",
+    "labelEn": "Celery leaves",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "листова селера"
+      ],
+      "en": [
+        "celery greens"
+      ]
+    },
+    "allergens": [
+      "celery"
+    ]
+  },
+  {
+    "id": "wild_mushrooms",
+    "label": "Лісові гриби",
+    "labelEn": "Wild mushrooms",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "дикі гриби"
+      ],
+      "en": [
+        "foraged mushrooms"
+      ]
+    }
+  },
+  {
+    "id": "pork_loin",
+    "label": "Свиняча корейка",
+    "labelEn": "Pork loin",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "свинячий карбонад"
+      ],
+      "en": [
+        "loin of pork"
+      ]
+    }
+  },
+  {
+    "id": "pork_shoulder",
+    "label": "Свиняча лопатка",
+    "labelEn": "Pork shoulder",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "лопатка свиняча"
+      ],
+      "en": [
+        "pork butt"
+      ]
+    }
+  }
+]

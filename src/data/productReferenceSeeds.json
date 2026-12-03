@@ -1,0 +1,1568 @@
+[
+  {
+    "ingredientId": "potato",
+    "legacySlot": "1",
+    "unit": "1 кг",
+    "priceUah": 17.5
+  },
+  {
+    "ingredientId": "beetroot",
+    "legacySlot": "2",
+    "unit": "1 кг",
+    "priceUah": 13.9
+  },
+  {
+    "ingredientId": "carrot",
+    "legacySlot": "3",
+    "unit": "1 кг",
+    "priceUah": 15.5
+  },
+  {
+    "ingredientId": "onion",
+    "legacySlot": "4",
+    "unit": "1 кг",
+    "priceUah": 15.9
+  },
+  {
+    "ingredientId": "cabbage",
+    "legacySlot": "5",
+    "unit": "1 кг",
+    "priceUah": 16.5
+  },
+  {
+    "ingredientId": "tomato",
+    "legacySlot": "6",
+    "unit": "500 г",
+    "priceUah": 45
+  },
+  {
+    "ingredientId": "cucumber",
+    "legacySlot": "7",
+    "unit": "500 г",
+    "priceUah": 59
+  },
+  {
+    "ingredientId": "zucchini",
+    "legacySlot": "8",
+    "unit": "1 кг",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "pepper",
+    "legacySlot": "9",
+    "unit": "500 г",
+    "priceUah": 64
+  },
+  {
+    "ingredientId": "garlic",
+    "legacySlot": "10",
+    "unit": "150 г",
+    "priceUah": 24.5
+  },
+  {
+    "ingredientId": "pumpkin",
+    "legacySlot": "11",
+    "unit": "1 кг",
+    "priceUah": 26
+  },
+  {
+    "ingredientId": "herbs",
+    "legacySlot": "12",
+    "unit": "100 г",
+    "priceUah": 28
+  },
+  {
+    "ingredientId": "apples",
+    "legacySlot": "13",
+    "unit": "1 кг",
+    "priceUah": 34.9
+  },
+  {
+    "ingredientId": "bananas",
+    "legacySlot": "14",
+    "unit": "1 кг",
+    "priceUah": 64.9
+  },
+  {
+    "ingredientId": "lemon",
+    "legacySlot": "15",
+    "unit": "250 г",
+    "priceUah": 24.5
+  },
+  {
+    "ingredientId": "berries",
+    "legacySlot": "16",
+    "unit": "300 г",
+    "priceUah": 89
+  },
+  {
+    "ingredientId": "chicken_fillet",
+    "legacySlot": "17",
+    "unit": "1 кг",
+    "priceUah": 234
+  },
+  {
+    "ingredientId": "chicken_thigh",
+    "legacySlot": "18",
+    "unit": "1 кг",
+    "priceUah": 189
+  },
+  {
+    "ingredientId": "pork",
+    "legacySlot": "19",
+    "unit": "1 кг",
+    "priceUah": 224
+  },
+  {
+    "ingredientId": "beef",
+    "legacySlot": "20",
+    "unit": "1 кг",
+    "priceUah": 298
+  },
+  {
+    "ingredientId": "turkey",
+    "legacySlot": "21",
+    "unit": "600 г",
+    "priceUah": 174
+  },
+  {
+    "ingredientId": "minced_meat",
+    "legacySlot": "22",
+    "unit": "500 г",
+    "priceUah": 129
+  },
+  {
+    "ingredientId": "bacon_salo",
+    "legacySlot": "23",
+    "unit": "200 г",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "fish",
+    "legacySlot": "24",
+    "unit": "800 г",
+    "priceUah": 158
+  },
+  {
+    "ingredientId": "eggs",
+    "legacySlot": "25",
+    "unit": "10 шт.",
+    "priceUah": 61.9
+  },
+  {
+    "ingredientId": "milk",
+    "legacySlot": "26",
+    "unit": "900 мл",
+    "priceUah": 43.5
+  },
+  {
+    "ingredientId": "sour_cream",
+    "legacySlot": "27",
+    "unit": "350 г",
+    "priceUah": 38.9
+  },
+  {
+    "ingredientId": "cottage_cheese",
+    "legacySlot": "28",
+    "unit": "350 г",
+    "priceUah": 64.5
+  },
+  {
+    "ingredientId": "hard_cheese",
+    "legacySlot": "29",
+    "unit": "200 г",
+    "priceUah": 52
+  },
+  {
+    "ingredientId": "butter",
+    "legacySlot": "30",
+    "unit": "180 г",
+    "priceUah": 86
+  },
+  {
+    "ingredientId": "white_bread",
+    "legacySlot": "31",
+    "unit": "500 г",
+    "priceUah": 28.5
+  },
+  {
+    "ingredientId": "rye_bread",
+    "legacySlot": "32",
+    "unit": "400 г",
+    "priceUah": 32
+  },
+  {
+    "ingredientId": "lavash",
+    "legacySlot": "33",
+    "unit": "240 г",
+    "priceUah": 29.5
+  },
+  {
+    "ingredientId": "rice",
+    "legacySlot": "34",
+    "unit": "1 кг",
+    "priceUah": 58.5
+  },
+  {
+    "ingredientId": "buckwheat",
+    "legacySlot": "35",
+    "unit": "1 кг",
+    "priceUah": 69.9
+  },
+  {
+    "ingredientId": "pasta",
+    "legacySlot": "36",
+    "unit": "500 г",
+    "priceUah": 29.5
+  },
+  {
+    "ingredientId": "flour",
+    "legacySlot": "37",
+    "unit": "1 кг",
+    "priceUah": 27.5
+  },
+  {
+    "ingredientId": "oil",
+    "legacySlot": "38",
+    "unit": "850 мл",
+    "priceUah": 79.9
+  },
+  {
+    "ingredientId": "tomato_paste",
+    "legacySlot": "39",
+    "unit": "480 г",
+    "priceUah": 58.5
+  },
+  {
+    "ingredientId": "eggplant",
+    "legacySlot": "eggplant",
+    "unit": "500 г",
+    "priceUah": 65
+  },
+  {
+    "ingredientId": "avocado",
+    "legacySlot": "avocado",
+    "unit": "1 шт.",
+    "priceUah": 49
+  },
+  {
+    "ingredientId": "basil",
+    "legacySlot": "basil",
+    "unit": "30 г",
+    "priceUah": 45
+  },
+  {
+    "ingredientId": "bean_sprouts",
+    "legacySlot": "bean_sprouts",
+    "unit": "200 г",
+    "priceUah": 57
+  },
+  {
+    "ingredientId": "celeriac",
+    "legacySlot": "celeriac",
+    "unit": "500 г",
+    "priceUah": 39
+  },
+  {
+    "ingredientId": "celery",
+    "legacySlot": "celery",
+    "unit": "400 г",
+    "priceUah": 69
+  },
+  {
+    "ingredientId": "cilantro",
+    "legacySlot": "cilantro",
+    "unit": "50 г",
+    "priceUah": 30
+  },
+  {
+    "ingredientId": "chives",
+    "legacySlot": "chives",
+    "unit": "30 г",
+    "priceUah": 35
+  },
+  {
+    "ingredientId": "kale",
+    "legacySlot": "kale",
+    "unit": "200 г",
+    "priceUah": 65
+  },
+  {
+    "ingredientId": "corn",
+    "legacySlot": "corn",
+    "unit": "400 г",
+    "priceUah": 55
+  },
+  {
+    "ingredientId": "dill",
+    "legacySlot": "dill",
+    "unit": "50 г",
+    "priceUah": 25
+  },
+  {
+    "ingredientId": "green_beans",
+    "legacySlot": "green_beans",
+    "unit": "400 г",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "horseradish",
+    "legacySlot": "horseradish",
+    "unit": "150 г",
+    "priceUah": 37
+  },
+  {
+    "ingredientId": "leek",
+    "legacySlot": "leek",
+    "unit": "300 г",
+    "priceUah": 48
+  },
+  {
+    "ingredientId": "lettuce",
+    "legacySlot": "lettuce",
+    "unit": "200 г",
+    "priceUah": 51
+  },
+  {
+    "ingredientId": "mint",
+    "legacySlot": "mint",
+    "unit": "30 г",
+    "priceUah": 35
+  },
+  {
+    "ingredientId": "mushrooms",
+    "legacySlot": "mushrooms",
+    "unit": "400 г",
+    "priceUah": 74
+  },
+  {
+    "ingredientId": "parsley",
+    "legacySlot": "parsley",
+    "unit": "50 г",
+    "priceUah": 25
+  },
+  {
+    "ingredientId": "green_peas",
+    "legacySlot": "green_peas",
+    "unit": "400 г",
+    "priceUah": 65
+  },
+  {
+    "ingredientId": "radish",
+    "legacySlot": "radish",
+    "unit": "300 г",
+    "priceUah": 40
+  },
+  {
+    "ingredientId": "red_onion",
+    "legacySlot": "red_onion",
+    "unit": "1 кг",
+    "priceUah": 42
+  },
+  {
+    "ingredientId": "shallot",
+    "legacySlot": "shallot",
+    "unit": "250 г",
+    "priceUah": 58
+  },
+  {
+    "ingredientId": "spinach",
+    "legacySlot": "spinach",
+    "unit": "200 г",
+    "priceUah": 65
+  },
+  {
+    "ingredientId": "spring_onion",
+    "legacySlot": "spring_onion",
+    "unit": "100 г",
+    "priceUah": 35
+  },
+  {
+    "ingredientId": "swede",
+    "legacySlot": "swede",
+    "unit": "500 г",
+    "priceUah": 45
+  },
+  {
+    "ingredientId": "sweet_potato",
+    "legacySlot": "sweet_potato",
+    "unit": "500 г",
+    "priceUah": 73
+  },
+  {
+    "ingredientId": "yam",
+    "legacySlot": "yam",
+    "unit": "500 г",
+    "priceUah": 120
+  },
+  {
+    "ingredientId": "chilli",
+    "legacySlot": "chilli",
+    "unit": "100 г",
+    "priceUah": 44
+  },
+  {
+    "ingredientId": "ginger",
+    "legacySlot": "ginger",
+    "unit": "150 г",
+    "priceUah": 43
+  },
+  {
+    "ingredientId": "cherries",
+    "legacySlot": "cherries",
+    "unit": "300 г",
+    "priceUah": 94
+  },
+  {
+    "ingredientId": "kiwi",
+    "legacySlot": "kiwi",
+    "unit": "500 г",
+    "priceUah": 89
+  },
+  {
+    "ingredientId": "lime",
+    "legacySlot": "lime",
+    "unit": "1 шт.",
+    "priceUah": 24
+  },
+  {
+    "ingredientId": "passion_fruit",
+    "legacySlot": "passion_fruit",
+    "unit": "2 шт.",
+    "priceUah": 118
+  },
+  {
+    "ingredientId": "plantain",
+    "legacySlot": "plantain",
+    "unit": "500 г",
+    "priceUah": 119
+  },
+  {
+    "ingredientId": "whole_chicken",
+    "legacySlot": "whole_chicken",
+    "unit": "1 кг",
+    "priceUah": 119
+  },
+  {
+    "ingredientId": "cod",
+    "legacySlot": "cod",
+    "unit": "500 г",
+    "priceUah": 199
+  },
+  {
+    "ingredientId": "salt_cod",
+    "legacySlot": "salt_cod",
+    "unit": "400 г",
+    "priceUah": 226
+  },
+  {
+    "ingredientId": "ham",
+    "legacySlot": "ham",
+    "unit": "200 г",
+    "priceUah": 89
+  },
+  {
+    "ingredientId": "herring",
+    "legacySlot": "herring",
+    "unit": "250 г",
+    "priceUah": 78
+  },
+  {
+    "ingredientId": "lamb",
+    "legacySlot": "lamb",
+    "unit": "500 г",
+    "priceUah": 225
+  },
+  {
+    "ingredientId": "pork_ribs",
+    "legacySlot": "pork_ribs",
+    "unit": "500 г",
+    "priceUah": 163
+  },
+  {
+    "ingredientId": "smoked_ribs",
+    "legacySlot": "smoked_ribs",
+    "unit": "500 г",
+    "priceUah": 189
+  },
+  {
+    "ingredientId": "shrimp",
+    "legacySlot": "shrimp",
+    "unit": "400 г",
+    "priceUah": 208
+  },
+  {
+    "ingredientId": "salmon",
+    "legacySlot": "salmon",
+    "unit": "500 г",
+    "priceUah": 285
+  },
+  {
+    "ingredientId": "salmon_bones",
+    "legacySlot": "salmon_bones",
+    "unit": "500 г",
+    "priceUah": 115
+  },
+  {
+    "ingredientId": "sardines",
+    "legacySlot": "sardines",
+    "unit": "500 г",
+    "priceUah": 112
+  },
+  {
+    "ingredientId": "sausage",
+    "legacySlot": "sausage",
+    "unit": "400 г",
+    "priceUah": 123
+  },
+  {
+    "ingredientId": "smoked_sausage",
+    "legacySlot": "smoked_sausage",
+    "unit": "400 г",
+    "priceUah": 149
+  },
+  {
+    "ingredientId": "tuna",
+    "legacySlot": "tuna",
+    "unit": "185 г",
+    "priceUah": 92
+  },
+  {
+    "ingredientId": "veal",
+    "legacySlot": "veal",
+    "unit": "500 г",
+    "priceUah": 227
+  },
+  {
+    "ingredientId": "lamb_fat",
+    "legacySlot": "lamb_fat",
+    "unit": "200 г",
+    "priceUah": 65
+  },
+  {
+    "ingredientId": "brynza",
+    "legacySlot": "brynza",
+    "unit": "250 г",
+    "priceUah": 95
+  },
+  {
+    "ingredientId": "cream",
+    "legacySlot": "cream",
+    "unit": "250 мл",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "buttermilk",
+    "legacySlot": "buttermilk",
+    "unit": "500 мл",
+    "priceUah": 43
+  },
+  {
+    "ingredientId": "feta",
+    "legacySlot": "feta",
+    "unit": "200 г",
+    "priceUah": 109
+  },
+  {
+    "ingredientId": "ghee",
+    "legacySlot": "ghee",
+    "unit": "200 г",
+    "priceUah": 149
+  },
+  {
+    "ingredientId": "gruyere",
+    "legacySlot": "gruyere",
+    "unit": "200 г",
+    "priceUah": 196
+  },
+  {
+    "ingredientId": "kefir",
+    "legacySlot": "kefir",
+    "unit": "900 мл",
+    "priceUah": 53
+  },
+  {
+    "ingredientId": "mozzarella",
+    "legacySlot": "mozzarella",
+    "unit": "125 г",
+    "priceUah": 69
+  },
+  {
+    "ingredientId": "parmesan",
+    "legacySlot": "parmesan",
+    "unit": "150 г",
+    "priceUah": 153
+  },
+  {
+    "ingredientId": "pecorino",
+    "legacySlot": "pecorino",
+    "unit": "150 г",
+    "priceUah": 167
+  },
+  {
+    "ingredientId": "suluguni",
+    "legacySlot": "suluguni",
+    "unit": "250 г",
+    "priceUah": 110
+  },
+  {
+    "ingredientId": "yogurt",
+    "legacySlot": "yogurt",
+    "unit": "350 г",
+    "priceUah": 59
+  },
+  {
+    "ingredientId": "breadcrumbs",
+    "legacySlot": "breadcrumbs",
+    "unit": "200 г",
+    "priceUah": 32
+  },
+  {
+    "ingredientId": "panko",
+    "legacySlot": "panko",
+    "unit": "200 г",
+    "priceUah": 57
+  },
+  {
+    "ingredientId": "pita",
+    "legacySlot": "pita",
+    "unit": "300 г",
+    "priceUah": 51
+  },
+  {
+    "ingredientId": "puff_pastry",
+    "legacySlot": "puff_pastry",
+    "unit": "500 г",
+    "priceUah": 94
+  },
+  {
+    "ingredientId": "pastry_discs",
+    "legacySlot": "pastry_discs",
+    "unit": "400 г",
+    "priceUah": 99
+  },
+  {
+    "ingredientId": "filo",
+    "legacySlot": "filo",
+    "unit": "400 г",
+    "priceUah": 95
+  },
+  {
+    "ingredientId": "almonds",
+    "legacySlot": "almonds",
+    "unit": "200 г",
+    "priceUah": 111
+  },
+  {
+    "ingredientId": "barley",
+    "legacySlot": "barley",
+    "unit": "500 г",
+    "priceUah": 29
+  },
+  {
+    "ingredientId": "baking_powder",
+    "legacySlot": "baking_powder",
+    "unit": "30 г",
+    "priceUah": 17
+  },
+  {
+    "ingredientId": "soda",
+    "legacySlot": "soda",
+    "unit": "200 г",
+    "priceUah": 24
+  },
+  {
+    "ingredientId": "beer",
+    "legacySlot": "beer",
+    "unit": "500 мл",
+    "priceUah": 46
+  },
+  {
+    "ingredientId": "black_beans",
+    "legacySlot": "black_beans",
+    "unit": "400 г",
+    "priceUah": 59
+  },
+  {
+    "ingredientId": "cashews",
+    "legacySlot": "cashews",
+    "unit": "200 г",
+    "priceUah": 127
+  },
+  {
+    "ingredientId": "chickpeas",
+    "legacySlot": "chickpeas",
+    "unit": "500 г",
+    "priceUah": 67
+  },
+  {
+    "ingredientId": "cocoa",
+    "legacySlot": "cocoa",
+    "unit": "100 г",
+    "priceUah": 74
+  },
+  {
+    "ingredientId": "coconut_flakes",
+    "legacySlot": "coconut_flakes",
+    "unit": "100 г",
+    "priceUah": 43
+  },
+  {
+    "ingredientId": "coconut_milk",
+    "legacySlot": "coconut_milk",
+    "unit": "400 мл",
+    "priceUah": 91
+  },
+  {
+    "ingredientId": "corn_starch",
+    "legacySlot": "corn_starch",
+    "unit": "200 г",
+    "priceUah": 39
+  },
+  {
+    "ingredientId": "cornmeal",
+    "legacySlot": "cornmeal",
+    "unit": "500 г",
+    "priceUah": 33
+  },
+  {
+    "ingredientId": "corn_flour",
+    "legacySlot": "corn_flour",
+    "unit": "500 г",
+    "priceUah": 44
+  },
+  {
+    "ingredientId": "fava_beans",
+    "legacySlot": "fava_beans",
+    "unit": "500 г",
+    "priceUah": 92
+  },
+  {
+    "ingredientId": "kidney_beans",
+    "legacySlot": "kidney_beans",
+    "unit": "500 г",
+    "priceUah": 63
+  },
+  {
+    "ingredientId": "lentils",
+    "legacySlot": "lentils",
+    "unit": "500 г",
+    "priceUah": 72
+  },
+  {
+    "ingredientId": "oats",
+    "legacySlot": "oats",
+    "unit": "500 г",
+    "priceUah": 46
+  },
+  {
+    "ingredientId": "peanuts",
+    "legacySlot": "peanuts",
+    "unit": "200 г",
+    "priceUah": 48
+  },
+  {
+    "ingredientId": "peanut_butter",
+    "legacySlot": "peanut_butter",
+    "unit": "350 г",
+    "priceUah": 144
+  },
+  {
+    "ingredientId": "pistachios",
+    "legacySlot": "pistachios",
+    "unit": "150 г",
+    "priceUah": 118
+  },
+  {
+    "ingredientId": "potato_starch",
+    "legacySlot": "potato_starch",
+    "unit": "250 г",
+    "priceUah": 43
+  },
+  {
+    "ingredientId": "prunes",
+    "legacySlot": "prunes",
+    "unit": "200 г",
+    "priceUah": 74
+  },
+  {
+    "ingredientId": "raisins",
+    "legacySlot": "raisins",
+    "unit": "200 г",
+    "priceUah": 62
+  },
+  {
+    "ingredientId": "rennet",
+    "legacySlot": "rennet",
+    "unit": "1 шт.",
+    "priceUah": 72
+  },
+  {
+    "ingredientId": "rice_flour",
+    "legacySlot": "rice_flour",
+    "unit": "500 г",
+    "priceUah": 59
+  },
+  {
+    "ingredientId": "rice_noodles",
+    "legacySlot": "rice_noodles",
+    "unit": "250 г",
+    "priceUah": 73
+  },
+  {
+    "ingredientId": "rye_starter",
+    "legacySlot": "rye_starter",
+    "unit": "350 г",
+    "priceUah": 75
+  },
+  {
+    "ingredientId": "shirataki",
+    "legacySlot": "shirataki",
+    "unit": "200 г",
+    "priceUah": 84
+  },
+  {
+    "ingredientId": "split_peas",
+    "legacySlot": "split_peas",
+    "unit": "500 г",
+    "priceUah": 34
+  },
+  {
+    "ingredientId": "sugar",
+    "legacySlot": "sugar",
+    "unit": "1 кг",
+    "priceUah": 38
+  },
+  {
+    "ingredientId": "brown_sugar",
+    "legacySlot": "brown_sugar",
+    "unit": "500 г",
+    "priceUah": 79
+  },
+  {
+    "ingredientId": "palm_sugar",
+    "legacySlot": "palm_sugar",
+    "unit": "250 г",
+    "priceUah": 105
+  },
+  {
+    "ingredientId": "pearl_sugar",
+    "legacySlot": "pearl_sugar",
+    "unit": "200 г",
+    "priceUah": 75
+  },
+  {
+    "ingredientId": "icing_sugar",
+    "legacySlot": "icing_sugar",
+    "unit": "200 г",
+    "priceUah": 32
+  },
+  {
+    "ingredientId": "tenkasu",
+    "legacySlot": "tenkasu",
+    "unit": "100 г",
+    "priceUah": 72
+  },
+  {
+    "ingredientId": "tofu",
+    "legacySlot": "tofu",
+    "unit": "250 г",
+    "priceUah": 77
+  },
+  {
+    "ingredientId": "black_gram",
+    "legacySlot": "black_gram",
+    "unit": "500 г",
+    "priceUah": 96
+  },
+  {
+    "ingredientId": "walnuts",
+    "legacySlot": "walnuts",
+    "unit": "200 г",
+    "priceUah": 91
+  },
+  {
+    "ingredientId": "wholemeal_flour",
+    "legacySlot": "wholemeal_flour",
+    "unit": "1 кг",
+    "priceUah": 46
+  },
+  {
+    "ingredientId": "yeast",
+    "legacySlot": "yeast",
+    "unit": "11 г",
+    "priceUah": 15
+  },
+  {
+    "ingredientId": "buckwheat_flour",
+    "legacySlot": "buckwheat_flour",
+    "unit": "500 г",
+    "priceUah": 81
+  },
+  {
+    "ingredientId": "tinned_tomatoes",
+    "legacySlot": "tinned_tomatoes",
+    "unit": "400 г",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "white_beans",
+    "legacySlot": "white_beans",
+    "unit": "400 г",
+    "priceUah": 59
+  },
+  {
+    "ingredientId": "stock",
+    "legacySlot": "stock",
+    "unit": "500 мл",
+    "priceUah": 66
+  },
+  {
+    "ingredientId": "bay_leaf",
+    "legacySlot": "bay_leaf",
+    "unit": "10 г",
+    "priceUah": 16
+  },
+  {
+    "ingredientId": "olive_oil",
+    "legacySlot": "olive_oil",
+    "unit": "500 мл",
+    "priceUah": 249
+  },
+  {
+    "ingredientId": "salt",
+    "legacySlot": "salt",
+    "unit": "1 кг",
+    "priceUah": 24
+  },
+  {
+    "ingredientId": "black_pepper",
+    "legacySlot": "black_pepper",
+    "unit": "25 г",
+    "priceUah": 29
+  },
+  {
+    "ingredientId": "sugar_syrup",
+    "legacySlot": "sugar_syrup",
+    "unit": "300 г",
+    "priceUah": 108
+  },
+  {
+    "ingredientId": "honey",
+    "legacySlot": "honey",
+    "unit": "250 г",
+    "priceUah": 99
+  },
+  {
+    "ingredientId": "mustard",
+    "legacySlot": "mustard",
+    "unit": "190 г",
+    "priceUah": 38
+  },
+  {
+    "ingredientId": "mustard_seed",
+    "legacySlot": "mustard_seed",
+    "unit": "30 г",
+    "priceUah": 24
+  },
+  {
+    "ingredientId": "vinegar",
+    "legacySlot": "vinegar",
+    "unit": "500 мл",
+    "priceUah": 47
+  },
+  {
+    "ingredientId": "black_vinegar",
+    "legacySlot": "black_vinegar",
+    "unit": "250 мл",
+    "priceUah": 119
+  },
+  {
+    "ingredientId": "cumin",
+    "legacySlot": "cumin",
+    "unit": "25 г",
+    "priceUah": 32
+  },
+  {
+    "ingredientId": "turmeric",
+    "legacySlot": "turmeric",
+    "unit": "25 г",
+    "priceUah": 28
+  },
+  {
+    "ingredientId": "paprika",
+    "legacySlot": "paprika",
+    "unit": "25 г",
+    "priceUah": 30
+  },
+  {
+    "ingredientId": "hot_paprika",
+    "legacySlot": "hot_paprika",
+    "unit": "25 г",
+    "priceUah": 31
+  },
+  {
+    "ingredientId": "ajwain",
+    "legacySlot": "ajwain",
+    "unit": "40 г",
+    "priceUah": 49
+  },
+  {
+    "ingredientId": "chilli_flakes",
+    "legacySlot": "chilli_flakes",
+    "unit": "25 г",
+    "priceUah": 33
+  },
+  {
+    "ingredientId": "allspice",
+    "legacySlot": "allspice",
+    "unit": "25 г",
+    "priceUah": 30
+  },
+  {
+    "ingredientId": "asafoetida",
+    "legacySlot": "asafoetida",
+    "unit": "25 г",
+    "priceUah": 72
+  },
+  {
+    "ingredientId": "caraway",
+    "legacySlot": "caraway",
+    "unit": "25 г",
+    "priceUah": 29
+  },
+  {
+    "ingredientId": "cardamom",
+    "legacySlot": "cardamom",
+    "unit": "25 г",
+    "priceUah": 63
+  },
+  {
+    "ingredientId": "cinnamon",
+    "legacySlot": "cinnamon",
+    "unit": "25 г",
+    "priceUah": 30
+  },
+  {
+    "ingredientId": "coriander",
+    "legacySlot": "coriander",
+    "unit": "25 г",
+    "priceUah": 24
+  },
+  {
+    "ingredientId": "curry_powder",
+    "legacySlot": "curry_powder",
+    "unit": "30 г",
+    "priceUah": 33
+  },
+  {
+    "ingredientId": "curry_leaves",
+    "legacySlot": "curry_leaves",
+    "unit": "20 г",
+    "priceUah": 54
+  },
+  {
+    "ingredientId": "fenugreek",
+    "legacySlot": "fenugreek",
+    "unit": "30 г",
+    "priceUah": 39
+  },
+  {
+    "ingredientId": "garam_masala",
+    "legacySlot": "garam_masala",
+    "unit": "35 г",
+    "priceUah": 52
+  },
+  {
+    "ingredientId": "harissa",
+    "legacySlot": "harissa",
+    "unit": "100 г",
+    "priceUah": 86
+  },
+  {
+    "ingredientId": "juniper",
+    "legacySlot": "juniper",
+    "unit": "30 г",
+    "priceUah": 51
+  },
+  {
+    "ingredientId": "khmeli_suneli",
+    "legacySlot": "khmeli_suneli",
+    "unit": "30 г",
+    "priceUah": 31
+  },
+  {
+    "ingredientId": "marjoram",
+    "legacySlot": "marjoram",
+    "unit": "20 г",
+    "priceUah": 26
+  },
+  {
+    "ingredientId": "nutmeg",
+    "legacySlot": "nutmeg",
+    "unit": "25 г",
+    "priceUah": 39
+  },
+  {
+    "ingredientId": "oregano",
+    "legacySlot": "oregano",
+    "unit": "20 г",
+    "priceUah": 29
+  },
+  {
+    "ingredientId": "saffron",
+    "legacySlot": "saffron",
+    "unit": "1 г",
+    "priceUah": 125
+  },
+  {
+    "ingredientId": "sumac",
+    "legacySlot": "sumac",
+    "unit": "30 г",
+    "priceUah": 42
+  },
+  {
+    "ingredientId": "tarragon",
+    "legacySlot": "tarragon",
+    "unit": "20 г",
+    "priceUah": 37
+  },
+  {
+    "ingredientId": "thyme",
+    "legacySlot": "thyme",
+    "unit": "20 г",
+    "priceUah": 28
+  },
+  {
+    "ingredientId": "sichuan_pepper",
+    "legacySlot": "sichuan_pepper",
+    "unit": "30 г",
+    "priceUah": 77
+  },
+  {
+    "ingredientId": "white_pepper",
+    "legacySlot": "white_pepper",
+    "unit": "25 г",
+    "priceUah": 41
+  },
+  {
+    "ingredientId": "vanilla",
+    "legacySlot": "vanilla",
+    "unit": "1 шт.",
+    "priceUah": 109
+  },
+  {
+    "ingredientId": "gochujang",
+    "legacySlot": "gochujang",
+    "unit": "200 г",
+    "priceUah": 128
+  },
+  {
+    "ingredientId": "soy_sauce",
+    "legacySlot": "soy_sauce",
+    "unit": "250 мл",
+    "priceUah": 64
+  },
+  {
+    "ingredientId": "sesame",
+    "legacySlot": "sesame",
+    "unit": "100 г",
+    "priceUah": 39
+  },
+  {
+    "ingredientId": "sesame_oil",
+    "legacySlot": "sesame_oil",
+    "unit": "150 мл",
+    "priceUah": 108
+  },
+  {
+    "ingredientId": "tahini",
+    "legacySlot": "tahini",
+    "unit": "200 г",
+    "priceUah": 113
+  },
+  {
+    "ingredientId": "fish_sauce",
+    "legacySlot": "fish_sauce",
+    "unit": "200 мл",
+    "priceUah": 81
+  },
+  {
+    "ingredientId": "dashi",
+    "legacySlot": "dashi",
+    "unit": "50 г",
+    "priceUah": 91
+  },
+  {
+    "ingredientId": "miso",
+    "legacySlot": "miso",
+    "unit": "200 г",
+    "priceUah": 109
+  },
+  {
+    "ingredientId": "doubanjiang",
+    "legacySlot": "doubanjiang",
+    "unit": "200 г",
+    "priceUah": 114
+  },
+  {
+    "ingredientId": "douchi",
+    "legacySlot": "douchi",
+    "unit": "150 г",
+    "priceUah": 87
+  },
+  {
+    "ingredientId": "kombu",
+    "legacySlot": "kombu",
+    "unit": "50 г",
+    "priceUah": 105
+  },
+  {
+    "ingredientId": "wakame",
+    "legacySlot": "wakame",
+    "unit": "50 г",
+    "priceUah": 91
+  },
+  {
+    "ingredientId": "bonito_flakes",
+    "legacySlot": "bonito_flakes",
+    "unit": "50 г",
+    "priceUah": 137
+  },
+  {
+    "ingredientId": "shrimp_paste",
+    "legacySlot": "shrimp_paste",
+    "unit": "100 г",
+    "priceUah": 85
+  },
+  {
+    "ingredientId": "okonomi_sauce",
+    "legacySlot": "okonomi_sauce",
+    "unit": "250 мл",
+    "priceUah": 110
+  },
+  {
+    "ingredientId": "worcestershire",
+    "legacySlot": "worcestershire",
+    "unit": "150 мл",
+    "priceUah": 96
+  },
+  {
+    "ingredientId": "tamarind",
+    "legacySlot": "tamarind",
+    "unit": "200 г",
+    "priceUah": 95
+  },
+  {
+    "ingredientId": "pepper_paste",
+    "legacySlot": "pepper_paste",
+    "unit": "200 г",
+    "priceUah": 92
+  },
+  {
+    "ingredientId": "pomegranate_molasses",
+    "legacySlot": "pomegranate_molasses",
+    "unit": "250 мл",
+    "priceUah": 126
+  },
+  {
+    "ingredientId": "pandan",
+    "legacySlot": "pandan",
+    "unit": "50 г",
+    "priceUah": 60
+  },
+  {
+    "ingredientId": "capers",
+    "legacySlot": "capers",
+    "unit": "100 г",
+    "priceUah": 69
+  },
+  {
+    "ingredientId": "pickles",
+    "legacySlot": "pickles",
+    "unit": "500 г",
+    "priceUah": 69
+  },
+  {
+    "ingredientId": "pickled_ginger",
+    "legacySlot": "pickled_ginger",
+    "unit": "180 г",
+    "priceUah": 65
+  },
+  {
+    "ingredientId": "sauerkraut",
+    "legacySlot": "sauerkraut",
+    "unit": "500 г",
+    "priceUah": 49
+  },
+  {
+    "ingredientId": "pickled_cabbage",
+    "legacySlot": "pickled_cabbage",
+    "unit": "400 г",
+    "priceUah": 57
+  },
+  {
+    "ingredientId": "olives",
+    "legacySlot": "olives",
+    "unit": "300 г",
+    "priceUah": 79
+  },
+  {
+    "ingredientId": "lingonberry_jam",
+    "legacySlot": "lingonberry_jam",
+    "unit": "250 г",
+    "priceUah": 98
+  },
+  {
+    "ingredientId": "mayonnaise",
+    "legacySlot": "mayonnaise",
+    "unit": "300 г",
+    "priceUah": 51
+  },
+  {
+    "ingredientId": "tomato_sauce",
+    "legacySlot": "tomato_sauce",
+    "unit": "300 г",
+    "priceUah": 54
+  },
+  {
+    "ingredientId": "lizano",
+    "legacySlot": "lizano",
+    "unit": "250 мл",
+    "priceUah": 127
+  },
+  {
+    "ingredientId": "gravy",
+    "legacySlot": "gravy",
+    "unit": "250 мл",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "red_wine",
+    "legacySlot": "red_wine",
+    "unit": "750 мл",
+    "priceUah": 179
+  },
+  {
+    "ingredientId": "white_wine",
+    "legacySlot": "white_wine",
+    "unit": "750 мл",
+    "priceUah": 179
+  },
+  {
+    "ingredientId": "cooking_wine",
+    "legacySlot": "cooking_wine",
+    "unit": "500 мл",
+    "priceUah": 139
+  },
+  {
+    "ingredientId": "sherry",
+    "legacySlot": "sherry",
+    "unit": "750 мл",
+    "priceUah": 217
+  },
+  {
+    "ingredientId": "semolina",
+    "legacySlot": "semolina",
+    "unit": "500 г",
+    "priceUah": 33
+  },
+  {
+    "ingredientId": "chicken_stock",
+    "legacySlot": "chicken_stock",
+    "unit": "500 мл",
+    "priceUah": 69
+  },
+  {
+    "ingredientId": "beef_stock",
+    "legacySlot": "beef_stock",
+    "unit": "500 мл",
+    "priceUah": 74
+  },
+  {
+    "ingredientId": "porcini",
+    "legacySlot": "porcini",
+    "unit": "30 г",
+    "priceUah": 116
+  },
+  {
+    "ingredientId": "shiitake",
+    "legacySlot": "shiitake",
+    "unit": "150 г",
+    "priceUah": 89
+  },
+  {
+    "ingredientId": "baked_beans",
+    "legacySlot": "baked_beans",
+    "unit": "400 г",
+    "priceUah": 61
+  },
+  {
+    "ingredientId": "pomegranate_seeds",
+    "legacySlot": "pomegranate_seeds",
+    "unit": "50 г",
+    "priceUah": 67
+  },
+  {
+    "ingredientId": "beef_mince",
+    "legacySlot": "beef_mince",
+    "unit": "500 г",
+    "priceUah": 169
+  },
+  {
+    "ingredientId": "pork_mince",
+    "legacySlot": "pork_mince",
+    "unit": "500 г",
+    "priceUah": 138
+  },
+  {
+    "ingredientId": "guanciale",
+    "legacySlot": "guanciale",
+    "unit": "150 г",
+    "priceUah": 157
+  },
+  {
+    "ingredientId": "napa_cabbage",
+    "legacySlot": "napa_cabbage",
+    "unit": "500 г",
+    "priceUah": 64
+  },
+  {
+    "ingredientId": "sour_cabbage",
+    "legacySlot": "sour_cabbage",
+    "unit": "1 кг",
+    "priceUah": 85
+  },
+  {
+    "ingredientId": "mirin",
+    "legacySlot": "mirin",
+    "unit": "250 мл",
+    "priceUah": 121
+  },
+  {
+    "ingredientId": "amchur",
+    "legacySlot": "amchur",
+    "unit": "50 г",
+    "priceUah": 72
+  },
+  {
+    "ingredientId": "aonori",
+    "legacySlot": "aonori",
+    "unit": "20 г",
+    "priceUah": 89
+  },
+  {
+    "ingredientId": "savory",
+    "legacySlot": "savory",
+    "unit": "25 г",
+    "priceUah": 35
+  },
+  {
+    "ingredientId": "sorrel",
+    "legacySlot": "sorrel",
+    "unit": "100 г",
+    "priceUah": 36
+  },
+  {
+    "ingredientId": "hake",
+    "legacySlot": "hake",
+    "unit": "800 г",
+    "priceUah": 158
+  },
+  {
+    "ingredientId": "smoked_bacon",
+    "legacySlot": "smoked_bacon",
+    "unit": "200 г",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "bacon",
+    "legacySlot": "bacon",
+    "unit": "200 г",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "salted_salo",
+    "legacySlot": "salted_salo",
+    "unit": "200 г",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "red_lentils",
+    "legacySlot": "red_lentils",
+    "unit": "500 г",
+    "priceUah": 72
+  },
+  {
+    "ingredientId": "green_lentils",
+    "legacySlot": "green_lentils",
+    "unit": "500 г",
+    "priceUah": 72
+  },
+  {
+    "ingredientId": "dry_yeast",
+    "legacySlot": "dry_yeast",
+    "unit": "11 г",
+    "priceUah": 15
+  },
+  {
+    "ingredientId": "vegetable_stock",
+    "legacySlot": "vegetable_stock",
+    "unit": "500 мл",
+    "priceUah": 66
+  },
+  {
+    "ingredientId": "canned_green_peas",
+    "legacySlot": "canned_green_peas",
+    "unit": "400 г",
+    "priceUah": 65
+  },
+  {
+    "ingredientId": "prosciutto",
+    "legacySlot": "prosciutto",
+    "unit": "200 г",
+    "priceUah": 89
+  },
+  {
+    "ingredientId": "smoked_chicken_ham",
+    "legacySlot": "smoked_chicken_ham",
+    "unit": "200 г",
+    "priceUah": 89
+  },
+  {
+    "ingredientId": "dried_shiitake",
+    "legacySlot": "dried_shiitake",
+    "unit": "150 г",
+    "priceUah": 89
+  },
+  {
+    "ingredientId": "apple_cider_vinegar",
+    "legacySlot": "apple_cider_vinegar",
+    "unit": "500 мл",
+    "priceUah": 47
+  },
+  {
+    "ingredientId": "long_grain_rice",
+    "legacySlot": "long_grain_rice",
+    "unit": "1 кг",
+    "priceUah": 58.5
+  },
+  {
+    "ingredientId": "short_grain_rice",
+    "legacySlot": "short_grain_rice",
+    "unit": "1 кг",
+    "priceUah": 58.5
+  },
+  {
+    "ingredientId": "light_cream",
+    "legacySlot": "light_cream",
+    "unit": "250 мл",
+    "priceUah": 68
+  },
+  {
+    "ingredientId": "pork_shoulder",
+    "legacySlot": "pork_shoulder",
+    "unit": "1 кг",
+    "priceUah": 224
+  }
+]

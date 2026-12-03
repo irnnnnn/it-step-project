@@ -8,8 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit",
-    "prices:update": "node --import tsx scripts/update-odesa-prices.ts"
+    "lint": "tsc --noEmit && npm run data:audit",
+    "prices:update": "node --import tsx scripts/update-odesa-prices.ts",
+    "data:audit": "node --import tsx scripts/audit-food-data.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

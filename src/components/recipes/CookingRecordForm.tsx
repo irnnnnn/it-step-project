@@ -37,7 +37,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, onConfir
     return { item, originalUnit, unit: edits[index]?.unit ?? unit,
       quantity: edits[index]?.quantity ?? (amount ? String(Number(amount.value.toPrecision(10))) : '') };
   });
-  const amounts: IngredientUse[] = rows.map(({ item, unit, quantity }) => ({ pantryId: item.pantryId,
+  const amounts: IngredientUse[] = rows.map(({ item, unit, quantity }) => ({ pantryId: item.measurementBasis === 'cooked' ? undefined : item.pantryId,
     amount: Number(quantity) > 0 ? { value: Number(quantity), unit } : null }));
   const preview = previewConsumption(pantryStock, amounts);
 

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   Apple, ArrowLeft, Carrot, ChevronDown, CookingPot, Croissant, Fish, Leaf, Milk, Pencil, Plus, Refrigerator, Trash2, Wheat,
 } from 'lucide-react';
+import { canonicalIngredientId, getIngredient } from '@/src/data/ingredients';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
 import { formatPantryQuantity, PANTRY_UNITS } from '@/src/data/pantryStock';
@@ -24,7 +25,7 @@ const categoryIcons = { meat: Fish, vegetables: Carrot, fruits: Apple, bread: Cr
 
 export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { pantryStock, setPantryStock, setPantryIds } = useCart();
+  const { pantryStock, unmatchedPantryStock, setPantryStock, setPantryIds } = useCart();
   const { recipeRestrictions, recipeSubstitutions } = usePlanner();
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
@@ -95,6 +96,25 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
         {addedCount ? <>{t('Додано до запасів ·', 'Added to your pantry ·')} {addedCount}</>
           : t('Вибрані продукти вже у запасах.', 'The selected ingredients are already in your pantry.')}
       </p>}
+
+      {unmatchedPantryStock.length > 0 && (
+        <details className="mt-4 rounded-xl border border-[#E3EAE4] px-4 py-3 text-sm dark:border-[#2A372D]">
+          <summary className="cursor-pointer font-medium">
+            {t('Запаси, які потребують уточнення', 'Pantry records to review')} ({unmatchedPantryStock.length})
+          </summary>
+          <p className="mt-2">{t('Ці залишки збережено окремо, бо їх не вдалося однозначно зіставити. За потреби додайте уточнену кількість у запаси.',
+            'These quantities were kept separately because they could not be matched unambiguously. Add the confirmed quantity to your pantry when ready.')}</p>
+          <ul className="mt-2 space-y-1">
+            {unmatchedPantryStock.map(({ previousId, stock }) => {
+              const item = getIngredient(canonicalIngredientId(previousId));
+              const name = item ? localizePantryItem(item, language).label : previousId;
+              return <li key={previousId}>{name} · {stock.quantity === null
+                ? t('Кількість не вказано', 'Quantity not specified')
+                : `${formatPantryQuantity(stock.quantity, language)} ${PANTRY_UNITS[stock.unit][language]}`}</li>;
+            })}
+          </ul>
+        </details>
+      )}
 
       {stocked.length ? (
         <div className="mt-6 space-y-5">

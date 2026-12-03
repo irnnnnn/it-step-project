@@ -8,7 +8,7 @@ export function getPurchasedItems(rows: readonly ShoppingListItemDetail[], entri
   for (const { product, quantity, checked } of rows) {
     if (!checked) continue;
     const id = product.pantryMatchId;
-    const amount = getPackAmount(product.unit, quantity);
+    const amount = product.package?.basis === 'prepared' ? undefined : getPackAmount(product.unit, quantity);
     const token = entries[id]?.checkedId ?? JSON.stringify([id, quantity, product.unit]);
     storeItems.set(id, { source: 'store', id, token, title: product.name, titleEn: localizeProduct(product, 'en').name,
       pantryId: pantryItemIds.has(id) ? id : undefined, amount: amount ? inventoryAmount(amount) ?? undefined : undefined });

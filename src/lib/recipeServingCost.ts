@@ -1,3 +1,4 @@
+import { getIngredient } from '@/src/data/ingredients';
 import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights';
 import { normalizeRecipeAmount, readGroceryPackage } from '@/src/lib/groceryRequirements';
 import type { DemoRecipe, RecipeAmount } from '@/src/types/navigation';
@@ -9,8 +10,8 @@ export interface RecipeServingCost {
 }
 
 export function getRecipePriceIndex(store: SupermarketInfo) {
-  return new Map(store.products.map(({ pantryMatchId, unit, priceUah }) =>
-    [pantryMatchId, { pack: readGroceryPackage(unit), priceUah }] as const
+  return new Map(store.products.map(({ pantryMatchId, unit, priceUah, package: pack }) =>
+    [pantryMatchId, { pack: pack?.basis === 'prepared' ? null : pack?.amount ?? readGroceryPackage(unit), priceUah }] as const
   ));
 }
 
@@ -37,7 +38,12 @@ export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType
 
   for (const [index, ingredient] of recipe.ingredients.entries()) {
     if (ingredient.amount === null) continue;
-    const { pantryId } = ingredient;
+    const pantryId = ingredient.ingredientId ?? ingredient.pantryId;
+    if (getIngredient(pantryId)?.kind === 'household') continue;
+    if (ingredient.measurementBasis === 'cooked') {
+      unpriced++;
+      continue;
+    }
 
     // Plain cooking water is a household input and has no store SKU in this catalog.
     if (!pantryId && isPlainCookingWater(recipe.english.ingredients[index]?.name ?? '')) continue;

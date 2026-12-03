@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { PRODUCT_REFERENCE_SEEDS } from '../src/data/products.ts';
 import { HOME_PANTRY_ITEMS } from '../src/data/planner.ts';
 import { localizePantryItem } from '../src/data/translations.ts';
 import { rememberPantryItems } from '../src/data/pantryStock.ts';
@@ -7,7 +8,11 @@ import { getPantryAddSuggestions, groupPantryItems, searchPantryItems } from '..
 
 test('searches every existing product by its Ukrainian or English label', () => {
   const ids = HOME_PANTRY_ITEMS.map(({ id }) => id);
-  assert.equal(ids.length, 244);
+  const legacyIds = PRODUCT_REFERENCE_SEEDS.slice(0, 244).map(({ ingredientId }) => ingredientId);
+  assert.equal(new Set(legacyIds).size, 244);
+  assert.ok(legacyIds.every((id) => ids.includes(id)));
+  assert.ok(ids.includes('hake'));
+  assert.ok(!ids.includes('water'));
   assert.equal(new Set(ids).size, ids.length);
   for (const language of ['uk', 'en']) {
     const groups = groupPantryItems(HOME_PANTRY_ITEMS, language);
@@ -22,7 +27,7 @@ test('searches every existing product by its Ukrainian or English label', () => 
 
 test('finds synonyms, normalized word order and both languages within the chosen inventory', () => {
   const cases = [['бульба', 'potato'], ['КУРЯЧА ГРУДКА', 'chicken_fillet'], ['courgette', 'zucchini'],
-    ['garbanzo', 'chickpeas'], ['олія оливкова', 'olive_oil'], ['ground-meat', 'minced_meat'], ['кунжутна паста', 'tahini']];
+    ['garbanzo', 'chickpeas'], ['олія оливкова', 'olive_oil'], ['ground-meat', 'minced_meat'], ['кунжутна паста', 'tahini'], ['мерлуза', 'hake'], ['soy sprouts', 'soybean_sprouts']];
   for (const [query, expected] of cases) assert.ok(searchPantryItems(query).some(({ id }) => id === expected), query);
   const stocked = HOME_PANTRY_ITEMS.filter(({ id }) => id === 'potato');
   assert.deepEqual(searchPantryItems('бульба', stocked), stocked);

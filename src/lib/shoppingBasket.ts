@@ -57,6 +57,10 @@ export function getBasketNeeds(
   const demand: BasketNeed[] = [];
   for (const need of needs) {
     const { pantryId, shortage, label } = need;
+    if (need.manualReview) {
+      demand.push({ key: `${pantryId}:review:${shortage?.unit ?? 'taste'}`, pantryId, amount: shortage, need });
+      continue;
+    }
     if (shortage?.value === 0 || (label && isPlainCookingWater(label.en))) continue;
     if (!shortage && (pantry[pantryId]?.quantity ?? 0) > 0) continue;
     const entry = entries[pantryId];
@@ -100,7 +104,11 @@ export function priceShoppingBasket(
   for (const item of needs) {
     const { key, pantryId, amount, need } = item;
     const product = products.get(pantryId);
-    const pack = product ? readGroceryPackage(product.unit) : null;
+    const pack = product ? product.package?.amount ?? readGroceryPackage(product.unit) : null;
+    if (need?.manualReview || (need && product?.package?.basis === 'prepared')) {
+      missing.push(item);
+      continue;
+    }
     const quantity = amount && pack?.unit === amount.unit
       ? Math.ceil(Number((amount.value / pack.value).toPrecision(12)))
       : item.packageCount ?? 0;
@@ -153,7 +161,7 @@ export function compareShoppingBaskets(
       totalUah: sumShoppingPrices(items),
       missing: missing.length,
       pricedCount: items.length,
-      referenceCount: items.filter(({ product }) => !product.priceSource).length,
+      referenceCount: items.filter(({ product }) => product.price ? product.price.status === 'estimate' : !product.priceSource).length,
       comparableUah: comparable.length > 0 ? sumShoppingPrices(comparable) : null,
     };
   });
