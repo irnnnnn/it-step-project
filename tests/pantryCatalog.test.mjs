@@ -34,14 +34,14 @@ test('finds synonyms, normalized word order and both languages within the chosen
   assert.deepEqual(searchPantryItems('куряча грудка', stocked), []);
 });
 
-test('keeps quick choices compact while covering the whole catalog without duplicate suggestions', () => {
-  const stock = { potato: { quantity: 1, unit: 'kg' }, eggs: { quantity: null, unit: null } };
+test('shows recent and frequent items while covering the full catalog without duplicate suggestions', () => {
   const recentIds = rememberPantryItems(['milk', 'potato', 'apples'], ['milk', 'avocado', 'eggs', 'missing']);
-  const { common, recent, remaining } = getPantryAddSuggestions(stock, recentIds);
+  const { common, frequent, recent, remaining } = getPantryAddSuggestions(recentIds, { potato: 2, milk: 5, salt: 1 });
   assert.equal(common.length, 24);
-  assert.deepEqual(recent.map(({ id }) => id), ['milk', 'avocado', 'apples']);
-  const choices = [...common, ...recent, ...remaining].map(({ id }) => id);
+  assert.deepEqual(frequent.map(({ id }) => id), ['milk', 'potato']);
+  assert.deepEqual(recent.map(({ id }) => id), ['avocado', 'eggs', 'apples']);
+  const choices = [...common, ...frequent, ...recent, ...remaining].map(({ id }) => id);
   assert.equal(choices.length, new Set(choices).size);
-  assert.deepEqual(new Set(choices), new Set(HOME_PANTRY_ITEMS.filter(({ id }) => !Object.hasOwn(stock, id)).map(({ id }) => id)));
+  assert.deepEqual(new Set(choices), new Set(HOME_PANTRY_ITEMS.map(({ id }) => id)));
   assert.equal(rememberPantryItems(HOME_PANTRY_ITEMS.map(({ id }) => id)).length, 24);
 });

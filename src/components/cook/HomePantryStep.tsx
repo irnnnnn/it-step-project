@@ -1,208 +1,195 @@
-import { searchPantryItems } from '@/src/lib/pantryCatalog';
-import { useState } from 'react';
-import {
-  Apple,
-  ArrowLeft,
-  ArrowRight,
-  Beef,
-  Carrot,
-  Check,
-  Croissant,
-  Milk,
-  Search,
-  Soup,
-  Wheat,
-} from 'lucide-react';
-import { HOME_PANTRY_CATEGORIES } from '@/src/data/planner';
-import {
-  localizePantryCategory,
-  localizePantryItem,
-} from '@/src/data/translations';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Ellipsis, Plus, Refrigerator } from 'lucide-react';
+import { useCart } from '@/src/context/CartContext';
+import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
-import type { HomePantryCategoryId } from '@/src/types/supermarket';
+import { getIngredient } from '@/src/data/ingredients';
+import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import { localizePantryItem } from '@/src/data/translations';
+import { PantryAddDialog } from '@/src/components/pantry/PantryAddDialog';
+import { PantryStockDialog } from '@/src/components/pantry/PantryStockDialog';
+import { PantryStockGroups } from '@/src/components/pantry/PantryStockGroups';
+import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantryStock';
 import { Button } from '@/src/components/ui/button';
-import { ScrollReveal } from '@/src/components/common/ScrollReveal';
-import { cn } from '@/src/lib/utils';
-
-function CategoryIcon({ id }: { id: HomePantryCategoryId }) {
-  switch (id) {
-    case 'meat':
-      return <Beef className="h-5 w-5" aria-hidden="true" />;
-    case 'vegetables':
-      return <Carrot className="h-5 w-5" aria-hidden="true" />;
-    case 'fruits':
-      return <Apple className="h-5 w-5" aria-hidden="true" />;
-    case 'bread':
-      return <Croissant className="h-5 w-5" aria-hidden="true" />;
-    case 'dairy':
-      return <Milk className="h-5 w-5" aria-hidden="true" />;
-    case 'pantry':
-      return <Wheat className="h-5 w-5" aria-hidden="true" />;
-    case 'seasonings':
-      return <Soup className="h-5 w-5" aria-hidden="true" />;
-  }
-}
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
+import { groupPantryItems } from '@/src/lib/pantryCatalog';
+import type { HomePantryCategoryId } from '@/src/types/supermarket';
 
 interface HomePantryStepProps {
-  selectedPantryIds: string[];
-  onTogglePantryItem: (id: string) => void;
-  onClearPantry: () => void;
-  onEditPantry: () => void;
   onBack: () => void;
-  onNext: () => void;
+  onNext: (usePantry: boolean) => void;
 }
 
-export function HomePantryStep({
-  selectedPantryIds,
-  onTogglePantryItem,
-  onClearPantry,
-  onEditPantry,
-  onBack,
-  onNext,
-}: HomePantryStepProps) {
+export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
   const { language, t } = useSettings();
-  const [query, setQuery] = useState('');
-  const matchingItems = searchPantryItems(query);
+  const { usePantryForPlan } = usePlanner();
+  const { pantryStock, unmatchedPantryStock, setPantryStock, clearPantry } = useCart();
+  const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
+  const [clarifying, setClarifying] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const addButton = useRef<HTMLButtonElement>(null);
+  const dialogTrigger = useRef<HTMLElement | null>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+
+  const stocked = useMemo(() => HOME_PANTRY_ITEMS.filter(({ id }) => Object.hasOwn(pantryStock, id)), [pantryStock]);
+  const unknown = useMemo(() => stocked.filter(({ id }) => pantryStock[id].quantity === null), [stocked, pantryStock]);
+  const reviewCount = unknown.length + unmatchedPantryStock.length;
+  const showingUnknown = clarifying && reviewCount > 0;
+  const groups = useMemo(() => groupPantryItems(showingUnknown ? unknown : stocked, language),
+    [showingUnknown, unknown, stocked, language]);
+  const editingItem = getIngredient(editingId ?? undefined);
+  const editingStock = editingId ? pantryStock[editingId] : undefined;
+
+  function restoreFocus() {
+    const trigger = dialogTrigger.current;
+    (trigger?.isConnected && trigger.getClientRects().length ? trigger : addButton.current)?.focus();
+  }
+
+  function openAdd(trigger: HTMLButtonElement) {
+    dialogTrigger.current = trigger;
+    setAnnouncement('');
+    setAdding(true);
+  }
+
+  function remove(id: string) {
+    setPantryStock(id, null);
+    setAnnouncement(t('Продукт видалено із запасів.', 'Ingredient removed from your pantry.'));
+    addButton.current?.focus();
+  }
 
   return (
-    <div className="mt-10 space-y-10">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h2 className="font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1] sm:text-3xl">
-            {t(
-              'Що вже є вдома в холодильнику чи на кухні?',
-              'What’s already in your fridge or pantry?'
-            )}
+    <div className="mt-4 space-y-4 sm:mt-7 sm:space-y-5">
+      <header className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-serif text-xl font-semibold leading-tight sm:text-2xl">
+            {t('Твої продукти вдома', 'Your pantry at home')}
           </h2>
-          <p className="mt-2 text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
-            {t(
-              'Для розрахунку покупок використовуються виміряні запаси з розділу «Мої продукти».',
-              'Shopping quantities use measured stock from My Pantry.'
-            )}
-          </p>
-          <button
-            type="button"
-            onClick={onEditPantry}
-            className="mt-2 cursor-pointer text-sm font-semibold text-[#568362] underline underline-offset-2 dark:text-[#82B38E]"
-          >
-            {t('Уточнити кількість запасів', 'Update pantry quantities')}
-          </button>
+          {(stocked.length > 0 || unmatchedPantryStock.length > 0) && (
+            <details ref={menu} className="relative z-10">
+              <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-xl border border-[#D2DDD4] focus-visible:outline-2 focus-visible:outline-[#568362] dark:border-[#3A4B3E] [&::-webkit-details-marker]:hidden"
+                aria-label={t('Інші дії із запасами', 'More pantry actions')}>
+                <Ellipsis className="size-5" aria-hidden="true" />
+              </summary>
+              <div className="absolute right-0 top-full mt-1.5 min-w-40 rounded-xl border border-[#E3EAE4] bg-[#FDFCFA] p-1 shadow-lg dark:border-[#3A4B3E] dark:bg-[#181F1A]">
+                <Button type="button" variant="ghost" className="w-full justify-start px-3 text-[#8E4234] dark:text-[#F0A698]" aria-haspopup="dialog"
+                  onClick={() => {
+                    const details = menu.current;
+                    dialogTrigger.current = details?.querySelector('summary') ?? null;
+                    if (details) details.open = false;
+                    setClearing(true);
+                  }}>
+                  {t('Очистити все', 'Clear all')}
+                </Button>
+              </div>
+            </details>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={onClearPantry}
-          className="text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1] self-start sm:self-auto cursor-pointer"
-        >
-          {t('Очистити все', 'Clear all')}
-        </button>
-      </div>
+        <dl className="grid grid-cols-3 gap-2 rounded-xl bg-[#EDF4EE]/70 p-2.5 dark:bg-[#202A22] sm:max-w-xl sm:px-4">
+          {[
+            [t('Усього продуктів', 'Total ingredients'), stocked.length],
+            [t('Кількість вказано', 'With quantities'), stocked.length - unknown.length],
+            [t('Потребують уточнення', 'To review'), reviewCount],
+          ].map(([label, count]) => (
+            <div key={label} className="flex min-w-0 flex-col-reverse gap-0.5">
+              <dt className="break-words text-xs leading-tight text-[#5C695F] dark:text-[#A9B8AC]">{label}</dt>
+              <dd className="text-base font-semibold leading-tight tabular-nums text-[#487253] dark:text-[#9AC9A6]">{count}</dd>
+            </div>
+          ))}
+        </dl>
 
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#5C695F] dark:text-[#A9B8AC]" aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label={t('Пошук продуктів у планувальнику', 'Search pantry items in the planner')}
-          placeholder={t('Знайти продукт...', 'Search ingredient...')}
-          className="h-11 w-full rounded-xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] pl-10 pr-4 text-sm text-[#222B24] dark:text-[#F1F5F1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
-        />
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button ref={addButton} type="button" variant="secondary" className="px-3 sm:px-4" aria-haspopup="dialog"
+            onClick={(event) => openAdd(event.currentTarget)}>
+            <Plus className="size-4" aria-hidden="true" />{t('Додати продукти', 'Add ingredients')}
+          </Button>
+          {!!reviewCount && (
+            <Button type="button" variant="outline" className="px-3 sm:px-4" aria-pressed={showingUnknown} onClick={() => {
+              setClarifying(!showingUnknown);
+              setCollapsed([]);
+            }}>
+              {showingUnknown ? t('Показати всі запаси', 'Show all ingredients') : t('Уточнити кількість', 'Confirm quantities')}
+            </Button>
+          )}
+        </div>
 
-      {matchingItems.length === 0 && (
-        <p className="text-sm text-[#5C695F] dark:text-[#A9B8AC]" role="status">
-          {t('Продуктів за цим запитом не знайдено.', 'No ingredients match this search.')}
-        </p>
+        {!usePantryForPlan && <p className="text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+          {t('Поточне меню розраховується без домашніх запасів.', 'The current menu is calculated without using your pantry.')}
+        </p>}
+        <p role="status" className={announcement ? 'text-sm text-[#487253] dark:text-[#9AC9A6]' : 'sr-only'}>{announcement}</p>
+      </header>
+
+      <UnmatchedPantryStock entries={unmatchedPantryStock} />
+      {groups.length > 0 && <PantryStockGroups groups={groups} pantryStock={pantryStock} collapsed={collapsed} compact
+        onToggleCategory={(id) => setCollapsed((previous) => previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id])}
+        onEdit={(id, trigger) => { dialogTrigger.current = trigger; setEditingId(id); }}
+        onRemove={remove} />}
+
+      {!stocked.length && (
+        <div className="flex items-start gap-3 rounded-xl border border-dashed border-[#C2D1C5] p-3.5 dark:border-[#3A4B3E] sm:p-5">
+          <Refrigerator className="size-5 shrink-0 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
+          <div>
+            <h3 className="text-sm font-semibold">{t('У холодильнику поки порожньо', 'Your pantry is empty')}</h3>
+            <p className="mt-1 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+              {t('Додайте продукти або пропустіть цей крок.', 'Add ingredients or skip this step.')}
+            </p>
+          </div>
+        </div>
       )}
 
-      <div className="space-y-8">
-        {HOME_PANTRY_CATEGORIES.map((rawCategory) => {
-          const category = localizePantryCategory(rawCategory, language);
-          const items = matchingItems.filter(
-            (item) => item.category === category.id
-          ).map((item) => localizePantryItem(item, language));
-
-          if (items.length === 0) return null;
-
-          return (
-            <ScrollReveal
-              key={category.id}
-              delay={0.04}
-              yOffset={20}
-              amount="some"
-              className="border-t border-[#E3EAE4] dark:border-[#2A372D] pt-6 first:border-t-0 first:pt-0"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#EDF4EE] dark:bg-[#202A22] text-[#568362] dark:text-[#82B38E]">
-                  <CategoryIcon id={category.id} />
-                </span>
-                <h3 className="font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
-                  {category.label}
-                </h3>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                {items.map((item) => {
-                  const isSelected = selectedPantryIds.includes(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onTogglePantryItem(item.id)}
-                      aria-pressed={isSelected}
-                      className={cn(
-                        'flex items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 text-left text-sm font-medium transition-all duration-200 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
-                        isSelected
-                          ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1]'
-                          : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] text-[#222B24] dark:text-[#F1F5F1] hover:border-[#7DA988] dark:hover:border-[#639470]'
-                      )}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-[#568362] dark:text-[#82B38E] shrink-0">
-                          <CategoryIcon id={category.id} />
-                        </span>
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {isSelected && (
-                        <Check
-                          className="step-check-pop h-4 w-4 shrink-0 text-[#568362] dark:text-[#82B38E]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </ScrollReveal>
-          );
-        })}
-      </div>
-
-      <ScrollReveal yOffset={18} amount="some">
-        <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
-          <div className="text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
-            {t('Позначено продуктів удома:', 'Checked items at home:')}{' '}
-            <strong>{selectedPantryIds.length}</strong>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              className="bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/80 dark:hover:bg-[#181F1A]/80"
-              onClick={onBack}
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>{t('Назад', 'Back')}</span>
-            </Button>
-            <Button type="button" size="lg" onClick={onNext}>
-              <span>{t('Далі: Бюджет на тиждень', 'Next: Weekly budget')}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
+      <nav aria-label={t('Дії кроку «Продукти вдома»', 'Pantry step actions')}
+        className="sticky bottom-0 z-30 -mx-4 border-t border-[#E3EAE4] bg-[#FDFCFA] px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] dark:border-[#2A372D] dark:bg-[#111612] sm:static sm:mx-0 sm:rounded-xl sm:border sm:px-4 sm:py-3">
+        <div className="flex flex-wrap items-center gap-1 sm:justify-between sm:gap-3">
+          <Button type="button" variant="outline" className="px-3" onClick={onBack}>
+            <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />{t('Назад', 'Back')}
+          </Button>
+          <Button type="button" className="ml-auto h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-2.5 py-2 leading-tight sm:flex-none sm:px-4" onClick={() => onNext(true)}>
+            {t('Усе актуально — продовжити', 'Everything is up to date — continue')}
+            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+          </Button>
+          <Button type="button" variant="ghost" className="h-auto min-h-11 basis-full whitespace-normal px-1 py-1 leading-tight sm:order-1 sm:basis-auto"
+            onClick={() => onNext(false)}>
+            {t('Продовжити без урахування запасів', 'Continue without using pantry stock')}
+          </Button>
         </div>
-      </ScrollReveal>
+      </nav>
+
+      {adding && <PantryAddDialog onClose={() => setAdding(false)} restoreFocus={restoreFocus} onAdded={(count) => {
+        setAdding(false);
+        setClarifying(false);
+        setCollapsed([]);
+        setAnnouncement(count ? t(`Додано до запасів · ${count}`, `Added to your pantry · ${count}`)
+          : t('Вибрані продукти вже у запасах.', 'The selected ingredients are already in your pantry.'));
+      }} />}
+      {editingItem && editingStock && <PantryStockDialog key={editingItem.id}
+        label={localizePantryItem(editingItem, language).label} stock={editingStock}
+        onChange={(stock) => setPantryStock(editingItem.id, stock)}
+        onRemove={() => { remove(editingItem.id); setEditingId(null); }}
+        onClose={() => setEditingId(null)} restoreFocus={restoreFocus} />}
+      <Dialog open={clearing} onOpenChange={setClearing}>
+        <DialogContent className="max-w-md space-y-4 p-5 sm:p-6" onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          restoreFocus();
+        }}>
+          <DialogTitle className="pr-12">{t('Очистити домашні запаси?', 'Clear your pantry?')}</DialogTitle>
+          <DialogDescription>
+            {t('Усі продукти та їхні кількості також буде видалено з розділу «Мої продукти».',
+              'This also removes all ingredients and their quantities from My Pantry.')}
+          </DialogDescription>
+          <div className="flex flex-wrap justify-end gap-2">
+            <DialogClose asChild><Button type="button" variant="outline" size="sm">{t('Скасувати', 'Cancel')}</Button></DialogClose>
+            <DialogClose asChild><Button type="button" size="sm" onClick={() => {
+              clearPantry();
+              setClarifying(false);
+              setAnnouncement(t('Домашні запаси очищено.', 'Your pantry was cleared.'));
+              dialogTrigger.current = addButton.current;
+            }}>{t('Очистити запаси', 'Clear pantry')}</Button></DialogClose>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

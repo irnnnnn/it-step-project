@@ -68,7 +68,7 @@ interface BudgetStepProps {
   diners: DinersState;
   daysCount: number;
   mealsCount: number;
-  pantryCount: number;
+  pantryCount: number | null;
   onBack: () => void;
   onCalculate: () => void;
 }
@@ -98,10 +98,11 @@ export function BudgetStep({
           {t('Твій бюджет на тиждень', 'Your weekly grocery budget')}
         </h2>
         <p className="mt-2 text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
-          {t(
-            'Оберіть комфортну суму від 1 500 до 15 000 грн — ми підберемо рецепти під ваші продукти та сформуємо точний список докупки за цінами супермаркету.',
-            'Choose a comfortable weekly budget from 1,500 to 15,000 UAH — we will match recipes to your pantry and build an exact store list.'
-          )}
+          {pantryCount === null
+            ? t('Оберіть бюджет від 1 500 до 15 000 грн. Для цього меню покупки розраховуються без домашніх запасів.',
+              'Choose a budget from 1,500 to 15,000 UAH. Shopping for this menu is calculated without using your pantry.')
+            : t('Оберіть комфортну суму від 1 500 до 15 000 грн — ми підберемо рецепти під ваші продукти та сформуємо точний список докупки за цінами супермаркету.',
+              'Choose a comfortable weekly budget from 1,500 to 15,000 UAH — we will match recipes to your pantry and build an exact store list.')}
         </p>
       </div>
 
@@ -186,7 +187,7 @@ export function BudgetStep({
               {t('Уже є вдома продуктів', 'Already in your pantry')}
             </div>
             <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#568362] dark:text-[#82B38E]">
-              {pantryCount} {t('позицій', 'items')}
+              {pantryCount === null ? t('Запаси пропущено', 'Pantry skipped') : `${pantryCount} ${t('позицій', 'items')}`}
             </div>
           </div>
         </div>
@@ -284,8 +285,7 @@ export function SummaryStep({
     getBudgetCartQuantities,
     addItem,
     setQuantity,
-    pantryStock,
-    pantryIds,
+    planningPantryStock: pantryStock,
     plannedGroceries,
     planLoading,
     planUnavailable,
@@ -297,6 +297,7 @@ export function SummaryStep({
     updateMenu,
     saveMenuEntry,
     hasInitializedPlan,
+    usePantryForPlan,
     recipeRestrictions,
     recipeSubstitutions,
   } = usePlanner();
@@ -486,9 +487,9 @@ export function SummaryStep({
                   : `${budgetProgressPct}% of weekly budget used`}
               </span>
               <span>
-                {language === 'uk'
-                  ? `Удома є ${pantryIds.length} продуктів · Страв у меню: ${menuEntries.length}`
-                  : `At home: ${pantryIds.length} items · Scheduled dishes: ${menuEntries.length}`}
+                {usePantryForPlan ? t(`Удома є ${Object.keys(pantryStock).length} продуктів`, `At home: ${Object.keys(pantryStock).length} items`)
+                  : t('Запаси пропущено', 'Pantry skipped')}
+                {' · '}{t(`Страв у меню: ${menuEntries.length}`, `Scheduled dishes: ${menuEntries.length}`)}
               </span>
             </div>
             <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#FDFCFA] dark:bg-[#181F1A]">

@@ -104,14 +104,14 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     weeklyBudget,
     setWeeklyBudget,
     requestAutoFill,
+    confirmPantryForPlan,
+    usePantryForPlan,
   } = usePlanner();
   const {
     selectedStoreId,
     setSelectedStoreId,
     selectedStore,
-    pantryIds,
-    togglePantryId,
-    setPantryIds,
+    planningPantryStock,
   } = useCart();
 
   const [activeRecipe, setActiveRecipe] = useState<DemoRecipe | null>(null);
@@ -122,6 +122,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   const currentStepMeta = PLANNER_STEPS[currentStepIndex] ?? PLANNER_STEPS[0];
   const stepTitle =
     language === 'uk' ? currentStepMeta.ukTitle : currentStepMeta.enTitle;
+  const isPantryStep = activeStep === 'pantry';
   const progressPercent = Math.round(
     ((currentStepIndex + 1) / PLANNER_STEPS.length) * 100
   );
@@ -168,8 +169,8 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   );
 
   return (
-    <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-      <div className="flex flex-col gap-5 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-7">
+    <section className={cn("mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8", isPantryStep && "max-sm:py-4")}>
+      <div className={cn("flex flex-col gap-5 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-7", isPantryStep && "max-sm:gap-2 max-sm:pb-3")}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <button
             type="button"
@@ -183,12 +184,12 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           <RestartPlannerButton onReset={() => window.scrollTo({ top: 0 })} />
         </div>
 
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl">
+        <h1 className={cn("font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl", isPantryStep && "max-sm:text-xl")}>
           {t('Що приготувати?', 'What to cook?')}
         </h1>
 
-        <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between gap-4 text-sm">
+        <div className={cn("space-y-2.5 pt-1", isPantryStep && "max-sm:space-y-1")}>
+          <div className={cn("flex items-center justify-between gap-4 text-sm", isPantryStep && "max-sm:text-xs")}>
             <span className="font-medium text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
               {t('Крок', 'Step')} {currentStepIndex + 1} {t('із', 'of')}{' '}
               {PLANNER_STEPS.length}
@@ -216,7 +217,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progressPercent}
-            className="h-2.5 w-full overflow-hidden rounded-full bg-[#EDF4EE] dark:bg-[#202A22]"
+            className={cn("h-2.5 w-full overflow-hidden rounded-full bg-[#EDF4EE] dark:bg-[#202A22]", isPantryStep && "max-sm:h-1.5")}
           >
             <div
               className="h-full rounded-full bg-[#568362] dark:bg-[#639470] transition-all duration-300 ease-out"
@@ -885,12 +886,11 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
 
           {activeStep === 'pantry' && (
             <HomePantryStep
-              selectedPantryIds={pantryIds}
-              onTogglePantryItem={togglePantryId}
-              onClearPantry={() => setPantryIds([])}
-              onEditPantry={() => onNavigate('/pantry')}
               onBack={() => goToStep('dislikes')}
-              onNext={() => goToStep('budget')}
+              onNext={(usePantry) => {
+                confirmPantryForPlan(usePantry);
+                window.scrollTo({ top: 0 });
+              }}
             />
           )}
 
@@ -901,7 +901,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               diners={diners}
               daysCount={selectedDays.length}
               mealsCount={selectedMeals.length}
-              pantryCount={pantryIds.length}
+              pantryCount={usePantryForPlan ? Object.keys(planningPantryStock).length : null}
               onBack={() => goToStep('pantry')}
               onCalculate={() => {
                 requestAutoFill();

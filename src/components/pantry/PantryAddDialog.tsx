@@ -2,6 +2,8 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
 import { useSettings } from '@/src/context/SettingsContext';
+import { getIngredient } from '@/src/data/ingredients';
+import { isPantryUnit, PANTRY_UNITS, parsePantryQuantity, UNKNOWN_PANTRY_STOCK, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
 import { localizePantryItem } from '@/src/data/translations';
 import { getPantryAddSuggestions, groupPantryItems, searchPantryItems } from '@/src/lib/pantryCatalog';
 import type { HomePantryItem } from '@/src/types/supermarket';
@@ -15,26 +17,41 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
   restoreFocus: () => void;
 }) {
   const { language, t } = useSettings();
-  const { pantryStock, recentPantryIds, addPantryItems } = useCart();
+  const { pantryStock, recentPantryIds, pantryAddCounts, cookingHistory, addPantryItems } = useCart();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
+  const [amounts, setAmounts] = useState<Record<string, { input: string; unit: PantryUnit }>>({});
   const [expanded, setExpanded] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const searching = query.trim().length > 0;
-  const suggestions = useMemo(() => getPantryAddSuggestions(pantryStock, recentPantryIds), [pantryStock, recentPantryIds]);
+  const suggestions = useMemo(() => {
+    const usage = { ...pantryAddCounts };
+    for (const { reversed, deductions } of cookingHistory) {
+      if (reversed) continue;
+      for (const id of new Set(deductions.map(({ pantryId }) => pantryId))) usage[id] = (usage[id] ?? 0) + 1;
+    }
+    return getPantryAddSuggestions(recentPantryIds, usage);
+  }, [recentPantryIds, pantryAddCounts, cookingHistory]);
   const results = useMemo(() => searching ? searchPantryItems(query) : [], [query, searching]);
   const groups = useMemo(() => groupPantryItems(searching ? results : suggestions.remaining, language), [searching, results, suggestions, language]);
   const availableSelection = selected.filter((id) => !Object.hasOwn(pantryStock, id));
 
+  const invalid = availableSelection.some((id) => amounts[id]?.input.trim() && parsePantryQuantity(amounts[id].input) === null);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || !availableSelection.length) return;
+    if (pending || invalid || !availableSelection.length) return;
     setPending(true);
     setError(false);
-    try { onAdded(await addPantryItems(availableSelection)); }
+    const items = Object.fromEntries(availableSelection.map((id): [string, PantryStock] => {
+      const draft = amounts[id];
+      const quantity = draft ? parsePantryQuantity(draft.input) : null;
+      return [id, draft && quantity !== null ? { quantity, unit: draft.unit } : UNKNOWN_PANTRY_STOCK];
+    }));
+    try { onAdded(await addPantryItems(items)); }
     catch { setError(true); }
     finally { setPending(false); }
   }
@@ -83,8 +100,12 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
           </div>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
             {!searching && suggestions.recent.length > 0 && <section className="space-y-2" aria-labelledby="recent-pantry-heading">
-              <h3 id="recent-pantry-heading" className="font-serif text-lg font-semibold">{t('Нещодавно використані', 'Recently used')}</h3>
+              <h3 id="recent-pantry-heading" className="font-serif text-lg font-semibold">{t('Нещодавно додані', 'Recently added')}</h3>
               {itemOptions(suggestions.recent.map((item) => localizePantryItem(item, language)))}
+            </section>}
+            {!searching && suggestions.frequent.length > 0 && <section className="space-y-2" aria-labelledby="frequent-pantry-heading">
+              <h3 id="frequent-pantry-heading" className="font-serif text-lg font-semibold">{t('Часто використовувані', 'Frequently used')}</h3>
+              {itemOptions(suggestions.frequent.map((item) => localizePantryItem(item, language)))}
             </section>}
             {!searching && suggestions.common.length > 0 && <section className="space-y-2" aria-labelledby="common-pantry-heading">
               <h3 id="common-pantry-heading" className="font-serif text-lg font-semibold">{t('Поширені продукти', 'Common ingredients')}</h3>
@@ -116,15 +137,45 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
             {searching && results.length === 0 && <p role="status" className="rounded-xl bg-[#EDF4EE] p-4 text-sm dark:bg-[#202A22]">
               {t('Продуктів не знайдено. Спробуйте іншу назву.', 'No ingredients found. Try another name.')}
             </p>}
-            {!searching && !suggestions.remaining.length && !suggestions.common.length && !suggestions.recent.length && <p role="status" className="text-sm">
-              {t('Усі продукти з каталогу вже у ваших запасах.', 'All catalog ingredients are already in your pantry.')}
-            </p>}
           </div>
-          <div className="shrink-0 space-y-2 border-t border-[#E3EAE4] px-4 py-3 dark:border-[#2A372D] sm:px-6">
+          <div className="shrink-0 space-y-2 border-t border-[#E3EAE4] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-[#2A372D] sm:px-6">
+            {!!availableSelection.length && (
+              <details className="rounded-lg border border-[#E3EAE4] px-3 dark:border-[#2A372D]">
+                <summary className="cursor-pointer py-2 text-sm font-medium">
+                  {t('Вказати кількість (необов’язково)', 'Enter quantities (optional)')}
+                </summary>
+                <div className="max-h-[28dvh] space-y-2 overflow-y-auto overscroll-contain pb-2">
+                  {availableSelection.map((id) => {
+                    const ingredient = getIngredient(id)!;
+                    const label = localizePantryItem(ingredient, language).label;
+                    const draft = amounts[id] ?? { input: '', unit: 'g' };
+                    return (
+                      <div key={id} className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 flex-1 break-words text-sm">{label}</span>
+                        <input type="text" inputMode="decimal" placeholder="—" value={draft.input}
+                          aria-label={t(`Кількість · ${label}`, `Quantity · ${label}`)}
+                          aria-invalid={Boolean(draft.input.trim()) && parsePantryQuantity(draft.input) === null}
+                          onChange={(event) => setAmounts({ ...amounts, [id]: { ...draft, input: event.target.value } })}
+                          className="h-10 w-19 rounded-lg border border-[#D2DDD4] bg-transparent px-2 text-base tabular-nums dark:border-[#3A4B3E]" />
+                        <select value={draft.unit} aria-label={t(`Одиниця · ${label}`, `Unit · ${label}`)}
+                          onChange={(event) => {
+                            const unit = event.target.value;
+                            if (isPantryUnit(unit)) setAmounts({ ...amounts, [id]: { ...draft, unit } });
+                          }}
+                          className="h-10 rounded-lg border border-[#D2DDD4] bg-[#FDFCFA] px-2 text-sm dark:border-[#3A4B3E] dark:bg-[#181F1A]">
+                          {Object.entries(PANTRY_UNITS).map(([unit, labels]) => <option key={unit} value={unit}>{labels[language]}</option>)}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
+            {invalid && <p role="status" className="text-sm">{t('Введіть число більше за нуль або залиште поле порожнім.', 'Enter a number greater than zero or leave the field blank.')}</p>}
             {error && <p role="alert" className="text-sm">{t('Не вдалося додати продукти. Спробуйте ще раз.', 'Could not add ingredients. Please try again.')}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span role="status" className="text-sm tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">{t('Вибрано ·', 'Selected ·')} {availableSelection.length}</span>
-              <Button type="submit" size="sm" disabled={pending || availableSelection.length === 0}>
+              <Button type="submit" size="sm" disabled={pending || invalid || availableSelection.length === 0}>
                 <Plus className="size-4" aria-hidden="true" />{t('Додати вибране', 'Add selected')}
               </Button>
             </div>
