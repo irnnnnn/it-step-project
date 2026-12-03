@@ -46,7 +46,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA]/95 dark:bg-[#111612]/95 backdrop-blur-sm transition-colors duration-200">
-      <div className="mx-auto flex h-17 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-5 lg:px-8 xl:gap-8">
+      <div className="mx-auto flex h-17 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 xl:gap-8 xl:px-8">
         <a
           href="/"
           onClick={(e) => handleLinkClick(e, '/')}
@@ -61,7 +61,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
 
         <nav
           aria-label={t('Головна навігація', 'Main navigation')}
-          className="hidden items-center gap-4 lg:flex xl:gap-5"
+          className="hidden items-center gap-3 lg:flex xl:gap-5"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = currentRoute === item.href;
@@ -147,7 +147,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
             type="button"
             size="lg"
             onClick={() => onNavigate('/cook')}
-            className="cta-header-btn hidden md:inline-flex px-6 shadow-[0_8px_22px_-8px_rgba(86,131,98,0.52)] hover:shadow-[0_12px_28px_-8px_rgba(86,131,98,0.65)]"
+            className="cta-header-btn hidden md:inline-flex px-6 lg:px-4 xl:px-6 shadow-[0_8px_22px_-8px_rgba(86,131,98,0.52)] hover:shadow-[0_12px_28px_-8px_rgba(86,131,98,0.65)]"
           >
             {t('Що приготувати?', 'What to cook?')}
           </Button>
