@@ -24,6 +24,7 @@ import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 import { PantryStockDialog } from '@/src/components/pantry/PantryStockDialog';
 import { cn } from '@/src/lib/utils';
 import { getCompatibleRecipe, getRecipeMatch } from '@/src/lib/recipeMatching';
+import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 
 interface PantryPageProps {
   onNavigate: (route: AppRoute) => void;
@@ -32,7 +33,7 @@ interface PantryPageProps {
 export function PantryPage({ onNavigate }: PantryPageProps) {
   const { language, t } = useSettings();
   const { pantryIds, pantryStock, setPantryStock, setPantryIds } = useCart();
-  const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances } = usePlanner();
+  const { recipeRestrictions, recipeSubstitutions } = usePlanner();
   const [activeCategory, setActiveCategory] = useState<
     HomePantryCategoryId | 'all'
   >('all');
@@ -64,17 +65,11 @@ export function PantryPage({ onNavigate }: PantryPageProps) {
 
   const matchingRecipesCount = useMemo(() => {
     if (pantryIds.length === 0) return 0;
-    const restrictions = {
-      selectedAllergens,
-      selectedDislikes,
-      selectedDiet,
-      selectedAppliances: hasSelectedAppliances ? selectedAppliances : undefined,
-    };
-    return PLANNER_RECIPES.filter((recipe) =>
-      getCompatibleRecipe(recipe, restrictions) && getRecipeMatch(recipe, recipe.baseServings, pantryStock, null).coverage > 0
-    ).length;
-  }, [pantryIds.length, pantryStock, selectedAllergens, selectedDislikes,
-    selectedDiet, hasSelectedAppliances, selectedAppliances]);
+    return PLANNER_RECIPES.filter((recipe) => {
+      const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), recipeRestrictions);
+      return compatible && getRecipeMatch(compatible, compatible.baseServings, pantryStock, null).coverage > 0;
+    }).length;
+  }, [pantryIds.length, pantryStock, recipeRestrictions, recipeSubstitutions]);
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">

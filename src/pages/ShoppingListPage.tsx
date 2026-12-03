@@ -54,6 +54,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     toggleChecked,
     clearCart,
     plannedGroceries,
+    plannedSubstitutes,
     planLoading,
     planUnavailable,
   } = useCart();
@@ -281,6 +282,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                 {items.map(({ product, quantity, lineTotalUah, checked, planned, requested }) => {
                   const localizedProd = localizeProduct(product, language);
                   const unitPrice = getUnitPrice(product);
+                  const substitutes = plannedSubstitutes.get(product.pantryMatchId);
                   const searchName = HOME_PANTRY_ITEMS.find((item) => item.id === product.pantryMatchId)
                     ?.label ?? product.name;
                   return (
@@ -324,6 +326,9 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                             </span>
                           </span>
                         </button>
+                        {substitutes?.size && <div className="ml-[2.375rem] mt-1 space-y-1 text-xs text-[#487253] dark:text-[#9AC9A6]">
+                          {[...substitutes].map(([rule, label]) => <p key={rule}>{t('Для заміни оберіть', 'For the substitution, choose')} · {label[language]}</p>)}
+                        </div>}
                         {planned && (
                           <div className="ml-[2.375rem] mt-2">
                             <GroceryQuantities need={planned.need} purchase={{ pack: planned.pack, quantity }} />

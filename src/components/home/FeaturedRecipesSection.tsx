@@ -2,10 +2,12 @@ import { ArrowRight, BookOpen, Clock, Flame, Users } from 'lucide-react';
 import { DEMO_RECIPES } from '@/src/data/home';
 import { localizeRecipe } from '@/src/data/translations';
 import { useSettings } from '@/src/context/SettingsContext';
+import { usePlanner } from '@/src/context/PlannerContext';
 import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
 import { formatServings } from '@/src/lib/recipePortions';
+import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 
 interface FeaturedRecipesSectionProps {
   onNavigate: (route: AppRoute) => void;
@@ -17,6 +19,7 @@ export function FeaturedRecipesSection({
   onSelectRecipe,
 }: FeaturedRecipesSectionProps) {
   const { language, t } = useSettings();
+  const { recipeSubstitutions, recipeRestrictions } = usePlanner();
 
   return (
     <section
@@ -57,7 +60,7 @@ export function FeaturedRecipesSection({
 
         <div className="mt-12 grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-3 lg:gap-8">
           {DEMO_RECIPES.map((recipe) => {
-            const localized = localizeRecipe(recipe, language);
+            const localized = localizeRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), language);
             return (
               <RecipeCard key={recipe.id} favorite={{ recipeId: recipe.id, title: localized.title }} className="group flex min-w-0 flex-col">
                 <button
@@ -124,7 +127,7 @@ export function FeaturedRecipesSection({
                             aria-hidden="true"
                           />
                           <span>
-                            {localized.nutrition.kcal} {t('ккал', 'kcal')}
+                            {localized.nutrition.kcal.toLocaleString(language, { maximumFractionDigits: 1 })} {t('ккал', 'kcal')}
                           </span>
                         </span>
                       </div>

@@ -55,12 +55,13 @@ export function getMenuRecipeSelections(
   entries: readonly MenuEntry[],
   catalog: ReadonlyMap<string, PlannerRecipe>,
   restrictions: RecipeRestrictions,
+  resolveIngredients?: (recipe: PlannerRecipe) => PlannerRecipe,
 ): RecipeSelection[] {
   const compatible = new Map<string, PlannerRecipe | null>();
   return entries.flatMap(({ recipeId, servings }) => {
     if (!compatible.has(recipeId)) {
       const recipe = catalog.get(recipeId);
-      compatible.set(recipeId, recipe ? getCompatibleRecipe(recipe, restrictions) : null);
+      compatible.set(recipeId, recipe ? getCompatibleRecipe(resolveIngredients?.(recipe) ?? recipe, restrictions) : null);
     }
     const recipe = compatible.get(recipeId);
     return recipe ? [{ recipe, servings }] : [];

@@ -12,6 +12,7 @@ import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { getCompatibleMenuSelections, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
+import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { getRecipeSearchFields, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
 import { cn } from '@/src/lib/utils';
 import type { AppRoute } from '@/src/types/navigation';
@@ -33,7 +34,7 @@ const searchFields = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, getReci
 export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { cookbook } = useCookbook();
   const { language, t } = useSettings();
-  const { recipeRestrictions, menuEntries, selectedMeals, selectedDays, diners, weeklyBudget, saveMenuEntry } = usePlanner();
+  const { recipeRestrictions, recipeSubstitutions, menuEntries, selectedMeals, selectedDays, diners, weeklyBudget, saveMenuEntry } = usePlanner();
   const { selectedStore, setSelectedStoreId, pantryStock, getBudgetCartQuantities, cookingHistory } = useCart();
   const [view, setView] = useState<CookbookView>('all');
   const [search, setSearch] = useState('');
@@ -60,9 +61,9 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
   });
 
   const eligible = useMemo(() => new Map(PLANNER_RECIPES.flatMap((recipe) => {
-    const compatible = getCompatibleRecipe(recipe, recipeRestrictions);
+    const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), recipeRestrictions);
     return compatible ? [[recipe.id, compatible] as const] : [];
-  })), [recipeRestrictions]);
+  })), [recipeRestrictions, recipeSubstitutions]);
   const scheduledRecipe = menuDraft ? eligible.get(menuDraft.recipeId) : undefined;
   const store = selectedStore ?? SUPERMARKETS[0];
   const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(pantryStock, store, getBudgetCartQuantities),

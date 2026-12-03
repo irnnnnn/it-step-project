@@ -25,6 +25,7 @@ import { asRecord, readIds, readInteger, readStoredState, writeStoredState } fro
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { migrateFlatMenu, restoreMenuEntries, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
+import { restoreRecipeSubstitutions, substitutionsByRecipe, type SavedRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import type {
   AllergenId,
   DietStyleId,
@@ -53,6 +54,7 @@ interface PlannerState {
   weeklyBudget: number;
   menuEntries: MenuEntry[];
   hasInitializedPlan: boolean;
+  recipeSubstitutions: SavedRecipeSubstitutions;
 }
 
 type PlannerSetter<K extends keyof PlannerState> = Dispatch<SetStateAction<PlannerState[K]>>;
@@ -72,6 +74,7 @@ interface PlannerContextValue extends PlannerState {
   setWeeklyBudget: PlannerSetter<'weeklyBudget'>;
   updateMenu: PlannerSetter<'menuEntries'>;
   saveMenuEntry: (draft: MenuEntryDraft) => void;
+  setRecipeSubstitution: (recipeId: string, index: number, ruleId: string | null) => void;
   requestAutoFill: () => void;
   resetPlanner: () => void;
 }
@@ -121,6 +124,7 @@ function restorePlanner(saved: Record<string, unknown>): PlannerState {
     weeklyBudget: readInteger(saved.weeklyBudget, BUDGET_MIN, BUDGET_MAX) ?? 3500,
     menuEntries,
     hasInitializedPlan,
+    recipeSubstitutions: restoreRecipeSubstitutions(saved.recipeSubstitutions),
   };
 }
 
@@ -185,6 +189,18 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         const id = draft.id ?? (globalThis.crypto?.randomUUID?.() ?? `meal-${Date.now()}-${Math.random().toString(36).slice(2)}`);
         const entry: MenuEntry = { ...draft, id, source: 'manual' };
         updateMenu((entries) => draft.id ? entries.map((item) => item.id === id ? entry : item) : [...entries, entry]);
+      },
+      setRecipeSubstitution: (recipeId: string, index: number, ruleId: string | null) => {
+        if (!Number.isSafeInteger(index) || index < 0 || !substitutionsByRecipe.get(recipeId)?.some((rule) => !ruleId || rule.id === ruleId)) return;
+        setState((previous) => {
+          const choices = { ...previous.recipeSubstitutions[recipeId] };
+          if (ruleId) choices[index] = ruleId;
+          else delete choices[index];
+          const next = { ...previous.recipeSubstitutions };
+          if (Object.keys(choices).length) next[recipeId] = choices;
+          else delete next[recipeId];
+          return { ...previous, recipeSubstitutions: next };
+        });
       },
       resetPlanner: () => setState(restorePlanner({})),
     };

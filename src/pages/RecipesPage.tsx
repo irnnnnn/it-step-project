@@ -37,6 +37,7 @@ import {
   type RecipeCatalogSort,
 } from '@/src/lib/recipeCatalog';
 import { cn } from '@/src/lib/utils';
+import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 
 const MEAL_FILTERS: RecipeCatalogFilters['meal'][] = [
   'any',
@@ -55,7 +56,7 @@ interface RecipesPageProps {
 export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const { language, t } = useSettings();
   const { pantryStock, selectedStore } = useCart();
-  const { recipeRestrictions, setActiveStep } = usePlanner();
+  const { recipeRestrictions, recipeSubstitutions, setActiveStep } = usePlanner();
   const priceStore = selectedStore ?? SUPERMARKETS[0];
   const priceStoreName = language === 'uk' ? priceStore.name : SUPERMARKET_META_EN[priceStore.id].name;
   const [filters, setFilters] = useState(DEFAULT_RECIPE_FILTERS);
@@ -86,7 +87,9 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const canReset = usePlannerSettings || advancedFilterCount > 0 || filters.meal !== 'any' || filters.diet !== 'no_limits' ||
     searchQuery !== '' || sort !== 'pantry';
 
-  const catalog = useMemo(() => buildRecipeCatalog(PLANNER_RECIPES, pantryStock, priceStore), [pantryStock, priceStore]);
+  const catalog = useMemo(() => buildRecipeCatalog(PLANNER_RECIPES.map((recipe) =>
+    applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions)), pantryStock, priceStore),
+  [pantryStock, priceStore, recipeRestrictions, recipeSubstitutions]);
   const { entries: filteredRecipes, blockedByPreferences } = useMemo(() =>
     filterRecipeCatalog(catalog, filters, searchQuery, sort, usePlannerSettings ? recipeRestrictions : undefined),
   [catalog, filters, searchQuery, sort, usePlannerSettings, recipeRestrictions]);
@@ -307,7 +310,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                           aria-hidden="true"
                         />
                         <span>
-                          {localized.nutrition.kcal} {t('ккал/порц.', 'kcal/serving')}
+                          {localized.nutrition.kcal.toLocaleString(language, { maximumFractionDigits: 1 })} {t('ккал/порц.', 'kcal/serving')}
                         </span>
                       </span>
                     </div>
