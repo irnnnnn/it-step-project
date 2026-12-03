@@ -1,0 +1,119 @@
+import { useState, type FormEvent } from 'react';
+import { useCart } from '@/src/context/CartContext';
+import { useSettings } from '@/src/context/SettingsContext';
+import { PANTRY_UNITS, isPantryUnit } from '@/src/data/pantryStock';
+import { Button } from '@/src/components/ui/button';
+import { DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
+import { CookingRating } from '@/src/components/recipes/CookingRating';
+import { formatIngredientAmount, scaleIngredientAmount } from '@/src/lib/recipePortions';
+import { previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
+import type { DemoRecipe } from '@/src/types/navigation';
+
+const fieldClass = 'min-h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
+const pantryUnits = Object.keys(PANTRY_UNITS) as (keyof typeof PANTRY_UNITS)[];
+
+export function CookingRecordForm({ recipe, attemptId, initialServings, onConfirm, onSave, onCancel }: {
+  recipe: DemoRecipe;
+  attemptId: string;
+  initialServings: number;
+  onConfirm: () => void;
+  onSave: (dish: CookedDish) => void;
+  onCancel: () => void;
+}) {
+  const { language, t } = useSettings();
+  const { pantryStock, recordCooking } = useCart();
+  const [portionInput, setPortionInput] = useState(String(initialServings));
+  const [edits, setEdits] = useState<Record<number, { quantity: string; unit: InventoryUnit }>>({});
+  const [rating, setRating] = useState<number | null>(null);
+  const [note, setNote] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  const servings = Number(portionInput);
+  const validServings = Number.isSafeInteger(servings) && servings > 0;
+  const rows = recipe.ingredients.map((item, index) => {
+    const amount = scaleIngredientAmount(item.amount, recipe.baseServings, validServings ? servings : initialServings);
+    const originalUnit: InventoryUnit | undefined = amount?.unit === 'piece' ? 'pcs' : amount?.unit;
+    const unit = originalUnit ?? (item.pantryId ? pantryStock[item.pantryId]?.unit : undefined) ?? 'g';
+    return { item, originalUnit, unit: edits[index]?.unit ?? unit,
+      quantity: edits[index]?.quantity ?? (amount ? String(Number(amount.value.toPrecision(10))) : '') };
+  });
+  const amounts: IngredientUse[] = rows.map(({ item, unit, quantity }) => ({ pantryId: item.pantryId,
+    amount: Number(quantity) > 0 ? { value: Number(quantity), unit } : null }));
+  const preview = previewConsumption(pantryStock, amounts);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!validServings || pending) return;
+    setPending(true);
+    setError(false);
+    try {
+      onConfirm();
+      const saved = await recordCooking({ id: attemptId, recipeId: recipe.id, cookedAt: new Date().toISOString(), servings, rating, note: note.trim() },
+        amounts, preview.deductions);
+      if (saved) onSave(saved);
+      else setError(true);
+    } finally { setPending(false); }
+  }
+
+  return (
+    <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { void submit(event); }}>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-5 pt-5 sm:px-7">
+        <div className="space-y-2 pr-12">
+          <DialogTitle>{t('Позначити приготованим', 'Mark as cooked')}</DialogTitle>
+          <DialogDescription>{recipe.title} · {t('Підтвердьте, скільки інгредієнтів ви використали. У кожному рядку показано, скільки буде списано із запасів.',
+            'Confirm what you used. Each line shows how much will be deducted from your pantry.')}</DialogDescription>
+        </div>
+        <label className="block max-w-44 text-sm font-semibold">
+          {t('Фактична кількість порцій', 'Actual servings')}
+          <input className={`${fieldClass} mt-1`} type="number" inputMode="numeric" min="1" step="1" required value={portionInput}
+            onChange={(event) => setPortionInput(event.target.value)} />
+        </label>
+        <div className="divide-y divide-[#E3EAE4] rounded-2xl bg-[#EDF4EE]/60 px-3 dark:divide-[#3A4B3E] dark:bg-[#202A22]">
+          {rows.map((row, index) => {
+            const { item, quantity, unit } = row;
+            const { used, deducted } = preview.lines[index];
+            const units = row.originalUnit && !isPantryUnit(row.originalUnit) ? [row.originalUnit, ...pantryUnits] : pantryUnits;
+            return (
+              <div key={index} className="grid min-w-0 gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
+                <div className="min-w-0">
+                  <p className="font-semibold">{item.name}</p>
+                  <p className="mt-0.5 break-words text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                    {used && deducted > 0 ? t(`Із запасів −${formatIngredientAmount({ ...used, value: deducted }, language)}`,
+                      `From pantry −${formatIngredientAmount({ ...used, value: deducted }, language)}`)
+                      : t('Без списання', 'No deduction')}
+                    {used && deducted > 0 && deducted < used.value && ` · ${t('частково', 'partial')}`}
+                  </p>
+                </div>
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <input aria-label={t(`Використано · ${item.name}`, `Used · ${item.name}`)} className={fieldClass}
+                    type="number" min="0" step="any" inputMode="decimal" value={quantity} placeholder={t('За смаком', 'To taste')}
+                    onChange={(event) => setEdits((previous) => ({ ...previous, [index]: { quantity: event.target.value, unit } }))} />
+                  <select aria-label={t(`Одиниця · ${item.name}`, `Unit · ${item.name}`)} value={unit} className={fieldClass}
+                    onChange={(event) => setEdits((previous) => ({ ...previous, [index]: { quantity, unit: event.target.value as InventoryUnit } }))}>
+                    {units.map((option) => <option key={option} value={option}>{isPantryUnit(option) ? PANTRY_UNITS[option][language]
+                      : formatIngredientAmount({ value: 1, unit: option }, language).replace(/^1\s*/, '')}</option>)}
+                  </select>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="space-y-3">
+          <p className="text-sm font-semibold">{t('Оцініть рецепт', 'Rate this recipe')}</p>
+          <CookingRating rating={rating} onChange={setRating} />
+          <label className="block text-sm font-semibold">
+            {t('Особиста нотатка до приготування', 'Personal cooking note')}
+            <textarea rows={3} className={`${fieldClass} mt-1`} value={note} onChange={(event) => setNote(event.target.value)} />
+          </label>
+        </div>
+      </div>
+      <div className="shrink-0 space-y-2 border-t border-[#E3EAE4] p-3 dark:border-[#2A372D] sm:px-7">
+        {error && <p role="alert" className="text-sm">{t('Запаси змінилися. Перевірте кількості й підтвердьте ще раз.', 'Your pantry changed. Review the amounts and confirm again.')}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onCancel}>{t('Назад', 'Back')}</Button>
+          <Button type="submit" size="sm" disabled={pending || !validServings}>{t('Підтвердити приготування', 'Confirm cooking')}</Button>
+        </div>
+      </div>
+    </form>
+  );
+}

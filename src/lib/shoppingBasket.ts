@@ -10,6 +10,7 @@ export interface CartEntry {
   basis?: string;
   checkedQuantity?: number;
   checkedUnit?: string;
+  checkedId?: string;
 }
 
 export interface CustomShoppingItem {
@@ -18,6 +19,7 @@ export interface CustomShoppingItem {
   category: Exclude<ProductCategory, 'Усі'> | 'Інше';
   quantity: number;
   checked: boolean;
+  checkedId?: string;
 }
 
 export interface ShoppingListItemDetail {

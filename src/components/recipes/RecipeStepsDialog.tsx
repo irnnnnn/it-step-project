@@ -18,8 +18,10 @@ import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeBut
 import { RecipeNoteField } from '@/src/components/recipes/RecipeNoteField';
 import { CookingMode } from '@/src/components/recipes/CookingMode';
 import { RecipeIngredientList } from '@/src/components/recipes/RecipeIngredientList';
+import { CookingRecordForm } from '@/src/components/recipes/CookingRecordForm';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
-import { createCookingSession, getStepTimerPresets, loadCookingSession, saveCookingSession } from '@/src/lib/cookingSession';
+import { cookingAttemptId, createCookingSession, getStepTimerPresets, loadCookingSession, saveCookingSession } from '@/src/lib/cookingSession';
+import { newInventoryId, type CookedDish } from '@/src/lib/inventoryTransactions';
 import {
   calculateRecipeNutritionTotal,
   formatServings,
@@ -56,13 +58,16 @@ function RecipeDetails({
   onOpenChange,
 }: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
   const { language, t } = useSettings();
-  const { pantryStock } = useCart();
+  const { pantryStock, cookingHistory } = useCart();
   const [session, setSession] = useState(() => loadCookingSession(recipe));
   const [cooking, setCooking] = useState(false);
+  const [recordAttempt, setRecordAttempt] = useState<string | null>(null);
   const [servings, setServings] = useState(initialServings ?? recipe.baseServings);
   const [servingsEdited, setServingsEdited] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
   const completedSteps = session.completed;
+  const attemptId = cookingAttemptId(recipe, session);
+  const recorded = cookingHistory.some(({ id }) => id === attemptId);
   const presets = useMemo(() => Object.fromEntries(recipe.steps.map((step) => [step.stepNumber, getStepTimerPresets(step)])), [recipe.steps]);
   const { review } = useMemo(() => calculateGroceries([{ recipe, servings }], pantryStock), [recipe, servings, pantryStock]);
   const localized = localizeRecipe(recipe, language);
@@ -93,10 +98,12 @@ function RecipeDetails({
   }
 
   function startCooking() {
-    const quantity = !session.finished && !servingsEdited ? session.servings ?? servings : servings;
+    const newAttempt = session.finished || recorded;
+    const nextId = newAttempt ? newInventoryId() : undefined;
+    const quantity = !newAttempt && !servingsEdited ? session.servings ?? servings : servings;
     setServings(quantity);
     const firstIncomplete = recipe.steps.findIndex(({ stepNumber }) => !completedSteps.includes(stepNumber));
-    setSession((previous) => previous.finished ? createCookingSession(quantity) : {
+    setSession((previous) => newAttempt ? { ...createCookingSession(quantity), attemptId: nextId } : {
       ...previous,
       servings: quantity,
       index: previous.servings === null ? Math.max(0, firstIncomplete) : previous.index,
@@ -104,11 +111,33 @@ function RecipeDetails({
     setCooking(true);
   }
 
+  function finishRecording(dish: CookedDish) {
+    setServings(dish.servings);
+    setSession((previous) => ({
+      ...(dish.id === attemptId ? previous : createCookingSession()),
+      attemptId: dish.id, servings: dish.servings, finished: true, index: recipe.steps.length - 1,
+      completed: recipe.steps.map(({ stepNumber }) => stepNumber),
+    }));
+    setRecordAttempt(null);
+  }
+
+  function persistNewAttempt() {
+    if (!recordAttempt || recordAttempt === attemptId) return;
+    const pending = { ...createCookingSession(), attemptId: recordAttempt };
+    saveCookingSession(recipe, pending);
+    setSession(pending);
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cooking ? 'h-[min(44rem,90dvh)] max-w-2xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-none' : undefined}>
-        {cooking ? (
+      <DialogContent className={cooking || recordAttempt ? 'h-[min(44rem,90dvh)] max-w-2xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-none' : undefined}>
+        {recordAttempt ? (
+          <CookingRecordForm recipe={localized} attemptId={recordAttempt}
+            initialServings={recordAttempt === attemptId && !servingsEdited ? session.servings ?? servings : servings}
+            onConfirm={persistNewAttempt} onSave={finishRecording} onCancel={() => setRecordAttempt(null)} />
+        ) : cooking ? (
           <CookingMode recipe={localized} presets={presets} session={session} setSession={setSession} formatInstruction={formatInstruction}
+            recorded={recorded} onRecord={() => setRecordAttempt(attemptId)}
             onBack={() => {
               setCooking(false);
               window.requestAnimationFrame(() => startButton.current?.focus());
@@ -184,13 +213,18 @@ function RecipeDetails({
               {localized.steps.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button ref={startButton} type="button" onClick={startCooking}>
                   <CookingPot className="size-4" aria-hidden="true" />
-                  {session.finished ? t('Готувати знову', 'Cook again')
+                  {session.finished || recorded ? t('Готувати знову', 'Cook again')
                     : session.servings !== null ? t('Продовжити готувати', 'Resume cooking') : t('Почати готувати', 'Start cooking')}
                 </Button>
-                {!session.finished && session.servings !== null && <span className="text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
+                {!session.finished && !recorded && session.servings !== null && <span className="text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
                   {t(`Крок ${session.index + 1} із ${localized.steps.length}`, `Step ${session.index + 1} of ${localized.steps.length}`)}
                   {' · '}{formatServings(servingsEdited ? servings : session.servings, language)}
                 </span>}
+                <Button type="button" variant="outline" onClick={() => setRecordAttempt(recorded ? newInventoryId() : attemptId)}>
+                  <Check className="size-4" aria-hidden="true" />
+                  {recorded ? t('Записати нове приготування', 'Log another cooking') : t('Позначити приготованим', 'Mark as cooked')}
+                </Button>
+                {recorded && <span className="text-xs font-medium text-[#487253] dark:text-[#9AC9A6]">{t('Приготовано', 'Cooked')}</span>}
               </div>}
 
               <div className="mt-4 flex flex-wrap items-center gap-3 text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">

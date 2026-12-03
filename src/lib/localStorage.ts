@@ -23,7 +23,10 @@ export function asRecord(value: unknown): Record<string, unknown> {
 }
 
 export function readStoredState(key: string, versions: readonly number[] = [STORAGE_VERSION]): Record<string, unknown> {
-  const raw = readLocalValue(key);
+  return parseStoredState(readLocalValue(key), versions);
+}
+
+export function parseStoredState(raw: string | null, versions: readonly number[]): Record<string, unknown> {
   if (raw === null) return {};
 
   try {

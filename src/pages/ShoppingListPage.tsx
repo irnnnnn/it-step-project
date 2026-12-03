@@ -6,6 +6,7 @@ import {
   ListChecks,
   Minus,
   Plus,
+  PackageCheck,
   Search,
   Sparkles,
   Trash2,
@@ -24,6 +25,7 @@ import { RestartPlannerButton } from '@/src/components/cook/RestartPlannerButton
 import { StoreShoppingActions } from '@/src/components/shopping/StoreShoppingActions';
 import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
 import { StoreBasketComparison } from '@/src/components/shopping/StoreBasketComparison';
+import { PurchaseTransferDialog } from '@/src/components/shopping/PurchaseTransferDialog';
 import { CustomShoppingProductForm, CustomShoppingProductRow, shoppingCategories } from '@/src/components/shopping/CustomShoppingProducts';
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { getUnitPrice } from '@/src/lib/shoppingBasket';
@@ -65,6 +67,8 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
   const [quickAddProductId, setQuickAddProductId] = useState('');
   const [productQuery, setProductQuery] = useState('');
   const [copied, setCopied] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferred, setTransferred] = useState(0);
 
   const formatPrice = (val: number) =>
     language === 'uk'
@@ -214,6 +218,15 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
       <StoreBasketComparison stores={localizedStores} selectedStore={activeStore}
         comparison={storeComparison} customCount={customItems.length} loading={planLoading} onSelect={setSelectedStoreId} />
 
+      {transferred > 0 && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-[#EDF4EE] px-4 py-2 dark:bg-[#202A22]">
+        <p role="status" className="text-sm">{t(`Перенесено в запаси · ${transferred} поз.`, `Transferred to pantry · ${transferred}`)}</p>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onNavigate('/pantry')}>{t('Відкрити запаси', 'Open pantry')}</Button>
+      </div>}
+      {transferOpen && <PurchaseTransferDialog onClose={() => setTransferOpen(false)} onSuccess={(count) => {
+        setTransferred(count);
+        setTransferOpen(false);
+      }} />}
+
       <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
           {itemCount > 0 ? (
@@ -224,7 +237,10 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                   {t('Куплено:', 'Purchased:')} {boughtCount}
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {boughtCount > 0 && <Button type="button" size="sm" onClick={() => { setTransferred(0); setTransferOpen(true); }}>
+                    <PackageCheck className="size-4" aria-hidden="true" />{t('Перенести в запаси', 'Transfer to pantry')}
+                  </Button>}
                   <Button
                     type="button"
                     variant="secondary"
