@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { compareShoppingBaskets, getBasketNeeds, getPackAmount, getPurchaseBasis, getUnitPrice, priceShoppingBasket } from '../src/lib/shoppingBasket.ts';
+
+const amount = (value, unit = 'g') => ({ value, unit });
+const need = (pantryId, required, short = required, unit = 'g') => ({
+  pantryId, required: amount(required, unit), shortage: amount(short, unit),
+});
+const offer = (id, unit, priceUah, checked = false) => ({
+  id, pantryMatchId: id, unit, priceUah,
+  ...(checked ? { priceSource: { checkedOn: '2026-12-01', url: 'https://example.org/item' } } : {}),
+});
+const store = (id, products) => ({ id, products });
+
+test('prices the same shortage at each store, rounded to its own packages', () => {
+  const needs = getBasketNeeds([need('rice', 1050, 850)], {}, {});
+  const a = store('atb', [offer('rice', '1 кг', 100, true)]);
+  const b = store('metro', [offer('rice', '250 г', 23)]);
+  const result = compareShoppingBaskets([a, b], needs, {});
+  assert.equal(result.cheapestUah, 92);
+  assert.equal(result.comparableCount, 1);
+  assert.deepEqual(result.quotes.map(({ totalUah, referenceCount }) => [totalUah, referenceCount]), [[100, 0], [92, 1]]);
+  const [priced] = priceShoppingBasket(b, needs, {}).priced.values();
+  assert.equal(priced.quantity, 4);
+  assert.deepEqual(priced.requested, amount(850));
+  assert.deepEqual(priced.planned.need.required, amount(1050));
+  assert.deepEqual(priced.planned.pack, amount(250));
+});
+
+test('keeps a manually chosen amount and checked state tied to compatible packages', () => {
+  const entries = { rice: { quantity: 2, amount: getPackAmount('500 г', 2), checkedQuantity: 2, checkedUnit: '500 г' } };
+  const basket = getBasketNeeds([], entries, {});
+  const first = store('atb', [offer('rice', '500 г', 60)]);
+  const second = store('metro', [offer('rice', '2 кг', 180)]);
+  const third = store('silpo', [offer('rice', '1 л', 30)]);
+  const [original] = priceShoppingBasket(first, basket, entries).priced.values();
+  const [switched] = priceShoppingBasket(second, basket, entries).priced.values();
+  assert.equal(original.checked, true);
+  assert.equal(switched.checked, false);
+  assert.equal(switched.quantity, 1);
+  assert.deepEqual(switched.requested, amount(1000));
+  assert.equal(priceShoppingBasket(third, basket, entries).missing.length, 1);
+});
+
+test('carries a recipe quantity override between stores and drops it when the shortage changes', () => {
+  const originalNeed = need('rice', 550, 350);
+  const removed = { rice: { quantity: 0, basis: getPurchaseBasis(originalNeed) } };
+  assert.equal(getBasketNeeds([originalNeed], removed, {}).length, 0);
+  const updated = getBasketNeeds([need('rice', 550, 450)], removed, {});
+  assert.deepEqual(updated[0].amount, amount(450));
+  const edited = { rice: { quantity: 1, amount: amount(300), basis: getPurchaseBasis(originalNeed) } };
+  const basket = getBasketNeeds([originalNeed], edited, {});
+  const [price] = priceShoppingBasket(store('atb', [offer('rice', '200 г', 24)]), basket, edited).priced.values();
+  assert.equal(price.quantity, 2);
+  assert.deepEqual(price.requested, amount(300));
+  assert.deepEqual(price.planned.need.shortage, amount(350));
+});
+
+test('ranks full baskets ahead of partial ones and falls back to identical subsets', () => {
+  const basket = getBasketNeeds([need('rice', 100), need('milk', 250, 250, 'ml'), need('cucumber', 100)], {}, {});
+  const a = store('atb', [offer('rice', '1 кг', 20), offer('milk', '1 л', 40), offer('cucumber', '1 кг', 30)]);
+  const b = store('silpo', [offer('rice', '1 кг', 25), offer('milk', '1 л', 30), offer('cucumber', '1 кг', 15)]);
+  const c = store('metro', [offer('rice', '1 кг', 1)]);
+  const complete = compareShoppingBaskets([a, b, c], basket, {});
+  assert.equal(complete.cheapestUah, 70);
+  assert.equal(complete.quotes[2].comparableUah, null);
+  const partial = compareShoppingBaskets([a, c], basket, {});
+  assert.equal(partial.usingCommonSubset, true);
+  assert.equal(partial.comparableCount, 1);
+  assert.deepEqual(partial.quotes.map(({ comparableUah }) => comparableUah), [20, 1]);
+  assert.equal(compareShoppingBaskets([c, store('varus', [])], basket, {}).cheapestUah, null);
+});
+
+test('labels unit prices only for packs with a measured weight or volume', () => {
+  assert.deepEqual(getUnitPrice(offer('rice', '750 г', 45)), { priceUah: 60, unit: 'kg' });
+  assert.deepEqual(getUnitPrice(offer('milk', '0,5 л', 30)), { priceUah: 60, unit: 'l' });
+  assert.equal(getUnitPrice(offer('eggs', '10 шт.', 70)), null);
+});
+
+test('keeps unquantified ingredients visible unless stocked or explicitly added', () => {
+  const salt = { pantryId: 'salt', required: null, shortage: null };
+  const water = { ...need('ingredient:water', 100), label: { uk: 'Вода', en: 'Water' } };
+  assert.equal(getBasketNeeds([salt, water], {}, {}).length, 1);
+  assert.equal(getBasketNeeds([salt], {}, { salt: { quantity: 2, unit: 'g' } }).length, 0);
+  const basket = getBasketNeeds([salt], { salt: { quantity: 1, amount: amount(1000) } }, {});
+  assert.equal(basket.length, 1);
+  assert.deepEqual(basket[0].amount, amount(1000));
+});

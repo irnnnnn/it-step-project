@@ -3,7 +3,7 @@ import { createGroceryCalculator, type GroceryPurchase, type RecipeSelection } f
 import { estimateQuantityInUnit, getRecipePriceIndex, isPlainCookingWater } from '@/src/lib/recipeServingCost';
 import type { SupermarketInfo } from '@/src/types/supermarket';
 
-export type CartBudgetQuantities = (purchases: readonly GroceryPurchase[]) => ReadonlyMap<string, number>;
+export type CartBudgetQuantities = (purchases: readonly GroceryPurchase[]) => ReadonlyMap<string, number | null>;
 
 export interface MenuBudgetQuote {
   amountUah: number;
@@ -63,6 +63,10 @@ export function createMenuBudgetEvaluator(
     }
     const productsToBuy = quantities.size;
     for (const [id, count] of getCartQuantities?.(purchases) ?? []) {
+      if (count === null) {
+        unresolved.add(id);
+        continue;
+      }
       known.set(id, Math.max(known.get(id) ?? 0, count));
       quantities.set(id, Math.max(quantities.get(id) ?? 0, count));
     }
