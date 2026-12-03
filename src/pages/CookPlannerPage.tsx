@@ -13,7 +13,6 @@ import {
   Minus,
   Moon,
   Plus,
-  RotateCcw,
   Store,
   User,
   Users,
@@ -55,6 +54,7 @@ import {
   DislikesStep,
 } from '@/src/components/cook/AllergiesAndDislikesSteps';
 import { HomePantryStep } from '@/src/components/cook/HomePantryStep';
+import { RestartPlannerButton } from '@/src/components/cook/RestartPlannerButton';
 import {
   BudgetStep,
   SummaryStep,
@@ -104,7 +104,6 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     weeklyBudget,
     setWeeklyBudget,
     requestAutoFill,
-    resetPlanner,
   } = usePlanner();
   const {
     selectedStoreId,
@@ -181,19 +180,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
             <span>{t('На головну', 'Back to Home')}</span>
           </button>
 
-          {currentStepIndex > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                resetPlanner();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C695F] dark:text-[#A9B8AC] transition-colors hover:text-[#568362] dark:hover:text-[#82B38E] cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('Почати опитування знову', 'Restart planner')}</span>
-            </button>
-          )}
+          <RestartPlannerButton onReset={() => window.scrollTo({ top: 0 })} />
         </div>
 
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl">
@@ -943,6 +930,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               onReviewRestrictions={() => goToStep('kitchen')}
               onOpenShoppingList={() => onNavigate('/shopping-list')}
               onOpenMenu={() => onNavigate('/menu')}
+              onOpenCatalog={() => onNavigate('/recipes')}
             />
           )}
         </motion.div>

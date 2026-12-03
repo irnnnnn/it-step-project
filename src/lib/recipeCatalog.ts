@@ -82,7 +82,7 @@ export function filterRecipeCatalog(
   filters: RecipeCatalogFilters,
   search: string,
   sort: RecipeCatalogSort,
-  restrictions: RecipeRestrictions,
+  restrictions: RecipeRestrictions = unrestricted,
 ) {
   const query = normalizeRecipeSearch(search);
   let blockedByPreferences = false;

@@ -82,8 +82,7 @@ const PLANNER_STORAGE_VERSION = 2;
 const DEFAULT_APPLIANCES: KitchenApplianceId[] = ['stove', 'oven'];
 const KITCHEN_STEP_INDEX = PLANNER_STEPS.findIndex(({ id }) => id === 'kitchen');
 
-function restorePlanner(): PlannerState {
-  const saved = readStoredState(PLANNER_STORAGE_KEY, [1, PLANNER_STORAGE_VERSION]);
+function restorePlanner(saved: Record<string, unknown>): PlannerState {
   const savedDiners = asRecord(saved.diners);
   const diners = {
     adults: readInteger(savedDiners.adults, 0, MAX_DINERS_PER_GROUP) ?? 2,
@@ -126,7 +125,7 @@ function restorePlanner(): PlannerState {
 }
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState(restorePlanner);
+  const [state, setState] = useState(() => restorePlanner(readStoredState(PLANNER_STORAGE_KEY, [1, PLANNER_STORAGE_VERSION])));
 
   useEffect(() => {
     writeStoredState(PLANNER_STORAGE_KEY, state, PLANNER_STORAGE_VERSION);
@@ -187,12 +186,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         const entry: MenuEntry = { ...draft, id, source: 'manual' };
         updateMenu((entries) => draft.id ? entries.map((item) => item.id === id ? entry : item) : [...entries, entry]);
       },
-      resetPlanner: () => setState((prev) => ({
-        ...prev,
-        activeStep: 'supermarket',
-        hasReachedSummary: false,
-        hasInitializedPlan: prev.menuEntries.length > 0,
-      })),
+      resetPlanner: () => setState(restorePlanner({})),
     };
   }, []);
 

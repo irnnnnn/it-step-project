@@ -55,12 +55,13 @@ interface RecipesPageProps {
 export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const { language, t } = useSettings();
   const { pantryStock, selectedStore } = useCart();
-  const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances, setActiveStep } = usePlanner();
+  const { recipeRestrictions, setActiveStep } = usePlanner();
   const priceStore = selectedStore ?? SUPERMARKETS[0];
   const priceStoreName = language === 'uk' ? priceStore.name : SUPERMARKET_META_EN[priceStore.id].name;
   const [filters, setFilters] = useState(DEFAULT_RECIPE_FILTERS);
   const [sort, setSort] = useState<RecipeCatalogSort>('pantry');
   const [searchQuery, setSearchQuery] = useState('');
+  const [usePlannerSettings, setUsePlannerSettings] = useState(false);
   const [visibleCount, setVisibleCount] = useState(RECIPE_PAGE_SIZE);
   const [activeRecipe, setActiveRecipe] = useState<DemoRecipe | null>(null);
 
@@ -72,6 +73,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const resetFilters = () => {
     setFilters(DEFAULT_RECIPE_FILTERS);
     setSearchQuery('');
+    setUsePlannerSettings(false);
     setSort('pantry');
     setVisibleCount(RECIPE_PAGE_SIZE);
   };
@@ -79,19 +81,15 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const localizedDiets = DIET_STYLES.map((d) => localizeDiet(d, language));
   const advancedFilterCount = (Object.keys(filters) as (keyof RecipeCatalogFilters)[])
     .filter((key) => key !== 'meal' && key !== 'diet' && filters[key] !== DEFAULT_RECIPE_FILTERS[key]).length;
-  const canReset = advancedFilterCount > 0 || filters.meal !== 'any' || filters.diet !== 'no_limits' ||
+  const hasPlannerRestrictions = recipeRestrictions.selectedAllergens.length > 0 || recipeRestrictions.selectedDislikes.length > 0 ||
+    recipeRestrictions.selectedDiet !== 'no_limits' || recipeRestrictions.selectedAppliances !== undefined;
+  const canReset = usePlannerSettings || advancedFilterCount > 0 || filters.meal !== 'any' || filters.diet !== 'no_limits' ||
     searchQuery !== '' || sort !== 'pantry';
 
   const catalog = useMemo(() => buildRecipeCatalog(PLANNER_RECIPES, pantryStock, priceStore), [pantryStock, priceStore]);
   const { entries: filteredRecipes, blockedByPreferences } = useMemo(() =>
-    filterRecipeCatalog(catalog, filters, searchQuery, sort, {
-      selectedAllergens,
-      selectedDislikes,
-      selectedDiet,
-      selectedAppliances: hasSelectedAppliances ? selectedAppliances : undefined,
-    }),
-  [catalog, filters, searchQuery, sort,
-    selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances]);
+    filterRecipeCatalog(catalog, filters, searchQuery, sort, usePlannerSettings ? recipeRestrictions : undefined),
+  [catalog, filters, searchQuery, sort, usePlannerSettings, recipeRestrictions]);
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -192,6 +190,16 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
           ))}
         </div>
         <RecipeCatalogFilterPanel filters={filters} origins={RECIPE_ORIGINS} active={advancedFilterCount} onChange={updateFilter} />
+        {hasPlannerRestrictions && (
+          <label className="inline-flex cursor-pointer items-start gap-2 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+            <input type="checkbox" checked={usePlannerSettings} onChange={(event) => {
+              setUsePlannerSettings(event.target.checked);
+              setVisibleCount(RECIPE_PAGE_SIZE);
+            }} className="mt-0.5 size-4 shrink-0 accent-[#568362]" />
+            {t('Враховувати алергії, харчування, небажані продукти й техніку з планувальника',
+               'Apply planner allergies, diet, disliked foods and appliances')}
+          </label>
+        )}
       </div>
 
       <div className="mt-4 flex flex-col gap-3 border-b border-[#E3EAE4] pb-4 sm:flex-row sm:items-end sm:justify-between dark:border-[#2A372D]">

@@ -241,6 +241,7 @@ interface SummaryStepProps {
   onReviewRestrictions: () => void;
   onOpenShoppingList: () => void;
   onOpenMenu: () => void;
+  onOpenCatalog: () => void;
 }
 
 type RecipeFilterMode = 'all' | 'planned' | 'pantry_best';
@@ -264,6 +265,7 @@ export function SummaryStep({
   onReviewRestrictions,
   onOpenShoppingList,
   onOpenMenu,
+  onOpenCatalog,
 }: SummaryStepProps) {
   const { language, t } = useSettings();
   const locale = language === 'uk' ? 'uk-UA' : 'en-US';
@@ -289,6 +291,7 @@ export function SummaryStep({
   } = useCart();
 
   const {
+    activeStep,
     menuEntries,
     updateMenu,
     saveMenuEntry,
@@ -339,11 +342,11 @@ export function SummaryStep({
   const hasEmptySlots = slots.some((slot) => !menuEntries.some(({ day, meal }) => slot.day === day && slot.meal === meal));
 
   const autoPickRecipesWithinBudget = useCallback((refreshAutomatic: boolean) => {
-    if (autoOptions) updateMenu((entries) => fillEmptyMenuSlots(
+    if (activeStep === 'summary' && autoOptions) updateMenu((entries) => fillEmptyMenuSlots(
       refreshAutomatic ? entries.filter(({ source }) => source !== 'automatic') : entries,
       autoOptions,
     ));
-  }, [autoOptions, updateMenu]);
+  }, [activeStep, autoOptions, updateMenu]);
 
   useEffect(() => {
     if (selectedStore && !hasInitializedPlan) {
@@ -718,6 +721,10 @@ export function SummaryStep({
                 .join(' · ')}
             </div>
           )}
+          <Button type="button" variant="outline" size="sm" onClick={onOpenCatalog}>
+            <BookOpen className="size-4" aria-hidden="true" />
+            {t('Переглянути всі рецепти', 'Browse all recipes')}
+          </Button>
         </div>
         </ScrollReveal>
 
