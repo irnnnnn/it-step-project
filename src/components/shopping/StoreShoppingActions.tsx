@@ -3,21 +3,24 @@ import { Copy, ExternalLink } from 'lucide-react';
 import { Button, buttonVariants } from '@/src/components/ui/button';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { ShoppingListItemDetail } from '@/src/context/CartContext';
+import type { CustomShoppingItem } from '@/src/lib/shoppingBasket';
 import { STOREFRONTS } from '@/src/data/storefronts';
 import type { SupermarketId } from '@/src/types/supermarket';
 
 interface StoreShoppingActionsProps {
   storeId: SupermarketId;
   items: ShoppingListItemDetail[];
+  customItems?: CustomShoppingItem[];
 }
 
-export function StoreShoppingActions({ storeId, items }: StoreShoppingActionsProps) {
+export function StoreShoppingActions({ storeId, items, customItems = [] }: StoreShoppingActionsProps) {
   const { t } = useSettings();
   const [copiedList, setCopiedList] = useState('');
   const [showManualCopy, setShowManualCopy] = useState(false);
-  const list = items
-    .map(({ product, quantity }) => `${product.name} — ${quantity} × ${product.unit}`)
-    .join('\n');
+  const list = [
+    ...items.map(({ product, quantity }) => `${product.name} — ${quantity} × ${product.unit}`),
+    ...customItems.map(({ name, quantity }) => `${name} — ${quantity}`),
+  ].join('\n');
 
   async function copyList() {
     try {

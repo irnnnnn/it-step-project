@@ -72,4 +72,15 @@
 
 Логотипи взято з офіційних сайтів мереж або з їхніх матеріалів для преси. [АТБ](https://www.atbmarket.com/) · [Сільпо](https://silpo.ua/) · [VARUS](https://varus.ua/press-kit) · [FOZZY](https://fozzyshop.ua/) · [Таврія В](https://tavriav.org/home/) · [Копійка](https://kopiyka.ua/) · [METRO](https://www.metro.ua/).
 
-Ціни збережено у `src/data/odesaPrices.json` станом на 1 грудня 2026 року. Для окремих вагових товарів ціну за 100 г перераховано на зазначену в списку вагу. Акційні ціни FOZZY з указаним терміном дії після завершення акції замінюються довідковими оцінками. Знімок цін оновлюється заміною даних у файлі. [АТБ](https://www.atbmarket.com/odesa/catalog/289-ovochi) · [Сільпо](https://silpo.ua/offers/city/odesa) · [VARUS](https://varus.ua/odesa/ovochi-svizhi) · [FOZZY](https://gotoshop.ua/odessa/discounts/seriozni-zakupi-2026-11-27-2026-12-03/) · [Таврія В](https://zakaz.ua/uk/odesa/vegetables-zakaz/store_tavriav/) · [Копійка](https://kopiyka.ua/catalog/ovochi-ta-frukti) · [METRO](https://zakaz.ua/uk/odesa/vegetables-zakaz/store_metro/).
+Ціни збережено у `src/data/odesaPrices.json` станом на 1 грудня 2026 року. Для окремих вагових товарів ціну за 100 г перераховано на зазначену в списку вагу. Після завершення акції її ціну замінює довідкова оцінка. [АТБ](https://www.atbmarket.com/odesa/catalog/289-ovochi) · [Сільпо](https://silpo.ua/offers/city/odesa) · [VARUS](https://varus.ua/odesa/ovochi-svizhi) · [FOZZY](https://gotoshop.ua/odessa/discounts/seriozni-zakupi-2026-11-27-2026-12-03/) · [Таврія В](https://zakaz.ua/uk/odesa/vegetables-zakaz/store_tavriav/) · [Копійка](https://kopiyka.ua/catalog/ovochi-ta-frukti) · [METRO](https://zakaz.ua/uk/odesa/vegetables-zakaz/store_metro/).
+
+### Оновлення знімка цін
+
+Підготуйте JSON за структурою `src/data/odesaPrices.json`. У `checkedOn` вкажіть дату перевірки джерела у форматі `YYYY-MM-DD`. У `stores` додайте перевірені позиції за ідентифікаторами мереж і товарів. Для кожної позиції вкажіть назву, фасування, ціну в гривнях і HTTPS-посилання на джерело. Для акцій можна додати `validThrough`. Якщо позиції перевіряли в різні дні, додайте `checkedOn` для кожної відповідної ціни.
+
+```sh
+npm run prices:update -- /path/to/odesa-update.json --check
+npm run prices:update -- /path/to/odesa-update.json
+```
+
+Імпорт змінює знімок і зберігає решту позицій разом із датами їхньої перевірки. Відхиляються записи зі старішою датою, ніж у наявної ціни того самого товару. Після імпорту опублікуйте збірку з оновленим знімком.

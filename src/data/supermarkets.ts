@@ -1,17 +1,14 @@
 import { additionalStoreProducts } from '@/src/data/products';
 import priceSnapshot from '@/src/data/odesaPrices.json';
+import type { CatalogPrice } from '@/src/lib/priceSnapshot';
 import type {
   SupermarketId,
   SupermarketInfo,
   SupermarketProduct,
 } from '@/src/types/supermarket';
 
-type CatalogPrice = Pick<SupermarketProduct, 'name' | 'unit' | 'priceUah'> & {
-  url: string;
-  validThrough?: string;
-};
-
 const observedPrices: Partial<Record<SupermarketId, Record<string, CatalogPrice>>> = priceSnapshot.stores;
+export const PRICE_SNAPSHOT_CHECKED_ON = priceSnapshot.checkedOn;
 const todayInOdesa = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date());
 
 /**
@@ -104,7 +101,7 @@ function buildPriceCatalog(
       unit: observed.unit,
       priceUah: observed.priceUah,
       priceSource: {
-        checkedOn: priceSnapshot.checkedOn,
+        checkedOn: observed.checkedOn ?? PRICE_SNAPSHOT_CHECKED_ON,
         url: observed.url,
         offerName: observed.name,
         validThrough: observed.validThrough,

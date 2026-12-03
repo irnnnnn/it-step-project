@@ -23,9 +23,8 @@ export function ProductPriceSource({ source }: { source?: SupermarketProduct['pr
       title={source.offerName}
       className="underline underline-offset-2"
     >
-      {endDate
-        ? t(`Одеса · акція до ${endDate}`, `Odesa · offer through ${endDate}`)
-        : t(`Одеса · перевірено ${verifiedDate}`, `Odesa · checked ${verifiedDate}`)}
+      {t(`Одеса · перевірено ${verifiedDate}`, `Odesa · checked ${verifiedDate}`)}
+      {endDate && t(` · акція до ${endDate}`, ` · offer through ${endDate}`)}
     </a>
   );
 }

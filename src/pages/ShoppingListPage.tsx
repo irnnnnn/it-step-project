@@ -8,23 +8,24 @@ import {
   Plus,
   Search,
   Sparkles,
-  Store,
   Trash2,
 } from 'lucide-react';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { STOREFRONTS } from '@/src/data/storefronts';
-import { localizeProduct, localizeStore } from '@/src/data/translations';
+import { localizeProduct, localizeStore, PRODUCT_CATEGORY_EN } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
-import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { StoreShoppingActions } from '@/src/components/shopping/StoreShoppingActions';
 import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
+import { StoreBasketComparison } from '@/src/components/shopping/StoreBasketComparison';
+import { CustomShoppingProductForm, CustomShoppingProductRow, shoppingCategories } from '@/src/components/shopping/CustomShoppingProducts';
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
+import { getUnitPrice } from '@/src/lib/shoppingBasket';
 import { cn } from '@/src/lib/utils';
 
 interface ShoppingListPageProps {
@@ -38,6 +39,10 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     setSelectedStoreId,
     selectedStore,
     cartItems,
+    customItems,
+    storeComparison,
+    basketMissing,
+    missingBasketLabels,
     totalItemsCount,
     subtotalUah,
     addItem,
@@ -88,7 +93,13 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
   const selectedQuickProduct = matchingProducts.find((product) => product.id === quickAddProductId)
     ?? matchingProducts[0];
 
-  const boughtCount = cartItems.filter((item) => item.checked).length;
+  const itemCount = cartItems.length + customItems.length;
+  const boughtCount = [...cartItems, ...customItems].filter((item) => item.checked).length;
+  const groupedItems = shoppingCategories.flatMap((category) => {
+    const items = cartItems.filter(({ product }) => product.category === category);
+    const custom = customItems.filter((item) => item.category === category);
+    return items.length || custom.length ? [{ category, items, custom }] : [];
+  });
 
   const handleQuickAdd = () => {
     if (!selectedStoreId) {
@@ -102,7 +113,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
   };
 
   const handleCopyShoppingList = async () => {
-    if (cartItems.length === 0) return;
+    if (itemCount === 0) return;
     const lines = [
       `${t('Список покупок', 'Shopping list')} (${activeStore.name})`,
       ...cartItems.map(({ product, quantity, lineTotalUah, checked, planned }) => {
@@ -112,7 +123,9 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
           : '';
         return `${checked ? '[x]' : '[ ]'} ${p.name} (${p.unit}) × ${quantity} — ${formatPrice(lineTotalUah)}${need}`;
       }),
-      `${t('Орієнтовна сума:', 'Estimated total:')} ${formatPrice(subtotalUah)}`,
+      ...customItems.map(({ checked, name, quantity }) =>
+        `${checked ? '[x]' : '[ ]'} ${name} × ${quantity} · ${t('ціна невідома', 'price unknown')}`),
+      `${basketMissing || customItems.length ? t('Відома сума', 'Known subtotal') : t('Орієнтовна сума', 'Estimated total')} — ${formatPrice(subtotalUah)}`,
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -175,8 +188,8 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
             {t(
-              'Інгредієнти, яких бракує для вибраних рецептів. Перемикайте мережі, щоб порівняти орієнтовну вартість кошика.',
-              'Ingredients missing from your pantry. Switch grocery chains to compare estimated basket costs.'
+              'Порівняйте вартість кошика в семи мережах і оберіть магазин для списку покупок.',
+              'Compare the cost of your basket across seven chains and choose a store for your shopping list.'
             )}
           </p>
         </div>
@@ -202,59 +215,16 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
         )}
       </div>
 
-      {/* Store price comparison selector */}
-      <div className="mt-8">
-        <div className="mb-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
-            <Store
-              className="h-4 w-4 text-[#568362] dark:text-[#82B38E]"
-              aria-hidden="true"
-            />
-            <span>{t('Мережа для розрахунку цін', 'Store for price calculation')}</span>
-          </div>
-          <span className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-            {t('Обрано:', 'Selected:')}{' '}
-            <strong className="text-[#222B24] dark:text-[#F1F5F1]">
-              {activeStore.name}
-            </strong>
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          {localizedStores.map((store) => {
-            const isSelected = store.id === (selectedStoreId ?? activeStore.id);
-            return (
-              <button
-                key={store.id}
-                type="button"
-                onClick={() => setSelectedStoreId(store.id)}
-                aria-pressed={isSelected}
-                className={cn(
-                  'flex flex-col items-center justify-center gap-2 rounded-2xl border p-3.5 text-center transition-all duration-200 active:scale-[0.98] cursor-pointer',
-                  isSelected
-                    ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE] dark:bg-[#202A22]'
-                    : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] hover:border-[#7DA988] dark:hover:border-[#639470] hover:bg-[#EDF4EE]/45 dark:hover:bg-[#202A22]/60'
-                )}
-              >
-                <div className="scale-90">
-                  <SupermarketLogo id={store.id} />
-                </div>
-                <div className="text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1]">
-                  {store.name}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <StoreBasketComparison stores={localizedStores} selectedStore={activeStore}
+        comparison={storeComparison} customCount={customItems.length} loading={planLoading} onSelect={setSelectedStoreId} />
 
       <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
-          {cartItems.length > 0 ? (
+          {itemCount > 0 ? (
             <div className="rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-4">
                 <div className="text-sm font-semibold text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
-                  {t('Позицій у списку:', 'Items in list:')} {cartItems.length} ·{' '}
+                  {t('Позицій у списку:', 'Items in list:')} {itemCount} ·{' '}
                   {t('Куплено:', 'Purchased:')} {boughtCount}
                 </div>
 
@@ -290,9 +260,15 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                 </div>
               </div>
 
-              <ul className="divide-y divide-[#E3EAE4] dark:divide-[#2A372D]">
-                {cartItems.map(({ product, quantity, lineTotalUah, checked, planned }) => {
+              {groupedItems.map(({ category, items, custom }) => (
+              <section key={category} className="mt-4">
+                <h3 className="rounded-lg bg-[#EDF4EE] px-3 py-2 text-sm font-semibold dark:bg-[#202A22]">
+                  {category === 'Інше' ? t('Інше', 'Other') : language === 'uk' ? category : PRODUCT_CATEGORY_EN[category]}
+                </h3>
+                <ul className="divide-y divide-[#E3EAE4] dark:divide-[#2A372D]">
+                {items.map(({ product, quantity, lineTotalUah, checked, planned, requested }) => {
                   const localizedProd = localizeProduct(product, language);
+                  const unitPrice = getUnitPrice(product);
                   const searchName = HOME_PANTRY_ITEMS.find((item) => item.id === product.pantryMatchId)
                     ?.label ?? product.name;
                   return (
@@ -331,8 +307,8 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                               {localizedProd.name}
                             </span>
                             <span className="block text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
-                              {localizedProd.category} · {localizedProd.unit} ·{' '}
-                              {formatPrice(localizedProd.priceUah)}
+                              {t('Упаковка', 'Pack')} {localizedProd.unit} · {formatPrice(localizedProd.priceUah)}
+                              {unitPrice && ` · ${formatPrice(unitPrice.priceUah)}/${unitPrice.unit === 'kg' ? t('кг', 'kg') : t('л', 'L')}`}
                             </span>
                           </span>
                         </button>
@@ -340,6 +316,12 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                           <div className="ml-[2.375rem] mt-2">
                             <GroceryQuantities need={planned.need} purchase={{ pack: planned.pack, quantity }} />
                           </div>
+                        )}
+                        {requested && (!planned || planned.need.shortage.value !== requested.value) && (
+                          <p className="ml-[2.375rem] mt-1 text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
+                            {planned ? t('Вибрана кількість', 'Selected quantity') : t('Потрібно', 'Required')}{' '}
+                            <strong className="font-medium text-[#222B24] dark:text-[#F1F5F1]">{formatIngredientAmount(requested, language)}</strong>
+                          </p>
                         )}
                         <div className="ml-[2.375rem] mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                           <ProductPriceSource source={product.priceSource} />
@@ -400,7 +382,10 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                     </li>
                   );
                 })}
-              </ul>
+                {custom.map((item) => <CustomShoppingProductRow key={item.id} item={item} storeId={activeStore.id} />)}
+                </ul>
+              </section>
+              ))}
             </div>
           ) : planLoading ? (
             <p role="status" className="rounded-2xl bg-[#EDF4EE] dark:bg-[#202A22] p-5 text-sm">
@@ -429,6 +414,14 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
             </div>
           )}
           <GroceryReview needs={plannedGroceries.review} />
+          {missingBasketLabels.length > 0 && (
+            <details className="rounded-2xl border border-[#E3EAE4] p-4 text-sm dark:border-[#2A372D]">
+              <summary className="cursor-pointer font-semibold">{t('Позиції без сумісної упаковки', 'Items without a matching pack')}</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {missingBasketLabels.map((name, index) => <li key={index}>{name[language]}</li>)}
+              </ul>
+            </details>
+          )}
           {planUnavailable && (
             <p role="status" className="text-sm">
               {t('Не вдалося завантажити рецепти плану.', 'Could not load the planned recipes.')}
@@ -439,7 +432,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
         <aside className="space-y-6 lg:col-span-4">
           <div className="rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE] dark:bg-[#202A22] p-6">
             <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
-              {t('Орієнтовний чек', 'Estimated total')} · {activeStore.name}
+              {basketMissing || customItems.length ? t('Відомий підсумок', 'Known subtotal') : t('Орієнтовний чек', 'Estimated total')} · {activeStore.name}
             </div>
             <div className="mt-2 font-serif text-3xl font-semibold tabular-nums text-[#222B24] dark:text-[#F1F5F1]">
               {formatPrice(subtotalUah)}
@@ -449,8 +442,8 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                 ? `У списку ${totalItemsCount} од. товарів. Ціни з одеських каталогів мають посилання на джерело.`
                 : `${totalItemsCount} items. Odesa catalog prices link to their sources.`}
             </p>
-            {cartItems.length > 0 && (
-              <StoreShoppingActions key={activeStore.id} storeId={activeStore.id} items={cartItems} />
+            {itemCount > 0 && (
+              <StoreShoppingActions key={activeStore.id} storeId={activeStore.id} items={cartItems} customItems={customItems} />
             )}
             {hasReachedSummary && (
               <Button
@@ -470,6 +463,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
             )}
           </div>
 
+          <CustomShoppingProductForm />
           {availableToQuickAdd.length > 0 && (
             <div className="rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] p-6">
               <h3 className="font-serif text-lg font-semibold text-[#222B24] dark:text-[#F1F5F1]">
