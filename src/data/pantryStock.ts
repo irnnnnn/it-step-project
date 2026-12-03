@@ -13,6 +13,10 @@ export type PantryStock =
 
 export const UNKNOWN_PANTRY_STOCK = { quantity: null, unit: null } satisfies PantryStock;
 
+export function rememberPantryItems(current: readonly string[], used: readonly string[] = []): string[] {
+  return [...new Set([...used, ...current])].slice(0, 24);
+}
+
 export function isPantryUnit(value: unknown): value is PantryUnit {
   return typeof value === 'string' && Object.hasOwn(PANTRY_UNITS, value);
 }

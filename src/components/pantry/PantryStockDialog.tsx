@@ -48,7 +48,7 @@ export function PantryStockDialog({
   const [unit, setUnit] = useState<PantryUnit>(stock.unit ?? 'g');
   const invalid = draft.trim() !== '' && parseQuantity(draft) === null;
   const step = PANTRY_UNITS[unit].step;
-  const quantity = stock.quantity ?? 0;
+  const quantity = parseQuantity(draft) ?? 0;
 
   function updateQuantity(input: string) {
     setDraft(input);
@@ -144,7 +144,7 @@ export function PantryStockDialog({
                   const next = event.target.value;
                   if (!isPantryUnit(next)) return;
                   setUnit(next);
-                  if (stock.quantity !== null) onChange({ quantity: stock.quantity, unit: next });
+                  if (quantity > 0) onChange({ quantity, unit: next });
                 }}
                 className="h-[46px] rounded-xl border border-[#D2DDD4] dark:border-[#3A4B3E] bg-[#FDFCFA] dark:bg-[#181F1A] px-3 text-sm focus-visible:outline-2 focus-visible:outline-[#568362]"
               >
