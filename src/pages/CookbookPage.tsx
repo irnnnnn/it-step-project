@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, BookMarked, CalendarPlus, Clock, Folder, Heart, Plus, Search, StickyNote } from 'lucide-react';
+import { ArrowRight, BookMarked, CalendarPlus, Clock, Folder, Heart, History, Plus, Search, StickyNote } from 'lucide-react';
 import { useCookbook } from '@/src/context/CookbookContext';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
@@ -18,13 +18,14 @@ import type { AppRoute } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { MenuEntryDialog } from '@/src/components/menu/MenuEntryDialog';
 import { CookbookCollectionDialog, type CollectionDialogTarget } from '@/src/components/recipes/CookbookCollectionDialog';
+import { CookingHistory } from '@/src/components/recipes/CookingHistory';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
 import { RecipeNoteField } from '@/src/components/recipes/RecipeNoteField';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
 
-type CookbookView = 'all' | 'favorites' | { collectionId: string };
+type CookbookView = 'all' | 'favorites' | 'history' | { collectionId: string };
 
 const catalog = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe]));
 const searchFields = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, getRecipeSearchFields(recipe)]));
@@ -33,7 +34,7 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
   const { cookbook } = useCookbook();
   const { language, t } = useSettings();
   const { recipeRestrictions, menuEntries, selectedMeals, selectedDays, diners, weeklyBudget, saveMenuEntry } = usePlanner();
-  const { selectedStore, setSelectedStoreId, pantryStock, getBudgetCartQuantities } = useCart();
+  const { selectedStore, setSelectedStoreId, pantryStock, getBudgetCartQuantities, cookingHistory } = useCart();
   const [view, setView] = useState<CookbookView>('all');
   const [search, setSearch] = useState('');
   const [collectionDialog, setCollectionDialog] = useState<CollectionDialogTarget | null>(null);
@@ -98,12 +99,13 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
       <div className="mt-7 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <aside className="self-start rounded-2xl border border-[#E3EAE4] bg-[#EDF4EE]/50 p-3 dark:border-[#2A372D] dark:bg-[#202A22]/60">
           <div role="group" aria-label={t('Збережені рецепти й добірки', 'Saved recipes and collections')} className="space-y-1">
-            {[
+            {([
               { view: 'all', label: t('Усі збережені', 'All saved'), count: savedIds.length, Icon: BookMarked },
               { view: 'favorites', label: t('Обране', 'Favorites'), count: favoriteIds.length, Icon: Heart },
-            ].map(({ view: key, label, count, Icon }) => (
+              { view: 'history', label: t('Історія приготувань', 'Cooking history'), count: cookingHistory.length, Icon: History },
+            ] as const).map(({ view: key, label, count, Icon }) => (
               <button key={key} type="button" aria-pressed={activeView === key}
-                onClick={() => selectView(key === 'favorites' ? 'favorites' : 'all')}
+                onClick={() => selectView(key)}
                 className={navClass(activeView === key)}>
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
                 <span className="flex-1 text-left">{label}</span><span className="tabular-nums">{count}</span>
@@ -127,6 +129,9 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
         </aside>
 
         <div className="min-w-0">
+          {activeView === 'history' ? (
+            <CookingHistory catalog={catalog} onOpenRecipe={(id) => setOpenRecipe(eligible.get(id) ?? catalog.get(id) ?? null)} />
+          ) : <>
           {activeCollection && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="min-w-0 break-words font-serif text-xl font-semibold">{activeCollection.name}</h2>
@@ -215,6 +220,7 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
               </Button>
             </div>
           )}
+          </>}
         </div>
       </div>
 

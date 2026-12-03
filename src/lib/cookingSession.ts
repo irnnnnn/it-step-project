@@ -9,6 +9,7 @@ export interface CookingSession {
   servings: number | null;
   finished: boolean;
   timers: Record<string, StepTimer>;
+  attemptId?: string;
 }
 
 const durationUnits = String.raw`секунд(?:[аиу])?|хвилин(?:[аиу])?|годин(?:[аиу])?|сек\.|хв\.|год\.`;
@@ -18,6 +19,10 @@ const instructionDurations = new RegExp(`${numericDuration}|${singleMinute}`, 'g
 
 export function createCookingSession(servings: number | null = null): CookingSession {
   return { index: 0, completed: [], servings, finished: false, timers: {} };
+}
+
+export function cookingAttemptId(recipe: DemoRecipe, session: CookingSession): string {
+  return session.attemptId ?? storageKey(recipe);
 }
 
 function storageKey({ id, methodLabel }: DemoRecipe) {
@@ -73,6 +78,7 @@ export function restoreCookingSession(value: unknown, steps: readonly RecipeStep
     servings,
     finished,
     timers,
+    ...(typeof saved.attemptId === 'string' && saved.attemptId ? { attemptId: saved.attemptId } : {}),
   };
 }
 

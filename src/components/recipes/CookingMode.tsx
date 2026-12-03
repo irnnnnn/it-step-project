@@ -15,10 +15,12 @@ interface CookingModeProps {
   session: CookingSession;
   setSession: Dispatch<SetStateAction<CookingSession>>;
   formatInstruction: (step: RecipeStep, servings: number) => string;
+  recorded: boolean;
+  onRecord: () => void;
   onBack: () => void;
 }
 
-export function CookingMode({ recipe, presets, session, setSession, formatInstruction, onBack }: CookingModeProps) {
+export function CookingMode({ recipe, presets, session, setSession, formatInstruction, recorded, onRecord, onBack }: CookingModeProps) {
   const { language, t } = useSettings();
   const { supported, enabled, status, toggle } = useCookingScreenLock();
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
@@ -129,6 +131,7 @@ export function CookingMode({ recipe, presets, session, setSession, formatInstru
               <Check className="size-7" aria-hidden="true" />
             </span>
             <h2 ref={heading} tabIndex={-1} className="font-serif text-3xl font-semibold outline-none">{t('Страва готова!', 'Your dish is ready!')}</h2>
+            {recorded && <p role="status" className="mt-3 text-sm">{t('Збережено в історії приготувань', 'Saved to cooking history')}</p>}
           </div>
         )}
       </div>
@@ -165,9 +168,14 @@ export function CookingMode({ recipe, presets, session, setSession, formatInstru
             {lastStep ? <Check className="size-4" aria-hidden="true" /> : <ArrowRight className="size-4" aria-hidden="true" />}
           </Button>
         </nav>}
-        {finished && !ingredientsOpen && <Button type="button" className="h-12 w-full" onClick={onBack}>
-          <CookingPot className="size-4" aria-hidden="true" />{t('Повернутися до рецепта', 'Return to recipe')}
-        </Button>}
+        {finished && !ingredientsOpen && <div className="flex flex-wrap gap-2">
+          {!recorded && <Button type="button" className="h-12 grow" onClick={onRecord}>
+            <Check className="size-4" aria-hidden="true" />{t('Позначити приготованим', 'Mark as cooked')}
+          </Button>}
+          <Button type="button" variant={recorded ? 'default' : 'outline'} className="h-12 grow" onClick={onBack}>
+            <CookingPot className="size-4" aria-hidden="true" />{t('Повернутися до рецепта', 'Return to recipe')}
+          </Button>
+        </div>}
       </footer>
     </>
   );

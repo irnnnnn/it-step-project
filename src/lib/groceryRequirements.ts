@@ -38,7 +38,7 @@ export function getPlannedServings({ adults, children }: DinersState): number {
   return Math.max(1, Math.round(adults + children * 0.6));
 }
 
-function normalizeStock(value: number, unit: PantryUnit): RecipeAmount {
+export function normalizeStock(value: number, unit: PantryUnit): RecipeAmount {
   const [baseUnit, multiplier] = stockUnits[unit];
   return { value: value * multiplier, unit: baseUnit };
 }
