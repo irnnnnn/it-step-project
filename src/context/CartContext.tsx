@@ -58,6 +58,7 @@ interface CartContextValue {
   removeItem: (productId: string) => void;
   toggleChecked: (productId: string) => void;
   clearCart: () => void;
+  resetShoppingSetup: (resetPantry: boolean) => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -82,8 +83,7 @@ function restorePantryStock(saved: Record<string, unknown>): CartState['pantrySt
   return stock;
 }
 
-function restoreCart(): CartState {
-  const saved = readStoredState(CART_STORAGE_KEY, [1, 2, 3, CART_STORAGE_VERSION]);
+function restoreCart(saved: Record<string, unknown>): CartState {
   const store = SUPERMARKETS.find(({ id }) => id === saved.selectedStoreId);
   const legacy = saved.entries === undefined;
   const savedEntries = asRecord(legacy ? saved.items : saved.entries);
@@ -141,7 +141,7 @@ function restoreCart(): CartState {
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { menuEntries, recipeRestrictions } = usePlanner();
-  const [state, setState] = useState(restoreCart);
+  const [state, setState] = useState(() => restoreCart(readStoredState(CART_STORAGE_KEY, [1, 2, 3, CART_STORAGE_VERSION])));
   const [catalog, setCatalog] = useState<PlannerRecipe[] | null>(null);
   const [planUnavailable, setPlanUnavailable] = useState(false);
   const { selectedStoreId, pantryStock, entries, customItems, legacyEntries } = state;
@@ -304,6 +304,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, entries, customItems: [], legacyEntries: false }));
   }, [suggestions]);
 
+  const resetShoppingSetup = useCallback((resetPantry: boolean) => {
+    setState((previous) => restoreCart(resetPantry ? {} : { pantryStock: previous.pantryStock }));
+  }, []);
+
   const addCustomItem = useCallback<CartContextValue['addCustomItem']>((item) => {
     const name = item.name.trim();
     if (!name || !Number.isSafeInteger(item.quantity) || item.quantity < 1) return;
@@ -325,13 +329,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryIds,
     setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
     plannedGroceries, planLoading, planUnavailable: hasPlan && planUnavailable,
-    addItem, setQuantity, removeItem, toggleChecked, clearCart, customItems, addCustomItem, updateCustomItem, removeCustomItem,
+    addItem, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
   }), [
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryIds,
     setPantryStock, togglePantryId, setPantryIds, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
     plannedGroceries, planLoading, planUnavailable, hasPlan,
-    addItem, setQuantity, removeItem, toggleChecked, clearCart, customItems, addCustomItem, updateCustomItem, removeCustomItem,
+    addItem, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
   ]);
 

@@ -26,6 +26,15 @@ test('catalog metadata and labels cover every recipe without repurposing meal ca
   assert.equal(recipe.dishType, 'dessert');
 });
 
+test('the complete catalog is available without applying a saved meal plan’s restrictions', () => {
+  const settings = { selectedAllergens: ['dairy'], selectedDislikes: [], selectedDiet: 'keto', selectedAppliances: ['stove'] };
+  const matched = filterRecipeCatalog(catalog, DEFAULT_RECIPE_FILTERS, '', 'pantry', settings);
+  assert.ok(matched.entries.length > 0 && matched.entries.length < catalog.length);
+  const full = filterRecipeCatalog(catalog, DEFAULT_RECIPE_FILTERS, '', 'pantry');
+  assert.deepEqual(new Set(full.entries.map(({ recipe }) => recipe.id)), new Set(PLANNER_RECIPES.map(({ id }) => id)));
+  assert.equal(full.blockedByPreferences, false);
+});
+
 test('applies numerical, categorical and diet filters together with search in either language', () => {
   const { recipe, price, totalMinutes, missingIngredients } = item('apfelstrudel');
   assert.equal(price.unpriced, 0);

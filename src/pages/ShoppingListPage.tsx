@@ -20,6 +20,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
+import { RestartPlannerButton } from '@/src/components/cook/RestartPlannerButton';
 import { StoreShoppingActions } from '@/src/components/shopping/StoreShoppingActions';
 import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/GroceryQuantities';
 import { StoreBasketComparison } from '@/src/components/shopping/StoreBasketComparison';
@@ -194,25 +195,20 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
           </p>
         </div>
 
-        {hasReachedSummary ? (
-          <Button
-            type="button"
-            className="cta-header-btn"
-            onClick={handleBackToSummary}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{t('Повернутися до підсумку', 'Back to summary')}</span>
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            className="cta-header-btn"
-            onClick={() => onNavigate('/cook')}
-          >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>{t('Підібрати рецепти й бюджет', 'Plan recipes & budget')}</span>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <RestartPlannerButton onReset={() => onNavigate('/cook')} />
+          {hasReachedSummary ? (
+            <Button type="button" className="cta-header-btn" onClick={handleBackToSummary}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>{t('Повернутися до підсумку', 'Back to summary')}</span>
+            </Button>
+          ) : (
+            <Button type="button" className="cta-header-btn" onClick={() => onNavigate('/cook')}>
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>{t('Підібрати рецепти й бюджет', 'Plan recipes & budget')}</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       <StoreBasketComparison stores={localizedStores} selectedStore={activeStore}
@@ -401,12 +397,18 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                 {t('Список покупок порожній', 'Your shopping list is empty')}
               </h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-                {t(
-                  'Пройдіть опитування «Що приготувати?», щоб ми автоматично розрахували продукти, яких бракує до ваших рецептів, або додайте товар вручну праворуч.',
-                  'Complete the “What to cook?” planner to automatically calculate missing ingredients for your recipes, or add items manually on the right.'
+                {menuEntries.length > 0 ? t(
+                  'Заплановані страви доступні в розділі «Моє меню». Ви можете додати товар вручну або переглянути всі рецепти.',
+                  'Your planned dishes are in “My Menu”. You can add an item manually or browse all recipes.',
+                ) : t(
+                  'Складіть меню, щоб розрахувати потрібні покупки, або додайте товар вручну.',
+                  'Plan a menu to calculate what you need to buy, or add an item manually.',
                 )}
               </p>
-              <div className="mt-6">
+              <div className="mt-6 flex flex-wrap justify-center gap-2">
+                <Button type="button" variant="outline" onClick={() => onNavigate('/recipes')}>
+                  {t('Переглянути всі рецепти', 'Browse all recipes')}
+                </Button>
                 <Button type="button" onClick={() => onNavigate('/cook')}>
                   {t('Перейти до підбору рецептів', 'Go to meal planner')}
                 </Button>
