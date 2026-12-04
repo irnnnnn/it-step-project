@@ -11,7 +11,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/src/components/ui/dialog';
+import { PantryClearDialog } from '@/src/components/pantry/PantryClearDialog';
 import { PantryAddDialog } from '@/src/components/pantry/PantryAddDialog';
 import { PantrySearch } from '@/src/components/pantry/PantrySearch';
 import { PantryStockDialog } from '@/src/components/pantry/PantryStockDialog';
@@ -25,12 +25,13 @@ import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantrySto
 
 export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { pantryStock, unmatchedPantryStock, setPantryStock, clearPantry } = useCart();
+  const { pantryStock, unmatchedPantryStock, setPantryStock } = useCart();
   const { recipeRestrictions, recipeSubstitutions } = usePlanner();
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
   const [searchCollapsed, setSearchCollapsed] = useState<HomePantryCategoryId[]>([]);
   const [adding, setAdding] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [addedCount, setAddedCount] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -64,8 +65,8 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
     (trigger?.isConnected ? trigger : addButton.current)?.focus();
   }
 
-  function remove(id: string) {
-    setPantryStock(id, null);
+  async function remove(id: string) {
+    await setPantryStock(id, null);
     setAddedCount(null);
     addButton.current?.focus();
   }
@@ -117,30 +118,10 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
               <Button type="button" variant="ghost" size="sm" className="px-2" onClick={() => onNavigate('/recipes')}>
                 {t('Рецепти', 'Recipes')} ({matchingRecipesCount})
               </Button>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button type="button" variant="ghost" size="sm" className="px-2 text-[#5C695F] dark:text-[#A9B8AC]"
-                    onClick={(event) => { dialogTrigger.current = event.currentTarget; }}>
-                    {t('Очистити все', 'Clear all')}
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-md space-y-4 p-5 sm:p-6" onCloseAutoFocus={(event) => {
-                  event.preventDefault();
-                  restoreFocus();
-                }}>
-                  <DialogTitle className="pr-12">{t('Очистити домашні запаси?', 'Clear your pantry?')}</DialogTitle>
-                  <DialogDescription>{t('Усі продукти та їхні кількості будуть видалені з домашніх запасів.', 'All ingredients and their quantities will be removed from your pantry.')}</DialogDescription>
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <DialogClose asChild><Button type="button" variant="outline" size="sm">{t('Скасувати', 'Cancel')}</Button></DialogClose>
-                    <DialogClose asChild><Button type="button" size="sm" onClick={() => {
-                      clearPantry();
-                      dialogTrigger.current = addButton.current;
-                      setAddedCount(null);
-                      updateSearch('');
-                    }}>{t('Очистити запаси', 'Clear pantry')}</Button></DialogClose>
-                  </div>
-                </DialogContent>
-              </Dialog>
+              <Button type="button" variant="ghost" size="sm" className="px-2 text-[#5C695F] dark:text-[#A9B8AC]"
+                aria-haspopup="dialog" onClick={(event) => { dialogTrigger.current = event.currentTarget; setClearing(true); }}>
+                {t('Очистити все', 'Clear all')}
+              </Button>
             </div>
           </div>
 
@@ -183,14 +164,20 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
         updateSearch('');
         setCollapsed([]);
       }} />}
+      {clearing && <PantryClearDialog onClose={() => setClearing(false)} restoreFocus={restoreFocus} onCleared={() => {
+        dialogTrigger.current = addButton.current;
+        setAddedCount(null);
+        updateSearch('');
+        setClearing(false);
+      }} />}
       {editingItem && editingStock && <PantryStockDialog
         key={editingItem.id}
         label={localizePantryItem(editingItem, language).label}
         stock={editingStock}
         onChange={(stock) => setPantryStock(editingItem.id, stock)}
-        onRemove={() => {
+        onRemove={async () => {
           dialogTrigger.current = addButton.current;
-          setPantryStock(editingItem.id, null);
+          await setPantryStock(editingItem.id, null);
           setEditingId(null);
         }}
         onClose={() => setEditingId(null)}

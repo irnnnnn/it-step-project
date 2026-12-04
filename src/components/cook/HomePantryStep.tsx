@@ -11,7 +11,7 @@ import { PantryStockDialog } from '@/src/components/pantry/PantryStockDialog';
 import { PantryStockGroups } from '@/src/components/pantry/PantryStockGroups';
 import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantryStock';
 import { Button } from '@/src/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
+import { PantryClearDialog } from '@/src/components/pantry/PantryClearDialog';
 import { groupPantryItems } from '@/src/lib/pantryCatalog';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 
@@ -23,7 +23,7 @@ interface HomePantryStepProps {
 export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
   const { language, t } = useSettings();
   const { usePantryForPlan } = usePlanner();
-  const { pantryStock, unmatchedPantryStock, setPantryStock, clearPantry } = useCart();
+  const { pantryStock, unmatchedPantryStock, setPantryStock } = useCart();
   const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
   const [clarifying, setClarifying] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -54,8 +54,8 @@ export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
     setAdding(true);
   }
 
-  function remove(id: string) {
-    setPantryStock(id, null);
+  async function remove(id: string) {
+    await setPantryStock(id, null);
     setAnnouncement(t('Продукт видалено із запасів.', 'Ingredient removed from your pantry.'));
     addButton.current?.focus();
   }
@@ -167,29 +167,14 @@ export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
       {editingItem && editingStock && <PantryStockDialog key={editingItem.id}
         label={localizePantryItem(editingItem, language).label} stock={editingStock}
         onChange={(stock) => setPantryStock(editingItem.id, stock)}
-        onRemove={() => { remove(editingItem.id); setEditingId(null); }}
+        onRemove={async () => { await remove(editingItem.id); setEditingId(null); }}
         onClose={() => setEditingId(null)} restoreFocus={restoreFocus} />}
-      <Dialog open={clearing} onOpenChange={setClearing}>
-        <DialogContent className="max-w-md space-y-4 p-5 sm:p-6" onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          restoreFocus();
-        }}>
-          <DialogTitle className="pr-12">{t('Очистити домашні запаси?', 'Clear your pantry?')}</DialogTitle>
-          <DialogDescription>
-            {t('Усі продукти та їхні кількості також буде видалено з розділу «Мої продукти».',
-              'This also removes all ingredients and their quantities from My Pantry.')}
-          </DialogDescription>
-          <div className="flex flex-wrap justify-end gap-2">
-            <DialogClose asChild><Button type="button" variant="outline" size="sm">{t('Скасувати', 'Cancel')}</Button></DialogClose>
-            <DialogClose asChild><Button type="button" size="sm" onClick={() => {
-              clearPantry();
-              setClarifying(false);
-              setAnnouncement(t('Домашні запаси очищено.', 'Your pantry was cleared.'));
-              dialogTrigger.current = addButton.current;
-            }}>{t('Очистити запаси', 'Clear pantry')}</Button></DialogClose>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {clearing && <PantryClearDialog onClose={() => setClearing(false)} restoreFocus={restoreFocus} onCleared={() => {
+        setClarifying(false);
+        setAnnouncement(t('Домашні запаси очищено.', 'Your pantry was cleared.'));
+        dialogTrigger.current = addButton.current;
+        setClearing(false);
+      }} />}
     </div>
   );
 }

@@ -39,8 +39,8 @@ interface CartContextValue {
   pantryAddCounts: Readonly<Record<string, number>>;
   planningPantryStock: Readonly<Record<string, PantryStock>>;
   addPantryItems: (items: Readonly<Record<string, PantryStock>>) => Promise<number>;
-  setPantryStock: (id: string, stock: PantryStock | null) => void;
-  clearPantry: () => void;
+  setPantryStock: (id: string, stock: PantryStock | null) => Promise<void>;
+  clearPantry: () => Promise<void>;
   cartItems: ShoppingListItemDetail[];
   customItems: CustomShoppingItem[];
   addCustomItem: (item: Pick<CustomShoppingItem, 'name' | 'quantity' | 'category'>) => void;
@@ -207,8 +207,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => prev.selectedStoreId === newStoreId ? prev : { ...prev, selectedStoreId: newStoreId });
   }, [setState]);
 
-  const clearPantry = useCallback(() => {
-    setState((prev) => ({ ...prev, pantryStock: {}, unmatchedPantryStock: [] }));
+  const clearPantry = useCallback(async () => {
+    await setState((prev) => ({ ...prev, pantryStock: {}, unmatchedPantryStock: [] }));
   }, [setState]);
 
   const addPantryItems = useCallback<CartContextValue['addPantryItems']>(async (items) => {
@@ -229,8 +229,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return count;
   }, [setState]);
 
-  const setPantryStock = useCallback((id: string, stock: PantryStock | null) => {
-    setState((prev) => {
+  const setPantryStock = useCallback(async (id: string, stock: PantryStock | null) => {
+    await setState((prev) => {
       const pantryStock = { ...prev.pantryStock };
       if (stock === null) {
         delete pantryStock[id];

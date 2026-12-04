@@ -145,7 +145,19 @@ try {
     });
     await go('/pantry');
     await button(page,'Очистити все').click();
-    await button(page,'Очистити запаси').click();
+    const clearDialog = page.getByRole('dialog', { name: 'Очистити домашні запаси?' });
+    await page.evaluate(() => new Promise((acquired) => {
+      void navigator.locks.request('smakota-cart', () => new Promise((release) => {
+        window.releaseTestCartLock = release;
+        acquired();
+      }));
+    }));
+    const confirmClear = button(clearDialog,'Очистити запаси');
+    await confirmClear.click();
+    await expect(confirmClear).toBeDisabled();
+    assert.equal((await stored(page,'cart')).data.pantryStock.milk.quantity, 500);
+    await page.evaluate(() => window.releaseTestCartLock());
+    await expect(clearDialog).toBeHidden();
     await page.reload();
     await expect(heading(page,'У холодильнику поки порожньо')).toBeVisible();
     assert.equal((await stored(page,'cart')).data.entries.potato.quantity,2);
