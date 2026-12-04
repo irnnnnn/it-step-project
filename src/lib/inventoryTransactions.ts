@@ -1,6 +1,6 @@
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { isPantryQuantity, isPantryUnit, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
-import { normalizeRecipeAmount, normalizeStock } from '@/src/lib/groceryRequirements';
+import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
 import { asRecord, readInteger } from '@/src/lib/localStorage';
 import type { RecipeUnit } from '@/src/types/navigation';
 
@@ -21,7 +21,6 @@ export type PurchaseTransfer = Pick<PurchaseCandidate, 'source' | 'id' | 'token'
 };
 
 export const pantryItemIds = new Set(HOME_PANTRY_ITEMS.map(({ id }) => id));
-const round = (value: number) => Number(value.toPrecision(12));
 const defaultUnits = { g: 'g', ml: 'ml', piece: 'pcs' } as const;
 
 export function newInventoryId() {
@@ -34,7 +33,14 @@ export function inventoryAmount(amount: InventoryAmount): BaseAmount | null {
     ? normalizeStock(amount.value, amount.unit)
     : normalizeRecipeAmount({ value: amount.value, unit: amount.unit });
   const { value, unit } = normalized;
-  return isPantryQuantity(value) && (unit === 'g' || unit === 'ml' || unit === 'piece') ? { value: round(value), unit } : null;
+  return isPantryQuantity(value) && (unit === 'g' || unit === 'ml' || unit === 'piece') ? { value: normalizeQuantity(value), unit } : null;
+}
+
+export function convertInventoryQuantity(quantity: number, from: InventoryUnit, to: InventoryUnit): number | null {
+  if (from === to) return isPantryQuantity(quantity) ? quantity : null;
+  const amount = inventoryAmount({ value: quantity, unit: from });
+  const target = inventoryAmount({ value: 1, unit: to });
+  return amount && target && amount.unit === target.unit ? normalizeQuantity(amount.value / target.value) : null;
 }
 
 export function addToPantry(pantry: Readonly<StockById>, pantryId: string, amount: InventoryAmount, preferredUnit?: PantryUnit): StockById | null {
@@ -45,7 +51,7 @@ export function addToPantry(pantry: Readonly<StockById>, pantryId: string, amoun
   if (existing && existing.unit !== added.unit) return null;
   const unit = current?.unit ?? preferredUnit ?? defaultUnits[added.unit];
   if (normalizeStock(1, unit).unit !== added.unit) return null;
-  const quantity = round(((existing?.value ?? 0) + added.value) / normalizeStock(1, unit).value);
+  const quantity = normalizeQuantity(((existing?.value ?? 0) + added.value) / normalizeStock(1, unit).value);
   return isPantryQuantity(quantity) ? { ...pantry, [pantryId]: { quantity, unit } } : null;
 }
 
@@ -54,17 +60,19 @@ export function previewConsumption(pantry: Readonly<StockById>, ingredients: rea
   const deductions: StockDeduction[] = [];
   const lines = ingredients.map(({ pantryId, amount }) => {
     const used = amount && inventoryAmount(amount);
-    if (!pantryId || !used || !pantryItemIds.has(pantryId)) return { used, deducted: 0 };
+    if (!pantryId || !pantryItemIds.has(pantryId)) return { used, deducted: 0, needsConfirmation: false };
     const stock = next[pantryId];
-    if (!stock?.quantity) return { used, deducted: 0 };
+    if (!used || !stock?.quantity) {
+      return { used, deducted: 0, needsConfirmation: Boolean(amount && stock && (!used || stock.quantity === null)) };
+    }
     const available = normalizeStock(stock.quantity, stock.unit);
-    if (available.unit !== used.unit || !isPantryQuantity(available.value)) return { used, deducted: 0 };
-    const deducted = round(Math.min(available.value, used.value));
-    const remaining = round(Math.max(0, round(available.value) - deducted));
-    if (remaining) next[pantryId] = { quantity: round(remaining / normalizeStock(1, stock.unit).value), unit: stock.unit };
+    if (available.unit !== used.unit || !isPantryQuantity(available.value)) return { used, deducted: 0, needsConfirmation: true };
+    const deducted = normalizeQuantity(Math.min(available.value, used.value));
+    const remaining = quantityShortage(available.value, deducted);
+    if (remaining) next[pantryId] = { quantity: normalizeQuantity(remaining / normalizeStock(1, stock.unit).value), unit: stock.unit };
     else delete next[pantryId];
     deductions.push({ pantryId, stockUnit: stock.unit, value: deducted, unit: used.unit });
-    return { used, deducted };
+    return { used, deducted, needsConfirmation: false };
   });
   return { pantryStock: next, deductions, lines };
 }

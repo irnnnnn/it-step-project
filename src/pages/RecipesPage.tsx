@@ -259,6 +259,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
             const minutes = totalMinutes % 60;
             const duration = [hours ? `${hours} ${t('год', 'h')}` : '', minutes || !hours ? `${minutes} ${t('хв', 'min')}` : '']
               .filter(Boolean).join(' ');
+            const nutritionAmount = (value: number) => value.toLocaleString(language, { maximumFractionDigits: 1 });
             const servingPrice = price.amountUah.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             return (
               <RecipeCard
@@ -331,7 +332,8 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                           aria-hidden="true"
                         />
                         <span>
-                          {localized.nutrition.kcal.toLocaleString(language, { maximumFractionDigits: 1 })} {t('ккал/порц.', 'kcal/serving')}
+                          {localized.ingredientVariant?.nutrition === 'partial' ? t('КБЖУ потребує уточнення', 'Nutrition needs confirmation')
+                            : `${nutritionAmount(localized.nutrition.kcal)} ${t('ккал/порц.', 'kcal/serving')}`}
                         </span>
                       </span>
                     </div>
@@ -339,8 +341,8 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                     <div className="mt-2.5 flex items-center justify-between text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                       <span>
                         {language === 'uk'
-                          ? `Б ${localized.nutrition.proteinG} г · Ж ${localized.nutrition.fatG} г · В ${localized.nutrition.carbsG} г`
-                          : `P ${localized.nutrition.proteinG} g · F ${localized.nutrition.fatG} g · C ${localized.nutrition.carbsG} g`}
+                          ? `Б ${nutritionAmount(localized.nutrition.proteinG)} г · Ж ${nutritionAmount(localized.nutrition.fatG)} г · В ${nutritionAmount(localized.nutrition.carbsG)} г`
+                          : `P ${nutritionAmount(localized.nutrition.proteinG)} g · F ${nutritionAmount(localized.nutrition.fatG)} g · C ${nutritionAmount(localized.nutrition.carbsG)} g`}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-lg bg-[#EDF4EE] dark:bg-[#202A22] px-2.5 py-1 font-semibold text-[#568362] dark:text-[#82B38E] transition-all duration-200 group-hover:bg-[#568362] dark:group-hover:bg-[#639470] group-hover:text-white">
                         <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />

@@ -1,3 +1,4 @@
+import { roundUah } from '@/src/lib/retailMath';
 import { MEAL_OPTIONS, WEEK_DAYS } from '@/src/data/planner';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import type { RecipeSelection } from '@/src/lib/groceryRequirements';
@@ -241,7 +242,7 @@ export function assessMenuCoverage(entries: readonly MenuEntry[], options: AutoM
       suggestion ??= { slot, ...cheapest };
     } else if (cheapest) {
       counts.budget++;
-      const excess = Math.round((cheapest.quote.amountUah - weeklyBudget) * 100) / 100;
+      const excess = roundUah(cheapest.quote.amountUah - weeklyBudget);
       closestOverBudgetUah = Math.min(closestOverBudgetUah ?? excess, excess);
     } else {
       counts.pricing++;

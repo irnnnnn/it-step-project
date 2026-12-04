@@ -1,8 +1,9 @@
 import { getIngredient } from '@/src/data/ingredients';
-import { normalizeRecipeAmount, normalizeStock, readGroceryPackage } from '@/src/lib/measurementUnits';
+import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage, requiredPackCount } from '@/src/lib/measurementUnits';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { DemoRecipe, RecipeAmount, RecipeUnit } from '@/src/types/navigation';
 import type { DinersState, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
+import { getProductPack, packCostKopiykas } from '@/src/lib/retailMath';
 import { scaleIngredientAmount } from '@/src/lib/recipePortions';
 
 export interface RecipeSelection {
@@ -16,6 +17,7 @@ export interface GroceryNeed {
   required: RecipeAmount | null;
   shortage: RecipeAmount | null;
   manualReview?: true;
+  unknownStock?: true;
 }
 
 export interface GroceryPurchase {
@@ -31,11 +33,6 @@ export function getPlannedServings({ adults, children }: DinersState): number {
   return Math.max(1, Math.round(adults + children * 0.6));
 }
 
-// Remove floating-point tails before comparing equal stocks or rounding up packages.
-function practicalPrecision(value: number): number {
-  return Number(value.toPrecision(12));
-}
-
 export function calculateGroceries(
   selections: readonly RecipeSelection[],
   pantry: Readonly<Record<string, PantryStock>>,
@@ -49,8 +46,7 @@ export function createGroceryCalculator(
   store: SupermarketInfo | null,
 ) {
   const storeProducts = new Map(store?.products.map((product) =>
-    [product.pantryMatchId, { product, pack: product.package?.basis === 'prepared' ? null
-      : product.package?.amount ?? readGroceryPackage(product.unit) }] as const
+    [product.pantryMatchId, { product, pack: getProductPack(product, true) }] as const
   ));
   return (selections: readonly RecipeSelection[]) => calculateGroceriesWithProducts(selections, pantry, storeProducts);
 }
@@ -80,7 +76,7 @@ function calculateGroceriesWithProducts(
         const key = `${id}/${prepared ? 'cooked' : 'supply'}/${required?.unit ?? ''}`;
         const previous = manual.get(key)?.required;
         if (required && previous) required.value += previous.value;
-        manual.set(key, { pantryId: id, required, shortage: required, manualReview: true, label: prepared
+        manual.set(key, { pantryId: id, required, shortage: null, manualReview: true, label: prepared
           ? { uk: `${label.uk} (після приготування)`, en: `${label.en} (cooked quantity)` } : label });
         continue;
       }
@@ -99,58 +95,72 @@ function calculateGroceriesWithProducts(
   const needs: GroceryNeed[] = [];
   const purchases: GroceryPurchase[] = [];
   const review: GroceryNeed[] = [];
-  let covered = 0;
-  let coverage = 0;
-  let total = 0;
   let totalKopiykas = 0;
 
   for (const [pantryId, byUnit] of quantities) {
     const stock = pantry[pantryId];
     const available = stock?.quantity == null ? null : normalizeStock(stock.quantity, stock.unit);
     const { product, pack } = storeProducts.get(pantryId) ?? {};
-    let coveredUnits = 0;
-    let coverageByUnit = 0;
 
     for (const [unit, demand] of byUnit) {
-      const value = practicalPrecision(demand);
+      const value = normalizeQuantity(demand);
       const inStock = available?.unit === unit ? available.value : 0;
-      const remainder = Math.max(0, practicalPrecision(value - practicalPrecision(inStock)));
+      const remainder = quantityShortage(value, inStock);
       const need = {
         pantryId,
+        ...(stock?.quantity === null && { unknownStock: true as const }),
         label: untracked.get(pantryId),
         required: { value, unit },
         shortage: { value: remainder, unit },
       };
       needs.push(need);
-      coverageByUnit += (value - remainder) / value;
-
-      if (remainder === 0) {
-        coveredUnits++;
-      } else if (product && pack?.unit === unit) {
-        const quantity = Math.ceil(practicalPrecision(remainder / pack.value));
+      if (remainder === 0) continue;
+      const quantity = pack && requiredPackCount(need.shortage, pack);
+      if (product && pack && quantity) {
         purchases.push({ need, product, pack, quantity });
-        totalKopiykas += Math.round(quantity * product.priceUah * 100);
-      } else {
-        review.push(need);
-      }
+        totalKopiykas += packCostKopiykas(product.priceUah, quantity);
+      } else review.push(need);
     }
 
-    if (!untracked.has(pantryId)) {
-      total++;
-      if (coveredUnits === byUnit.size) covered++;
-      coverage += coverageByUnit / byUnit.size;
-    }
   }
 
   for (const pantryId of toTaste) {
     // A measured entry for this ingredient already provides the shopping baseline.
     if (quantities.has(pantryId)) continue;
-    const need = { pantryId, label: untracked.get(pantryId), required: null, shortage: null };
+    const stock = pantry[pantryId];
+    const need = { pantryId, label: untracked.get(pantryId), required: null, shortage: null,
+      ...(stock?.quantity === null && { unknownStock: true as const }) };
     needs.push(need);
-    review.push(need);
+    if (!stock?.quantity) review.push(need);
   }
 
   needs.push(...manual.values());
   review.push(...manual.values());
-  return { needs, purchases, review, covered, coverage, total, estimatedBuyUah: totalKopiykas / 100 };
+  return { needs, purchases, review, ...summarizePantryCoverage(needs, pantry), estimatedBuyUah: totalKopiykas / 100 };
+}
+
+function summarizePantryCoverage(needs: readonly GroceryNeed[], pantry: Readonly<Record<string, PantryStock>>) {
+  const byIngredient = new Map<string, { share: number; lines: number; complete: boolean }>();
+  const unknownIds = new Set<string>();
+
+  for (const { pantryId, manualReview, required, shortage, unknownStock } of needs) {
+    if (unknownStock) unknownIds.add(pantryId);
+    const share = manualReview ? 0 : required && shortage
+      ? 1 - shortage.value / required.value
+      : Number((pantry[pantryId]?.quantity ?? 0) > 0);
+    const totals = byIngredient.get(pantryId) ?? { share: 0, lines: 0, complete: true };
+    totals.share += share;
+    totals.lines++;
+    totals.complete &&= !manualReview && (shortage ? shortage.value === 0 : share === 1);
+    byIngredient.set(pantryId, totals);
+  }
+
+  let covered = 0;
+  let coverage = 0;
+  for (const { share, lines, complete } of byIngredient.values()) {
+    if (complete) covered++;
+    coverage += share / lines;
+  }
+  return { covered, coverage, total: byIngredient.size, unknownQuantities: unknownIds.size };
+
 }

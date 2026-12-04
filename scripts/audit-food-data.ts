@@ -49,6 +49,11 @@ unique(RAW_RECIPES.map(({ id }) => id), 'recipe IDs');
 for (const recipe of RAW_RECIPES) {
   if (!recipe.id || !Number.isSafeInteger(recipe.baseServings) || recipe.baseServings < 1 ||
     recipe.ingredients.length !== recipe.english.ingredients.length) errors.push(`Invalid recipe or parallel translations: ${recipe.id}`);
+  for (const nutrient of ['kcal', 'proteinG', 'fatG', 'carbsG'] as const) {
+    if (!Number.isFinite(recipe.nutrition?.[nutrient]) || recipe.nutrition[nutrient] < 0) {
+      errors.push(`${recipe.id}: invalid per-serving nutrition for ${nutrient}`);
+    }
+  }
   for (const [index, line] of recipe.ingredients.entries()) {
     ingredientLines++;
     const where = `${recipe.id} ingredient ${index + 1}`;
@@ -120,9 +125,11 @@ for (const store of SUPERMARKETS) {
   }
   for (const product of store.products) {
     const { retailProduct, package: pack, price, priceSource, pantryMatchId } = product;
+    const declaredAmount = readGroceryPackage(product.unit);
     if (!retailProduct || !pack || !price || retailProduct.ingredientId !== pantryMatchId || retailProduct.storeId !== store.id ||
       pack.productId !== retailProduct.id || price.packageId !== pack.id || price.storeId !== store.id || price.region !== PRICE_REGION.id ||
       !getIngredient(pantryMatchId) || price.amountUah !== product.priceUah || product.unit !== pack.label ||
+      declaredAmount?.unit !== pack.amount.unit || declaredAmount?.value !== pack.amount.value ||
       (price.status === 'verified') !== Boolean(priceSource)) {
       errors.push(`Broken retailer/product/package/price relation: ${product.id}`);
       continue;

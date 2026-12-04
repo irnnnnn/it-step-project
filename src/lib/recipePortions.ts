@@ -6,6 +6,11 @@ const numberFormats = {
   en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 3, useGrouping: false }),
 };
 
+const measuredMetricFormats = {
+  uk: new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 6, useGrouping: false }),
+  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 6, useGrouping: false }),
+};
+
 const plurals = {
   uk: new Intl.PluralRules('uk-UA'),
   en: new Intl.PluralRules('en-US'),
@@ -67,16 +72,25 @@ export function formatServings(servings: number, language: AppLanguage): string 
   return `${servings} ${selectLabel(servingsLabels[language], servings, language)}`;
 }
 
+export function isValidServingCount(servings: number): boolean {
+  return Number.isSafeInteger(servings) && servings > 0;
+}
+
 export function scaleIngredientAmount(
   amount: RecipeAmount | null,
   baseServings: number,
   servings: number,
 ): RecipeAmount | null {
+  if (!isValidServingCount(baseServings) || !isValidServingCount(servings)) {
+    throw new RangeError('Serving counts must be positive whole numbers.');
+  }
   if (amount === null) return null;
-  return { unit: amount.unit, value: (amount.value * servings) / baseServings };
+  return { unit: amount.unit, value: amount.value * (servings / baseServings) };
 }
 
-export function formatIngredientAmount(amount: RecipeAmount | null, language: AppLanguage): string {
+export function formatIngredientAmount(
+  amount: RecipeAmount | null, language: AppLanguage, precision: 'recipe' | 'measured' = 'recipe',
+): string {
   if (amount === null) return language === 'uk' ? 'За смаком' : 'To taste';
 
   const { value, unit } = amount;
@@ -87,16 +101,21 @@ export function formatIngredientAmount(amount: RecipeAmount | null, language: Ap
       ? { uk: ['г', 'кг'], en: ['g', 'kg'] }
       : { uk: ['мл', 'л'], en: ['mL', 'L'] };
     const [small, large] = metricLabels[language];
+    if (precision === 'measured') {
+      if (value >= 1000) return `${measuredMetricFormats[language].format(value / 1000)} ${large}`;
+      return `${value > 0 && value < 0.001 ? `<${format.format(0.001)}` : format.format(value)} ${small}`;
+    }
     if (rounded >= 1000) return `${format.format(rounded / 1000)} ${large}`;
-    return `${rounded > 0 ? format.format(rounded) : `<${format.format(0.01)}`} ${small}`;
+    return `${value === 0 || rounded > 0 ? format.format(rounded) : `<${format.format(0.01)}`} ${small}`;
   }
 
   const whole = Math.floor(value);
   const fraction = fractions.find(([part]) => Math.abs(value - whole - part) < 1e-9);
-  const rounded = Math.round(value * 100) / 100;
+  const rounded = precision === 'measured' ? Math.round(value * 1000) / 1000 : Math.round(value * 100) / 100;
+  const min = precision === 'measured' ? 0.001 : 0.01;
   const display = fraction
     ? `${whole || ''}${fraction[1]}`
-    : rounded > 0 ? format.format(rounded) : `<${format.format(0.01)}`;
+    : value === 0 || rounded > 0 ? format.format(rounded) : `<${format.format(min)}`;
   return `${display} ${selectLabel(countLabels[unit][language], fraction ? value : rounded, language)}`;
 }
 
@@ -108,13 +127,15 @@ export function scaleStepMeasurements(
 ): string {
   if (servings === baseServings) return instruction;
 
-  return instruction.replaceAll(/(\d+(?:[.,]\d+)?)\s+(г|мл|g|ml)(?!\p{L})/gu, (_, number, unit) => {
-    const amount: RecipeAmount = {
-      value: Number(number.replace(',', '.')),
-      unit: unit === 'г' || unit === 'g' ? 'g' : 'ml',
-    };
-    return formatIngredientAmount(scaleIngredientAmount(amount, baseServings, servings), language);
-  });
+  return instruction.replaceAll(/(?<![\d.,/])(\d+(?:[.,]\d+)?)(?:(\s*[–—-]\s*)(\d+(?:[.,]\d+)?))?\s+(г|мл|g|ml)(?!\p{L})/gu,
+    (_, first: string, dash: string | undefined, last: string | undefined, unit: string) => {
+      const metricUnit = unit === 'г' || unit === 'g' ? 'g' : 'ml';
+      const scale = (value: string) => {
+        const amount = { value: Number(value.replace(',', '.')), unit: metricUnit } as const;
+        return formatIngredientAmount(scaleIngredientAmount(amount, baseServings, servings), language);
+      };
+      return last ? `${scale(first)}${dash}${scale(last)}` : scale(first);
+    });
 }
 
 export function calculateRecipeNutritionTotal(

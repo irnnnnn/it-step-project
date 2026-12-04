@@ -1,7 +1,7 @@
 import { ingredientSubstitutionRules, type IngredientSubstitutionRule } from '@/src/data/ingredientSubstitutionRules';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
-import { normalizeRecipeAmount, normalizeStock } from '@/src/lib/groceryRequirements';
+import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
 import { asRecord } from '@/src/lib/localStorage';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import type { DemoRecipe, RecipeAmount, RecipeNutrition } from '@/src/types/navigation';
@@ -79,7 +79,12 @@ export function applyRecipeSubstitutions<T extends DemoRecipe>(recipe: T, choice
       nutrition[key] += (rule.nutrition.to[key] * amount.value - rule.nutrition.from[key] * original.value) / (100 * source.baseServings);
     }
   }
-  for (const key of nutritionKeys) nutrition[key] = Math.round(Math.max(0, nutrition[key]) * 10) / 10;
+  for (const key of nutritionKeys) {
+    if (!Number.isFinite(nutrition[key]) || nutrition[key] < 0) {
+      nutrition[key] = source.nutrition[key];
+      partial = true;
+    } else nutrition[key] = normalizeQuantity(nutrition[key]);
+  }
 
   function updateSteps(steps: DemoRecipe['steps'], language: 'uk' | 'en') {
     return steps.map((step) => {
@@ -106,5 +111,5 @@ export function getSubstituteStock(amount: RecipeAmount, stock?: PantryStock) {
   const available = normalizeStock(stock.quantity, stock.unit);
   const required = normalizeRecipeAmount(amount);
   if (available.unit !== required.unit) return { kind: 'incompatible' } as const;
-  return { kind: available.value >= required.value - 1e-9 ? 'enough' : 'partial', amount: available } as const;
+  return { kind: quantityShortage(required.value, available.value) === 0 ? 'enough' : 'partial', amount: available } as const;
 }

@@ -35,7 +35,7 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
   const { cookbook } = useCookbook();
   const { language, t } = useSettings();
   const { recipeRestrictions, recipeSubstitutions, menuEntries, selectedMeals, selectedDays, diners, weeklyBudget, saveMenuEntry } = usePlanner();
-  const { selectedStore, setSelectedStoreId, pantryStock, getBudgetCartQuantities, cookingHistory } = useCart();
+  const { selectedStore, setSelectedStoreId, planningPantryStock, getBudgetCartQuantities, cookingHistory } = useCart();
   const [view, setView] = useState<CookbookView>('all');
   const [search, setSearch] = useState('');
   const [collectionDialog, setCollectionDialog] = useState<CollectionDialogTarget | null>(null);
@@ -66,8 +66,8 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
   })), [recipeRestrictions, recipeSubstitutions]);
   const scheduledRecipe = menuDraft ? eligible.get(menuDraft.recipeId) : undefined;
   const store = selectedStore ?? SUPERMARKETS[0];
-  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(pantryStock, store, getBudgetCartQuantities),
-    [pantryStock, store, getBudgetCartQuantities]);
+  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, store, getBudgetCartQuantities),
+    [planningPantryStock, store, getBudgetCartQuantities]);
   const scheduledSelections = useMemo(() => getCompatibleMenuSelections(menuEntries, eligible), [menuEntries, eligible]);
   const selectView = (next: CookbookView) => {
     setView(next);

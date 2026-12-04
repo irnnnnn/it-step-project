@@ -39,6 +39,9 @@ export function RecipeShoppingEstimate({ match }: { match: RecipeMatch }) {
             ? t(`Докупити від ${amount} ${currency} · Частину цін треба уточнити`,
                 `Groceries from ${amount} ${currency} · Some prices need confirmation`)
             : t('Вартість докупки треба уточнити', 'Grocery cost needs confirmation')}
+      {match.usesPackAllowance && <span className="block">
+        {t('Є резерв на позиції, кількість яких треба уточнити.', 'Includes a pack allowance for quantities that need confirmation.')}
+      </span>}
       {match.pantryStatus === 'partial' && match.unknownQuantities > 0 &&
         <span className="block">{t('Частину залишків треба уточнити.', 'Some pantry quantities need confirmation.')}</span>}
     </p>

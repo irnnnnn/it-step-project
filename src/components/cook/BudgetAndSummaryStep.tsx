@@ -54,6 +54,7 @@ import { MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
 import { MenuCoverageStatus } from '@/src/components/menu/MenuCoverageStatus';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { assessMenuCoverage, fillEmptyMenuSlots, getCompatibleMenuSelections, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { roundUah } from '@/src/lib/retailMath';
 import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
 import { compareRecipeMatches, createRecipeMatcher, getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
@@ -282,6 +283,8 @@ export function SummaryStep({
     cartItems,
     totalItemsCount,
     subtotalUah,
+    basketMissing,
+    customItems,
     getBudgetCartQuantities,
     addItem,
     setQuantity,
@@ -413,11 +416,10 @@ export function SummaryStep({
 
   const localizedStore = localizeStore(selectedStore, language);
   const projectedCost = coverage?.quote.amountUah ?? subtotalUah;
-  const remainingBudget = weeklyBudget - projectedCost;
-  const budgetProgressPct = Math.min(
-    100,
-    Math.round((projectedCost / Math.max(1, weeklyBudget)) * 100)
-  );
+  const remainingBudget = roundUah(weeklyBudget - projectedCost);
+  const budgetIncomplete = (coverage?.quote.unresolved ?? basketMissing + customItems.length) > 0;
+  const shoppingIncomplete = basketMissing > 0 || customItems.length > 0;
+  const budgetProgressPct = Math.round((projectedCost / Math.max(1, weeklyBudget)) * 100);
   const rawDiet = DIET_STYLES.find((d) => d.id === selectedDiet);
   const dietLabel = rawDiet
     ? localizeDiet(rawDiet, language).label
@@ -460,14 +462,17 @@ export function SummaryStep({
                   : `Top-up at ${localizedStore.name} (${totalItemsCount} pcs)`}
               </div>
               <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-[#568362] dark:text-[#82B38E]">
-                {formatPrice(subtotalUah)}
+                {shoppingIncomplete ? subtotalUah > 0
+                  ? t(`Від ${formatPrice(subtotalUah)}`, `From ${formatPrice(subtotalUah)}`)
+                  : t('Потрібно уточнити', 'Needs confirmation') : formatPrice(subtotalUah)}
               </div>
             </div>
 
             <div className="rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
               <div className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                 {remainingBudget >= 0
-                  ? t('Орієнтовний залишок', 'Estimated balance')
+                  ? budgetIncomplete ? t('Максимальний залишок за відомими цінами', 'Maximum balance at known prices')
+                    : t('Орієнтовний залишок', 'Estimated balance')
                   : t('Перевищення', 'Over budget')}
               </div>
               <div
@@ -486,9 +491,9 @@ export function SummaryStep({
           <div className="mt-5">
             <div className="flex justify-between text-xs font-medium text-[#4A584D] dark:text-[#A9B8AC] tabular-nums">
               <span>
-                {language === 'uk'
-                  ? `Використано ${budgetProgressPct}% від бюджету`
-                  : `${budgetProgressPct}% of weekly budget used`}
+                {budgetIncomplete
+                  ? t(`Щонайменше ${budgetProgressPct}% від бюджету`, `At least ${budgetProgressPct}% of weekly budget`)
+                  : t(`Використано ${budgetProgressPct}% від бюджету`, `${budgetProgressPct}% of weekly budget used`)}
               </span>
               <span>
                 {usePantryForPlan ? t(`Удома є ${Object.keys(pantryStock).length} продуктів`, `At home: ${Object.keys(pantryStock).length} items`)
@@ -504,7 +509,7 @@ export function SummaryStep({
                     ? 'bg-[#568362] dark:bg-[#639470]'
                     : 'bg-[#B94A3E]'
                 )}
-                style={{ width: `${budgetProgressPct}%` }}
+                style={{ width: `${Math.min(100, budgetProgressPct)}%` }}
               />
             </div>
           </div>

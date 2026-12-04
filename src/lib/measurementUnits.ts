@@ -32,3 +32,19 @@ export function readGroceryPackage(label: string): RecipeAmount | null {
   const amount = normalizeStock(value, unit);
   return Number.isFinite(amount.value) ? amount : null;
 }
+
+// Discard floating-point tails before comparing measured amounts or rounding up a pack.
+export function normalizeQuantity(value: number): number {
+  return Number(value.toPrecision(12));
+}
+
+export function quantityShortage(required: number, available: number): number {
+  return normalizeQuantity(Math.max(0, normalizeQuantity(required) - normalizeQuantity(available)));
+}
+
+export function requiredPackCount(amount: RecipeAmount, pack: RecipeAmount): number | null {
+  if (amount.unit !== pack.unit || !Number.isFinite(amount.value) || amount.value < 0 ||
+    !Number.isFinite(pack.value) || pack.value <= 0) return null;
+  const count = Math.ceil(normalizeQuantity(amount.value / pack.value));
+  return Number.isSafeInteger(count) ? count : null;
+}

@@ -71,14 +71,19 @@ function comparePrice(a: CatalogEntry, b: CatalogEntry, direction: 1 | -1): numb
     direction * (a.price.amountUah - b.price.amountUah);
 }
 
+function compareCalories(a: CatalogEntry, b: CatalogEntry, direction: 1 | -1) {
+  return Number(a.recipe.ingredientVariant?.nutrition === 'partial') - Number(b.recipe.ingredientVariant?.nutrition === 'partial') ||
+    direction * (a.recipe.nutrition.kcal - b.recipe.nutrition.kcal);
+}
+
 const sorters: Record<RecipeCatalogSort, (a: CatalogEntry, b: CatalogEntry) => number> = {
   pantry: compareRecipeMatches,
   price: (a, b) => comparePrice(a, b, 1),
   price_desc: (a, b) => comparePrice(a, b, -1),
   purchase: compareRecipePurchaseCosts,
   purchase_desc: (a, b) => compareRecipePurchaseCosts(a, b, -1),
-  calories: (a, b) => a.recipe.nutrition.kcal - b.recipe.nutrition.kcal,
-  calories_desc: (a, b) => b.recipe.nutrition.kcal - a.recipe.nutrition.kcal,
+  calories: (a, b) => compareCalories(a, b, 1),
+  calories_desc: (a, b) => compareCalories(a, b, -1),
   time: (a, b) => a.totalMinutes - b.totalMinutes,
   time_desc: (a, b) => b.totalMinutes - a.totalMinutes,
 };
@@ -107,7 +112,7 @@ export function filterRecipeCatalog(
       (filters.origin !== 'any' && recipe.origin !== filters.origin) ||
       (filters.dishType !== 'any' && recipe.dishType !== filters.dishType) ||
       !belowLimit(filters.maxMinutes, totalMinutes) ||
-      !belowLimit(filters.maxCalories, recipe.nutrition.kcal) ||
+      (filters.maxCalories !== '' && (recipe.ingredientVariant?.nutrition === 'partial' || !belowLimit(filters.maxCalories, recipe.nutrition.kcal))) ||
       !belowLimit(filters.maxMissing, missingIngredients) ||
       (filters.maxPrice !== '' && (price.unpriced > 0 || !belowLimit(filters.maxPrice, price.amountUah))) ||
       (filters.maxPurchaseCost !== '' && (entry.unpriced > 0 || !belowLimit(filters.maxPurchaseCost, entry.estimatedBuyUah))) ||
