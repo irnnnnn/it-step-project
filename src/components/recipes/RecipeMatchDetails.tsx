@@ -4,6 +4,13 @@ import { cn } from '@/src/lib/utils';
 
 export function PantryMatchBadge({ match }: { match: RecipeMatch }) {
   const { t } = useSettings();
+  const labels = {
+    empty: t('Потрібно придбати інгредієнти', 'Ingredients to buy'),
+    full: t('100% · Усе є вдома', '100% · Everything in the pantry'),
+    partial: t(`${match.percent}% за запасами`, `${match.percent}% pantry match`),
+    unknown: t('Уточніть кількість запасів', 'Confirm pantry quantities'),
+    missing: t('Бракує потрібних продуктів', 'Required ingredients missing'),
+  };
   return (
     <span className={cn(
       'rounded-lg px-2 py-1 text-right normal-case tracking-normal tabular-nums',
@@ -11,9 +18,7 @@ export function PantryMatchBadge({ match }: { match: RecipeMatch }) {
         ? 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#487253] dark:text-[#9AC9A6]'
         : 'text-[#5C695F] dark:text-[#A9B8AC]',
     )}>
-      {match.fullyCovered
-        ? t('100% · Усе є вдома', '100% · Everything in the pantry')
-        : t(`${match.percent}% за запасами`, `${match.percent}% pantry match`)}
+      {labels[match.pantryStatus]}
     </span>
   );
 }
@@ -34,6 +39,8 @@ export function RecipeShoppingEstimate({ match }: { match: RecipeMatch }) {
             ? t(`Докупити від ${amount} ${currency} · Частину цін треба уточнити`,
                 `Groceries from ${amount} ${currency} · Some prices need confirmation`)
             : t('Вартість докупки треба уточнити', 'Grocery cost needs confirmation')}
+      {match.pantryStatus === 'partial' && match.unknownQuantities > 0 &&
+        <span className="block">{t('Частину залишків треба уточнити.', 'Some pantry quantities need confirmation.')}</span>}
     </p>
   );
 }

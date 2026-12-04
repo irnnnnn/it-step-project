@@ -86,3 +86,11 @@ test('keeps unquantified ingredients visible unless stocked or explicitly added'
   assert.equal(basket.length, 1);
   assert.deepEqual(basket[0].amount, amount(1000));
 });
+
+test('keeps a positive quantity edited in the basket when pantry stock changes or covers the recipe', () => {
+  const withPantry = need('rice', 550, 350);
+  const entry = { rice: { quantity: 2, amount: amount(900), basis: getPurchaseBasis(withPantry) } };
+  assert.deepEqual(getBasketNeeds([need('rice', 550)], entry, {})[0].amount, amount(900));
+  assert.deepEqual(getBasketNeeds([need('rice', 550, 0)], entry, { rice: { quantity: 550, unit: 'g' } })[0].amount, amount(900));
+  assert.equal(getBasketNeeds([need('rice', 1050)], entry, {})[0].amount.value, 1050);
+});

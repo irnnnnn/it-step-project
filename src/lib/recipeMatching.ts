@@ -2,7 +2,8 @@ import type { PantryStock } from '@/src/data/pantryStock';
 import type { PlannerRecipe, RecipeAlternative } from '@/src/data/plannerRecipes';
 import type { RecipeStep } from '@/src/types/navigation';
 import type { AllergenId, DietStyleId, DislikedFoodId, KitchenApplianceId, SupermarketInfo } from '@/src/types/supermarket';
-import { calculateGroceries } from '@/src/lib/groceryRequirements';
+import { createGroceryCalculator } from '@/src/lib/groceryRequirements';
+import { createGroceryQuote } from '@/src/lib/menuBudget';
 
 export interface RecipeRestrictions {
   selectedAllergens: readonly AllergenId[];
@@ -66,6 +67,65 @@ function hasLocalizedInstructions(recipe: PlannerRecipe, method: RecipeAlternati
     );
 }
 
+export type PantryMatchStatus = 'empty' | 'full' | 'partial' | 'unknown' | 'missing';
+
+export function createRecipeMatcher(pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo | null) {
+  const calculate = createGroceryCalculator(pantry, store);
+  const quote = store ? createGroceryQuote(pantry, store) : undefined;
+  const emptyPantry = Object.keys(pantry).length === 0;
+  const hasMeasuredStock = (id: string) => (pantry[id]?.quantity ?? 0) > 0;
+
+  return (recipe: PlannerRecipe, servings: number, preferenceScore = 0) => {
+    const groceries = calculate([{ recipe, servings }]);
+    const coverageByIngredient = new Map<string, number[]>();
+    const unknownStock = new Set<string>();
+
+    // Each distinct ingredient has equal weight. For to-taste entries only measured presence can be checked.
+    for (const { pantryId, required, shortage, manualReview } of groceries.needs) {
+      if (!manualReview && pantry[pantryId]?.quantity === null) unknownStock.add(pantryId);
+      const share = manualReview ? 0 : required && shortage
+        ? 1 - shortage.value / required.value
+        : Number(hasMeasuredStock(pantryId));
+      const shares = coverageByIngredient.get(pantryId) ?? [];
+      shares.push(share);
+      coverageByIngredient.set(pantryId, shares);
+    }
+
+    let coverage = 0;
+    let missingIngredients = 0;
+    for (const shares of coverageByIngredient.values()) {
+      if (shares.some((share) => share < 1)) missingIngredients++;
+      coverage += shares.reduce((sum, share) => sum + share, 0) / shares.length;
+    }
+    const fullyCovered = coverageByIngredient.size > 0 && missingIngredients === 0;
+    coverage /= Math.max(1, coverageByIngredient.size);
+
+    let pantryStatus: PantryMatchStatus = 'missing';
+    if (fullyCovered) pantryStatus = 'full';
+    else if (emptyPantry) pantryStatus = 'empty';
+    else if (coverage > 0) pantryStatus = 'partial';
+    else if (unknownStock.size > 0) pantryStatus = 'unknown';
+
+    const purchaseQuote = quote?.(groceries);
+    const unpriced = purchaseQuote?.unresolved ?? new Set(groceries.review
+      .filter(({ pantryId, required, manualReview }) => manualReview || required || !hasMeasuredStock(pantryId))
+      .map(({ pantryId }) => pantryId)).size;
+
+    return {
+      recipe,
+      preferenceScore,
+      coverage,
+      fullyCovered,
+      pantryStatus,
+      unknownQuantities: unknownStock.size,
+      missingIngredients,
+      percent: fullyCovered ? 100 : Math.min(99, Math.round(coverage * 100)),
+      estimatedBuyUah: purchaseQuote?.amountUah ?? groceries.estimatedBuyUah,
+      unpriced,
+    };
+  };
+}
+
 export function getRecipeMatch(
   recipe: PlannerRecipe,
   servings: number,
@@ -73,50 +133,36 @@ export function getRecipeMatch(
   store: SupermarketInfo | null,
   preferenceScore = 0,
 ) {
-  const { needs, review, estimatedBuyUah } = calculateGroceries([{ recipe, servings }], pantry, store);
-  const coverageByIngredient = new Map<string, number[]>();
-  const hasMeasuredStock = (id: string) => (pantry[id]?.quantity ?? 0) > 0;
-
-  // Each ingredient has equal weight. For to-taste entries only presence can be checked.
-  for (const { pantryId, required, shortage } of needs) {
-    const share = required && shortage
-      ? 1 - shortage.value / required.value
-      : Number(hasMeasuredStock(pantryId));
-    const shares = coverageByIngredient.get(pantryId) ?? [];
-    shares.push(share);
-    coverageByIngredient.set(pantryId, shares);
-  }
-
-  let coverage = 0;
-  let missingIngredients = 0;
-  for (const shares of coverageByIngredient.values()) {
-    if (shares.some((share) => share < 1)) missingIngredients++;
-    coverage += shares.reduce((sum, share) => sum + share, 0) / shares.length;
-  }
-  const fullyCovered = coverageByIngredient.size > 0 && missingIngredients === 0;
-  coverage /= Math.max(1, coverageByIngredient.size);
-  const unpriced = review.filter(({ pantryId, required }) => required || !hasMeasuredStock(pantryId)).length;
-
-  return {
-    recipe,
-    preferenceScore,
-    coverage,
-    fullyCovered,
-    missingIngredients,
-    percent: fullyCovered ? 100 : Math.min(99, Math.round(coverage * 100)),
-    estimatedBuyUah,
-    unpriced,
-  };
+  return createRecipeMatcher(pantry, store)(recipe, servings, preferenceScore);
 }
 
 export type RecipeMatch = ReturnType<typeof getRecipeMatch>;
 
+const difficultyOrder = { easy: 0, medium: 1, hard: 2 };
+
+export function compareRecipePurchaseCosts(a: RecipeMatch, b: RecipeMatch, direction: 1 | -1 = 1) {
+  return Number(a.unpriced > 0) - Number(b.unpriced > 0) ||
+    a.unpriced - b.unpriced ||
+    direction * (a.estimatedBuyUah - b.estimatedBuyUah);
+}
+
 export function compareRecipeMatches(a: RecipeMatch, b: RecipeMatch): number {
+  const duration = (recipe: PlannerRecipe) => recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0);
+  const stableOrder = () => a.recipe.id.localeCompare(b.recipe.id, 'en');
+  if (a.pantryStatus === 'empty' && b.pantryStatus === 'empty') {
+    return (difficultyOrder[a.recipe.difficulty] ?? 0) - (difficultyOrder[b.recipe.difficulty] ?? 0) ||
+      Number(Boolean(b.recipe.vibes?.includes('home_classic'))) - Number(Boolean(a.recipe.vibes?.includes('home_classic'))) ||
+      Number(a.unpriced > 0) - Number(b.unpriced > 0) ||
+      a.unpriced - b.unpriced ||
+      b.preferenceScore - a.preferenceScore ||
+      a.missingIngredients - b.missingIngredients ||
+      a.estimatedBuyUah - b.estimatedBuyUah ||
+      duration(a.recipe) - duration(b.recipe) || stableOrder();
+  }
+
   return Number(b.fullyCovered) - Number(a.fullyCovered) ||
     b.coverage - a.coverage ||
-    Number(a.unpriced > 0) - Number(b.unpriced > 0) ||
-    a.unpriced - b.unpriced ||
-    a.estimatedBuyUah - b.estimatedBuyUah ||
+    compareRecipePurchaseCosts(a, b) ||
     b.preferenceScore - a.preferenceScore ||
-    a.recipe.cookingTimeMinutes - b.recipe.cookingTimeMinutes;
+    duration(a.recipe) - duration(b.recipe) || stableOrder();
 }

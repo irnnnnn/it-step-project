@@ -73,10 +73,10 @@ export function getBasketNeeds(
       used.add(pantryId);
       if (entry?.quantity === 0) continue;
       amount = target ?? shortage;
-    } else if (sameUnit && !entry?.basis && target && shortage) {
+    } else if (sameUnit && target && shortage) {
       used.add(pantryId);
       amount = target.value > shortage.value ? target : shortage;
-    } else if (!shortage && !entry?.basis && entry?.quantity) {
+    } else if (!shortage && entry?.quantity) {
       used.add(pantryId);
       amount = target ?? null;
       packageCount = target ? undefined : entry.quantity;
@@ -84,7 +84,7 @@ export function getBasketNeeds(
     demand.push({ key: `${pantryId}:${shortage?.unit ?? 'taste'}`, pantryId, amount, packageCount, need });
   }
   for (const [pantryId, entry] of Object.entries(entries)) {
-    if (used.has(pantryId) || entry.basis || !entry.quantity) continue;
+    if (used.has(pantryId) || !entry.quantity) continue;
     demand.push({
       key: `${pantryId}:manual`, pantryId, amount: entry.amount ?? null,
       packageCount: entry.amount ? undefined : entry.quantity,

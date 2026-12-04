@@ -1,0 +1,104 @@
+import { canonicalIngredientId } from '@/src/data/ingredients';
+import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
+import { rememberPantryItems, type PantryStock } from '@/src/data/pantryStock';
+import { SUPERMARKETS } from '@/src/data/supermarkets';
+import { PRODUCT_CATEGORY_EN } from '@/src/data/translations';
+import { pantryItemIds, restoreCookingHistory, type CookedDish } from '@/src/lib/inventoryTransactions';
+import { asRecord, parseStoredState, readIds, readInteger } from '@/src/lib/localStorage';
+import { restorePantryData, type UnmatchedPantryStock } from '@/src/lib/pantryMigration';
+import { getPackAmount, type CartEntry, type CustomShoppingItem } from '@/src/lib/shoppingBasket';
+import type { SupermarketId } from '@/src/types/supermarket';
+
+export interface CartState {
+  selectedStoreId: SupermarketId | null;
+  pantryStock: Record<string, PantryStock>;
+  unmatchedPantryStock: UnmatchedPantryStock[];
+  recentPantryIds: string[];
+  pantryAddCounts: Readonly<Record<string, number>>;
+  entries: Record<string, CartEntry>;
+  customItems: CustomShoppingItem[];
+  cookingHistory: CookedDish[];
+}
+
+export const CART_STORAGE_KEY = 'smakota-cart';
+export const CART_STORAGE_VERSION = 5;
+export const CART_READ_VERSIONS = [1, 2, 3, 4, CART_STORAGE_VERSION];
+const allStoreProducts = new Map(SUPERMARKETS.flatMap((store) => store.products.map((product) => [product.pantryMatchId, product] as const)));
+const legacyProductIds = new Map(SUPERMARKETS.flatMap((store) => store.products.map((product) => [product.id, product.pantryMatchId] as const)));
+
+export function restoreCart(saved: Record<string, unknown>): CartState {
+  const store = SUPERMARKETS.find(({ id }) => id === saved.selectedStoreId);
+  const currentEntries = asRecord(saved.entries);
+  const legacy = currentEntries !== saved.entries;
+  const savedEntries = legacy ? asRecord(saved.items) : currentEntries;
+  const entries = new Map<string, CartEntry>();
+  const storeProducts = new Map((store ?? SUPERMARKETS[0]).products.map((product) => [product.pantryMatchId, product]));
+
+  for (const [savedId, savedEntry] of Object.entries(savedEntries)) {
+    const canonical = canonicalIngredientId(legacy ? legacyProductIds.get(savedId) ?? savedId : savedId);
+    // Preserve a second historical entry if an alias and its canonical id coexist.
+    const id = canonical !== savedId && (entries.has(canonical) || Object.hasOwn(savedEntries, canonical)) ? savedId : canonical;
+    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(id)) continue;
+    const product = storeProducts.get(canonical) ?? allStoreProducts.get(canonical);
+    const item = asRecord(savedEntry);
+    const quantity = readInteger(item.quantity, legacy ? 1 : 0, Number.MAX_SAFE_INTEGER);
+    const checkedQuantity = legacy && item.checked === true
+      ? quantity
+      : readInteger(item.checkedQuantity, 1, Number.MAX_SAFE_INTEGER);
+    const checkedUnit = legacy ? product?.unit : item.checkedUnit;
+    const storedAmount = asRecord(item.amount);
+    const amountUnit = storedAmount.unit;
+    const parts = typeof item.basis === 'string' ? item.basis.split('/') : [];
+    const legacyPack = Number(parts[2]);
+    const legacyPackUnit = parts[3];
+    const normalizedUnit = (unit: unknown): unit is 'g' | 'ml' | 'piece' => unit === 'g' || unit === 'ml' || unit === 'piece';
+    const amount = normalizedUnit(amountUnit) && typeof storedAmount.value === 'number' &&
+      Number.isFinite(storedAmount.value) && storedAmount.value > 0
+      ? { value: storedAmount.value, unit: amountUnit }
+      : quantity && parts.length === 4 && Number.isFinite(legacyPack) && legacyPack > 0 && normalizedUnit(legacyPackUnit)
+        ? { value: Number((legacyPack * quantity).toPrecision(12)), unit: legacyPackUnit }
+        : quantity && product ? getPackAmount(product.unit, quantity) : undefined;
+
+    entries.set(id, {
+      quantity,
+      amount,
+      basis: parts.length >= 2 ? parts.slice(0, 2).join('/') : undefined,
+      checkedQuantity,
+      checkedUnit: typeof checkedUnit === 'string' ? checkedUnit : undefined,
+      checkedId: typeof item.checkedId === 'string' ? item.checkedId : undefined,
+    });
+  }
+  const customIds = new Set<string>();
+  const customItems = (Array.isArray(saved.customItems) ? saved.customItems : []).flatMap((raw): CustomShoppingItem[] => {
+    const { id, name, category, quantity, checked, checkedId } = asRecord(raw);
+    const count = readInteger(quantity, 1, Number.MAX_SAFE_INTEGER);
+    if (typeof id !== 'string' || !id || customIds.has(id) || typeof name !== 'string' || !name.trim() || !count) return [];
+    customIds.add(id);
+    const group = typeof category === 'string' && Object.hasOwn(PRODUCT_CATEGORY_EN, category)
+      ? category as CustomShoppingItem['category'] : 'Інше';
+    return [{ id, name: name.trim(), category: group, quantity: count, checked: checked === true,
+      checkedId: typeof checkedId === 'string' ? checkedId : undefined }];
+  });
+
+  const pantryAddCounts = Object.fromEntries(Object.entries(asRecord(saved.pantryAddCounts)).flatMap(([id, value]) => {
+    const count = readInteger(value, 1, Number.MAX_SAFE_INTEGER);
+    return pantryItemIds.has(id) && count !== undefined ? [[id, count]] : [];
+  }));
+
+  return {
+    selectedStoreId: store?.id ?? null,
+    ...restorePantryData(saved),
+    recentPantryIds: rememberPantryItems(readIds(
+      Array.isArray(saved.recentPantryIds) ? saved.recentPantryIds.map((id) => typeof id === 'string' ? canonicalIngredientId(id) : id) : [],
+      HOME_PANTRY_ITEMS, [],
+    )),
+    pantryAddCounts,
+    entries: Object.fromEntries(entries),
+    customItems,
+    cookingHistory: restoreCookingHistory(saved.cookingHistory),
+  };
+}
+
+export function readCart(raw: string | null) {
+  return restoreCart(parseStoredState(raw, CART_READ_VERSIONS));
+}

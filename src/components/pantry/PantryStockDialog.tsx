@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/com
 interface PantryStockDialogProps {
   label: string;
   stock: PantryStock;
-  onChange: (stock: PantryStock) => void;
+  onChange: (stock: PantryStock) => Promise<void>;
   onRemove: () => void;
   onClose: () => void;
   restoreFocus: () => void;
@@ -36,6 +36,7 @@ export function PantryStockDialog({
   const unitId = useId();
   const messageId = useId();
   const quantityInput = useRef<HTMLInputElement>(null);
+  const pendingSave = useRef(Promise.resolve());
   const [draft, setDraft] = useState(() =>
     stock.quantity === null ? '' : formatPantryQuantity(stock.quantity, language)
   );
@@ -44,26 +45,35 @@ export function PantryStockDialog({
   const step = PANTRY_UNITS[unit].step;
   const quantity = parsePantryQuantity(draft) ?? 0;
 
+  function save(stock: PantryStock) {
+    pendingSave.current = onChange(stock);
+  }
+
+  async function closeAfterSave() {
+    await pendingSave.current;
+    onClose();
+  }
+
   function updateQuantity(input: string) {
     setDraft(input);
     if (input.trim() === '') {
-      onChange(UNKNOWN_PANTRY_STOCK);
+      save(UNKNOWN_PANTRY_STOCK);
       return;
     }
 
     const value = parsePantryQuantity(input);
-    if (value !== null) onChange({ quantity: value, unit });
+    if (value !== null) save({ quantity: value, unit });
   }
 
   function adjustQuantity(delta: number) {
     const value = Number((quantity + delta).toPrecision(15));
     if (!isPantryQuantity(value)) return;
     setDraft(formatPantryQuantity(value, language));
-    onChange({ quantity: value, unit });
+    save({ quantity: value, unit });
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open) void closeAfterSave(); }}>
       <DialogContent
         className="max-w-md overflow-y-auto p-5 sm:p-7"
         onOpenAutoFocus={(event) => {
@@ -83,7 +93,7 @@ export function PantryStockDialog({
 
         <form className="mt-5 space-y-5" onSubmit={(event) => {
           event.preventDefault();
-          if (!invalid) onClose();
+          if (!invalid) void closeAfterSave();
         }}>
           <div className="flex items-end gap-3">
             <div className="min-w-0 flex-1">
@@ -138,7 +148,7 @@ export function PantryStockDialog({
                   const next = event.target.value;
                   if (!isPantryUnit(next)) return;
                   setUnit(next);
-                  if (quantity > 0) onChange({ quantity, unit: next });
+                  if (quantity > 0) save({ quantity, unit: next });
                 }}
                 className="h-[46px] rounded-xl border border-[#D2DDD4] dark:border-[#3A4B3E] bg-[#FDFCFA] dark:bg-[#181F1A] px-3 text-sm focus-visible:outline-2 focus-visible:outline-[#568362]"
               >

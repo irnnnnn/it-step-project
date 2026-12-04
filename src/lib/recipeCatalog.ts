@@ -3,8 +3,9 @@ import type { PlannerRecipe, RecipeDifficulty, RecipeDishType } from '@/src/data
 import type { DietStyleId, SupermarketInfo } from '@/src/types/supermarket';
 import {
   compareRecipeMatches,
+  compareRecipePurchaseCosts,
+  createRecipeMatcher,
   getCompatibleRecipe,
-  getRecipeMatch,
   isCompatibleDiet,
   type RecipeApplianceFilter,
   type RecipeRestrictions,
@@ -21,6 +22,7 @@ export interface RecipeCatalogFilters {
   difficulty: RecipeDifficulty | 'any';
   maxCalories: string;
   maxPrice: string;
+  maxPurchaseCost: string;
   maxMissing: string;
   origin: string;
   appliance: RecipeApplianceFilter;
@@ -35,6 +37,7 @@ export const DEFAULT_RECIPE_FILTERS: RecipeCatalogFilters = {
   difficulty: 'any',
   maxCalories: '',
   maxPrice: '',
+  maxPurchaseCost: '',
   maxMissing: '',
   origin: 'any',
   appliance: 'any',
@@ -42,13 +45,14 @@ export const DEFAULT_RECIPE_FILTERS: RecipeCatalogFilters = {
   pantryOnly: false,
 };
 
-export type RecipeCatalogSort = 'pantry' | 'price' | 'price_desc' | 'calories' | 'calories_desc' | 'time' | 'time_desc';
+export type RecipeCatalogSort = 'pantry' | 'price' | 'price_desc' | 'purchase' | 'purchase_desc' | 'calories' | 'calories_desc' | 'time' | 'time_desc';
 
 export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo) {
   const prices = getRecipePriceIndex(store);
+  const matchRecipe = createRecipeMatcher(pantry, store);
   return recipes.map((recipe) => {
     return {
-      ...getRecipeMatch(recipe, recipe.baseServings, pantry, store),
+      ...matchRecipe(recipe, recipe.baseServings),
       price: estimateRecipeServingCost(recipe, prices),
       totalMinutes: recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0),
       searchFields: getRecipeSearchFields(recipe),
@@ -71,11 +75,17 @@ const sorters: Record<RecipeCatalogSort, (a: CatalogEntry, b: CatalogEntry) => n
   pantry: compareRecipeMatches,
   price: (a, b) => comparePrice(a, b, 1),
   price_desc: (a, b) => comparePrice(a, b, -1),
+  purchase: compareRecipePurchaseCosts,
+  purchase_desc: (a, b) => compareRecipePurchaseCosts(a, b, -1),
   calories: (a, b) => a.recipe.nutrition.kcal - b.recipe.nutrition.kcal,
   calories_desc: (a, b) => b.recipe.nutrition.kcal - a.recipe.nutrition.kcal,
   time: (a, b) => a.totalMinutes - b.totalMinutes,
   time_desc: (a, b) => b.totalMinutes - a.totalMinutes,
 };
+
+export function getCatalogRestrictions(preferences: RecipeRestrictions, includePlannerSettings: boolean): RecipeRestrictions {
+  return includePlannerSettings ? preferences : { ...unrestricted, selectedAllergens: preferences.selectedAllergens };
+}
 
 export function filterRecipeCatalog(
   catalog: readonly CatalogEntry[],
@@ -100,6 +110,7 @@ export function filterRecipeCatalog(
       !belowLimit(filters.maxCalories, recipe.nutrition.kcal) ||
       !belowLimit(filters.maxMissing, missingIngredients) ||
       (filters.maxPrice !== '' && (price.unpriced > 0 || !belowLimit(filters.maxPrice, price.amountUah))) ||
+      (filters.maxPurchaseCost !== '' && (entry.unpriced > 0 || !belowLimit(filters.maxPurchaseCost, entry.estimatedBuyUah))) ||
       (filters.pantryOnly && !fullyCovered)
     ) return [];
 
@@ -112,6 +123,6 @@ export function filterRecipeCatalog(
   });
 
   const compare = sorters[sort];
-  entries.sort((a, b) => compare(a, b) || compareRecipeMatches(a, b));
+  entries.sort(sort === 'pantry' ? compare : (a, b) => compare(a, b) || compareRecipeMatches(a, b));
   return { entries, blockedByPreferences: entries.length === 0 && blockedByPreferences };
 }

@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { changeCookbook, restoreCookbook, type Cookbook, type CookbookAction } from '@/src/lib/cookbook';
-import { readLocalValue, readStoredState, writeLocalValue } from '@/src/lib/localStorage';
+import { isCompatibleStoredState, readLocalValue, readStoredState, writeLocalValue } from '@/src/lib/localStorage';
 
 const storageKey = 'smakota-cookbook';
 const version = 1;
@@ -15,9 +15,12 @@ export function CookbookProvider({ children }: { children: ReactNode }) {
   const editCookbook = useCallback((action: CookbookAction) =>
     setCookbook((previous) => changeCookbook(previous, action)), []);
 
+  const initial = useRef(cookbook);
   useEffect(() => {
+    const raw = readLocalValue(storageKey);
+    if (cookbook === initial.current || !isCompatibleStoredState(raw, [version])) return;
     const snapshot = JSON.stringify({ version, data: cookbook });
-    if (readLocalValue(storageKey) !== snapshot) writeLocalValue(storageKey, snapshot);
+    if (raw !== snapshot) writeLocalValue(storageKey, snapshot);
   }, [cookbook]);
 
   useEffect(() => {
