@@ -52,3 +52,9 @@ test('drops invalid saved step IDs and timer durations while keeping valid porti
   assert.deepEqual(restored, { ...createCookingSession(3), completed: ['01'], timers: { '04': { seconds: 480, remainingMs: 200 } } });
   assert.deepEqual(restoreCookingSession(null, steps), createCookingSession());
 });
+
+test('preserves valid progress recorded out of step order', () => {
+  const steps = recipe('ukrainian-borscht').steps;
+  const saved = { ...createCookingSession(4), completed: ['03', '01', '02'] };
+  assert.deepEqual(restoreCookingSession(saved, steps), saved);
+});

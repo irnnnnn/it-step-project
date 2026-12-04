@@ -63,8 +63,10 @@ export function restoreCookingSession(value: unknown, steps: readonly RecipeStep
   const saved = asRecord(value);
   const servings = isServingCount(saved.servings) ? saved.servings : null;
   const savedTimers = asRecord(saved.timers);
-  const selected = new Set(Array.isArray(saved.completed) ? saved.completed : []);
-  const completed = steps.filter(({ stepNumber }) => selected.has(stepNumber)).map(({ stepNumber }) => stepNumber);
+  const stepIds = new Set(steps.map(({ stepNumber }) => stepNumber));
+  const completed = Array.isArray(saved.completed)
+    ? [...new Set(saved.completed.filter((id): id is string => typeof id === 'string' && stepIds.has(id)))]
+    : [];
   const timers: CookingSession['timers'] = {};
   for (const step of steps) {
     if (!servings || !Object.hasOwn(savedTimers, step.stepNumber)) continue;
@@ -116,8 +118,17 @@ export function saveCookingSession(recipe: DemoRecipe, session: CookingSession, 
   return writeStoredState(key, session);
 }
 
-export async function beginCookingAttempt(recipe: DemoRecipe, current: CookingSession, servings: number,
-  substitutions: RecipeSubstitutionChoices, restart: boolean, menuEntryId?: string): Promise<CookingSession | null> {
+export async function beginCookingAttempt(
+  recipe: DemoRecipe,
+  current: CookingSession,
+  { servings, substitutions, restart, servingsEdited }: {
+    servings: number;
+    substitutions: RecipeSubstitutionChoices;
+    restart: boolean;
+    servingsEdited: boolean;
+  },
+  menuEntryId?: string,
+): Promise<CookingSession | null> {
   if (!isServingCount(servings)) return null;
   const key = storageKey(recipe, menuEntryId);
   try {
@@ -126,8 +137,14 @@ export async function beginCookingAttempt(recipe: DemoRecipe, current: CookingSe
       if (!saved) return null;
       if (cookingAttemptId(recipe, saved, menuEntryId) !== cookingAttemptId(recipe, current, menuEntryId)) return saved;
       const choices = restoreSubstitutionChoices(recipe.id, substitutions);
-      const next = restart ? { ...createCookingSession(servings), attemptId: newInventoryId(), substitutions: choices }
-        : { ...current, servings, substitutions: choices };
+      const next = restart
+        ? { ...createCookingSession(servings), attemptId: newInventoryId(), substitutions: choices }
+        : {
+          ...saved,
+          index: saved.servings === null ? Math.max(0, recipe.steps.findIndex(({ stepNumber }) => !saved.completed.includes(stepNumber))) : saved.index,
+          servings: servingsEdited ? servings : saved.servings ?? servings,
+          substitutions: saved.substitutions ?? choices,
+        };
       return saveCookingSession(recipe, next, menuEntryId) ? next : null;
     });
   } catch {
@@ -136,15 +153,44 @@ export async function beginCookingAttempt(recipe: DemoRecipe, current: CookingSe
   }
 }
 
-export async function persistCookingProgress(recipe: DemoRecipe, session: CookingSession, menuEntryId?: string) {
+function mergeChangedEntries<T>(saved: Record<string, T>, before: Record<string, T>, after: Record<string, T>) {
+  if (before === after) return saved;
+  const merged = { ...saved };
+  for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (before[id] === after[id]) continue;
+    if (Object.hasOwn(after, id)) merged[id] = after[id];
+    else delete merged[id];
+  }
+  return merged;
+}
+
+export async function persistCookingProgress(
+  recipe: DemoRecipe, before: CookingSession, session: CookingSession, menuEntryId?: string,
+) {
   const key = storageKey(recipe, menuEntryId);
   try {
     await withStorageTransaction(key, () => {
       const saved = readCookingSnapshot(recipe, key)?.session;
-      if (!saved) return;
-      if (cookingAttemptId(recipe, saved, menuEntryId) === cookingAttemptId(recipe, session, menuEntryId)) {
-        saveCookingSession(recipe, session, menuEntryId);
+      if (!saved || cookingAttemptId(recipe, saved, menuEntryId) !== cookingAttemptId(recipe, session, menuEntryId)) return;
+
+      // Apply only this tab's changes, leaving progress from other tabs intact.
+      const removed = new Set(before.completed.filter((id) => !session.completed.includes(id)));
+      const added = session.completed.filter((id) => !before.completed.includes(id));
+      const completed = [...new Set([...saved.completed.filter((id) => !removed.has(id)), ...added])];
+      const finished = (session.finished !== before.finished ? session.finished : saved.finished) &&
+        completed.length === recipe.steps.length;
+      const next: CookingSession = {
+        ...saved,
+        index: session.index !== before.index ? session.index : saved.index,
+        servings: session.servings !== before.servings ? session.servings : saved.servings,
+        finished,
+        completed,
+        timers: mergeChangedEntries(saved.timers, before.timers, session.timers),
+      };
+      if (session.substitutions !== before.substitutions) {
+        next.substitutions = mergeChangedEntries(saved.substitutions ?? {}, before.substitutions ?? {}, session.substitutions ?? {});
       }
+      saveCookingSession(recipe, next, menuEntryId);
     });
   } catch {
     reportStorageFailure(key, 'coordination');
