@@ -1564,5 +1564,29 @@
     "legacySlot": "pork_shoulder",
     "unit": "1 кг",
     "priceUah": 224
+  },
+  {
+    "ingredientId": "millet",
+    "legacySlot": "home-1",
+    "unit": "1 кг",
+    "priceUah": 50.9
+  },
+  {
+    "ingredientId": "bulgur",
+    "legacySlot": "home-2",
+    "unit": "1 кг",
+    "priceUah": 59.3
+  },
+  {
+    "ingredientId": "cauliflower",
+    "legacySlot": "home-3",
+    "unit": "1 кг",
+    "priceUah": 82.16
+  },
+  {
+    "ingredientId": "poppy_seed",
+    "legacySlot": "home-4",
+    "unit": "125 г",
+    "priceUah": 34.4
   }
 ]

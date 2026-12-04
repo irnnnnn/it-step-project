@@ -26,7 +26,8 @@ try {
       assert.ok(exports, 'Expected a production recipe module');
       const names = exports.split(',').map((item) => item.trim().split(/\s+as\s+/)[0]);
       const append = `
-        const recipes = [${names.join(',')}].find(value => Array.isArray(value) && value.length === 150 && value[0]?.baseServings);
+        const recipes = [${names.join(',')}].find(value => Array.isArray(value) && value[0]?.pantryIds);
+        recipes.length = Math.min(recipes.length, ${size});
         const original = recipes.slice();
         for (let index = original.length; index < ${size}; index++) {
           const recipe = original[index % original.length];

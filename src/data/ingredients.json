@@ -2638,5 +2638,68 @@
         "pork butt"
       ]
     }
+  },
+  {
+    "id": "millet",
+    "label": "Пшоно",
+    "labelEn": "Millet",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "пшоняна крупа"
+      ],
+      "en": [
+        "hulled millet",
+        "millet grain"
+      ]
+    }
+  },
+  {
+    "id": "cauliflower",
+    "label": "Цвітна капуста",
+    "labelEn": "Cauliflower",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "кольорова капуста"
+      ],
+      "en": [
+        "cauliflower florets"
+      ]
+    }
+  },
+  {
+    "id": "bulgur",
+    "label": "Булгур",
+    "labelEn": "Bulgur",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ],
+    "synonyms": {
+      "uk": [
+        "пшенична крупа булгур"
+      ],
+      "en": [
+        "bulghur",
+        "cracked wheat bulgur"
+      ]
+    }
+  },
+  {
+    "id": "poppy_seed",
+    "label": "Кондитерський мак",
+    "labelEn": "Poppy seeds",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "мак",
+        "насіння маку"
+      ],
+      "en": [
+        "poppy seed",
+        "blue poppy seeds"
+      ]
+    }
   }
 ]
