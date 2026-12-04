@@ -16,7 +16,8 @@ import { PantryAddDialog } from '@/src/components/pantry/PantryAddDialog';
 import { PantrySearch } from '@/src/components/pantry/PantrySearch';
 import { PantryStockDialog } from '@/src/components/pantry/PantryStockDialog';
 import { groupPantryItems, searchPantryItems } from '@/src/lib/pantryCatalog';
-import { getCompatibleRecipe, getRecipeMatch } from '@/src/lib/recipeMatching';
+import { createRecipeMatcher, getCompatibleRecipe } from '@/src/lib/recipeMatching';
+import { getCatalogRestrictions } from '@/src/lib/recipeCatalog';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 
 import { PantryStockGroups } from '@/src/components/pantry/PantryStockGroups';
@@ -33,6 +34,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const [addedCount, setAddedCount] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const emptyActions = useRef<HTMLDivElement>(null);
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
   const editingItem = editingId ? HOME_PANTRY_ITEMS.find(({ id }) => id === editingId) : undefined;
   const editingStock = editingId ? pantryStock[editingId] : undefined;
@@ -43,9 +45,11 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const collapsedGroups = searching ? searchCollapsed : collapsed;
   const matchingRecipesCount = useMemo(() => {
     if (!stocked.length) return 0;
+    const matchRecipe = createRecipeMatcher(pantryStock, null);
+    const restrictions = getCatalogRestrictions(recipeRestrictions, false);
     return PLANNER_RECIPES.filter((recipe) => {
-      const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), recipeRestrictions);
-      return compatible && getRecipeMatch(compatible, compatible.baseServings, pantryStock, null).coverage > 0;
+      const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], restrictions), restrictions);
+      return compatible && matchRecipe(compatible, compatible.baseServings).coverage > 0;
     }).length;
   }, [stocked.length, pantryStock, recipeRestrictions, recipeSubstitutions]);
 
@@ -85,7 +89,10 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           <Button ref={addButton} type="button" aria-haspopup="dialog" onClick={(event) => openAdd(event.currentTarget)}>
             <Plus className="size-4" aria-hidden="true" />{t('Додати продукти', 'Add ingredients')}
           </Button>
-          <Button type="button" variant="secondary" onClick={() => onNavigate('/cook')}>
+          <Button type="button" variant="secondary" onClick={() => {
+            if (stocked.length) onNavigate('/recipes');
+            else emptyActions.current?.focus();
+          }}>
             <CookingPot className="size-4" aria-hidden="true" />{t('Що можна приготувати?', 'What can I cook?')}
           </Button>
         </div>
@@ -151,18 +158,22 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           </div>}
         </div>
       ) : (
-        <div className="mt-6 rounded-2xl border border-dashed border-[#C2D1C5] bg-[#EDF4EE]/40 p-6 text-center dark:border-[#3A4B3E] dark:bg-[#202A22]/60 sm:p-10">
+        <div ref={emptyActions} tabIndex={-1} className="mt-6 rounded-2xl border border-dashed border-[#C2D1C5] bg-[#EDF4EE]/40 p-6 text-center outline-none dark:border-[#3A4B3E] dark:bg-[#202A22]/60 sm:p-10">
           <span className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-[#EDF4EE] text-[#568362] dark:bg-[#29362C] dark:text-[#82B38E]">
             <Refrigerator className="size-6" aria-hidden="true" />
           </span>
           <h2 className="font-serif text-2xl font-semibold">{t('У холодильнику поки порожньо', 'Your pantry is empty')}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-            {t('Додайте те, що маєте вдома, щоб підібрати страви з цих продуктів.', 'Add what you have at home to find meals you can make with it.')}
+            {t('У твоїх запасах поки немає продуктів. Додай інгредієнти або переглянь усі рецепти.', 'Your pantry is empty. Add ingredients or browse all recipes.')}
           </p>
-          <Button type="button" variant="outline" size="sm" className="mt-4" aria-haspopup="dialog"
-            onClick={(event) => openAdd(event.currentTarget)}>
-            <Plus className="size-4" aria-hidden="true" />{t('Додати продукти', 'Add ingredients')}
-          </Button>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" onClick={(event) => openAdd(event.currentTarget)}>
+              <Plus className="size-4" aria-hidden="true" />{t('Додати продукти', 'Add ingredients')}
+            </Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => onNavigate('/recipes')}>
+              {t('Переглянути всі рецепти', 'Browse all recipes')}
+            </Button>
+          </div>
         </div>
       )}
 

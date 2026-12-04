@@ -3,7 +3,7 @@ import test from 'node:test';
 import { PLANNER_RECIPES } from '../src/data/plannerRecipes.ts';
 import { getRecipeOriginLabel, RECIPE_DIFFICULTIES, RECIPE_DISH_TYPES } from '../src/data/recipeCatalogLabels.ts';
 import { SUPERMARKETS } from '../src/data/supermarkets.ts';
-import { buildRecipeCatalog, DEFAULT_RECIPE_FILTERS, filterRecipeCatalog } from '../src/lib/recipeCatalog.ts';
+import { buildRecipeCatalog, DEFAULT_RECIPE_FILTERS, filterRecipeCatalog, getCatalogRestrictions } from '../src/lib/recipeCatalog.ts';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '../src/lib/recipeServingCost.ts';
 
 const unrestricted = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
@@ -110,4 +110,40 @@ test('counts missing pantry products once and uses measured full coverage for th
   assert.equal(apply({ pantryOnly: true, maxMissing: '0' }, '', 'pantry', unrestricted, [short]).entries.length, 0);
   assert.equal(apply({ pantryOnly: true, maxMissing: '0' }, '', 'pantry', unrestricted, [full]).entries[0].percent, 100);
   assert.equal(full.price.amountUah, item('banana-berry-smoothie').price.amountUah);
+});
+
+test('shows every recipe with an empty pantry and ranks simple home dishes consistently across input order', () => {
+  const results = apply().entries;
+  assert.equal(results.length, 150);
+  assert.deepEqual(results.map(({ recipe }) => recipe.id),
+    apply({}, '', 'pantry', unrestricted, [...catalog].reverse()).entries.map(({ recipe }) => recipe.id));
+  assert.equal(results[0].recipe.difficulty, 'easy');
+  assert.ok(results[0].recipe.vibes.includes('home_classic'));
+  assert.ok(results.every(({ pantryStatus }) => pantryStatus === 'empty'));
+  assert.equal(apply({ pantryOnly: true }).entries.length, 0);
+  assert.equal(apply().entries.length, 150);
+});
+
+test('filters and sorts complete purchase quotes separately from per-serving prices', () => {
+  const { recipe, estimatedBuyUah, price, unpriced } = item('banana-berry-smoothie');
+  assert.equal(unpriced, 0);
+  assert.ok(estimatedBuyUah > price.amountUah * recipe.baseServings);
+  assert.equal(apply({ maxPurchaseCost: String(estimatedBuyUah - 0.01) }, recipe.english.title).entries.length, 0);
+  assert.equal(apply({ maxPurchaseCost: String(estimatedBuyUah) }, recipe.english.title).entries.length, 1);
+  for (const [sort, direction] of [['purchase', 1], ['purchase_desc', -1]]) {
+    const { entries } = apply({}, '', sort);
+    const comparable = entries.filter(({ unpriced }) => unpriced === 0);
+    assert.ok(comparable.every((entry, index) => index === 0 || direction * (entry.estimatedBuyUah - comparable[index - 1].estimatedBuyUah) >= 0));
+    assert.ok(entries.slice(comparable.length).every(({ unpriced }) => unpriced > 0));
+  }
+});
+
+test('resetting browse filters keeps saved allergens and drops optional planner preferences', () => {
+  const preferences = { selectedAllergens: ['dairy'], selectedDislikes: ['onion'], selectedDiet: 'keto', selectedAppliances: [] };
+  const reset = getCatalogRestrictions(preferences, false);
+  const results = apply({}, '', 'pantry', reset).entries;
+  assert.ok(results.length > 30 && results.length < 150);
+  assert.ok(results.every(({ recipe }) => !recipe.allergens.includes('dairy')));
+  assert.equal(apply({}, 'Souvlaki', 'pantry', reset).blockedByPreferences, true);
+  assert.equal(apply({}, 'Guacamole', 'pantry', reset).entries.length, 1);
 });

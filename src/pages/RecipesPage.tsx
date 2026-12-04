@@ -33,6 +33,7 @@ import {
   buildRecipeCatalog,
   DEFAULT_RECIPE_FILTERS,
   filterRecipeCatalog,
+  getCatalogRestrictions,
   type RecipeCatalogFilters,
   type RecipeCatalogSort,
 } from '@/src/lib/recipeCatalog';
@@ -82,17 +83,22 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const localizedDiets = DIET_STYLES.map((d) => localizeDiet(d, language));
   const advancedFilterCount = (Object.keys(filters) as (keyof RecipeCatalogFilters)[])
     .filter((key) => key !== 'meal' && key !== 'diet' && filters[key] !== DEFAULT_RECIPE_FILTERS[key]).length;
-  const hasPlannerRestrictions = recipeRestrictions.selectedAllergens.length > 0 || recipeRestrictions.selectedDislikes.length > 0 ||
+  const hasAllergens = recipeRestrictions.selectedAllergens.length > 0;
+  const emptyPantry = Object.keys(pantryStock).length === 0;
+  const hasPlannerRestrictions = recipeRestrictions.selectedDislikes.length > 0 ||
     recipeRestrictions.selectedDiet !== 'no_limits' || recipeRestrictions.selectedAppliances !== undefined;
   const canReset = usePlannerSettings || advancedFilterCount > 0 || filters.meal !== 'any' || filters.diet !== 'no_limits' ||
     searchQuery !== '' || sort !== 'pantry';
 
+  const catalogRestrictions = useMemo(() => getCatalogRestrictions(recipeRestrictions, usePlannerSettings),
+    [recipeRestrictions, usePlannerSettings]);
+
   const catalog = useMemo(() => buildRecipeCatalog(PLANNER_RECIPES.map((recipe) =>
-    applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions)), pantryStock, priceStore),
-  [pantryStock, priceStore, recipeRestrictions, recipeSubstitutions]);
+    applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], catalogRestrictions)), pantryStock, priceStore),
+  [pantryStock, priceStore, catalogRestrictions, recipeSubstitutions]);
   const { entries: filteredRecipes, blockedByPreferences } = useMemo(() =>
-    filterRecipeCatalog(catalog, filters, searchQuery, sort, usePlannerSettings ? recipeRestrictions : undefined),
-  [catalog, filters, searchQuery, sort, usePlannerSettings, recipeRestrictions]);
+    filterRecipeCatalog(catalog, filters, searchQuery, sort, catalogRestrictions),
+  [catalog, filters, searchQuery, sort, catalogRestrictions]);
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -112,8 +118,12 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
             {t(
-              'Добірка страв із КБЖУ та покроковими інструкціями. Підбір враховує кількість продуктів у ваших запасах.',
-              'Browse recipes with nutrition and step-by-step instructions. Matching uses the quantities in your pantry.'
+              emptyPantry
+                ? 'У запасах поки порожньо. У стандартному сортуванні спочатку показано прості домашні страви.'
+                : 'Підбір враховує кількість продуктів у ваших запасах. Відкрийте рецепт, щоб переглянути КБЖУ та покрокові інструкції.',
+              emptyPantry
+                ? 'Your pantry is empty. The default order puts simple home-cooked dishes first.'
+                : 'Matching uses your pantry quantities. Open a recipe for nutrition and step-by-step instructions.'
             )}
           </p>
         </div>
@@ -193,14 +203,23 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
           ))}
         </div>
         <RecipeCatalogFilterPanel filters={filters} origins={RECIPE_ORIGINS} active={advancedFilterCount} onChange={updateFilter} />
+        {hasAllergens && (
+          <p className="text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+            {t('Враховано збережені обмеження щодо алергенів.', 'Your saved allergen exclusions are active.')}{' '}
+            <button type="button" className="cursor-pointer font-semibold text-[#487253] underline underline-offset-2 dark:text-[#9AC9A6]"
+              onClick={() => { setActiveStep('allergies'); onNavigate('/cook'); }}>
+              {t('Змінити алергени', 'Edit allergen exclusions')}
+            </button>
+          </p>
+        )}
         {hasPlannerRestrictions && (
           <label className="inline-flex cursor-pointer items-start gap-2 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
             <input type="checkbox" checked={usePlannerSettings} onChange={(event) => {
               setUsePlannerSettings(event.target.checked);
               setVisibleCount(RECIPE_PAGE_SIZE);
             }} className="mt-0.5 size-4 shrink-0 accent-[#568362]" />
-            {t('Враховувати алергії, харчування, небажані продукти й техніку з планувальника',
-               'Apply planner allergies, diet, disliked foods and appliances')}
+            {t('Враховувати харчування, небажані продукти й техніку з планувальника',
+               'Apply planner diet, disliked foods and appliances')}
           </label>
         )}
       </div>
@@ -225,9 +244,9 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
             setSort(value);
             setVisibleCount(RECIPE_PAGE_SIZE);
           }} />
-          <Button type="button" variant="outline" size="sm" disabled={!canReset} onClick={resetFilters}>
+          {filteredRecipes.length > 0 && <Button type="button" variant="outline" size="sm" disabled={!canReset} onClick={resetFilters}>
             {t('Скинути фільтри', 'Reset filters')}
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -283,7 +302,9 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                         : price.amountUah > 0
                           ? t(`Від ${servingPrice} ₴/порц. · Неповна оцінка`, `From ${servingPrice} UAH/serving · Partial estimate`)
                           : t('Вартість порції невідома', 'Serving cost unavailable')}</span>
-                      {missingIngredients > 0 && <span>{t(`Бракує продуктів — ${missingIngredients}`, `Missing ingredients — ${missingIngredients}`)}</span>}
+                      {missingIngredients > 0 && <span>{(match.unknownQuantities > 0
+                        ? t(`Бракує або треба уточнити — ${missingIngredients}`, `Missing or unconfirmed — ${missingIngredients}`)
+                        : t(`Бракує продуктів — ${missingIngredients}`, `Missing ingredients — ${missingIngredients}`))}</span>}
                     </p>
                     <RecipeShoppingEstimate match={match} />
 
@@ -345,19 +366,23 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                   'Серед результатів немає страв, які одночасно відповідають вибраному харчуванню, обмеженням щодо продуктів і наявній техніці.',
                   'None of these dishes satisfy the selected diets, ingredient restrictions, and available appliances together.',
                 )
-              : t(
-                  'Змініть пошуковий запит або скиньте фільтри каталогу.',
-                  'Adjust your search or reset the catalog filters.',
-                )}
+              : emptyPantry && filters.pantryOnly
+                ? t('У запасах порожньо. Вимкніть фільтр наявності, щоб побачити рецепти для покупок.',
+                    'Your pantry is empty. Turn off the pantry-only filter to see recipes you can shop for.')
+                : t('Змініть пошуковий запит або скиньте фільтри каталогу.',
+                    'Adjust your search or reset the catalog filters.')}
           </p>
-          {blockedByPreferences && (
-            <Button type="button" variant="secondary" className="mt-4" onClick={() => {
-              setActiveStep('kitchen');
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {canReset && <Button type="button" variant="outline" onClick={resetFilters}>
+              {t('Скинути фільтри', 'Reset filters')}
+            </Button>}
+            {blockedByPreferences && <Button type="button" variant="secondary" onClick={() => {
+              setActiveStep(usePlannerSettings ? 'kitchen' : 'allergies');
               onNavigate('/cook');
             }}>
               {t('Переглянути налаштування', 'Review settings')}
-            </Button>
-          )}
+            </Button>}
+          </div>
         </div>
       )}
 

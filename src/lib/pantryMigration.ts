@@ -14,8 +14,9 @@ function restoreStock(raw: unknown): PantryStock {
 }
 
 export function restorePantryData(saved: Record<string, unknown>) {
-  const entries = saved.pantryStock !== undefined
-    ? Object.entries(asRecord(saved.pantryStock))
+  const stockRecord = asRecord(saved.pantryStock);
+  const entries = stockRecord === saved.pantryStock
+    ? Object.entries(stockRecord)
     : (Array.isArray(saved.pantryIds) ? saved.pantryIds : [])
         .filter((id): id is string => typeof id === 'string').map((id) => [id, UNKNOWN_PANTRY_STOCK] as const);
   // Keep canonical entries as the primary unit when a synonym was saved separately.

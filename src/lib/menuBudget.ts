@@ -1,5 +1,5 @@
 import type { PantryStock } from '@/src/data/pantryStock';
-import { createGroceryCalculator, type GroceryPurchase, type RecipeSelection } from '@/src/lib/groceryRequirements';
+import { createGroceryCalculator, type calculateGroceries, type GroceryPurchase, type RecipeSelection } from '@/src/lib/groceryRequirements';
 import { estimateQuantityInUnit, getRecipePriceIndex, isPlainCookingWater } from '@/src/lib/recipeServingCost';
 import type { SupermarketInfo } from '@/src/types/supermarket';
 
@@ -14,13 +14,12 @@ export interface MenuBudgetQuote {
   unusedPackShares: number;
 }
 
-export function createMenuBudgetEvaluator(
+export function createGroceryQuote(
   pantry: Readonly<Record<string, PantryStock>>,
   store: SupermarketInfo,
   getCartQuantities?: CartBudgetQuantities,
 ) {
   const priceIndex = getRecipePriceIndex(store);
-  const calculateGroceries = createGroceryCalculator(pantry, store);
   const measureCost = (quantities: ReadonlyMap<string, number>) => {
     let kopiykas = 0;
     for (const [id, quantity] of quantities) {
@@ -29,8 +28,7 @@ export function createMenuBudgetEvaluator(
     return kopiykas;
   };
 
-  return (selections: readonly RecipeSelection[]): MenuBudgetQuote => {
-    const { purchases, review } = calculateGroceries(selections);
+  return ({ purchases, review }: ReturnType<typeof calculateGroceries>): MenuBudgetQuote => {
     const packShares = new Map(purchases.map(({ need, pack }) => [need.pantryId, need.shortage.value / pack.value]));
     const known = new Map(purchases.map(({ need, quantity }) => [need.pantryId, quantity]));
     const unresolved = new Set<string>();
@@ -84,6 +82,16 @@ export function createMenuBudgetEvaluator(
       unusedPackShares,
     };
   };
+}
+
+export function createMenuBudgetEvaluator(
+  pantry: Readonly<Record<string, PantryStock>>,
+  store: SupermarketInfo,
+  getCartQuantities?: CartBudgetQuantities,
+) {
+  const calculate = createGroceryCalculator(pantry, store);
+  const quote = createGroceryQuote(pantry, store, getCartQuantities);
+  return (selections: readonly RecipeSelection[]) => quote(calculate(selections));
 }
 
 export type MenuBudgetEvaluator = ReturnType<typeof createMenuBudgetEvaluator>;

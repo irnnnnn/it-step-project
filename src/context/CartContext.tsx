@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePlanner } from '@/src/context/PlannerContext';
-import { canonicalIngredientId } from '@/src/data/ingredients';
-import { restorePantryData, type UnmatchedPantryStock } from '@/src/lib/pantryMigration';
+import type { UnmatchedPantryStock } from '@/src/lib/pantryMigration';
+import { CART_READ_VERSIONS, CART_STORAGE_KEY, CART_STORAGE_VERSION, readCart, restoreCart, type CartState } from '@/src/lib/cartStorage';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import {
@@ -12,8 +12,7 @@ import {
   type PantryStock,
 } from '@/src/data/pantryStock';
 import { getStoreById, SUPERMARKETS } from '@/src/data/supermarkets';
-import { PRODUCT_CATEGORY_EN } from '@/src/data/translations';
-import { asRecord, parseStoredState, readIds, readInteger, readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
+import { isCompatibleStoredState, readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getMenuRecipeSelections } from '@/src/lib/mealPlan';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
@@ -23,24 +22,12 @@ import {
   type CartEntry, type CustomShoppingItem, type ShoppingListItemDetail,
 } from '@/src/lib/shoppingBasket';
 import type { SupermarketId, SupermarketInfo } from '@/src/types/supermarket';
-import { newInventoryId, pantryItemIds, previewConsumption, restoreCookingHistory, reverseConsumption,
+import { newInventoryId, pantryItemIds, previewConsumption, reverseConsumption,
   type CookedDish, type CookingDraft, type IngredientUse, type PurchaseCandidate, type PurchaseTransfer, type StockDeduction,
 } from '@/src/lib/inventoryTransactions';
 import { getPurchasedItems, transferPurchases } from '@/src/lib/purchaseTransfers';
 
 export type { ShoppingListItemDetail } from '@/src/lib/shoppingBasket';
-
-interface CartState {
-  selectedStoreId: SupermarketId | null;
-  pantryStock: Record<string, PantryStock>;
-  unmatchedPantryStock: UnmatchedPantryStock[];
-  recentPantryIds: string[];
-  pantryAddCounts: Readonly<Record<string, number>>;
-  entries: Record<string, CartEntry>;
-  customItems: CustomShoppingItem[];
-  legacyEntries: boolean;
-  cookingHistory: CookedDish[];
-}
 
 interface CartContextValue {
   selectedStoreId: SupermarketId | null;
@@ -84,86 +71,7 @@ interface CartContextValue {
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
-const CART_STORAGE_KEY = 'smakota-cart';
-const CART_STORAGE_VERSION = 5;
 const NO_PLANNING_STOCK: Readonly<Record<string, PantryStock>> = Object.freeze({});
-const CART_READ_VERSIONS = [1, 2, 3, 4, CART_STORAGE_VERSION];
-const allStoreProducts = new Map(SUPERMARKETS.flatMap((store) => store.products.map((product) => [product.pantryMatchId, product] as const)));
-
-function restoreCart(saved: Record<string, unknown>): CartState {
-  const store = SUPERMARKETS.find(({ id }) => id === saved.selectedStoreId);
-  const legacy = saved.entries === undefined;
-  const savedEntries = asRecord(legacy ? saved.items : saved.entries);
-  const entries: CartState['entries'] = {};
-
-  const products = legacy ? new Map(store?.products.map((product) => [product.pantryMatchId, product] as const))
-    : new Map([...allStoreProducts, ...store?.products.map((product) => [product.pantryMatchId, product] as const) ?? []]);
-  for (const product of products.values()) {
-    const id = product.pantryMatchId;
-    if (!Object.hasOwn(savedEntries, id)) continue;
-    const item = asRecord(savedEntries[id]);
-    const quantity = readInteger(item.quantity, legacy ? 1 : 0, Number.MAX_SAFE_INTEGER);
-    const checkedQuantity = legacy && item.checked === true
-      ? quantity
-      : readInteger(item.checkedQuantity, 1, Number.MAX_SAFE_INTEGER);
-    const checkedUnit = legacy ? product.unit : item.checkedUnit;
-    const storedAmount = asRecord(item.amount);
-    const amountUnit = storedAmount.unit;
-    const parts = typeof item.basis === 'string' ? item.basis.split('/') : [];
-    const legacyPack = Number(parts[2]);
-    const legacyPackUnit = parts[3];
-    const normalizedUnit = (unit: unknown): unit is 'g' | 'ml' | 'piece' => unit === 'g' || unit === 'ml' || unit === 'piece';
-    const amount = normalizedUnit(amountUnit) && typeof storedAmount.value === 'number' &&
-      Number.isFinite(storedAmount.value) && storedAmount.value > 0
-      ? { value: storedAmount.value, unit: amountUnit }
-      : quantity && parts.length === 4 && Number.isFinite(legacyPack) && legacyPack > 0 && normalizedUnit(legacyPackUnit)
-        ? { value: Number((legacyPack * quantity).toPrecision(12)), unit: legacyPackUnit }
-        : quantity ? getPackAmount(product.unit, quantity) : undefined;
-
-    entries[id] = {
-      quantity,
-      amount,
-      basis: parts.length >= 2 ? parts.slice(0, 2).join('/') : undefined,
-      checkedQuantity,
-      checkedUnit: typeof checkedUnit === 'string' ? checkedUnit : undefined,
-      checkedId: typeof item.checkedId === 'string' ? item.checkedId : undefined,
-    };
-  }
-  const customIds = new Set<string>();
-  const customItems = (Array.isArray(saved.customItems) ? saved.customItems : []).flatMap((raw): CustomShoppingItem[] => {
-    const { id, name, category, quantity, checked, checkedId } = asRecord(raw);
-    const count = readInteger(quantity, 1, Number.MAX_SAFE_INTEGER);
-    if (typeof id !== 'string' || !id || customIds.has(id) || typeof name !== 'string' || !name.trim() || !count) return [];
-    customIds.add(id);
-    const group = typeof category === 'string' && Object.hasOwn(PRODUCT_CATEGORY_EN, category)
-      ? category as CustomShoppingItem['category'] : 'Інше';
-    return [{ id, name: name.trim(), category: group, quantity: count, checked: checked === true,
-      checkedId: typeof checkedId === 'string' ? checkedId : undefined }];
-  });
-
-  const pantryAddCounts = Object.fromEntries(Object.entries(asRecord(saved.pantryAddCounts)).flatMap(([id, value]) => {
-    const count = readInteger(value, 1, Number.MAX_SAFE_INTEGER);
-    return pantryItemIds.has(id) && count !== undefined ? [[id, count]] : [];
-  }));
-
-  return {
-    selectedStoreId: store?.id ?? null,
-    ...restorePantryData(saved),
-    recentPantryIds: rememberPantryItems(readIds(
-      Array.isArray(saved.recentPantryIds) ? saved.recentPantryIds.map((id) => typeof id === 'string' ? canonicalIngredientId(id) : id) : [],
-      HOME_PANTRY_ITEMS, [],
-    )),
-    pantryAddCounts,
-    entries,
-    customItems,
-    legacyEntries: saved.legacyEntries === true || (legacy && Object.keys(entries).length > 0),
-    cookingHistory: restoreCookingHistory(saved.cookingHistory),
-  };
-}
-
-function readCart(raw: string | null) {
-  return restoreCart(parseStoredState(raw, CART_READ_VERSIONS));
-}
 
 function useStoredCart() {
   const [snapshot, setSnapshot] = useState(() => {
@@ -177,7 +85,7 @@ function useStoredCart() {
       const current = raw === latest.current.raw ? latest.current.data : readCart(raw);
       const data = apply(current);
       const serialized = JSON.stringify({ version: CART_STORAGE_VERSION, data });
-      if (serialized !== raw) writeLocalValue(CART_STORAGE_KEY, serialized);
+      if (serialized !== raw && isCompatibleStoredState(raw, CART_READ_VERSIONS)) writeLocalValue(CART_STORAGE_KEY, serialized);
       const persisted = readLocalValue(CART_STORAGE_KEY) === serialized;
       const next = { raw: persisted ? serialized : raw, data };
       latest.current = next;
@@ -209,7 +117,8 @@ function useStoredCart() {
       setSnapshot(next);
     }
     window.addEventListener('storage', sync);
-    void update((current) => current);
+    const raw = readLocalValue(CART_STORAGE_KEY);
+    if (raw !== null && isCompatibleStoredState(raw, CART_READ_VERSIONS)) void update((current) => current);
     return () => window.removeEventListener('storage', sync);
   }, [update]);
 
@@ -221,7 +130,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useStoredCart();
   const [catalog, setCatalog] = useState<PlannerRecipe[] | null>(null);
   const [planUnavailable, setPlanUnavailable] = useState(false);
-  const { selectedStoreId, pantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, entries, customItems, legacyEntries, cookingHistory } = state;
+  const { selectedStoreId, pantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, entries, customItems, cookingHistory } = state;
   const planningPantryStock = usePantryForPlan ? pantryStock : NO_PLANNING_STOCK;
   const selectedStore = getStoreById(selectedStoreId);
   const hasPlan = menuEntries.length > 0;
@@ -282,12 +191,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }), [activeProjection]);
   const activePacks = useMemo(() => new Map((selectedStore ?? SUPERMARKETS[0]).products.map((product) =>
     [product.pantryMatchId, getPackAmount(product.unit, 1)])), [selectedStore]);
-  const getBudgetCartQuantities = useCallback<CartBudgetQuantities>((purchases) => {
-    const planned = new Map(purchases.map((purchase) => [purchase.need.pantryId, purchase]));
+  const getBudgetCartQuantities = useCallback<CartBudgetQuantities>(() => {
     const quantities = new Map<string, number | null>();
     for (const [id, entry] of Object.entries(entries)) {
-      const purchase = planned.get(id);
-      if (entry.quantity === undefined || (entry.basis && (!purchase || entry.basis !== getPurchaseBasis(purchase.need)))) continue;
+      if (!entry.quantity) continue;
       const pack = activePacks.get(id);
       const amount = entry.amount;
       quantities.set(id, amount && amount.unit !== pack?.unit ? null :
@@ -295,23 +202,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
     return quantities;
   }, [entries, activePacks]);
-
-  useEffect(() => {
-    if (!legacyEntries || (hasPlan && !catalog)) return;
-    const formerlyGenerated = new Set(menuEntries.flatMap(({ recipeId }) => recipesById.get(recipeId)?.pantryIds ?? []));
-    setState((prev) => {
-      if (!prev.legacyEntries) return prev;
-      const next = { ...prev.entries };
-      for (const id of formerlyGenerated) {
-        const entry = next[id];
-        // The previous planner added one pack per missing ingredient, without recording its source.
-        if (entry?.quantity === 1 && !prev.pantryStock[id]) {
-          next[id] = { ...entry, quantity: undefined, amount: undefined };
-        }
-      }
-      return { ...prev, entries: next, legacyEntries: false };
-    });
-  }, [legacyEntries, hasPlan, catalog, recipesById, menuEntries, setState]);
 
   const setSelectedStoreId = useCallback((newStoreId: SupermarketId) => {
     setState((prev) => prev.selectedStoreId === newStoreId ? prev : { ...prev, selectedStoreId: newStoreId });
@@ -401,7 +291,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const entries = Object.fromEntries([...suggestions].map(([id, purchase]) =>
       [id, { quantity: 0, basis: getPurchaseBasis(purchase.need) }]
     ));
-    setState((prev) => ({ ...prev, entries, customItems: [], legacyEntries: false }));
+    setState((prev) => ({ ...prev, entries, customItems: [] }));
   }, [suggestions, setState]);
 
   const resetShoppingSetup = useCallback((resetPantry: boolean) => {

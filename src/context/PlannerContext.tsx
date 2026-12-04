@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
@@ -21,7 +22,7 @@ import {
   WEEK_DAYS,
   type PlannerStepId,
 } from '@/src/data/planner';
-import { asRecord, readIds, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
+import { asRecord, isCompatibleStoredState, readIds, readInteger, readLocalValue, readStoredState, writeStoredState } from '@/src/lib/localStorage';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { migrateFlatMenu, restoreMenuEntries, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
@@ -84,6 +85,7 @@ interface PlannerContextValue extends PlannerState {
 const PlannerContext = createContext<PlannerContextValue | null>(null);
 const PLANNER_STORAGE_KEY = 'smakota-planner';
 const PLANNER_STORAGE_VERSION = 2;
+const PLANNER_READ_VERSIONS = [1, PLANNER_STORAGE_VERSION];
 const DEFAULT_APPLIANCES: KitchenApplianceId[] = ['stove', 'oven'];
 const KITCHEN_STEP_INDEX = PLANNER_STEPS.findIndex(({ id }) => id === 'kitchen');
 
@@ -132,10 +134,14 @@ function restorePlanner(saved: Record<string, unknown>): PlannerState {
 }
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState(() => restorePlanner(readStoredState(PLANNER_STORAGE_KEY, [1, PLANNER_STORAGE_VERSION])));
+  const [state, setState] = useState(() => restorePlanner(readStoredState(PLANNER_STORAGE_KEY, PLANNER_READ_VERSIONS)));
 
+  const initial = useRef(state);
   useEffect(() => {
-    writeStoredState(PLANNER_STORAGE_KEY, state, PLANNER_STORAGE_VERSION);
+    const raw = readLocalValue(PLANNER_STORAGE_KEY);
+    if (state !== initial.current && isCompatibleStoredState(raw, PLANNER_READ_VERSIONS)) {
+      writeStoredState(PLANNER_STORAGE_KEY, state, PLANNER_STORAGE_VERSION);
+    }
   }, [state]);
 
   const actions = useMemo(() => {

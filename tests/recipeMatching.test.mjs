@@ -103,3 +103,30 @@ test('scores all 150 catalog recipes and resolves every published alternative', 
     }
   }
 });
+
+test('distinguishes empty, sufficient, partial, unknown and absent pantry stock', () => {
+  const sample = recipe('stock-test', [ingredient('rice', 200), ingredient('carrot', 100)]);
+  const states = [
+    [{}, 'empty', 0, 0, 2],
+    [{ rice: stock(200), carrot: stock(100) }, 'full', 100, 0, 0],
+    [{ rice: stock(100), carrot: stock(null, null) }, 'partial', 25, 1, 2],
+    [{ rice: stock(null, null) }, 'unknown', 0, 1, 2],
+    [{ salt: stock(5) }, 'missing', 0, 0, 2],
+  ];
+  for (const [pantry, status, percent, unknown, missing] of states) {
+    const match = getRecipeMatch(sample, 4, pantry, null);
+    assert.deepEqual([match.pantryStatus, match.percent, match.unknownQuantities, match.missingIngredients], [status, percent, unknown, missing]);
+  }
+});
+
+test('quotes existing published portion weights and to-taste packs without generating recipe quantities', () => {
+  const store = { products: [
+    { pantryMatchId: 'garlic', unit: '100 г', priceUah: 20 },
+    { pantryMatchId: 'salt', unit: '500 г', priceUah: 10 },
+  ] };
+  const sample = recipe('buy-garlic', [ingredient('garlic', 2, 'clove'), ingredient('salt', null)]);
+  const match = getRecipeMatch(sample, 4, {}, store);
+  assert.equal(match.estimatedBuyUah, 30);
+  assert.equal(match.unpriced, 0);
+  assert.equal(sample.ingredients[1].amount, null);
+});

@@ -55,7 +55,7 @@ import { MenuCoverageStatus } from '@/src/components/menu/MenuCoverageStatus';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { assessMenuCoverage, fillEmptyMenuSlots, getCompatibleMenuSelections, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
-import { compareRecipeMatches, getCompatibleRecipe, getRecipeMatch } from '@/src/lib/recipeMatching';
+import { compareRecipeMatches, createRecipeMatcher, getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { cn } from '@/src/lib/utils';
 
@@ -308,12 +308,13 @@ export function SummaryStep({
   const effectivePortions = getPlannedServings(diners);
 
   const matchedRecipes = useMemo(() => {
+    const matchRecipe = createRecipeMatcher(pantryStock, selectedStore);
     return PLANNER_RECIPES.flatMap((recipe) => {
       const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), recipeRestrictions);
       if (!compatible) return [];
       const vibeHits = recipe.vibes.filter((v) => selectedVibes.includes(v)).length;
       const mealHits = recipe.meals.filter((m) => selectedMeals.includes(m)).length;
-      return [getRecipeMatch(compatible, effectivePortions, pantryStock, selectedStore, vibeHits * 2 + mealHits * 3)];
+      return [matchRecipe(compatible, effectivePortions, vibeHits * 2 + mealHits * 3)];
     }).sort(compareRecipeMatches);
   }, [
     recipeRestrictions,
@@ -362,13 +363,16 @@ export function SummaryStep({
     setEditor(getRecipeMenuDraft(recipe, slots, menuEntries, effectivePortions));
   };
 
+  const emptyPlanningPantry = Object.keys(pantryStock).length === 0;
+  const hasPantryMatches = matchedRecipes.some(({ coverage }) => coverage > 0);
+  const activeRecipeFilter = recipeFilter === 'pantry_best' && !hasPantryMatches ? 'all' : recipeFilter;
   const displayedRecipes = useMemo(() => {
     const q = recipeSearch.trim().toLowerCase();
     return matchedRecipes.filter(({ recipe, coverage }) => {
-      if (recipeFilter === 'planned' && !menuCounts.has(recipe.id)) {
+      if (activeRecipeFilter === 'planned' && !menuCounts.has(recipe.id)) {
         return false;
       }
-      if (recipeFilter === 'pantry_best' && coverage === 0) {
+      if (activeRecipeFilter === 'pantry_best' && coverage === 0) {
         return false;
       }
       if (!q) return true;
@@ -380,7 +384,7 @@ export function SummaryStep({
         recipe.english.ingredients.some((i) => i.name.toLowerCase().includes(q));
       return matchesTitle || matchesIng;
     });
-  }, [matchedRecipes, recipeFilter, menuCounts, recipeSearch]);
+  }, [matchedRecipes, activeRecipeFilter, menuCounts, recipeSearch]);
 
   if (!selectedStore || !evaluateBudget) {
     return (
@@ -648,8 +652,12 @@ export function SummaryStep({
             </h3>
             <p className="mt-1.5 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
               {t(
-                'Відсоток показує, яку частку потрібних кількостей покривають ваші запаси. Підбір враховує алергени, тип харчування та кухонну техніку.',
-                'The percentage shows how much of the required quantities your pantry covers. Matches respect your allergens, diet, and kitchen appliances.'
+                emptyPlanningPantry
+                  ? 'Оцінка покупок охоплює всі потрібні інгредієнти. Рецепти відповідають вашим обмеженням і доступній техніці.'
+                  : 'Відсоток показує, яку частку потрібних кількостей покривають ваші запаси. Підбір враховує алергени, тип харчування та кухонну техніку.',
+                emptyPlanningPantry
+                  ? 'Grocery estimates cover all required ingredients. Recipes respect your restrictions and available appliances.'
+                  : 'The percentage shows how much of the required quantities your pantry covers. Matches respect your allergens, diet, and kitchen appliances.'
               )}
             </p>
           </div>
@@ -701,9 +709,11 @@ export function SummaryStep({
                 key={tab.id}
                 type="button"
                 onClick={() => setRecipeFilter(tab.id)}
+                aria-pressed={activeRecipeFilter === tab.id}
+                disabled={tab.id === 'pantry_best' && !hasPantryMatches}
                 className={cn(
                   'whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer tabular-nums',
-                  recipeFilter === tab.id
+                  activeRecipeFilter === tab.id
                     ? 'bg-[#568362] dark:bg-[#639470] text-white'
                     : 'bg-[#EDF4EE] dark:bg-[#202A22] text-[#222B24] dark:text-[#F1F5F1] hover:bg-[#E0ECE2] dark:hover:bg-[#29362C]'
                 )}

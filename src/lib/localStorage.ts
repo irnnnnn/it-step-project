@@ -26,17 +26,23 @@ export function readStoredState(key: string, versions: readonly number[] = [STOR
   return parseStoredState(readLocalValue(key), versions);
 }
 
-export function parseStoredState(raw: string | null, versions: readonly number[]): Record<string, unknown> {
-  if (raw === null) return {};
-
+function readCompatibleState(raw: string, versions: readonly number[]): Record<string, unknown> | undefined {
   try {
     const snapshot = asRecord(JSON.parse(raw));
-    return typeof snapshot.version === 'number' && versions.includes(snapshot.version)
-      ? asRecord(snapshot.data)
-      : {};
+    if (typeof snapshot.version !== 'number' || !versions.includes(snapshot.version)) return undefined;
+    const data = asRecord(snapshot.data);
+    return data === snapshot.data ? data : undefined;
   } catch {
-    return {};
+    return undefined;
   }
+}
+
+export function isCompatibleStoredState(raw: string | null, versions: readonly number[]): boolean {
+  return raw === null || readCompatibleState(raw, versions) !== undefined;
+}
+
+export function parseStoredState(raw: string | null, versions: readonly number[]): Record<string, unknown> {
+  return raw === null ? {} : readCompatibleState(raw, versions) ?? {};
 }
 
 export function writeStoredState(key: string, data: object, version = STORAGE_VERSION): void {
