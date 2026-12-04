@@ -13,6 +13,10 @@ const button = (page,name) => page.getByRole('button',{name,exact:typeof name ==
 const heading = (page,name) => page.getByRole('heading',{name,exact:true});
 const dishTitle = 'Запечена картопля з курячим філе та часником';
 const dishId = 'roasted-chicken-potatoes';
+const ragoutTitle = 'Рагу з овочів у томатному соусі';
+const ragoutCookingKey = 'smakota-cooking:vegetable-ragout';
+const openRagout = (page) => button(page,/Відкрити покроковий рецепт.*Рагу з овочів/).click();
+const readRagoutSession = (page) => page.evaluate(key=>JSON.parse(localStorage.getItem(key))?.data,ragoutCookingKey);
 const dish = { id:'manual-1', recipeId:dishId, day:'mon', meal:'dinner', servings:4, source:'manual' };
 const stock = (quantity,unit='g') => ({quantity,unit});
 const cartSnapshot = (data,version=5) => snapshot(version,{selectedStoreId:'atb',...data});
@@ -31,10 +35,15 @@ async function setup({ cart, planner, cookbook, width=390, language='uk', theme=
     storageState:reuse ?? {cookies:[],origins:[{origin,localStorage}]},
   });
   activeContext = context;
-  await context.route('https://fonts.googleapis.com/**',route => route.abort());
+  await context.route('https://fonts.googleapis.com/**',route => route.fulfill({contentType:'text/css',body:''}));
+  context.on('page',(page) => {
+    page.setDefaultTimeout(8000);
+    page.on('pageerror',error=>errors.push(`${page.url()} · ${error.message}`));
+    page.on('console',(message)=>{
+      if (message.type()==='error' || message.type()==='warning') errors.push(`${page.url()} · ${message.type()}: ${message.text()}`);
+    });
+  });
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
-  page.on('pageerror',error=>errors.push(error.message));
   return {page, context, go:(path)=>page.goto(origin+path,{waitUntil:'domcontentloaded'})};
 }
 
@@ -314,7 +323,6 @@ try {
   }
   {
     const ragoutId = 'vegetable-ragout';
-    const ragoutTitle = 'Рагу з овочів у томатному соусі';
     const entries = [
       {...dish,id:'ragout-monday',recipeId:ragoutId},
       {...dish,id:'ragout-tuesday',recipeId:ragoutId,day:'tue'},
@@ -402,8 +410,6 @@ try {
       pantryStock:{beef:stock(900)},entries:{chicken_fillet:{quantity:1,amount:{value:1000,unit:'g'}}},
     })});
     const other = await context.newPage();
-    other.setDefaultTimeout(8000);
-    other.on('pageerror',error=>errors.push(error.message));
     if (mode !== 'locks') await other.addInitScript(() => Object.defineProperty(navigator,'locks',{value:undefined}));
     if (mode === 'fallback') await page.addInitScript(() => Object.defineProperty(navigator,'locks',{value:undefined}));
     await Promise.all([go('/pantry'),other.goto(origin+'/pantry')]);
@@ -413,7 +419,7 @@ try {
       await picker.getByRole('checkbox',{name:index===0?'Картопля':'Молоко',exact:true}).check();
     }));
     await Promise.all([page,other].map((tab)=>button(tab,'Додати вибране').click()));
-    await expect.poll(async()=>Object.keys((await stored(page,'cart')).data.pantryStock).sort()).toEqual(['beef','milk','potato']);
+    await expect.poll(async()=>Object.keys((await stored(page,'cart')).data.pantryStock).sort(),{message:`Concurrent pantry additions with ${mode}`}).toEqual(['beef','milk','potato']);
     await Promise.all([go('/shopping-list'),other.goto(origin+'/shopping-list')]);
     await page.getByRole('listitem').filter({hasText:/Філе курчат/}).getByRole('button',{name:/^Філе курчат/}).click();
     const transfer = (tab)=>button(tab.getByRole('dialog',{name:'Перенести покупки в запаси'}),'Підтвердити перенесення (1)');
@@ -445,8 +451,72 @@ try {
     }
     await context.close();
   }
+  {
+    const {page,go} = await setup({
+      width:390, theme:'dark', cart:cartSnapshot({pantryStock:{chicken_fillet:stock(300)}}),
+      planner:plannerSnapshot({hasInitializedPlan:true,menuEntries:[dish]},3),
+    });
+    await go('/menu');
+    await button(page,`Змінити або перенести · ${dishTitle}`).click();
+    const editor = page.getByRole('dialog',{name:'Змінити страву в меню'});
+    await editor.getByRole('spinbutton',{name:'Кількість порцій'}).fill('12');
+    await button(editor,'Зберегти зміни').click();
+    await expect.poll(async()=>(await stored(page,'planner')).data.menuEntries[0].servings).toBe(12);
+    await expect(page.getByText(/4[\s\u00a0]?140 ккал за всі порції/)).toBeVisible();
+    await expect(page.getByText(/401,47 ₴/).first()).toBeVisible();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    await go('/shopping-list');
+    const chicken = page.getByRole('listitem').filter({has:page.getByRole('button',{name:/^Філе курчат/})});
+    await expect(chicken).toContainText('1,65 кг');
+    await expect(chicken).toContainText('1,35 кг');
+    await expect(chicken).toContainText('415,78');
+    await go('/pantry');
+    await button(page,'Редагувати · Куряче філе').click();
+    await page.getByRole('textbox',{name:'Кількість'}).fill('700');
+    await button(page,'Готово').click();
+    await expect.poll(async()=>(await stored(page,'cart')).data.pantryStock.chicken_fillet.quantity).toBe(700);
+    await go('/shopping-list');
+    await expect(chicken).toContainText('950 г');
+    await expect(chicken).not.toContainText('415,78');
+    await page.reload();
+    await expect(chicken).toContainText('950 г');
+    await expect(chicken).toContainText('207,89');
+  }
+  {
+    const {page,go} = await setup({width:390,cart:cartSnapshot({
+      cookingHistory:[{id:ragoutCookingKey,recipeId:'vegetable-ragout',cookedAt:'2026-12-03T12:00:00Z',servings:4,deductions:[]}],
+    })});
+    await go('/');
+    await openRagout(page);
+    const details = page.getByRole('dialog',{name:ragoutTitle,exact:true});
+    await button(details,/^Чим замінити\?/).first().click();
+    const replacement = page.getByRole('dialog',{name:'Чим замінити?'});
+    await button(replacement,'Підтвердити заміну').click();
+    await expect(details.getByRole('listitem').filter({hasText:'Консервовані томати у власному соку'})).toBeVisible();
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),ragoutCookingKey),null);
+    await button(page,'Готувати знову').click();
+    await button(page,'Інгредієнти').click();
+    await expect(page.getByRole('listitem').filter({hasText:'Консервовані томати у власному соку'})).toBeVisible();
+    await expect.poll(()=>readRagoutSession(page)).toMatchObject({substitutions:{5:'canned-tomatoes'}});
+    assert.equal((await stored(page,'cart')).data.cookingHistory[0].id,ragoutCookingKey);
+  }
+  {
+    const {page,go,context} = await setup({width:1440});
+    const stale = await context.newPage();
+    await Promise.all([go('/'),stale.goto(origin+'/',{waitUntil:'domcontentloaded'})]);
+    await Promise.all([page,stale].map(openRagout));
+    await button(page,'Почати готувати').click();
+    await button(page,'Далі').click();
+    await expect.poll(()=>readRagoutSession(page)).toMatchObject({index:1,completed:['01'],servings:4});
+    // A checklist edit and a resume from the older tab must retain the first tab's progress.
+    await stale.getByRole('dialog',{name:ragoutTitle,exact:true}).locator('ol button[aria-pressed]').nth(2).click();
+    await expect.poll(()=>readRagoutSession(stale)).toMatchObject({index:1,completed:['01','03'],servings:4});
+    await button(stale,'Почати готувати').click();
+    await expect(stale.getByText(/^Крок 2 із /)).toBeVisible();
+    await expect.poll(()=>readRagoutSession(stale)).toMatchObject({index:1,completed:['01','03'],servings:4});
+  }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: empty pantry and all 150 recipes, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations.');
+  console.log('Browser passed: empty pantry and all 150 recipes, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations, persisted cooking progress and substitutions, menu-to-basket arithmetic, and browser console diagnostics.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));

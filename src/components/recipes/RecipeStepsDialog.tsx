@@ -28,7 +28,7 @@ import { ScheduleSubstitutedRecipe } from '@/src/components/menu/ScheduleSubstit
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
-import { applyRecipeSubstitutions, getSubstitutionRules, substitutionsByRecipe } from '@/src/lib/recipeSubstitutions';
+import { applyRecipeSubstitutions, getSubstitutionRules, substitutionsByRecipe, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import { beginCookingAttempt, cookingAttemptId, createCookingSession, getStepTimerPresets, loadCookingSession, persistCookingProgress } from '@/src/lib/cookingSession';
 import type { CookedDish } from '@/src/lib/inventoryTransactions';
 import {
@@ -80,6 +80,7 @@ function RecipeDetails({
   const [cooking, setCooking] = useState(false);
   const [starting, setStarting] = useState(false);
   const [transient, setTransient] = useState(false);
+  const [nextAttemptChoices, setNextAttemptChoices] = useState<RecipeSubstitutionChoices>();
   const [recordAttempt, setRecordAttempt] = useState<string | null>(null);
   const [servings, setServings] = useState(initialServings ?? inputRecipe.baseServings);
   const [servingsEdited, setServingsEdited] = useState(false);
@@ -88,7 +89,7 @@ function RecipeDetails({
   const attemptId = cookingAttemptId(inputRecipe, session, menuEntryId);
   const hasSavedRecord = cookingHistory.some(({ id }) => id === attemptId);
   const recorded = hasSavedRecord && !transient;
-  const plannedChoices = entry ? entry.substitutions : recipeSubstitutions[source.id];
+  const plannedChoices = entry ? entry.substitutions : nextAttemptChoices ?? recipeSubstitutions[source.id];
   const isLiveAttempt = session.servings !== null && !session.finished && !recorded;
   const useAttempt = cooking || recordAttempt !== null || (!entry && !session.finished && !recorded);
   const choices = useAttempt ? session.substitutions ?? plannedChoices : plannedChoices;
@@ -118,9 +119,12 @@ function RecipeDetails({
       ? Math.round((completedSteps.length / localized.steps.length) * 100)
       : 0;
 
-  const initialSession = useRef(session);
+  const submittedSession = useRef(session);
   useEffect(() => {
-    if (!transient && session !== initialSession.current) void persistCookingProgress(inputRecipe, session, menuEntryId);
+    const before = submittedSession.current;
+    if (transient || session === before) return;
+    submittedSession.current = session;
+    void persistCookingProgress(inputRecipe, before, session, menuEntryId);
   }, [inputRecipe, session, menuEntryId, transient]);
 
   function applySubstitution(ruleId: string | null, remember: boolean) {
@@ -133,6 +137,7 @@ function RecipeDetails({
       return next;
     };
     if (entry && !cooking) setMenuSubstitutions(entry.id, update);
+    else if (!useAttempt) setNextAttemptChoices(update(choices ?? {}));
     else setSession((current) => ({ ...current, substitutions: update(current.substitutions ?? choices ?? {}) }));
     if (remember && !entry && !cooking && !isLiveAttempt) setRecipeSubstitution(source.id, index, ruleId);
   }
@@ -155,7 +160,9 @@ function RecipeDetails({
       const firstIncomplete = recipe.steps.findIndex(({ stepNumber }) => !completedSteps.includes(stepNumber));
       const current = session.servings === null ? { ...session, index: Math.max(0, firstIncomplete) } : session;
       const choicesForAttempt = restart ? plannedChoices : session.substitutions ?? choices;
-      const pending = await beginCookingAttempt(inputRecipe, current, quantity, choicesForAttempt ?? {}, restart, menuEntryId);
+      const pending = await beginCookingAttempt(inputRecipe, current, {
+        servings: quantity, substitutions: choicesForAttempt ?? {}, restart, servingsEdited,
+      }, menuEntryId);
       if (!pending) {
         if (mode === 'cook') {
           setTransient(true);
@@ -166,8 +173,10 @@ function RecipeDetails({
         }
         return;
       }
+      submittedSession.current = pending;
       setTransient(false);
       setSession(pending);
+      if (restart) setNextAttemptChoices(undefined);
       setServings(pending.servings ?? quantity);
       if (mode === 'cook') setCooking(true);
       else setRecordAttempt(cookingAttemptId(inputRecipe, pending, menuEntryId));
