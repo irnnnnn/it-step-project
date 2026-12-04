@@ -1,3 +1,4 @@
+import { EMPTY_PANTRY_STARTERS, getRecipeCollection, type RecipeCollectionId } from '@/src/data/recipeCollections';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { PlannerRecipe, RecipeDifficulty, RecipeDishType } from '@/src/data/plannerRecipes';
 import type { DietStyleId, SupermarketInfo } from '@/src/types/supermarket';
@@ -17,6 +18,7 @@ const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislik
 
 export interface RecipeCatalogFilters {
   meal: PlannerRecipe['category'] | 'any';
+  collection: RecipeCollectionId | 'any';
   diet: DietStyleId;
   maxMinutes: string;
   difficulty: RecipeDifficulty | 'any';
@@ -32,6 +34,7 @@ export interface RecipeCatalogFilters {
 
 export const DEFAULT_RECIPE_FILTERS: RecipeCatalogFilters = {
   meal: 'any',
+  collection: 'any',
   diet: 'no_limits',
   maxMinutes: '',
   difficulty: 'any',
@@ -64,6 +67,7 @@ export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Re
     }
     return {
       ...matchRecipe(recipe, recipe.baseServings),
+      collection: getRecipeCollection(recipe.id),
       price,
       totalMinutes: recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0),
       searchFields: getRecipeSearchFields(recipe),
@@ -72,6 +76,22 @@ export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Re
 }
 
 type CatalogEntry = ReturnType<typeof buildRecipeCatalog>[number];
+
+function everydayPriority(entry: CatalogEntry): number {
+  const { collection, recipe, totalMinutes } = entry;
+  if (collection === 'occasion') return 4;
+  if (!collection || collection === 'international') return 3;
+  const usesBasicEquipment = recipe.appliances.every((id) => id === 'stove' || id === 'oven');
+  if (recipe.difficulty !== 'easy' || totalMinutes > 60 || !usesBasicEquipment) return 2;
+  return EMPTY_PANTRY_STARTERS.has(recipe.id) ? 0 : 1;
+}
+
+function compareCatalogMatches(a: CatalogEntry, b: CatalogEntry): number {
+  if (a.pantryStatus === 'empty' && b.pantryStatus === 'empty') {
+    return everydayPriority(a) - everydayPriority(b) || compareRecipeMatches(a, b);
+  }
+  return compareRecipeMatches(a, b);
+}
 
 function belowLimit(rawLimit: string, value: number): boolean {
   return rawLimit === '' || value <= Number(rawLimit);
@@ -88,7 +108,7 @@ function compareCalories(a: CatalogEntry, b: CatalogEntry, direction: 1 | -1) {
 }
 
 const sorters: Record<RecipeCatalogSort, (a: CatalogEntry, b: CatalogEntry) => number> = {
-  pantry: compareRecipeMatches,
+  pantry: compareCatalogMatches,
   price: (a, b) => comparePrice(a, b, 1),
   price_desc: (a, b) => comparePrice(a, b, -1),
   purchase: compareRecipePurchaseCosts,
@@ -114,10 +134,11 @@ export function filterRecipeCatalog(
   let blockedByPreferences = false;
 
   const entries = catalog.flatMap((entry) => {
-    const { recipe, price, totalMinutes, missingIngredients, fullyCovered, searchFields } = entry;
+    const { recipe, collection, price, totalMinutes, missingIngredients, fullyCovered, searchFields } = entry;
     if (
       (query && !searchFields.some((field) => field.includes(query))) ||
       (filters.meal !== 'any' && recipe.category !== filters.meal) ||
+      (filters.collection !== 'any' && collection !== filters.collection) ||
       !isCompatibleDiet(recipe, filters.diet) ||
       (filters.difficulty !== 'any' && recipe.difficulty !== filters.difficulty) ||
       (filters.origin !== 'any' && recipe.origin !== filters.origin) ||

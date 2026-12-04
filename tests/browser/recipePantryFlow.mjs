@@ -85,6 +85,16 @@ try {
     await expect(page.getByText('Показано 1 із 1 рецептів')).toBeVisible();
     await button(page,'Скинути фільтри').click();
     await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
+    const collection = page.getByRole('combobox',{name:'Добірка',exact:true});
+    await collection.selectOption('traditional');
+    await expect(page.getByText('Показано 6 із 6 рецептів')).toBeVisible();
+    await expect(card(page,'Український домашній борщ')).toBeVisible();
+    await collection.selectOption('occasion');
+    await page.getByRole('searchbox',{name:'Пошук рецептів'}).fill('waffles');
+    await expect(card(page,'Льєжські вафлі')).toBeVisible();
+    await button(page,'Скинути фільтри').click();
+    await expect(collection).toHaveValue('any');
+    await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
     await go('/shopping-list');
     assert.equal(Object.keys((await stored(page,'cart'))?.data.entries ?? {}).length,0);
   }

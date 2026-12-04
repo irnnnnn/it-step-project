@@ -1,5 +1,6 @@
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
+import { RECIPE_COLLECTIONS } from '@/src/data/recipeCollections';
 import { KITCHEN_APPLIANCES } from '@/src/data/planner';
 import type { RecipeDifficulty, RecipeDishType } from '@/src/data/plannerRecipes';
 import { getRecipeOriginLabel, RECIPE_DIFFICULTIES, RECIPE_DISH_TYPES } from '@/src/data/recipeCatalogLabels';
@@ -57,7 +58,29 @@ function NumberLimit({ label, value, step = '1', onChange }: {
   );
 }
 
-export function RecipeSortSelect({ value, onChange }: { value: RecipeCatalogSort; onChange: (value: RecipeCatalogSort) => void }) {
+export function RecipeCollectionSelect({ value, onChange }: {
+  value: RecipeCatalogFilters['collection'];
+  onChange: (value: RecipeCatalogFilters['collection']) => void;
+}) {
+  const { language, t } = useSettings();
+  return (
+    <FilterSelect<RecipeCatalogFilters['collection']>
+      label={t('Добірка', 'Collection')}
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: 'any', label: t('Усі добірки', 'All collections') },
+        ...RECIPE_COLLECTIONS.map(({ id, uk, en }) => ({ value: id, label: language === 'uk' ? uk : en })),
+      ]}
+    />
+  );
+}
+
+export function RecipeSortSelect({ value, emptyPantry, onChange }: {
+  value: RecipeCatalogSort;
+  emptyPantry: boolean;
+  onChange: (value: RecipeCatalogSort) => void;
+}) {
   const { t } = useSettings();
   return (
     <FilterSelect<RecipeCatalogSort>
@@ -65,7 +88,7 @@ export function RecipeSortSelect({ value, onChange }: { value: RecipeCatalogSort
       value={value}
       onChange={onChange}
       options={[
-        { value: 'pantry', label: t('Відповідність запасам', 'Pantry match') },
+        { value: 'pantry', label: emptyPantry ? t('Прості страви спочатку', 'Simple dishes first') : t('Відповідність запасам', 'Pantry match') },
         { value: 'price', label: t('Вартість порції · від нижчої', 'Serving cost · lowest first') },
         { value: 'price_desc', label: t('Вартість порції · від вищої', 'Serving cost · highest first') },
         { value: 'purchase', label: t('Вартість покупок · від нижчої', 'Grocery cost · lowest first') },

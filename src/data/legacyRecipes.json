@@ -479,7 +479,7 @@
       "fatG": 16,
       "carbsG": 45
     },
-    "shortDescription": "Розсипчастий рис із соковитим м’ясом, солодкою морквою, зірою та цілим запеченим часником.",
+    "shortDescription": "Розсипчастий рис зі свининою, солодкою морквою, зірою та цілою голівкою часнику, що тушкується разом із рисом.",
     "meals": [
       "lunch",
       "dinner"
@@ -593,7 +593,7 @@
     ],
     "english": {
       "title": "Fragrant Homemade Plov",
-      "imageAlt": "Fluffy golden plov with tender pork, julienned carrots, roasted garlic, and herbs",
+      "imageAlt": "Golden plov with pork, julienned carrots, garlic and herbs",
       "shortDescription": "Fluffy long-grain rice cooked with seared pork, sweet carrots, cumin, and a whole garlic bulb.",
       "ingredients": [
         {
@@ -1601,7 +1601,7 @@
       "fatG": 9,
       "carbsG": 5
     },
-    "shortDescription": "Легка, дієтична та багата на білок рибна страва без вуглеводів для кето й щоденного меню.",
+    "shortDescription": "Запечений хек із лимоном, томатами й кропом. Легка рибна страва, яку можна приготувати на вечерю за пів години.",
     "meals": [
       "lunch",
       "dinner"
@@ -1692,7 +1692,7 @@
     "english": {
       "title": "Lemon-Baked Hake with Tomatoes",
       "imageAlt": "Baked white fish fillet with fresh lemon slices, cherry tomatoes, and dill",
-      "shortDescription": "Light, protein-packed white fish baked with lemon and cherry tomatoes — ideal for keto menus.",
+      "shortDescription": "Oven-baked hake with lemon, tomatoes, and dill. A light fish dinner that takes about half an hour.",
       "ingredients": [
         {
           "name": "Hake fillets"
@@ -1719,12 +1719,12 @@
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Thoroughly wet the fillet thawed in the refrigerator. Preheat the oven to 190 °C and grease the mold with some oil.",
+          "instruction": "Pat the hake fillets dry after thawing them in the refrigerator. Preheat the oven to 190 °C and grease the baking dish with some of the oil.",
           "title": "Dry the fillets"
         },
         {
           "stepNumber": "02",
-          "instruction": "Spread the sliced ​​tomatoes on the bottom. Check the fillet for small bones.",
+          "instruction": "Arrange the sliced tomatoes in the dish. Check the fillets for small bones.",
           "title": "Layer the tomatoes"
         },
         {
@@ -1795,7 +1795,7 @@
         "ingredientId": "buckwheat"
       },
       {
-        "name": "Фарш",
+        "name": "Курячий фарш",
         "amount": {"value": 450, "unit": "g"},
         "ingredientId": "minced_meat"
       },
@@ -1868,7 +1868,7 @@
       },
       {
         "stepNumber": "05",
-        "instruction": "Поверніть тюфтельки в соус і тушкуйте під кришкою 12–15 хвилин до 71 °C усередині. Подавайте разом із гречкою.",
+        "instruction": "Поверніть тюфтельки в соус і тушкуйте під кришкою 12–15 хвилин до 74 °C усередині. Подавайте разом із гречкою.",
         "title": "Тушкуйте в соусі"
       }
     ],
@@ -1881,7 +1881,7 @@
           "name": "Buckwheat"
         },
         {
-          "name": "Minced meat"
+          "name": "Ground chicken"
         },
         {
           "name": "Onions"
@@ -1933,7 +1933,7 @@
         },
         {
           "stepNumber": "05",
-          "instruction": "Return the meatballs to the sauce and simmer, covered, for 12-15 minutes to 71°C internally. Serve with buckwheat.",
+          "instruction": "Return the meatballs to the sauce and simmer, covered, for 12-15 minutes to 74 °C internally. Serve with buckwheat.",
           "title": "Simmer in the sauce"
         }
       ]
@@ -4868,7 +4868,7 @@
       "fatG": 7,
       "carbsG": 16
     },
-    "shortDescription": "Ніжний, швидкий суп на кожен день, який обожнюють діти та вся родина.",
+    "shortDescription": "Легкий домашній суп із курячими фрикадельками, картоплею та зеленню. Розраховуйте приблизно на 45 хвилин.",
     "meals": [
       "lunch"
     ],
@@ -4892,7 +4892,7 @@
     ],
     "ingredients": [
       {
-        "name": "Фарш",
+        "name": "Курячий фарш",
         "amount": {"value": 350, "unit": "g"},
         "ingredientId": "minced_meat"
       },
@@ -4963,7 +4963,7 @@
       },
       {
         "stepNumber": "04",
-        "instruction": "Через 8 хвилин обережно опустіть фрикадельки. Зніміть піну й тихо варіть ще 12–15 хвилин до м’якості картоплі та 71 °C усередині фрикадельок.",
+        "instruction": "Через 8 хвилин обережно опустіть фрикадельки. Зніміть піну й тихо варіть ще 12–15 хвилин до м’якості картоплі та 74 °C усередині фрикадельок.",
         "title": "Додайте фрикадельки"
       },
       {
@@ -4975,10 +4975,10 @@
     "english": {
       "title": "Light Chicken Meatball & Potato Soup",
       "imageAlt": "Light Chicken Meatball & Potato Soup",
-      "shortDescription": "Gentle everyday soup ready in 30 minutes that kids and grown-ups equally adore.",
+      "shortDescription": "A light home-style soup with chicken meatballs, potatoes and herbs, ready in about 45 minutes.",
       "ingredients": [
         {
-          "name": "Minced meat"
+          "name": "Ground chicken"
         },
         {
           "name": "Potatoes"
@@ -5026,7 +5026,7 @@
         },
         {
           "stepNumber": "04",
-          "instruction": "After 8 minutes, carefully lower the meatballs. Skim off the foam and cook gently for another 12-15 minutes until the potatoes are tender and 71°C inside the meatballs.",
+          "instruction": "After 8 minutes, carefully lower the meatballs. Skim off the foam and cook gently for another 12-15 minutes until the potatoes are tender and 74 °C inside the meatballs.",
           "title": "Simmer the meatballs"
         },
         {
