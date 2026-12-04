@@ -14,8 +14,8 @@ import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { GroceryNeedsList } from '@/src/components/shopping/GroceryQuantities';
 import { Button } from '@/src/components/ui/button';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
-import { getCompatibleMenuSelections, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
-import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
+import { getResolvedMenuSelections, resolveMenuEntries, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { calculateRecipeNutritionTotal, formatServings } from '@/src/lib/recipePortions';
@@ -37,7 +37,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     WEEK_DAYS.find(({ id }) => selectedDays.includes(id))?.id ?? 'mon'
   );
   const [editor, setEditor] = useState<MenuEntryDraft | null>(null);
-  const [openDish, setOpenDish] = useState<{ recipe: PlannerRecipe; servings: number } | null>(null);
+  const [openDish, setOpenDish] = useState<{ recipe: PlannerRecipe; servings: number; entryId: string } | null>(null);
 
   const priceStore = selectedStore ?? SUPERMARKETS[0];
   const storeLabel = language === 'uk' ? priceStore.name : SUPERMARKET_META_EN[priceStore.id].name;
@@ -49,29 +49,36 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const recipes = useMemo(() => PLANNER_RECIPES.flatMap((recipe) =>
     getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), recipeRestrictions) ?? []),
   [recipeRestrictions, recipeSubstitutions]);
-  const recipesById = useMemo(() => new Map(recipes.map((recipe) => [recipe.id, recipe])), [recipes]);
+  const scopedRows = useMemo(() => resolveMenuEntries(menuEntries, catalogById, recipeRestrictions), [menuEntries, recipeRestrictions]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
   const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, priceStore, getBudgetCartQuantities),
     [planningPantryStock, priceStore, getBudgetCartQuantities]);
-  const budgetQuote = useMemo(() => evaluateBudget(getCompatibleMenuSelections(menuEntries, recipesById)),
-    [evaluateBudget, menuEntries, recipesById]);
-  const selectionsForEdit = useMemo(() => editor ? getCompatibleMenuSelections(menuEntries, recipesById, editor.id) : [],
-    [editor, menuEntries, recipesById]);
-  const dishes = useMemo(() => menuEntries.map((entry) => {
-    const recipe = recipesById.get(entry.recipeId);
+  const blockedCount = scopedRows.filter(({ conflict }) => conflict).length;
+  const budgetQuote = useMemo(() => withMenuConflicts(evaluateBudget(getResolvedMenuSelections(scopedRows)), blockedCount),
+    [evaluateBudget, scopedRows, blockedCount]);
+  const selectionsForEdit = useMemo(() => editor ? getResolvedMenuSelections(scopedRows, editor.id) : [],
+    [editor, scopedRows]);
+  const existingRecipe = useMemo(() => {
+    if (editor?.id) return scopedRows.find(({ entry }) => entry.id === editor.id)?.recipe;
+    if (!editor?.substitutions) return null;
+    const [copy] = resolveMenuEntries([{ ...editor, id: 'new' }], catalogById, recipeRestrictions);
+    return copy?.recipe;
+  }, [editor, scopedRows, recipeRestrictions]);
+  const editorRecipes = useMemo(() => existingRecipe
+    ? [existingRecipe, ...recipes.filter(({ id }) => id !== existingRecipe.id)] : recipes, [existingRecipe, recipes]);
+  const dishes = useMemo(() => scopedRows.map(({ entry, recipe, conflict }) => {
     const cost = recipe ? estimateRecipeIngredientCost(recipe, priceIndex, entry.servings) : null;
     return {
-      entry, recipe,
+      entry, recipe: recipe ?? undefined, conflict,
       calories: recipe ? calculateRecipeNutritionTotal(recipe.nutrition, entry.servings).kcal : 0,
       cost,
     };
-  }), [menuEntries, recipesById, priceIndex]);
+  }), [scopedRows, priceIndex]);
   const placedServings = dishes.reduce((sum, { entry, recipe }) => sum + (recipe ? entry.servings : 0), 0);
   const calories = dishes.reduce((sum, dish) => sum + dish.calories, 0);
-  const nutritionIncomplete = dishes.some(({ recipe }) => recipe?.ingredientVariant?.nutrition === 'partial');
+  const nutritionIncomplete = blockedCount > 0 || dishes.some(({ recipe }) => recipe?.ingredientVariant?.nutrition === 'partial');
   const approximateCost = dishes.reduce((sum, { cost }) => sum + (cost?.amountUah ?? 0), 0);
-  const incompleteCost = dishes.some(({ cost }) => (cost?.unpriced ?? 0) > 0);
-  const blockedCount = dishes.filter(({ recipe }) => !recipe).length;
+  const incompleteCost = blockedCount > 0 || dishes.some(({ cost }) => (cost?.unpriced ?? 0) > 0);
 
   const estimate = (amount: number, incomplete: boolean) => incomplete
     ? amount > 0 ? t(`Від ${money(amount)}`, `From ${money(amount)}`) : t('Потрібно уточнити', 'Estimate incomplete')
@@ -86,11 +93,11 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
 
   function scheduleAgain(entry: MenuEntry) {
     const day = WEEK_DAYS[((dayIndex.get(entry.day) ?? 0) + 1) % WEEK_DAYS.length].id;
-    setEditor({ recipeId: entry.recipeId, meal: entry.meal, servings: entry.servings, day });
+    setEditor({ recipeId: entry.recipeId, meal: entry.meal, servings: entry.servings, day, substitutions: entry.substitutions });
   }
 
   const shoppingPrice = planLoading ? '…' : planUnavailable || (!selectedStore && dishes.length > 0) ? '—'
-    : estimate(subtotalUah, basketMissing > 0 || customItems.length > 0);
+    : estimate(subtotalUah, blockedCount > 0 || basketMissing > 0 || customItems.length > 0);
 
   return (
     <section className="mx-auto max-w-[1500px] px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
@@ -139,8 +146,8 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
       )}
       {blockedCount > 0 && (
         <p role="status" className="mt-4 rounded-xl bg-[#FEF0E8] px-4 py-3 text-sm text-[#8E4234] dark:bg-[#372522] dark:text-[#F0A698]">
-          {t(`Позначені страви потребують заміни (${blockedCount}). Підсумки й покупка враховують страви, які відповідають налаштуванням.`,
-             `Marked dishes need a replacement (${blockedCount}). Totals and shopping include dishes that match your settings.`)}
+          {t(`Підсумки неповні. Замініть або видаліть позначені страви (${blockedCount}).`,
+             `Totals are partial. Replace or remove the marked dishes (${blockedCount}).`)}
         </p>
       )}
 
@@ -178,13 +185,13 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
                       <h4 className="text-sm font-semibold">{meal.label}</h4>
                       {meals.length > 0 && <p className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">{formatServings(slotServings, language)}</p>}
                     </div>
-                    {meals.map(({ entry, recipe, calories, cost }) => {
+                    {meals.map(({ entry, recipe, calories, cost, conflict }) => {
                       const original = catalogById.get(entry.recipeId);
                       const title = original ? (language === 'uk' ? original.title : original.english.title) : t('Рецепт недоступний', 'Recipe unavailable');
                       return (
-                        <MenuDishCard key={entry.id} entry={entry} recipe={recipe} title={title}
+                        <MenuDishCard key={entry.id} entry={entry} recipe={recipe} title={title} conflict={conflict}
                           calories={calories} price={cost ? estimate(cost.amountUah, cost.unpriced > 0) : undefined}
-                          onOpen={() => { if (recipe) setOpenDish({ recipe, servings: entry.servings }); }}
+                          onOpen={() => { if (recipe) setOpenDish({ recipe, servings: entry.servings, entryId: entry.id }); }}
                           onEdit={() => setEditor(entry)} onDuplicate={() => scheduleAgain(entry)}
                           onRemove={() => updateMenu((entries) => entries.filter(({ id }) => id !== entry.id))}
                         />
@@ -219,10 +226,11 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
           <GroceryNeedsList needs={plannedGroceries.needs} className="mt-3 grid gap-x-5 sm:grid-cols-2 lg:grid-cols-3" />
         </details>
       )}
-      {editor && <MenuEntryDialog initial={editor} recipes={recipes} weeklyBudget={weeklyBudget}
-        estimateChange={(recipe, servings) => evaluateBudget([...selectionsForEdit, { recipe, servings }])}
+      {editor && <MenuEntryDialog initial={editor} recipes={editorRecipes} weeklyBudget={weeklyBudget}
+        estimateChange={(recipe, servings) => withMenuConflicts(evaluateBudget([...selectionsForEdit, { recipe, servings }]),
+          scopedRows.filter(({ entry, conflict }) => conflict && entry.id !== editor.id).length)}
         onSave={commit} onClose={() => setEditor(null)} />}
-      <RecipeStepsDialog recipe={openDish?.recipe ?? null} initialServings={openDish?.servings} open={openDish !== null}
+      <RecipeStepsDialog recipe={openDish?.recipe ?? null} initialServings={openDish?.servings} menuEntryId={openDish?.entryId} open={openDish !== null}
         onOpenChange={(open) => { if (!open) setOpenDish(null); }} />
     </section>
   );

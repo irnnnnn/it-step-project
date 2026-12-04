@@ -58,6 +58,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     plannedSubstitutes,
     planLoading,
     planUnavailable,
+    menuConflictCount,
   } = useCart();
   const { hasReachedSummary, setActiveStep, menuEntries } = usePlanner();
 
@@ -132,7 +133,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
       }),
       ...customItems.map(({ checked, name, quantity }) =>
         `${checked ? '[x]' : '[ ]'} ${name} × ${quantity} · ${t('ціна невідома', 'price unknown')}`),
-      `${basketMissing || customItems.length ? t('Відома сума', 'Known subtotal') : t('Орієнтовна сума', 'Estimated total')} — ${formatPrice(subtotalUah)}`,
+      `${menuConflictCount || planLoading || planUnavailable || basketMissing || customItems.length ? t('Відома сума', 'Known subtotal') : t('Орієнтовна сума', 'Estimated total')} — ${formatPrice(subtotalUah)}`,
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -218,7 +219,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
       </div>
 
       <StoreBasketComparison stores={localizedStores} selectedStore={activeStore}
-        comparison={storeComparison} customCount={customItems.length} loading={planLoading} onSelect={setSelectedStoreId} />
+        comparison={storeComparison} customCount={customItems.length} loading={planLoading} incompleteMenu={menuConflictCount > 0 || planUnavailable} onSelect={setSelectedStoreId} />
 
       {transferred > 0 && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-[#EDF4EE] px-4 py-2 dark:bg-[#202A22]">
         <p role="status" className="text-sm">{t(`Перенесено в запаси · ${transferred} поз.`, `Transferred to pantry · ${transferred}`)}</p>
@@ -446,6 +447,13 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
               </ul>
             </details>
           )}
+          {menuConflictCount > 0 && (
+            <div role="status" className="mt-4 rounded-xl bg-[#FEF0E8] p-3 text-sm text-[#74392F] dark:bg-[#372522] dark:text-[#F0A698]">
+              <p>{t(`Сума неповна. Страв із конфліктом у меню — ${menuConflictCount}.`,
+                `The cost is partial. Dishes with menu conflicts — ${menuConflictCount}.`)}</p>
+              <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => onNavigate('/menu')}>{t('Переглянути меню', 'Review menu')}</Button>
+            </div>
+          )}
           {planUnavailable && (
             <p role="status" className="text-sm">
               {t('Не вдалося завантажити рецепти плану.', 'Could not load the planned recipes.')}
@@ -456,7 +464,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
         <aside className="space-y-6 lg:col-span-4">
           <div className="rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE] dark:bg-[#202A22] p-6">
             <div className="text-xs font-semibold tracking-wider text-[#568362] dark:text-[#82B38E] uppercase">
-              {basketMissing || customItems.length ? t('Відомий підсумок', 'Known subtotal') : t('Орієнтовний чек', 'Estimated total')} · {activeStore.name}
+              {menuConflictCount || planLoading || planUnavailable || basketMissing || customItems.length ? t('Відомий підсумок', 'Known subtotal') : t('Орієнтовний чек', 'Estimated total')} · {activeStore.name}
             </div>
             <div className="mt-2 font-serif text-3xl font-semibold tabular-nums text-[#222B24] dark:text-[#F1F5F1]">
               {formatPrice(subtotalUah)}

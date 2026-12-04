@@ -1,3 +1,4 @@
+import { isPackageCount, isStorePrice } from '@/src/lib/domainValidation';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { GroceryNeed, GroceryPurchase } from '@/src/lib/groceryRequirements';
 import { readGroceryPackage, requiredPackCount } from '@/src/lib/measurementUnits';
@@ -124,7 +125,7 @@ export function priceShoppingBasket(
     }
     const pack = product ? getProductPack(product) : null;
     const quantity = amount && pack ? requiredPackCount(amount, pack) : packageCount;
-    if (!product || !quantity || !Number.isSafeInteger(quantity) || quantity <= 0) {
+    if (!product || !isStorePrice(product.priceUah) || !isPackageCount(quantity, 1)) {
       if (key === item.key) missing.push(item);
       continue;
     }

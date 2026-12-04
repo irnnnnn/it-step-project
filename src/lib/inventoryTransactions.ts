@@ -1,3 +1,4 @@
+import { isEntityId, isRecipeUnit, isServingCount } from '@/src/lib/domainValidation';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { isPantryQuantity, isPantryUnit, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
@@ -27,6 +28,13 @@ export function newInventoryId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+export function isInventoryQuantity(value: number, unit: InventoryUnit): boolean {
+  if (isPantryUnit(unit)) return isPantryQuantity(value, unit);
+  if (!isRecipeUnit(unit)) return false;
+  const measured = normalizeRecipeAmount({ value, unit });
+  return isPantryQuantity(measured.value);
+}
+
 export function inventoryAmount(amount: InventoryAmount): BaseAmount | null {
   if (!isPantryQuantity(amount.value)) return null;
   const normalized = isPantryUnit(amount.unit)
@@ -37,7 +45,7 @@ export function inventoryAmount(amount: InventoryAmount): BaseAmount | null {
 }
 
 export function convertInventoryQuantity(quantity: number, from: InventoryUnit, to: InventoryUnit): number | null {
-  if (from === to) return isPantryQuantity(quantity) ? quantity : null;
+  if (from === to && isPantryUnit(from)) return isPantryQuantity(quantity, from) ? quantity : null;
   const amount = inventoryAmount({ value: quantity, unit: from });
   const target = inventoryAmount({ value: 1, unit: to });
   return amount && target && amount.unit === target.unit ? normalizeQuantity(amount.value / target.value) : null;
@@ -52,7 +60,7 @@ export function addToPantry(pantry: Readonly<StockById>, pantryId: string, amoun
   const unit = current?.unit ?? preferredUnit ?? defaultUnits[added.unit];
   if (normalizeStock(1, unit).unit !== added.unit) return null;
   const quantity = normalizeQuantity(((existing?.value ?? 0) + added.value) / normalizeStock(1, unit).value);
-  return isPantryQuantity(quantity) ? { ...pantry, [pantryId]: { quantity, unit } } : null;
+  return isPantryQuantity(quantity, unit) ? { ...pantry, [pantryId]: { quantity, unit } } : null;
 }
 
 export function previewConsumption(pantry: Readonly<StockById>, ingredients: readonly IngredientUse[]) {
@@ -92,9 +100,8 @@ export function restoreCookingHistory(value: unknown): CookedDish[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((raw): CookedDish[] => {
     const { id, recipeId, cookedAt, servings, rating, note, deductions, reversed } = asRecord(raw);
-    const portions = readInteger(servings, 1, Number.MAX_SAFE_INTEGER);
-    if (typeof id !== 'string' || !id || seen.has(id) || typeof recipeId !== 'string' || !recipeId ||
-      typeof cookedAt !== 'string' || !Number.isFinite(Date.parse(cookedAt)) || !portions) return [];
+    if (typeof id !== 'string' || !id || id.length > 500 || seen.has(id) || !isEntityId(recipeId) ||
+      typeof cookedAt !== 'string' || !Number.isFinite(Date.parse(cookedAt)) || !isServingCount(servings)) return [];
     seen.add(id);
     const validDeductions = (Array.isArray(deductions) ? deductions : []).flatMap((item): StockDeduction[] => {
       const { pantryId, stockUnit, value, unit } = asRecord(item);
@@ -102,7 +109,7 @@ export function restoreCookingHistory(value: unknown): CookedDish[] {
         (unit !== 'g' && unit !== 'ml' && unit !== 'piece') || normalizeStock(1, stockUnit).unit !== unit) return [];
       return [{ pantryId, stockUnit, value, unit }];
     });
-    return [{ id, recipeId, cookedAt, servings: portions, rating: readInteger(rating, 1, 5) ?? null,
+    return [{ id, recipeId, cookedAt, servings, rating: readInteger(rating, 1, 5) ?? null,
       note: typeof note === 'string' ? note : '', deductions: validDeductions, reversed: reversed === true }];
   });
 }

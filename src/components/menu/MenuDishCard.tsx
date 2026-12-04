@@ -12,6 +12,7 @@ interface MenuDishCardProps {
   entry: MenuEntry;
   recipe: PlannerRecipe | undefined;
   title: string;
+  conflict?: 'missing' | 'restrictions' | null;
   calories: number;
   price?: string;
   onOpen: () => void;
@@ -21,7 +22,7 @@ interface MenuDishCardProps {
 }
 
 export function MenuDishCard({
-  entry, recipe, title, calories, price, onOpen, onEdit, onDuplicate, onRemove,
+  entry, recipe, title, conflict, calories, price, onOpen, onEdit, onDuplicate, onRemove,
 }: MenuDishCardProps) {
   const { language, t } = useSettings();
   const editLabel = t('Змінити або перенести', 'Edit or move');
@@ -43,7 +44,8 @@ export function MenuDishCard({
         <p>{formatServings(entry.servings, language)}{recipe && ` · ${calories.toLocaleString(language, { maximumFractionDigits: 1 })} ${t('ккал', 'kcal')}`}</p>
         {recipe ? <p className="font-semibold text-[#487253] dark:text-[#9AC9A6]">{price}</p> : (
           <p className="font-medium text-[#8E4234] dark:text-[#F0A698]">
-            {t('Потребує заміни за поточними налаштуваннями', 'Needs a replacement under your current settings')}
+            {conflict === 'missing' ? t('Рецепт відсутній у каталозі. Замініть або видаліть страву.', 'The recipe is missing from the catalog. Replace or remove this dish.')
+              : t('Потребує заміни за поточними налаштуваннями', 'Needs a replacement under your current settings')}
           </p>
         )}
       </div>

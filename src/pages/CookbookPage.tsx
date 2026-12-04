@@ -9,8 +9,8 @@ import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeRecipe } from '@/src/data/translations';
 import { getSavedRecipeIds } from '@/src/lib/cookbook';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
-import { getCompatibleMenuSelections, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
-import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
+import { getResolvedMenuSelections, resolveMenuEntries, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { getRecipeSearchFields, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
@@ -68,7 +68,8 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
   const store = selectedStore ?? SUPERMARKETS[0];
   const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, store, getBudgetCartQuantities),
     [planningPantryStock, store, getBudgetCartQuantities]);
-  const scheduledSelections = useMemo(() => getCompatibleMenuSelections(menuEntries, eligible), [menuEntries, eligible]);
+  const rows = useMemo(() => resolveMenuEntries(menuEntries, catalog, recipeRestrictions), [menuEntries, recipeRestrictions]);
+  const scheduledSelections = useMemo(() => getResolvedMenuSelections(rows), [rows]);
   const selectView = (next: CookbookView) => {
     setView(next);
     setSearch('');
@@ -246,7 +247,7 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
         </Dialog>
       )}
       {menuDraft && scheduledRecipe && <MenuEntryDialog initial={menuDraft} recipes={[scheduledRecipe]} fixedRecipe weeklyBudget={weeklyBudget}
-        estimateChange={(recipe, servings) => evaluateBudget([...scheduledSelections, { recipe, servings }])}
+        estimateChange={(recipe, servings) => withMenuConflicts(evaluateBudget([...scheduledSelections, { recipe, servings }]), rows.length - scheduledSelections.length)}
         onClose={() => setMenuDraft(null)} onSave={(draft) => {
           if (!selectedStore) setSelectedStoreId(store.id);
           saveMenuEntry(draft);

@@ -11,10 +11,16 @@ export function ingredientSearchNames(id: string | undefined): readonly string[]
   return ingredient ? [ingredient.label, ingredient.labelEn, ...(ingredient.synonyms?.uk ?? []), ...(ingredient.synonyms?.en ?? [])] : [];
 }
 
-export function getRecipeSearchFields(recipe: DemoRecipe): string[] {
-  return [
+const searchFields = new WeakMap<DemoRecipe, readonly string[]>();
+
+export function getRecipeSearchFields(recipe: DemoRecipe): readonly string[] {
+  const cached = searchFields.get(recipe);
+  if (cached) return cached;
+  const fields = [
     ...[recipe, recipe.english].flatMap(({ title, shortDescription, ingredients }) =>
       [title, shortDescription, ...ingredients.flatMap(({ name, note }) => note ? [name, `${name} ${note}`] : [name])]),
     ...recipe.ingredients.flatMap(({ ingredientId, pantryId }) => ingredientSearchNames(ingredientId ?? pantryId)),
   ].map(normalizeRecipeSearch);
+  searchFields.set(recipe, fields);
+  return fields;
 }

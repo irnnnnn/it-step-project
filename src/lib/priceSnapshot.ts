@@ -1,3 +1,4 @@
+import { isEntityId, isStorePrice } from '@/src/lib/domainValidation';
 import { getIngredient } from '@/src/data/ingredients';
 import { readGroceryPackage } from '@/src/lib/measurementUnits';
 import { PRICE_REGION, type RecordedPrice } from '@/src/data/retailTypes';
@@ -61,7 +62,7 @@ export function validatePriceSnapshot(raw: unknown, catalogs: readonly Supermark
     stores[storeId] = Object.fromEntries(offers.map(([productId, rawOffer]) => {
       const label = `${id}/${productId}`;
       const ingredient = getIngredient(productId);
-      if (!ingredient || ingredient.kind) throw new Error(`Unknown product ${label}.`);
+      if (!isEntityId(productId) || !ingredient || ingredient.kind) throw new Error(`Unknown product ${label}.`);
       const { name, unit, priceUah, url, checkedOn: rowDate, validThrough: promoEnd, basis, status } = asRecord(rawOffer);
       const offerDate = rowDate === undefined ? checkedOn : readDate(rowDate, `${label} checkedOn`);
       const validThrough = promoEnd === undefined ? undefined : readDate(promoEnd, `${label} validThrough`);
@@ -69,8 +70,7 @@ export function validatePriceSnapshot(raw: unknown, catalogs: readonly Supermark
       if (typeof name !== 'string' || !name.trim() || typeof unit !== 'string' || !readGroceryPackage(unit)) {
         throw new Error(`A name and supported pack size are required for ${label}.`);
       }
-      if (typeof priceUah !== 'number' || !Number.isFinite(priceUah) || priceUah <= 0 ||
-        Math.abs(Math.round(priceUah * 100) - priceUah * 100) > 1e-6) {
+      if (!isStorePrice(priceUah)) {
         throw new Error(`A positive price in UAH with up to two decimals is required for ${label}.`);
       }
       if (status !== undefined && status !== 'verified') throw new Error(`Only a verified observation can be imported for ${label}.`);

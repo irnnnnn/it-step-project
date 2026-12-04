@@ -8,6 +8,8 @@ import type { SupermarketInfo } from '@/src/types/supermarket';
 export type CartBudgetQuantities = (purchases: readonly GroceryPurchase[]) => ReadonlyMap<string, number | null>;
 
 export interface MenuBudgetQuote {
+  status: 'verified' | 'reference' | 'incomplete' | 'unavailable';
+  conflicts?: number;
   amountUah: number;
   reserveUah: number;
   unresolved: number;
@@ -80,8 +82,10 @@ export function createGroceryQuote(
       quantities.set(id, Math.max(quantities.get(id) ?? 0, count));
     }
     const total = measureCost(quantities);
+    const isReference = estimatedIngredients.size > 0 || [...quantities].some(([id, count]) => count > 0 && !priceIndex.get(id)?.verified);
+    const status = unresolved.size > 0 ? (total > 0 ? 'incomplete' : 'unavailable') : isReference ? 'reference' : 'verified';
     return {
-      amountUah: total / 100,
+      status, amountUah: total / 100,
       reserveUah: Math.max(0, total - measureCost(known)) / 100,
       unresolved: unresolved.size,
       estimatedIngredients: estimatedIngredients.size,
@@ -102,3 +106,8 @@ export function createMenuBudgetEvaluator(
 }
 
 export type MenuBudgetEvaluator = ReturnType<typeof createMenuBudgetEvaluator>;
+
+export function withMenuConflicts(quote: MenuBudgetQuote, conflicts: number): MenuBudgetQuote {
+  if (!conflicts) return quote;
+  return { ...quote, conflicts, status: quote.amountUah > 0 ? 'incomplete' : 'unavailable' };
+}

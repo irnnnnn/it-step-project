@@ -15,12 +15,16 @@ interface CookingModeProps {
   session: CookingSession;
   setSession: Dispatch<SetStateAction<CookingSession>>;
   formatInstruction: (step: RecipeStep, servings: number) => string;
+  blockedChoice: boolean;
+  transient: boolean;
+  onSubstitute: (index: number) => void;
+  canSubstitute: (index: number) => boolean;
   recorded: boolean;
   onRecord: () => void;
   onBack: () => void;
 }
 
-export function CookingMode({ recipe, presets, session, setSession, formatInstruction, recorded, onRecord, onBack }: CookingModeProps) {
+export function CookingMode({ recipe, presets, session, setSession, formatInstruction, recorded, transient, blockedChoice, canSubstitute, onSubstitute, onRecord, onBack }: CookingModeProps) {
   const { language, t } = useSettings();
   const { supported, enabled, status, toggle } = useCookingScreenLock();
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
@@ -113,7 +117,10 @@ export function CookingMode({ recipe, presets, session, setSession, formatInstru
             <h2 ref={heading} tabIndex={-1} className="font-serif text-2xl font-semibold outline-none">
               {t('Інгредієнти', 'Ingredients')}
             </h2>
-            <RecipeIngredientList ingredients={recipe.ingredients} baseServings={recipe.baseServings} servings={servings} className="mt-4 text-base" />
+            <RecipeIngredientList ingredients={recipe.ingredients} baseServings={recipe.baseServings} servings={servings} className="mt-4 text-base"
+              renderAction={(index) => !recorded && canSubstitute(index) && <Button variant="outline" size="sm" className="mt-2" onClick={() => onSubstitute(index)}>
+                {t('Чим замінити?', 'What can I substitute?')}
+              </Button>} />
           </>}
         </section>
         {showStep && <article>
@@ -168,8 +175,14 @@ export function CookingMode({ recipe, presets, session, setSession, formatInstru
             {lastStep ? <Check className="size-4" aria-hidden="true" /> : <ArrowRight className="size-4" aria-hidden="true" />}
           </Button>
         </nav>}
+        {transient && <p className="text-xs text-[#8E4234] dark:text-[#F0A698]" role="status">
+          {t('Прогрес цього сеансу доступний лише у відкритому вікні.', 'Progress for this session is available while this dialog is open.')}
+        </p>}
+        {blockedChoice && <p className="text-sm text-[#8E4234] dark:text-[#F0A698]" role="status">
+          {t('Збережена заміна конфліктує з поточними обмеженнями. Перегляньте її в інгредієнтах.', 'A saved substitution conflicts with your current restrictions. Review it in the ingredients.')}
+        </p>}
         {finished && !ingredientsOpen && <div className="flex flex-wrap gap-2">
-          {!recorded && <Button type="button" className="h-12 grow" onClick={onRecord}>
+          {!recorded && <Button type="button" className="h-12 grow" onClick={onRecord} disabled={blockedChoice}>
             <Check className="size-4" aria-hidden="true" />{t('Позначити приготованим', 'Mark as cooked')}
           </Button>}
           <Button type="button" variant={recorded ? 'default' : 'outline'} className="h-12 grow" onClick={onBack}>

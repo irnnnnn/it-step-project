@@ -1,3 +1,4 @@
+import { isServingCount, MAX_SERVINGS } from '@/src/lib/domainValidation';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
@@ -42,24 +43,25 @@ export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, e
     recipeTitle(a).localeCompare(recipeTitle(b), language));
   const chosenRecipe = recipes.find((recipe) => recipe.id === recipeId);
   const quantity = Number(servings);
-  const validQuantity = Number.isSafeInteger(quantity) && quantity >= 1;
+  const validQuantity = isServingCount(quantity);
   const quote = useMemo(() => chosenRecipe && validQuantity ? estimateChange(chosenRecipe, quantity) : undefined,
     [chosenRecipe, validQuantity, quantity, estimateChange]);
   const alternatives = useMemo(() => {
     if (!initial.id || !validQuantity) return [];
     return recipes.filter((recipe) => recipe.id !== initial.recipeId && recipe.meals.includes(meal))
       .map((recipe) => ({ recipe, quote: estimateChange(recipe, quantity) }))
-      .filter(({ quote }) => !quote.unresolved && quote.amountUah <= weeklyBudget)
+      .filter(({ quote }) => !quote.unresolved && !quote.conflicts && quote.amountUah <= weeklyBudget)
       .sort((a, b) => a.quote.amountUah - b.quote.amountUah).slice(0, 3);
   }, [recipes, initial.id, initial.recipeId, meal, validQuantity, quantity, estimateChange, weeklyBudget]);
   const changesCost = !initial.id || recipeId !== initial.recipeId || quantity !== initial.servings;
-  const needsConfirmation = quote && changesCost && (quote.unresolved > 0 || quote.amountUah > weeklyBudget);
-  const changeKey = `${recipeId}/${quantity}/${quote?.amountUah}/${quote?.unresolved}/${weeklyBudget}`;
+  const needsConfirmation = quote && changesCost && (quote.unresolved > 0 || Boolean(quote.conflicts) || quote.amountUah > weeklyBudget);
+  const changeKey = `${recipeId}/${quantity}/${quote?.amountUah}/${quote?.unresolved}/${quote?.conflicts}/${weeklyBudget}`;
   const valid = Boolean(chosenRecipe && validQuantity && (!needsConfirmation || changeKey === confirmedChange));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (valid) onSave({ id: initial.id, recipeId, day, meal, servings: quantity });
+    if (valid) onSave({ id: initial.id, recipeId, day, meal, servings: quantity,
+      substitutions: chosenRecipe?.ingredientVariant?.applied ?? {} });
   }
 
   return (
@@ -110,7 +112,7 @@ export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, e
             </label>
             <label className={labelClass}>
               {t('Кількість порцій', 'Servings')}
-              <input type="number" min="1" max={Number.MAX_SAFE_INTEGER} step="1" inputMode="numeric" required
+              <input type="number" min="1" max={MAX_SERVINGS} step="1" inputMode="numeric" required
                 value={servings} onChange={(event) => setServings(event.target.value)} className={controlClass} />
             </label>
           </div>

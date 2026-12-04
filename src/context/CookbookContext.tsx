@@ -1,35 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { changeCookbook, restoreCookbook, type Cookbook, type CookbookAction } from '@/src/lib/cookbook';
-import { isCompatibleStoredState, readLocalValue, readStoredState, writeLocalValue } from '@/src/lib/localStorage';
+import { useStoredUserState } from '@/src/context/useStoredUserState';
 
-const storageKey = 'smakota-cookbook';
-const version = 1;
+const schema = { key: 'smakota-cookbook', version: 1, versions: [1], restore: restoreCookbook };
 const CookbookContext = createContext<{ cookbook: Cookbook; editCookbook: (action: CookbookAction) => void } | null>(null);
 
-function loadCookbook() {
-  return restoreCookbook(readStoredState(storageKey, [version]));
-}
-
 export function CookbookProvider({ children }: { children: ReactNode }) {
-  const [cookbook, setCookbook] = useState(loadCookbook);
-  const editCookbook = useCallback((action: CookbookAction) =>
-    setCookbook((previous) => changeCookbook(previous, action)), []);
-
-  const initial = useRef(cookbook);
-  useEffect(() => {
-    const raw = readLocalValue(storageKey);
-    if (cookbook === initial.current || !isCompatibleStoredState(raw, [version])) return;
-    const snapshot = JSON.stringify({ version, data: cookbook });
-    if (raw !== snapshot) writeLocalValue(storageKey, snapshot);
-  }, [cookbook]);
-
-  useEffect(() => {
-    const sync = (event: StorageEvent) => {
-      if (event.key === storageKey || event.key === null) setCookbook(loadCookbook());
-    };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, []);
+  const [cookbook, update] = useStoredUserState(schema);
+  const editCookbook = useCallback((action: CookbookAction) => {
+    void update((previous) => changeCookbook(previous, action));
+  }, [update]);
 
   const value = useMemo(() => ({ cookbook, editCookbook }), [cookbook, editCookbook]);
   return <CookbookContext.Provider value={value}>{children}</CookbookContext.Provider>;

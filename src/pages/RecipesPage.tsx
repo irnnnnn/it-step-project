@@ -93,9 +93,11 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const catalogRestrictions = useMemo(() => getCatalogRestrictions(recipeRestrictions, usePlannerSettings),
     [recipeRestrictions, usePlannerSettings]);
 
-  const catalog = useMemo(() => buildRecipeCatalog(PLANNER_RECIPES.map((recipe) =>
-    applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], catalogRestrictions)), pantryStock, priceStore),
-  [pantryStock, priceStore, catalogRestrictions, recipeSubstitutions]);
+  const recipeVariants = useMemo(() => PLANNER_RECIPES.map((recipe) =>
+    applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], catalogRestrictions)),
+  [catalogRestrictions, recipeSubstitutions]);
+  const catalog = useMemo(() => buildRecipeCatalog(recipeVariants, pantryStock, priceStore),
+    [recipeVariants, pantryStock, priceStore]);
   const { entries: filteredRecipes, blockedByPreferences } = useMemo(() =>
     filterRecipeCatalog(catalog, filters, searchQuery, sort, catalogRestrictions),
   [catalog, filters, searchQuery, sort, catalogRestrictions]);

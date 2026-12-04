@@ -47,13 +47,24 @@ export const DEFAULT_RECIPE_FILTERS: RecipeCatalogFilters = {
 
 export type RecipeCatalogSort = 'pantry' | 'price' | 'price_desc' | 'purchase' | 'purchase_desc' | 'calories' | 'calories_desc' | 'time' | 'time_desc';
 
+type ServingCost = ReturnType<typeof estimateRecipeServingCost>;
+const costsByStore = new WeakMap<SupermarketInfo, WeakMap<PlannerRecipe, ServingCost>>();
+
 export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo) {
   const prices = getRecipePriceIndex(store);
   const matchRecipe = createRecipeMatcher(pantry, store);
+  let costs = costsByStore.get(store);
+  if (!costs) costsByStore.set(store, costs = new WeakMap());
+  const servingCosts = costs;
   return recipes.map((recipe) => {
+    let price = servingCosts.get(recipe);
+    if (!price) {
+      price = estimateRecipeServingCost(recipe, prices);
+      servingCosts.set(recipe, price);
+    }
     return {
       ...matchRecipe(recipe, recipe.baseServings),
-      price: estimateRecipeServingCost(recipe, prices),
+      price,
       totalMinutes: recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0),
       searchFields: getRecipeSearchFields(recipe),
     };
