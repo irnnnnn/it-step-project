@@ -25,7 +25,7 @@ import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
-import { RecipeCatalogFilterPanel, RecipeSortSelect } from '@/src/components/recipes/RecipeCatalogFilters';
+import { RecipeCatalogFilterPanel, RecipeCollectionSelect, RecipeSortSelect } from '@/src/components/recipes/RecipeCatalogFilters';
 import { PantryMatchBadge, RecipeShoppingEstimate } from '@/src/components/recipes/RecipeMatchDetails';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { formatServings } from '@/src/lib/recipePortions';
@@ -82,12 +82,12 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
 
   const localizedDiets = DIET_STYLES.map((d) => localizeDiet(d, language));
   const advancedFilterCount = (Object.keys(filters) as (keyof RecipeCatalogFilters)[])
-    .filter((key) => key !== 'meal' && key !== 'diet' && filters[key] !== DEFAULT_RECIPE_FILTERS[key]).length;
+    .filter((key) => key !== 'meal' && key !== 'diet' && key !== 'collection' && filters[key] !== DEFAULT_RECIPE_FILTERS[key]).length;
   const hasAllergens = recipeRestrictions.selectedAllergens.length > 0;
   const emptyPantry = Object.keys(pantryStock).length === 0;
   const hasPlannerRestrictions = recipeRestrictions.selectedDislikes.length > 0 ||
     recipeRestrictions.selectedDiet !== 'no_limits' || recipeRestrictions.selectedAppliances !== undefined;
-  const canReset = usePlannerSettings || advancedFilterCount > 0 || filters.meal !== 'any' || filters.diet !== 'no_limits' ||
+  const canReset = usePlannerSettings || advancedFilterCount > 0 || filters.meal !== 'any' || filters.diet !== 'no_limits' || filters.collection !== 'any' ||
     searchQuery !== '' || sort !== 'pantry';
 
   const catalogRestrictions = useMemo(() => getCatalogRestrictions(recipeRestrictions, usePlannerSettings),
@@ -241,8 +241,9 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <RecipeSortSelect value={sort} onChange={(value) => {
+        <div className="flex min-w-0 flex-wrap items-end gap-2">
+          <RecipeCollectionSelect value={filters.collection} onChange={(value) => updateFilter('collection', value)} />
+          <RecipeSortSelect value={sort} emptyPantry={emptyPantry} onChange={(value) => {
             setSort(value);
             setVisibleCount(RECIPE_PAGE_SIZE);
           }} />

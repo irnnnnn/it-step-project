@@ -3168,7 +3168,7 @@
       },
       {
         "stepNumber": "05",
-        "instruction": "Повністю остудіть і поставте в холодильник мінімум на чотири години. Тільки потім присипати цукром і обпалити паяльною лампою.",
+        "instruction": "Повністю остудіть і поставте в холодильник щонайменше на 4 години. Перед подачею посипте цукром і карамелізуйте його кухонним пальником.",
         "minutes": 240
       }
     ],
@@ -3216,7 +3216,7 @@
         },
         {
           "stepNumber": "05",
-          "instruction": "Cool completely and refrigerate for at least four hours. Only then dust with sugar and burn it with a blowtorch.",
+          "instruction": "Cool completely and refrigerate for at least 4 hours. Before serving, sprinkle with sugar and caramelize it with a kitchen torch.",
           "minutes": 240
         }
       ]
@@ -9648,7 +9648,7 @@
       },
       {
         "stepNumber": "04",
-        "instruction": "Розігрійте сковороду для пуффертьєс або звичайну, змастіть вершковим маслом і викладіть тісто в поглиблення, не перемішуючи, що залишилося в мисці.",
+        "instruction": "Розігрійте сковороду для пофертьєс або звичайну сковороду та змастіть маслом. Викладіть тісто у виїмки або окремими невеликими порціями на пласку поверхню. Решту тіста в мисці не перемішуйте.",
         "minutes": 5
       },
       {
@@ -9712,7 +9712,7 @@
         },
         {
           "stepNumber": "04",
-          "instruction": "Heat a poffertjes pan or an ordinary one, butter it and spoon batter into the hollows without stirring what is left in the bowl.",
+          "instruction": "Heat a poffertjes pan or a regular skillet and grease it with butter. Spoon the batter into the hollows or drop small, separate spoonfuls onto the flat skillet. Avoid stirring the remaining batter.",
           "minutes": 5
         },
         {
@@ -13819,7 +13819,7 @@
         "ingredientId": "sour_cream",
         "name": "Сметана",
         "amount": {"value": 150, "unit": "ml"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "ingredientId": "bay_leaf",
@@ -14203,7 +14203,7 @@
         "ingredientId": "eggs",
         "name": "Яйця",
         "amount": {"value": 4, "unit": "piece"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "ingredientId": "salt",
@@ -14440,7 +14440,7 @@
       },
       {
         "stepNumber": "02",
-        "instruction": "Масло розігрійте до 180 °C. Перевірте шматочком тіста: він повинен відразу спливти на поверхню і зашипіти.",
+        "instruction": "Розігрійте олію до 180 °C. Шматочок тіста має одразу спливти й зашипіти.",
         "minutes": 6
       },
       {
@@ -14455,7 +14455,7 @@
       },
       {
         "stepNumber": "05",
-        "instruction": "Опустіть брикет в олію і смажте по 40 секунд збоку, пом’якшуючи шумівкою.",
+        "instruction": "Обачно опустіть брик в олію й смажте приблизно по 40 секунд з кожного боку, притримуючи краї шумівкою.",
         "minutes": 3
       },
       {
@@ -15658,7 +15658,7 @@
         "ingredientId": "rice",
         "name": "Рис",
         "amount": {"value": 400, "unit": "g"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "name": "Сіль",
@@ -17172,11 +17172,6 @@
         "amount": {"value": 80, "unit": "g"}
       },
       {
-        "name": "Деревна тріска для копчення",
-        "amount": {"value": 2, "unit": "tbsp"},
-        "ingredientId": "smoking_wood_chips"
-      },
-      {
         "ingredientId": "black_pepper",
         "name": "Чорний перець",
         "amount": {"value": 1, "unit": "tsp"}
@@ -17195,17 +17190,17 @@
       },
       {
         "stepNumber": "03",
-        "instruction": "Загорніть стружку у фольгу, проколіть її в кількох місцях і покладіть пакет на дно глибокого дека.",
+        "instruction": "Візьміть глибоке деко й змастіть його частиною вершкового масла.",
         "minutes": 5
       },
       {
         "stepNumber": "04",
-        "instruction": "Викладіть овочі на решітку над чіпсами, курку поверх них, приправте та змастіть маслом.",
+        "instruction": "Викладіть овочі на деко, а курку — поверх них. Приправте й розкладіть зверху решту масла.",
         "minutes": 10
       },
       {
         "stepNumber": "05",
-        "instruction": "Деко щільно закрийте двома шарами фольги; пара не може виходити.",
+        "instruction": "Щільно накрийте деко двома шарами фольги, щоб утримати пару.",
         "minutes": 5
       },
       {
@@ -17215,7 +17210,7 @@
       },
       {
         "stepNumber": "07",
-        "instruction": "Зніміть фольгу і дайте курці пофарбуватися протягом десяти хвилин при 200 °C.",
+        "instruction": "Зніміть фольгу й підрум’яньте курку приблизно 10 хвилин при 200 °C. Перевірте, щоб найтовстіший шматок досяг 74 °C усередині, не торкаючись кістки термометром.",
         "minutes": 12
       }
     ],
@@ -17250,9 +17245,6 @@
           "name": "Butter"
         },
         {
-          "name": "Smoking wood chips"
-        },
-        {
           "name": "Black pepper"
         }
       ],
@@ -17269,17 +17261,17 @@
         },
         {
           "stepNumber": "03",
-          "instruction": "Wrap the wood chips in foil, pierce it in a few places and put the packet at the bottom of a deep tray.",
+          "instruction": "Grease a deep roasting tray with some of the butter.",
           "minutes": 5
         },
         {
           "stepNumber": "04",
-          "instruction": "Lay the vegetables on a rack above the chips, the chicken over them, season and dot with butter.",
+          "instruction": "Arrange the vegetables in the tray, place the chicken on top, season, and dot with the remaining butter.",
           "minutes": 10
         },
         {
           "stepNumber": "05",
-          "instruction": "Seal the tray tightly with two layers of foil; no steam may escape.",
+          "instruction": "Cover the tray tightly with two layers of foil to keep in the steam.",
           "minutes": 5
         },
         {
@@ -17289,7 +17281,7 @@
         },
         {
           "stepNumber": "07",
-          "instruction": "Take off the foil and let the chicken colour for ten minutes at 200 °C.",
+          "instruction": "Remove the foil and brown the chicken at 200 °C for about 10 minutes. Check that the thickest piece reaches 74 °C without touching the bone with the thermometer.",
           "minutes": 12
         }
       ]
@@ -17390,13 +17382,13 @@
         "ingredientId": "eggs",
         "name": "Яйця",
         "amount": {"value": 4, "unit": "piece"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "ingredientId": "plantain",
         "name": "Подорожник",
         "amount": {"value": 2, "unit": "piece"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "name": "Сіль",
@@ -20104,7 +20096,7 @@
         "ingredientId": "rye_bread",
         "name": "Житній хліб",
         "amount": {"value": 300, "unit": "g"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "name": "Сіль",
@@ -20758,7 +20750,7 @@
         "ingredientId": "milk",
         "name": "Молоко",
         "amount": {"value": 180, "unit": "ml"},
-        "note": "теплий"
+        "note": "тепле"
       },
       {
         "ingredientId": "dry_yeast",
@@ -20835,7 +20827,7 @@
       },
       {
         "stepNumber": "07",
-        "instruction": "Випікайте їх у прасці по три хвилини до насиченого золотистого кольору з карамельною скоринкою.",
+        "instruction": "Випікайте у вафельниці приблизно по 3 хвилини до золотистого кольору й карамельної скоринки.",
         "minutes": 25
       }
     ],
@@ -20930,7 +20922,6 @@
       "home_classic"
     ],
     "appliances": [
-      "stove",
       "waffle_iron"
     ],
     "allergens": [
@@ -21016,7 +21007,7 @@
       },
       {
         "stepNumber": "03",
-        "instruction": "Часник розчавити з сіллю в пасту, щоб він не розпався.",
+        "instruction": "Розітріть часник із сіллю до однорідної пасти.",
         "minutes": 5
       },
       {
@@ -21031,7 +21022,7 @@
       },
       {
         "stepNumber": "06",
-        "instruction": "Змішайте огірок з соком, подрібнений кріп і соняшникову олію.",
+        "instruction": "Додайте до йогуртової суміші огірки разом із соком, подрібнений кріп і соняшникову олію.",
         "minutes": 5
       },
       {
@@ -21127,16 +21118,15 @@
       "quick_simple",
       "one_pan"
     ],
-    "appliances": [
-      "stove"
-    ],
+    "appliances": [],
     "allergens": [
       "dairy",
       "tree_nuts"
     ],
     "dislikableIngredients": [
       "garlic"
-    ]
+    ],
+    "waitingTimeMinutes": 60
   },
   {
     "id": "skyr-with-berries",
@@ -21183,7 +21173,7 @@
         "ingredientId": "cream",
         "name": "Вершки",
         "amount": {"value": 150, "unit": "ml"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "ingredientId": "sugar",
@@ -21194,7 +21184,7 @@
         "ingredientId": "oats",
         "name": "Овес",
         "amount": {"value": 100, "unit": "g"},
-        "note": "служити"
+        "note": "для подачі"
       }
     ],
     "steps": [
@@ -21210,7 +21200,7 @@
       },
       {
         "stepNumber": "03",
-        "instruction": "Послабте закваску черпаком теплого молока і знову перемішайте в каструлю.",
+        "instruction": "Розмішайте закваску в ополонику теплого молока й влийте суміш назад у каструлю.",
         "minutes": 5
       },
       {
@@ -21225,12 +21215,12 @@
       },
       {
         "stepNumber": "06",
-        "instruction": "Поверніть сирну масу в тканину і повісьте її над мискою на шість годин, щоб стекла сироватка.",
+        "instruction": "Перекладіть згусток у чисту тканину й підвісьте над мискою в холодильнику на 6 годин, щоб стекла сироватка.",
         "minutes": 15
       },
       {
         "stepNumber": "07",
-        "instruction": "Збийте скир і подавайте з чорницею, вершками та вівсом.",
+        "instruction": "Розмішайте скір до однорідності й подавайте з чорницею, вершками та вівсом.",
         "minutes": 10
       }
     ],
@@ -21291,7 +21281,7 @@
         },
         {
           "stepNumber": "06",
-          "instruction": "Turn the curd into a cloth and hang it over a bowl for six hours to drain the whey.",
+          "instruction": "Transfer the curds to a clean cloth and hang it over a bowl in the refrigerator for 6 hours to drain the whey.",
           "minutes": 15
         },
         {
@@ -21322,7 +21312,7 @@
       "gluten"
     ],
     "dislikableIngredients": [],
-    "waitingTimeMinutes": 720
+    "waitingTimeMinutes": 1080
   },
   {
     "id": "anzac-biscuits",
@@ -21595,7 +21585,7 @@
         "ingredientId": "pita",
         "name": "Лаваш",
         "amount": {"value": 4, "unit": "piece"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "ingredientId": "salt",
@@ -22138,10 +22128,10 @@
     "origin": "DK",
     "difficulty": "easy",
     "dishType": "starter",
-    "title": "Данські канапки смереброд з оселедцем",
+    "title": "Смереброд — данські канапки з оселедцем, креветками та яйцями",
     "category": "Перекус",
     "imageSrc": "/src/assets/images/recipes/smorrebrod.webp",
-    "imageAlt": "Данські канапки смереброд з оселедцем",
+    "imageAlt": "Три житні канапки з оселедцем, креветками та яйцем",
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 25,
@@ -22152,7 +22142,7 @@
       "fatG": 28,
       "carbsG": 32
     },
-    "shortDescription": "Данська відкрита канапка з житнього хліба, оселедця та овочевих додатків.",
+    "shortDescription": "Три види відкритих канапок на житньому хлібі — з оселедцем і цибулею, креветками й лимоном або яйцем і кропом.",
     "ingredients": [
       {
         "ingredientId": "rye_bread",
@@ -22173,7 +22163,8 @@
       {
         "ingredientId": "shrimp",
         "name": "Маленькі креветки",
-        "amount": {"value": 200, "unit": "g"}
+        "amount": {"value": 200, "unit": "g"},
+        "note": "варені, очищені"
       },
       {
         "ingredientId": "eggs",
@@ -22236,13 +22227,13 @@
       },
       {
         "stepNumber": "05",
-        "instruction": "Подавати відразу, з ножем і виделкою. Smørrebrød не збирають вручну; він не для цього створений."
+        "instruction": "Подавайте одразу. За данською традицією ці відкриті канапки їдять ножем і виделкою."
       }
     ],
     "english": {
-      "title": "Smørrebrød",
-      "imageAlt": "Smørrebrød",
-      "shortDescription": "An open sandwich on rye with butter. The order of the layers and the thickness of the butter both matter.",
+      "title": "Smørrebrød with Herring, Prawns, and Eggs",
+      "imageAlt": "Three open rye sandwiches with herring, prawns, and egg",
+      "shortDescription": "Three open rye sandwiches topped with herring and onion, prawns and lemon, or egg and dill.",
       "ingredients": [
         {
           "name": "Rye bread"
@@ -22255,7 +22246,8 @@
           "name": "Pickled herring"
         },
         {
-          "name": "Small prawns"
+          "name": "Small prawns",
+          "note": "cooked and peeled"
         },
         {
           "name": "Eggs",
@@ -22388,13 +22380,13 @@
         "ingredientId": "sour_cream",
         "name": "Натилла або сметана",
         "amount": {"value": 200, "unit": "ml"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "ingredientId": "fresh_white_cheese",
         "name": "Свіжий білий сир",
         "amount": {"value": 150, "unit": "g"},
-        "note": "служити"
+        "note": "для подачі"
       },
       {
         "ingredientId": "salt",
@@ -23274,7 +23266,7 @@
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Нарізану кубиками картоплю відварити в півтора літрах води з кмином і залити п’ятнадцять хвилин.",
+        "instruction": "Наріжте картоплю кубиками й варіть 15 хвилин у 1,5 л води з кмином і лавровим листом.",
         "minutes": 15
       },
       {
@@ -23294,7 +23286,7 @@
       },
       {
         "stepNumber": "05",
-        "instruction": "Зніміть суп з вогню, влийте вершки, поставте на слабкий вогонь і прогрійте п’ять хвилин, не доводячи до кипіння.",
+        "instruction": "Зніміть суп із вогню. Розмішайте сметанну суміш із кількома ложками гарячого бульйону, влийте в каструлю й прогрівайте 5 хвилин на слабкому вогні, не доводячи до кипіння.",
         "minutes": 8
       },
       {
@@ -23304,7 +23296,7 @@
       },
       {
         "stepNumber": "07",
-        "instruction": "Розтушуйте яйця в підкисленій воді і покладіть по одному в кожну миску, посипавши залишками кропу.",
+        "instruction": "Приготуйте яйця пашот у воді з оцтом. Покладіть по одному в кожну миску й посипте рештою кропу.",
         "minutes": 12
       }
     ],
@@ -23490,12 +23482,12 @@
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Замочену квасолю відварити в півтора літрах води протягом години, до м’якості.",
+        "instruction": "Злийте воду після замочування. Налийте 1,5 л свіжої води й кип’ятіть квасолю на сильному вогні щонайменше 30 хвилин. Потім варіть до м’якості.",
         "minutes": 60
       },
       {
         "stepNumber": "02",
-        "instruction": "Додайте кокосове молоко, часник, ріпчасту цибулю, чебрець і духмяний перець і доведіть до кипіння.",
+        "instruction": "Додайте кокосове молоко, часник, зелену цибулю, чебрець і духмяний перець і доведіть до кипіння.",
         "minutes": 8
       },
       {
@@ -23505,7 +23497,7 @@
       },
       {
         "stepNumber": "04",
-        "instruction": "Зверху викладіть весь скотч, приправте і стежте, щоб рідина на палець покривала рис.",
+        "instruction": "Покладіть зверху цілий перець скотч-боннет. Посоліть і перевірте, щоб рідина вкривала рис приблизно на 1 см.",
         "minutes": 5
       },
       {
@@ -23561,7 +23553,7 @@
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Boil the soaked beans in a litre and a half of water for an hour, until soft.",
+          "instruction": "Drain the soaked beans. Add 1.5 L of fresh water and boil vigorously for at least 30 minutes, then continue cooking until tender.",
           "minutes": 60
         },
         {
@@ -23576,7 +23568,7 @@
         },
         {
           "stepNumber": "04",
-          "instruction": "Lay the whole scotch bonnet on top, season, and check that the liquid covers the rice by a finger.",
+          "instruction": "Lay the whole Scotch bonnet on top, add salt, and check that the liquid covers the rice by about 1 cm.",
           "minutes": 5
         },
         {
@@ -23622,7 +23614,8 @@
       "chili",
       "garlic",
       "onion"
-    ]
+    ],
+    "waitingTimeMinutes": 480
   },
   {
     "id": "bigos",
@@ -24215,7 +24208,7 @@
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Картоплю в шкірці відварити до повної м’якості, гарячою очистити від шкірки і прожати через каструлю.",
+        "instruction": "Відваріть картоплю в шкірці до повної м’якості. Ще гарячою очистіть і пропустіть через прес для картоплі або розімніть товкачем.",
         "minutes": 35
       },
       {
@@ -24252,7 +24245,7 @@
     "english": {
       "title": "Causa limeña",
       "imageAlt": "Causa limeña",
-      "shortDescription": "Layers of yellow potato purée with lime and ají, filled with chicken or tuna.",
+      "shortDescription": "Layers of potato purée seasoned with lime and ají, filled with tuna and avocado.",
       "ingredients": [
         {
           "name": "Yellow potatoes"
@@ -24360,6 +24353,7 @@
       "cilantro",
       "olives",
       "onion"
-    ]
+    ],
+    "waitingTimeMinutes": 120
   }
 ]

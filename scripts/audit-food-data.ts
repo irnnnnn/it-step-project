@@ -1,7 +1,9 @@
+import { existsSync } from 'node:fs';
 import { INGREDIENTS, LEGACY_INGREDIENT_IDS, getIngredient } from '@/src/data/ingredients';
 import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights';
 import { ingredientSubstitutionRules } from '@/src/data/ingredientSubstitutionRules';
 import { HOME_PANTRY_CATEGORIES } from '@/src/data/planner';
+import { EMPTY_PANTRY_STARTERS, RECIPE_COLLECTION_MEMBERS } from '@/src/data/recipeCollections';
 import { RAW_RECIPES } from '@/src/data/plannerRecipes';
 import { getRecordedOffers, PRICE_SNAPSHOT, PRODUCT_REFERENCE_SEEDS } from '@/src/data/products';
 import { PRICE_REGION } from '@/src/data/retailTypes';
@@ -46,9 +48,35 @@ let householdLines = 0;
 let supplyLines = 0;
 const recipes = new Map(RAW_RECIPES.map((recipe) => [recipe.id, recipe]));
 unique(RAW_RECIPES.map(({ id }) => id), 'recipe IDs');
+const collectionIds = Object.values(RECIPE_COLLECTION_MEMBERS).flat();
+unique(collectionIds, 'recipe collection members');
+const classified = new Set(collectionIds);
+for (const id of classified) {
+  if (!recipes.has(id)) errors.push(`Unknown recipe in editorial collections: ${id}`);
+}
+for (const id of EMPTY_PANTRY_STARTERS) {
+  const recipe = recipes.get(id);
+  if (!recipe || recipe.difficulty !== 'easy' || recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0) > 60 ||
+      recipe.appliances.some((id) => id !== 'stove' && id !== 'oven')) {
+    errors.push(`Empty-pantry recommendation must be suitable for everyday cooking: ${id}`);
+  }
+}
 for (const recipe of RAW_RECIPES) {
   if (!recipe.id || !Number.isSafeInteger(recipe.baseServings) || recipe.baseServings < 1 ||
     recipe.ingredients.length !== recipe.english.ingredients.length) errors.push(`Invalid recipe or parallel translations: ${recipe.id}`);
+  if (!classified.has(recipe.id)) errors.push(`Missing editorial collection for ${recipe.id}`);
+  const imagePath = recipe.imageSrc.startsWith('/src/') ? `..${recipe.imageSrc}` : `../public${recipe.imageSrc}`;
+  if (!recipe.imageSrc.startsWith('/') || !existsSync(new URL(imagePath, import.meta.url))) {
+    errors.push(`Missing local recipe photo for ${recipe.id}`);
+  }
+  if (!recipe.english || !recipe.steps?.length || recipe.english.steps?.length !== recipe.steps.length ||
+      recipe.steps.some((step, index) => !step.instruction.trim() ||
+        recipe.english.steps[index]?.stepNumber !== step.stepNumber || !recipe.english.steps[index]?.instruction.trim()) ||
+      [recipe, recipe.english].some(({ title, shortDescription, imageAlt }) =>
+        !title?.trim() || !shortDescription?.trim() || !imageAlt?.trim())) {
+    errors.push(`Incomplete bilingual recipe presentation for ${recipe.id}`);
+  }
+  unique(recipe.steps.map(({ stepNumber }) => stepNumber), `${recipe.id} step IDs`);
   for (const nutrient of ['kcal', 'proteinG', 'fatG', 'carbsG'] as const) {
     if (!Number.isFinite(recipe.nutrition?.[nutrient]) || recipe.nutrition[nutrient] < 0) {
       errors.push(`${recipe.id}: invalid per-serving nutrition for ${nutrient}`);

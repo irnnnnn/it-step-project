@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { EMPTY_PANTRY_STARTERS, RECIPE_COLLECTIONS, RECIPE_COLLECTION_MEMBERS, getRecipeCollection } from '../src/data/recipeCollections.ts';
 import { PLANNER_RECIPES } from '../src/data/plannerRecipes.ts';
 import { getRecipeOriginLabel, RECIPE_DIFFICULTIES, RECIPE_DISH_TYPES } from '../src/data/recipeCatalogLabels.ts';
 import { SUPERMARKETS } from '../src/data/supermarkets.ts';
@@ -146,4 +147,47 @@ test('resetting browse filters keeps saved allergens and drops optional planner 
   assert.ok(results.every(({ recipe }) => !recipe.allergens.includes('dairy')));
   assert.equal(apply({}, 'Souvlaki', 'pantry', reset).blockedByPreferences, true);
   assert.equal(apply({}, 'Guacamole', 'pantry', reset).entries.length, 1);
+});
+
+test('covers the catalog once with bilingual collections and composes them with search and restrictions', () => {
+  const members = Object.values(RECIPE_COLLECTION_MEMBERS).flat();
+  assert.equal(members.length, PLANNER_RECIPES.length);
+  assert.deepEqual(new Set(members), new Set(PLANNER_RECIPES.map(({ id }) => id)));
+  for (const group of RECIPE_COLLECTIONS) {
+    assert.ok(group.uk && group.en);
+    assert.equal(apply({ collection: group.id }).entries.length, RECIPE_COLLECTION_MEMBERS[group.id].length);
+  }
+  assert.equal(getRecipeCollection('ukrainian-borscht'), 'traditional');
+  assert.deepEqual(apply({ collection: 'international', origin: 'GR' }, 'Guacamole').entries, []);
+  assert.equal(apply({ collection: 'international' }, 'Guacamole').entries[0].recipe.id, 'guacamole');
+  assert.deepEqual(apply({ collection: 'international' }, 'Souvlaki', 'pantry',
+    { ...unrestricted, selectedAllergens: ['dairy'] }), { entries: [], blockedByPreferences: true });
+  assert.equal(apply({ collection: 'occasion' }, 'Льєжські вафлі').entries[0].recipe.id, 'belgian-waffles');
+});
+
+test('uses everyday collections only for the automatic order when the pantry is empty', () => {
+  const shortList = apply().entries.slice(0, EMPTY_PANTRY_STARTERS.size);
+  assert.ok(shortList.every(({ recipe, collection }) => ['everyday', 'budget', 'traditional'].includes(collection) &&
+    EMPTY_PANTRY_STARTERS.has(recipe.id) && recipe.difficulty === 'easy' && recipe.appliances.every((id) => id === 'stove' || id === 'oven')));
+  assert.equal(apply({ collection: 'budget' }, 'Soda Bread').entries[0].recipe.id, 'soda-bread');
+  const triad = ['miso-soup', 'vegetable-ragout', 'ukrainian-borscht'].map(item);
+  assert.equal(apply({}, '', 'pantry', unrestricted, triad).entries[0].recipe.id, 'vegetable-ragout');
+  assert.equal(apply({}, '', 'time', unrestricted, triad).entries[0].recipe.id, 'miso-soup');
+  const stocked = buildRecipeCatalog(triad.map(({ recipe }) => recipe), { tofu: { quantity: 400, unit: 'g' } }, store);
+  assert.equal(apply({}, '', 'pantry', unrestricted, stocked).entries[0].recipe.id, 'miso-soup');
+});
+
+test('uses the audited appliance, timing and poultry instructions in both languages', () => {
+  assert.deepEqual(item('tarator').recipe.appliances, []);
+  assert.equal(item('tarator').totalMinutes, 80);
+  assert.deepEqual(item('belgian-waffles').recipe.appliances, ['waffle_iron']);
+  assert.equal(item('causa-limena').totalMinutes, 195);
+  assert.equal(item('skyr-with-berries').recipe.waitingTimeMinutes, 1080);
+  for (const id of ['buckwheat-meatballs', 'meatball-soup']) {
+    const { recipe } = item(id);
+    for (const localized of [recipe, recipe.english]) {
+      assert.ok(localized.steps.some(({ instruction }) => instruction.includes('74 °C')));
+      assert.ok(localized.steps.every(({ instruction }) => !instruction.includes('71 °C')));
+    }
+  }
 });
