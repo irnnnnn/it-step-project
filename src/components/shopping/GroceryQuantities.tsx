@@ -14,9 +14,10 @@ export function GroceryQuantities({
   purchase?: { pack: GroceryPurchase['pack']; quantity: number };
 }) {
   const { language, t } = useSettings();
-  const amount = (value: GroceryNeed['required']) => formatIngredientAmount(value, language);
+  const amount = (value: GroceryNeed['required']) => formatIngredientAmount(value, language, 'measured');
+  const unknown = need.unknownStock ? t('Кількість у запасах потребує уточнення.', 'Your pantry quantity needs confirmation.') : null;
 
-  if (!need.required) return <p className="text-xs">{amount(null)}</p>;
+  if (!need.required) return <p className="text-xs">{amount(null)} {unknown}</p>;
 
   return (
     <dl className="space-y-0.5 text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
@@ -27,9 +28,11 @@ export function GroceryQuantities({
       <div className="flex flex-wrap gap-x-1">
         <dt>{t('Докупити', 'Still needed')}</dt>
         <dd className="font-medium text-[#222B24] dark:text-[#F1F5F1]">
-          {need.shortage?.value === 0 ? t('Є вдома', 'In pantry') : amount(need.shortage)}
+          {need.manualReview ? t('Потрібно уточнити', 'Needs confirmation')
+            : need.shortage?.value === 0 ? t('Є вдома', 'In pantry') : amount(need.shortage)}
         </dd>
       </div>
+      {unknown && <div className="pt-0.5"><dt className="sr-only">{t('Домашні запаси', 'Pantry stock')}</dt><dd>{unknown}</dd></div>}
       {purchase && (
         <div className="flex flex-wrap gap-x-1">
           <dt>{t('До покупки', 'Buying')}</dt>
@@ -53,7 +56,7 @@ export function GroceryNeedsList({ needs, className }: { needs: GroceryNeed[]; c
       {needs.map((need) => {
         const item = pantryItems.get(need.pantryId);
         return (
-          <li key={`${need.pantryId}-${need.required?.unit ?? 'taste'}`} className="py-2">
+          <li key={`${need.pantryId}-${need.manualReview ? 'review' : 'known'}-${need.required?.unit ?? 'taste'}`} className="py-2">
             <p className="mb-1 text-sm font-medium text-[#222B24] dark:text-[#F1F5F1]">
               {need.label?.[language] ?? (item ? localizePantryItem(item, language).label : need.pantryId)}
             </p>

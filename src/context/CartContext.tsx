@@ -13,12 +13,14 @@ import {
 } from '@/src/data/pantryStock';
 import { getStoreById, SUPERMARKETS } from '@/src/data/supermarkets';
 import { isCompatibleStoredState, readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
+import { requiredPackCount } from '@/src/lib/measurementUnits';
+import { getProductPack, multiplyPack } from '@/src/lib/retailMath';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getMenuRecipeSelections } from '@/src/lib/mealPlan';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import type { CartBudgetQuantities } from '@/src/lib/menuBudget';
 import {
-  compareShoppingBaskets, getBasketNeeds, getPackAmount, getPurchaseBasis, priceShoppingBasket, sumShoppingPrices,
+  compareShoppingBaskets, getBasketNeeds, getPurchaseBasis, priceShoppingBasket, sumShoppingPrices,
   type CartEntry, type CustomShoppingItem, type ShoppingListItemDetail,
 } from '@/src/lib/shoppingBasket';
 import type { SupermarketId, SupermarketInfo } from '@/src/types/supermarket';
@@ -174,9 +176,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const plannedGroceries = useMemo(() =>
     calculateGroceries(plan, planningPantryStock, selectedStore),
   [plan, planningPantryStock, selectedStore]);
-  const suggestions = useMemo(() => new Map(
-    plannedGroceries.purchases.map((purchase) => [purchase.need.pantryId, purchase])
-  ), [plannedGroceries]);
   const basketNeeds = useMemo(() => getBasketNeeds(plannedGroceries.needs, entries, planningPantryStock),
     [plannedGroceries.needs, entries, planningPantryStock]);
   const storeComparison = useMemo(() => compareShoppingBaskets(SUPERMARKETS, basketNeeds, entries), [basketNeeds, entries]);
@@ -190,18 +189,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return { uk: item?.label ?? pantryId, en: item?.labelEn ?? item?.label ?? pantryId };
     }), [activeProjection]);
   const activePacks = useMemo(() => new Map((selectedStore ?? SUPERMARKETS[0]).products.map((product) =>
-    [product.pantryMatchId, getPackAmount(product.unit, 1)])), [selectedStore]);
+    [product.pantryMatchId, getProductPack(product)])), [selectedStore]);
   const getBudgetCartQuantities = useCallback<CartBudgetQuantities>(() => {
     const quantities = new Map<string, number | null>();
     for (const [id, entry] of Object.entries(entries)) {
       if (!entry.quantity) continue;
       const pack = activePacks.get(id);
       const amount = entry.amount;
-      quantities.set(id, amount && amount.unit !== pack?.unit ? null :
-        amount && pack ? Math.ceil(Number((amount.value / pack.value).toPrecision(12))) : entry.quantity);
+      quantities.set(id, amount ? (pack ? requiredPackCount(amount, pack) : null) : entry.quantity);
     }
+    for (const { id } of customItems) quantities.set(`custom:${id}`, null);
     return quantities;
-  }, [entries, activePacks]);
+  }, [entries, activePacks, customItems]);
 
   const setSelectedStoreId = useCallback((newStoreId: SupermarketId) => {
     setState((prev) => prev.selectedStoreId === newStoreId ? prev : { ...prev, selectedStoreId: newStoreId });
@@ -247,25 +246,29 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const product = store?.products.find(({ id }) => id === productId);
       if (!product) return prev;
       const id = product.pantryMatchId;
-      const planned = suggestions.get(id);
-      const latest = getBasketNeeds(plannedGroceries.needs.filter(({ pantryId }) => pantryId === id),
-        prev.entries[id] ? { [id]: prev.entries[id] } : {}, usePantryForPlan ? prev.pantryStock : NO_PLANNING_STOCK);
+      const pantry = usePantryForPlan ? prev.pantryStock : NO_PLANNING_STOCK;
+      const groceries = calculateGroceries(plan, pantry, store);
+      const planned = groceries.purchases.find(({ need }) => need.pantryId === id);
+      const latest = getBasketNeeds(groceries.needs.filter(({ pantryId }) => pantryId === id),
+        prev.entries[id] ? { [id]: prev.entries[id] } : {}, pantry);
       const row = store && [...priceShoppingBasket(store, latest, prev.entries).priced.values()][0];
       const quantity = update(row ? row.quantity : 0);
       if (!Number.isSafeInteger(quantity)) return prev;
 
+      const pack = getProductPack(product);
+      const amount = quantity > 0 && pack ? multiplyPack(pack, quantity) : undefined;
       const entries = { ...prev.entries };
       if (planned) {
-        entries[id] = { quantity: Math.max(0, quantity), amount: quantity > 0 ? getPackAmount(product.unit, quantity) : undefined,
+        entries[id] = { quantity: Math.max(0, quantity), amount,
           basis: getPurchaseBasis(planned.need) };
       } else if (quantity > 0) {
-        entries[id] = { quantity, amount: getPackAmount(product.unit, quantity) };
+        entries[id] = { quantity, amount };
       } else {
         delete entries[id];
       }
       return { ...prev, entries };
     });
-  }, [suggestions, plannedGroceries.needs, usePantryForPlan, setState]);
+  }, [plan, usePantryForPlan, setState]);
 
   const addItem = useCallback((id: string) => changeQuantity(id, (quantity) => quantity + 1), [changeQuantity]);
   const setQuantity = useCallback((id: string, qty: number) => changeQuantity(id, () => qty), [changeQuantity]);
@@ -288,11 +291,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [cartItems, setState]);
 
   const clearCart = useCallback(() => {
-    const entries = Object.fromEntries([...suggestions].map(([id, purchase]) =>
-      [id, { quantity: 0, basis: getPurchaseBasis(purchase.need) }]
-    ));
-    setState((prev) => ({ ...prev, entries, customItems: [] }));
-  }, [suggestions, setState]);
+    setState((prev) => {
+      const store = getStoreById(prev.selectedStoreId);
+      const pantry = usePantryForPlan ? prev.pantryStock : NO_PLANNING_STOCK;
+      const { purchases } = calculateGroceries(plan, pantry, store);
+      const entries = Object.fromEntries(purchases.map(({ need }) =>
+        [need.pantryId, { quantity: 0, basis: getPurchaseBasis(need) }]));
+      return { ...prev, entries, customItems: [] };
+    });
+  }, [plan, usePantryForPlan, setState]);
 
   const resetShoppingSetup = useCallback((resetPantry: boolean) => {
     setState((previous) => ({

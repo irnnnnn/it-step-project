@@ -238,8 +238,37 @@ try {
     assert.equal(await page.evaluate(()=>localStorage.getItem('smakota-cart')),cart);
     assert.equal(await page.evaluate(()=>localStorage.getItem('smakota-planner')),planner);
   }
+  {
+    const {page,go} = await setup({
+      cart:cartSnapshot({pantryStock:{beef:stock(0.9,'kg'), potato:stock(600), onion:stock(null,null)}}),
+    });
+    await go('/');
+    await button(page,/Відкрити покроковий рецепт.*Український домашній борщ/).click();
+    const details = page.getByRole('dialog',{name:'Український домашній борщ',exact:true});
+    const calorieRow = details.getByRole('row',{name:/^Калорії/});
+    const calories = async (cell) => Number.parseFloat((await cell.innerText()).replace(/\s/g, '').replace(',', '.'));
+    const perServing = await calories(calorieRow.getByRole('cell').first());
+    const before = await calories(calorieRow.getByRole('cell').last());
+    await button(details,'Збільшити кількість порцій').click();
+    assert.equal(await calories(calorieRow.getByRole('cell').last()), before + perServing);
+
+    await button(details,'Позначити приготованим').click();
+    const cooking = page.getByRole('dialog',{name:'Позначити приготованим',exact:true});
+    const beef = cooking.getByRole('spinbutton',{name:'Використано · Яловичина на кістці'});
+    await beef.fill('500');
+    await cooking.getByRole('combobox',{name:'Одиниця · Яловичина на кістці'}).selectOption('kg');
+    await expect(beef).toHaveValue('0.5');
+    await expect(cooking.getByText('Із запасів −500 г',{exact:true})).toBeVisible();
+    const potato = cooking.getByRole('spinbutton',{name:'Використано · Картопля'});
+    await cooking.getByRole('combobox',{name:'Одиниця · Картопля'}).selectOption('ml');
+    await expect(potato).toHaveValue('');
+    await button(cooking,'Підтвердити приготування').click();
+    await expect.poll(async () => (await stored(page,'cart')).data.pantryStock).toEqual({
+      beef:stock(0.4,'kg'), potato:stock(600), onion:stock(null,null),
+    });
+  }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: empty pantry and all 150 recipes, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark and preservation of newer snapshots.');
+  console.log('Browser passed: empty pantry and all 150 recipes, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, and compatible cooking deductions.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));

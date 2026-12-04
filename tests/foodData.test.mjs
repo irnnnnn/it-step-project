@@ -46,7 +46,8 @@ test('uses true recipe links and keeps cooked weights out of raw inventory and d
   }, SUPERMARKETS[0]);
   const beans = groceries.review.find(({ pantryId }) => pantryId === 'kidney_beans');
   assert.ok(beans.manualReview);
-  assert.deepEqual(beans.shortage, beans.required);
+  assert.ok(beans.required.value > 0);
+  assert.equal(beans.shortage, null);
   assert.ok(!groceries.needs.some(({ pantryId }) => pantryId === 'water' || pantryId === 'black_beans'));
   const basket = priceShoppingBasket(SUPERMARKETS.find(({ id }) => id === 'metro'),
     getBasketNeeds(groceries.needs, {}, {}), {});

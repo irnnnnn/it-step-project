@@ -126,7 +126,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
       ...cartItems.map(({ product, quantity, lineTotalUah, checked, planned }) => {
         const p = localizeProduct(product, language);
         const need = planned
-          ? ` · ${t('Докупити', 'Still needed')} ${formatIngredientAmount(planned.need.shortage, language)}`
+          ? ` · ${t('Докупити', 'Still needed')} ${formatIngredientAmount(planned.need.shortage, language, 'measured')}`
           : '';
         return `${checked ? '[x]' : '[ ]'} ${p.name} (${p.unit}) × ${quantity} — ${formatPrice(lineTotalUah)}${need}`;
       }),
@@ -338,7 +338,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                         {requested && (!planned || planned.need.shortage.value !== requested.value) && (
                           <p className="ml-[2.375rem] mt-1 text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
                             {planned ? t('Вибрана кількість', 'Selected quantity') : t('Потрібно', 'Required')}{' '}
-                            <strong className="font-medium text-[#222B24] dark:text-[#F1F5F1]">{formatIngredientAmount(requested, language)}</strong>
+                            <strong className="font-medium text-[#222B24] dark:text-[#F1F5F1]">{formatIngredientAmount(requested, language, 'measured')}</strong>
                           </p>
                         )}
                         <div className="ml-[2.375rem] mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">

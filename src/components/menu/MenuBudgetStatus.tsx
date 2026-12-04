@@ -1,5 +1,6 @@
 import { useSettings, type AppLanguage } from '@/src/context/SettingsContext';
 import type { MenuBudgetQuote } from '@/src/lib/menuBudget';
+import { roundUah } from '@/src/lib/retailMath';
 import { cn } from '@/src/lib/utils';
 
 export function formatBudgetMoney(amount: number, language: AppLanguage) {
@@ -20,9 +21,10 @@ export function MenuBudgetStatus({ quote, budget, heading }: {
       : 'border-[#D2DDD4] bg-[#EDF4EE] text-[#334A38] dark:border-[#3A4B3E] dark:bg-[#202A22] dark:text-[#C5D9C9]')}>
       <p className="font-semibold tabular-nums">
         {heading ?? t('Оцінка закупівлі за тиждень', 'Estimated weekly shopping')}{' '}
-        {quote.unresolved > 0 ? t('від', 'from') : '≈'} {money(quote.amountUah)} / {money(budget)}
+        {quote.unresolved > 0 && quote.amountUah === 0 ? t('потребує уточнення', 'needs confirmation')
+          : `${quote.unresolved > 0 ? t('від', 'from') : '≈'} ${money(quote.amountUah)}`} / {money(budget)}
       </p>
-      {over && <p>{t(`Понад бюджет на ${money(quote.amountUah - budget)}.`, `Over budget by ${money(quote.amountUah - budget)}.`)}</p>}
+      {over && <p>{t(`Понад бюджет на ${money(roundUah(quote.amountUah - budget))}.`, `Over budget by ${money(roundUah(quote.amountUah - budget))}.`)}</p>}
       {quote.reserveUah > 0 && <p className="text-xs">
         {t(`У суму включено резерв ${money(quote.reserveUah)} на упаковки для довідкових кількостей і продуктів «за смаком».`,
            `Includes a ${money(quote.reserveUah)} pack allowance for reference quantities and ingredients listed to taste.`)}
@@ -32,7 +34,7 @@ export function MenuBudgetStatus({ quote, budget, heading }: {
       </p>}
       {quote.unresolved > 0 && <p className="text-xs">
         {t(`Позицій із невідомою вартістю — ${quote.unresolved}. Повну суму ще потрібно уточнити.`,
-           `Unpriced ingredients — ${quote.unresolved}. The full total still needs confirmation.`)}
+           `Unpriced items — ${quote.unresolved}. The full total still needs confirmation.`)}
       </p>}
     </div>
   );

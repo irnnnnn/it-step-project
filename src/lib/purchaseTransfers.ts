@@ -1,14 +1,16 @@
 import type { PantryStock } from '@/src/data/pantryStock';
 import { localizeProduct } from '@/src/data/translations';
 import { addToPantry, inventoryAmount, pantryItemIds, type PurchaseCandidate, type PurchaseTransfer } from '@/src/lib/inventoryTransactions';
-import { getPackAmount, type CartEntry, type CustomShoppingItem, type ShoppingListItemDetail } from '@/src/lib/shoppingBasket';
+import { getProductPack, multiplyPack } from '@/src/lib/retailMath';
+import type { CartEntry, CustomShoppingItem, ShoppingListItemDetail } from '@/src/lib/shoppingBasket';
 
 export function getPurchasedItems(rows: readonly ShoppingListItemDetail[], entries: Readonly<Record<string, CartEntry>>, custom: readonly CustomShoppingItem[]): PurchaseCandidate[] {
   const storeItems = new Map<string, PurchaseCandidate>();
   for (const { product, quantity, checked } of rows) {
     if (!checked) continue;
     const id = product.pantryMatchId;
-    const amount = product.package?.basis === 'prepared' ? undefined : getPackAmount(product.unit, quantity);
+    const pack = getProductPack(product, true);
+    const amount = pack ? multiplyPack(pack, quantity) : undefined;
     const token = entries[id]?.checkedId ?? JSON.stringify([id, quantity, product.unit]);
     storeItems.set(id, { source: 'store', id, token, title: product.name, titleEn: localizeProduct(product, 'en').name,
       pantryId: pantryItemIds.has(id) ? id : undefined, amount: amount ? inventoryAmount(amount) ?? undefined : undefined });

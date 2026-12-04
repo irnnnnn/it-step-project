@@ -1,6 +1,8 @@
 import { getIngredient } from '@/src/data/ingredients';
 import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights';
-import { normalizeRecipeAmount, readGroceryPackage } from '@/src/lib/groceryRequirements';
+import { normalizeRecipeAmount } from '@/src/lib/measurementUnits';
+import { scaleIngredientAmount } from '@/src/lib/recipePortions';
+import { getProductPack, roundUah } from '@/src/lib/retailMath';
 import type { DemoRecipe, RecipeAmount } from '@/src/types/navigation';
 import type { SupermarketInfo } from '@/src/types/supermarket';
 
@@ -10,8 +12,8 @@ export interface RecipeServingCost {
 }
 
 export function getRecipePriceIndex(store: SupermarketInfo) {
-  return new Map(store.products.map(({ pantryMatchId, unit, priceUah, package: pack }) =>
-    [pantryMatchId, { pack: pack?.basis === 'prepared' ? null : pack?.amount ?? readGroceryPackage(unit), priceUah }] as const
+  return new Map(store.products.map((product) =>
+    [product.pantryMatchId, { pack: getProductPack(product, true), priceUah: product.priceUah }] as const
   ));
 }
 
@@ -23,6 +25,8 @@ function toGrams(pantryId: string, amount: RecipeAmount): number | undefined {
 
 export function estimateQuantityInUnit(pantryId: string, amount: RecipeAmount, unit: RecipeAmount['unit']) {
   if (amount.unit === unit) return amount.value;
+  // A whole food portion and its liquid form do not establish a usable yield.
+  if (amount.unit !== 'g' && unit !== 'g') return undefined;
   const grams = toGrams(pantryId, amount);
   const gramsPerTargetUnit = toGrams(pantryId, { unit, value: 1 });
   return grams === undefined || gramsPerTargetUnit === undefined ? undefined : grams / gramsPerTargetUnit;
@@ -32,35 +36,38 @@ export function isPlainCookingWater(name: string) {
   return /^(?:(?:iced|cold|hot|warm|boiling) )?water$/i.test(name.trim());
 }
 
-export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType<typeof getRecipePriceIndex>): RecipeServingCost {
-  let total = 0;
+// Leave the cost of quantities used unrounded until the serving or menu total is displayed.
+export function estimateRecipeIngredientCost(
+  recipe: DemoRecipe, prices: ReturnType<typeof getRecipePriceIndex>, servings: number,
+): RecipeServingCost {
+  let amountUah = 0;
   let unpriced = 0;
 
   for (const [index, ingredient] of recipe.ingredients.entries()) {
-    if (ingredient.amount === null) continue;
     const pantryId = ingredient.ingredientId ?? ingredient.pantryId;
-    if (getIngredient(pantryId)?.kind === 'household') continue;
-    if (ingredient.measurementBasis === 'cooked') {
-      unpriced++;
-      continue;
-    }
+    if (getIngredient(pantryId)?.kind === 'household' ||
+      (!pantryId && isPlainCookingWater(recipe.english.ingredients[index]?.name ?? ''))) continue;
 
-    // Plain cooking water is a household input and has no store SKU in this catalog.
-    if (!pantryId && isPlainCookingWater(recipe.english.ingredients[index]?.name ?? '')) continue;
     const product = pantryId ? prices.get(pantryId) : undefined;
-    if (!pantryId || !product?.pack) {
+    const scaled = scaleIngredientAmount(ingredient.amount, recipe.baseServings, servings);
+    if (!scaled || ingredient.measurementBasis === 'cooked' || !pantryId || !product?.pack) {
       unpriced++;
       continue;
     }
 
-    const needed = normalizeRecipeAmount(ingredient.amount);
+    const needed = normalizeRecipeAmount(scaled);
     const amount = estimateQuantityInUnit(pantryId, needed, product.pack.unit);
     if (amount === undefined) {
       unpriced++;
       continue;
     }
-    total += amount / product.pack.value * product.priceUah;
+    amountUah += amount / product.pack.value * product.priceUah;
   }
 
-  return { amountUah: Math.round(total * 100 / recipe.baseServings) / 100, unpriced };
+  return { amountUah, unpriced };
+}
+
+export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType<typeof getRecipePriceIndex>): RecipeServingCost {
+  const cost = estimateRecipeIngredientCost(recipe, prices, 1);
+  return { ...cost, amountUah: roundUah(cost.amountUah) };
 }

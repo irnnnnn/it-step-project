@@ -18,8 +18,8 @@ import { getCompatibleMenuSelections, type MenuEntry, type MenuEntryDraft } from
 import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
-import { formatServings } from '@/src/lib/recipePortions';
-import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
+import { calculateRecipeNutritionTotal, formatServings } from '@/src/lib/recipePortions';
+import { estimateRecipeIngredientCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
 import { cn } from '@/src/lib/utils';
 import type { AppRoute } from '@/src/types/navigation';
 import type { WeekDayId } from '@/src/types/supermarket';
@@ -30,7 +30,7 @@ const dayIndex = new Map(WEEK_DAYS.map(({ id }, index) => [id, index]));
 export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
   const { menuEntries, updateMenu, saveMenuEntry, recipeRestrictions, recipeSubstitutions, selectedDays, diners, weeklyBudget } = usePlanner();
-  const { selectedStore, setSelectedStoreId, subtotalUah, plannedGroceries, planLoading, planUnavailable,
+  const { selectedStore, setSelectedStoreId, subtotalUah, basketMissing, customItems, plannedGroceries, planLoading, planUnavailable,
     planningPantryStock, getBudgetCartQuantities } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
     WEEK_DAYS.find(({ id }) => menuEntries.some((entry) => entry.day === id))?.id ??
@@ -59,15 +59,16 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     [editor, menuEntries, recipesById]);
   const dishes = useMemo(() => menuEntries.map((entry) => {
     const recipe = recipesById.get(entry.recipeId);
-    const cost = recipe ? estimateRecipeServingCost(recipe, priceIndex) : null;
+    const cost = recipe ? estimateRecipeIngredientCost(recipe, priceIndex, entry.servings) : null;
     return {
       entry, recipe,
-      calories: recipe ? Math.round(recipe.nutrition.kcal * entry.servings) : 0,
-      cost: cost ? { amountUah: cost.amountUah * entry.servings, unpriced: cost.unpriced } : null,
+      calories: recipe ? calculateRecipeNutritionTotal(recipe.nutrition, entry.servings).kcal : 0,
+      cost,
     };
   }), [menuEntries, recipesById, priceIndex]);
   const placedServings = dishes.reduce((sum, { entry, recipe }) => sum + (recipe ? entry.servings : 0), 0);
   const calories = dishes.reduce((sum, dish) => sum + dish.calories, 0);
+  const nutritionIncomplete = dishes.some(({ recipe }) => recipe?.ingredientVariant?.nutrition === 'partial');
   const approximateCost = dishes.reduce((sum, { cost }) => sum + (cost?.amountUah ?? 0), 0);
   const incompleteCost = dishes.some(({ cost }) => (cost?.unpriced ?? 0) > 0);
   const blockedCount = dishes.filter(({ recipe }) => !recipe).length;
@@ -89,7 +90,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   }
 
   const shoppingPrice = planLoading ? '…' : planUnavailable || (!selectedStore && dishes.length > 0) ? '—'
-    : estimate(subtotalUah, plannedGroceries.review.length > 0);
+    : estimate(subtotalUah, basketMissing > 0 || customItems.length > 0);
 
   return (
     <section className="mx-auto max-w-[1500px] px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
@@ -117,7 +118,8 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
         <div className="rounded-2xl bg-[#EDF4EE] p-4 dark:bg-[#202A22]">
           <p className="text-xs font-semibold text-[#487253] dark:text-[#9AC9A6]">{t('Заплановано на тиждень', 'Planned for the week')}</p>
           <p className="mt-1 font-serif text-xl font-semibold tabular-nums">{formatServings(placedServings, language)}</p>
-          <p className="mt-1 text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">{calories.toLocaleString(language)} {t('ккал за всі порції', 'kcal across all servings')}</p>
+          <p className="mt-1 text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">{calories.toLocaleString(language, { maximumFractionDigits: 1 })} {t('ккал за всі порції', 'kcal across all servings')}
+            {nutritionIncomplete && ` · ${t('КБЖУ потребує уточнення', 'Nutrition needs confirmation')}`}</p>
         </div>
         <div className="rounded-2xl bg-[#EDF4EE] p-4 dark:bg-[#202A22]">
           <p className="text-xs font-semibold text-[#487253] dark:text-[#9AC9A6]">{t('Вартість меню', 'Menu cost')}</p>

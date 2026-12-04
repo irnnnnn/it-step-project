@@ -1,6 +1,8 @@
 import type { PantryStock } from '@/src/data/pantryStock';
 import { createGroceryCalculator, type calculateGroceries, type GroceryPurchase, type RecipeSelection } from '@/src/lib/groceryRequirements';
 import { estimateQuantityInUnit, getRecipePriceIndex, isPlainCookingWater } from '@/src/lib/recipeServingCost';
+import { requiredPackCount } from '@/src/lib/measurementUnits';
+import { packCostKopiykas } from '@/src/lib/retailMath';
 import type { SupermarketInfo } from '@/src/types/supermarket';
 
 export type CartBudgetQuantities = (purchases: readonly GroceryPurchase[]) => ReadonlyMap<string, number | null>;
@@ -23,7 +25,8 @@ export function createGroceryQuote(
   const measureCost = (quantities: ReadonlyMap<string, number>) => {
     let kopiykas = 0;
     for (const [id, quantity] of quantities) {
-      kopiykas += Math.round((priceIndex.get(id)?.priceUah ?? 0) * quantity * 100);
+      const price = priceIndex.get(id);
+      if (price) kopiykas += packCostKopiykas(price.priceUah, quantity);
     }
     return kopiykas;
   };
@@ -59,13 +62,17 @@ export function createGroceryQuote(
     let unusedPackShares = 0;
     const quantities = new Map<string, number>();
     for (const [id, share] of packShares) {
-      const packs = Math.ceil(Number(share.toPrecision(12)));
+      const packs = requiredPackCount({ value: share, unit: 'piece' }, { value: 1, unit: 'piece' });
+      if (packs === null) {
+        unresolved.add(id);
+        continue;
+      }
       quantities.set(id, packs);
       unusedPackShares += Math.max(0, packs - share);
     }
     const productsToBuy = quantities.size;
     for (const [id, count] of getCartQuantities?.(purchases) ?? []) {
-      if (count === null) {
+      if (count === null || !priceIndex.has(id)) {
         unresolved.add(id);
         continue;
       }

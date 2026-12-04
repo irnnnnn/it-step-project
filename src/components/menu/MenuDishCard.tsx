@@ -40,7 +40,7 @@ export function MenuDishCard({
         <h5 className="break-words px-2.5 pt-2.5 font-serif text-base font-semibold leading-snug">{title}</h5>
       )}
       <div className="space-y-1 px-2.5 py-2 text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
-        <p>{formatServings(entry.servings, language)}{recipe && ` · ${calories.toLocaleString(language)} ${t('ккал', 'kcal')}`}</p>
+        <p>{formatServings(entry.servings, language)}{recipe && ` · ${calories.toLocaleString(language, { maximumFractionDigits: 1 })} ${t('ккал', 'kcal')}`}</p>
         {recipe ? <p className="font-semibold text-[#487253] dark:text-[#9AC9A6]">{price}</p> : (
           <p className="font-medium text-[#8E4234] dark:text-[#F0A698]">
             {t('Потребує заміни за поточними налаштуваннями', 'Needs a replacement under your current settings')}

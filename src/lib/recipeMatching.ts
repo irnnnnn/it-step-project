@@ -73,43 +73,21 @@ export function createRecipeMatcher(pantry: Readonly<Record<string, PantryStock>
   const calculate = createGroceryCalculator(pantry, store);
   const quote = store ? createGroceryQuote(pantry, store) : undefined;
   const emptyPantry = Object.keys(pantry).length === 0;
-  const hasMeasuredStock = (id: string) => (pantry[id]?.quantity ?? 0) > 0;
-
   return (recipe: PlannerRecipe, servings: number, preferenceScore = 0) => {
     const groceries = calculate([{ recipe, servings }]);
-    const coverageByIngredient = new Map<string, number[]>();
-    const unknownStock = new Set<string>();
-
-    // Each distinct ingredient has equal weight. For to-taste entries only measured presence can be checked.
-    for (const { pantryId, required, shortage, manualReview } of groceries.needs) {
-      if (!manualReview && pantry[pantryId]?.quantity === null) unknownStock.add(pantryId);
-      const share = manualReview ? 0 : required && shortage
-        ? 1 - shortage.value / required.value
-        : Number(hasMeasuredStock(pantryId));
-      const shares = coverageByIngredient.get(pantryId) ?? [];
-      shares.push(share);
-      coverageByIngredient.set(pantryId, shares);
-    }
-
-    let coverage = 0;
-    let missingIngredients = 0;
-    for (const shares of coverageByIngredient.values()) {
-      if (shares.some((share) => share < 1)) missingIngredients++;
-      coverage += shares.reduce((sum, share) => sum + share, 0) / shares.length;
-    }
-    const fullyCovered = coverageByIngredient.size > 0 && missingIngredients === 0;
-    coverage /= Math.max(1, coverageByIngredient.size);
+    const { total, covered, unknownQuantities } = groceries;
+    const missingIngredients = total - covered;
+    const fullyCovered = total > 0 && missingIngredients === 0;
+    const coverage = groceries.coverage / Math.max(1, total);
 
     let pantryStatus: PantryMatchStatus = 'missing';
     if (fullyCovered) pantryStatus = 'full';
     else if (emptyPantry) pantryStatus = 'empty';
     else if (coverage > 0) pantryStatus = 'partial';
-    else if (unknownStock.size > 0) pantryStatus = 'unknown';
+    else if (unknownQuantities > 0) pantryStatus = 'unknown';
 
     const purchaseQuote = quote?.(groceries);
-    const unpriced = purchaseQuote?.unresolved ?? new Set(groceries.review
-      .filter(({ pantryId, required, manualReview }) => manualReview || required || !hasMeasuredStock(pantryId))
-      .map(({ pantryId }) => pantryId)).size;
+    const unpriced = purchaseQuote?.unresolved ?? new Set(groceries.review.map(({ pantryId }) => pantryId)).size;
 
     return {
       recipe,
@@ -117,10 +95,11 @@ export function createRecipeMatcher(pantry: Readonly<Record<string, PantryStock>
       coverage,
       fullyCovered,
       pantryStatus,
-      unknownQuantities: unknownStock.size,
+      unknownQuantities,
       missingIngredients,
       percent: fullyCovered ? 100 : Math.min(99, Math.round(coverage * 100)),
       estimatedBuyUah: purchaseQuote?.amountUah ?? groceries.estimatedBuyUah,
+      usesPackAllowance: (purchaseQuote?.estimatedIngredients ?? 0) > 0,
       unpriced,
     };
   };

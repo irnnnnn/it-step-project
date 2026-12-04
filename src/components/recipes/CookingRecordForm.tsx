@@ -5,8 +5,8 @@ import { PANTRY_UNITS, isPantryUnit } from '@/src/data/pantryStock';
 import { Button } from '@/src/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
 import { CookingRating } from '@/src/components/recipes/CookingRating';
-import { formatIngredientAmount, scaleIngredientAmount } from '@/src/lib/recipePortions';
-import { previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
+import { formatIngredientAmount, isValidServingCount, scaleIngredientAmount } from '@/src/lib/recipePortions';
+import { convertInventoryQuantity, previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
 import type { DemoRecipe } from '@/src/types/navigation';
 
 const fieldClass = 'min-h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
@@ -29,15 +29,16 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, onConfir
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const servings = Number(portionInput);
-  const validServings = Number.isSafeInteger(servings) && servings > 0;
+  const validServings = isValidServingCount(servings);
   const rows = recipe.ingredients.map((item, index) => {
     const amount = scaleIngredientAmount(item.amount, recipe.baseServings, validServings ? servings : initialServings);
     const originalUnit: InventoryUnit | undefined = amount?.unit === 'piece' ? 'pcs' : amount?.unit;
-    const unit = originalUnit ?? (item.pantryId ? pantryStock[item.pantryId]?.unit : undefined) ?? 'g';
-    return { item, originalUnit, unit: edits[index]?.unit ?? unit,
-      quantity: edits[index]?.quantity ?? (amount ? String(Number(amount.value.toPrecision(10))) : '') };
+    const pantryId = item.measurementBasis === 'cooked' ? undefined : item.ingredientId ?? item.pantryId;
+    const unit = originalUnit ?? (pantryId ? pantryStock[pantryId]?.unit : undefined) ?? 'g';
+    return { item, pantryId, originalUnit, unit: edits[index]?.unit ?? unit,
+      quantity: edits[index]?.quantity ?? (amount ? String(amount.value) : '') };
   });
-  const amounts: IngredientUse[] = rows.map(({ item, unit, quantity }) => ({ pantryId: item.measurementBasis === 'cooked' ? undefined : item.pantryId,
+  const amounts: IngredientUse[] = rows.map(({ pantryId, unit, quantity }) => ({ pantryId,
     amount: Number(quantity) > 0 ? { value: Number(quantity), unit } : null }));
   const preview = previewConsumption(pantryStock, amounts);
 
@@ -71,25 +72,32 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, onConfir
         <div className="divide-y divide-[#E3EAE4] rounded-2xl bg-[#EDF4EE]/60 px-3 dark:divide-[#3A4B3E] dark:bg-[#202A22]">
           {rows.map((row, index) => {
             const { item, quantity, unit } = row;
-            const { used, deducted } = preview.lines[index];
+            const { used, deducted, needsConfirmation } = preview.lines[index];
             const units = row.originalUnit && !isPantryUnit(row.originalUnit) ? [row.originalUnit, ...pantryUnits] : pantryUnits;
             return (
               <div key={index} className="grid min-w-0 gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
                 <div className="min-w-0">
                   <p className="font-semibold">{item.name}</p>
                   <p className="mt-0.5 break-words text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                    {used && deducted > 0 ? t(`Із запасів −${formatIngredientAmount({ ...used, value: deducted }, language)}`,
-                      `From pantry −${formatIngredientAmount({ ...used, value: deducted }, language)}`)
-                      : t('Без списання', 'No deduction')}
+                    {used && deducted > 0 ? t(`Із запасів −${formatIngredientAmount({ ...used, value: deducted }, language, 'measured')}`,
+                      `From pantry −${formatIngredientAmount({ ...used, value: deducted }, language, 'measured')}`)
+                      : needsConfirmation ? t('Уточніть кількість або одиниці запасу. Списання немає.', 'Confirm the pantry quantity or unit. Nothing will be deducted.')
+                        : t('Без списання', 'No deduction')}
                     {used && deducted > 0 && deducted < used.value && ` · ${t('частково', 'partial')}`}
                   </p>
                 </div>
                 <div className="grid min-w-0 grid-cols-2 gap-2">
                   <input aria-label={t(`Використано · ${item.name}`, `Used · ${item.name}`)} className={fieldClass}
-                    type="number" min="0" step="any" inputMode="decimal" value={quantity} placeholder={t('За смаком', 'To taste')}
+                    type="number" min="0" step="any" inputMode="decimal" value={quantity} placeholder={item.amount ? t('Уточніть кількість', 'Confirm quantity') : t('За смаком', 'To taste')}
                     onChange={(event) => setEdits((previous) => ({ ...previous, [index]: { quantity: event.target.value, unit } }))} />
                   <select aria-label={t(`Одиниця · ${item.name}`, `Unit · ${item.name}`)} value={unit} className={fieldClass}
-                    onChange={(event) => setEdits((previous) => ({ ...previous, [index]: { quantity, unit: event.target.value as InventoryUnit } }))}>
+                    onChange={(event) => {
+                      const nextUnit = event.target.value as InventoryUnit;
+                      const converted = convertInventoryQuantity(Number(quantity), unit, nextUnit);
+                      setEdits((previous) => ({ ...previous, [index]: {
+                        quantity: quantity === '0' ? '0' : converted === null ? '' : String(converted), unit: nextUnit,
+                      } }));
+                    }}>
                     {units.map((option) => <option key={option} value={option}>{isPantryUnit(option) ? PANTRY_UNITS[option][language]
                       : formatIngredientAmount({ value: 1, unit: option }, language).replace(/^1\s*/, '')}</option>)}
                   </select>

@@ -76,7 +76,7 @@ test('prices quantities used per serving and leaves incompatible measures unpric
     { amount: { value: 500, unit: 'ml' } },
     { pantryId: 'salt', amount: null },
   ], english: { ingredients: [{}, {}, {}, { name: 'Cold water' }, {}] } };
-  assert.deepEqual(estimateRecipeServingCost(recipe, prices), { amountUah: 11.5, unpriced: 1 });
+  assert.deepEqual(estimateRecipeServingCost(recipe, prices), { amountUah: 11.5, unpriced: 2 });
   assert.equal(apply({ maxPrice: '1000' }, 'Guacamole').entries.length, 0);
 });
 
