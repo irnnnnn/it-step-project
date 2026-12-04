@@ -1,3 +1,4 @@
+import { isStorePrice } from '@/src/lib/domainValidation';
 import { getIngredient } from '@/src/data/ingredients';
 import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights';
 import { normalizeRecipeAmount } from '@/src/lib/measurementUnits';
@@ -12,8 +13,9 @@ export interface RecipeServingCost {
 }
 
 export function getRecipePriceIndex(store: SupermarketInfo) {
-  return new Map(store.products.map((product) =>
-    [product.pantryMatchId, { pack: getProductPack(product, true), priceUah: product.priceUah }] as const
+  return new Map(store.products.filter(({ priceUah }) => isStorePrice(priceUah)).map((product) =>
+    [product.pantryMatchId, { pack: getProductPack(product, true), priceUah: product.priceUah,
+      verified: product.price ? product.price.status === 'verified' : Boolean(product.priceSource) }] as const
   ));
 }
 

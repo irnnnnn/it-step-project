@@ -1,3 +1,4 @@
+import { isStorePrice } from '@/src/lib/domainValidation';
 import { getIngredient } from '@/src/data/ingredients';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage, requiredPackCount } from '@/src/lib/measurementUnits';
 import type { PantryStock } from '@/src/data/pantryStock';
@@ -45,7 +46,7 @@ export function createGroceryCalculator(
   pantry: Readonly<Record<string, PantryStock>>,
   store: SupermarketInfo | null,
 ) {
-  const storeProducts = new Map(store?.products.map((product) =>
+  const storeProducts = new Map(store?.products.filter(({ priceUah }) => isStorePrice(priceUah)).map((product) =>
     [product.pantryMatchId, { product, pack: getProductPack(product, true) }] as const
   ));
   return (selections: readonly RecipeSelection[]) => calculateGroceriesWithProducts(selections, pantry, storeProducts);

@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
@@ -35,6 +36,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<AppLanguage>(getInitialLanguage);
   const [theme, setThemeState] = useState<AppTheme>(getInitialTheme);
 
+  const initialTheme = useRef(theme);
+  const initialLanguage = useRef(language);
+
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -42,7 +46,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.classList.remove('dark');
     }
-    writeLocalValue('smakota-theme', theme);
+    if (theme !== initialTheme.current || readLocalValue('smakota-theme') === null) {
+      if (writeLocalValue('smakota-theme', theme)) initialTheme.current = theme;
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -51,7 +57,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       language === 'uk'
         ? 'Смакота — Домашні рецепти з наявних продуктів'
         : 'Smakota — Home Recipes from What You Have';
-    writeLocalValue('smakota-lang', language);
+    if (language !== initialLanguage.current || readLocalValue('smakota-lang') === null) {
+      if (writeLocalValue('smakota-lang', language)) initialLanguage.current = language;
+    }
   }, [language]);
 
   const setLanguage = useCallback((lang: AppLanguage) => {

@@ -1,4 +1,8 @@
-import { asRecord, readInteger, readStoredState, writeStoredState } from '@/src/lib/localStorage';
+import { isServingCount } from '@/src/lib/domainValidation';
+import { restoreSubstitutionChoices, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
+import { asRecord, isCompatibleStoredState, parseStoredState, preserveStorageSnapshot, preservesSavedValues, readInteger, reportStorageFailure, userStorage, writeStoredState } from '@/src/lib/localStorage';
+import { newInventoryId } from '@/src/lib/inventoryTransactions';
+import { withStorageTransaction } from '@/src/lib/storageTransaction';
 import type { DemoRecipe, RecipeStep } from '@/src/types/navigation';
 
 export type StepTimer = { seconds: number } & ({ endsAt: number } | { remainingMs: number });
@@ -10,6 +14,7 @@ export interface CookingSession {
   finished: boolean;
   timers: Record<string, StepTimer>;
   attemptId?: string;
+  substitutions?: RecipeSubstitutionChoices;
 }
 
 const durationUnits = String.raw`секунд(?:[аиу])?|хвилин(?:[аиу])?|годин(?:[аиу])?|сек\.|хв\.|год\.`;
@@ -21,12 +26,12 @@ export function createCookingSession(servings: number | null = null): CookingSes
   return { index: 0, completed: [], servings, finished: false, timers: {} };
 }
 
-export function cookingAttemptId(recipe: DemoRecipe, session: CookingSession): string {
-  return session.attemptId ?? storageKey(recipe);
+export function cookingAttemptId(recipe: DemoRecipe, session: CookingSession, menuEntryId?: string): string {
+  return session.attemptId ?? storageKey(recipe, menuEntryId);
 }
 
-function storageKey({ id, methodLabel }: DemoRecipe) {
-  return `smakota-cooking:${encodeURIComponent(id)}${methodLabel ? `:${encodeURIComponent(methodLabel.en)}` : ''}`;
+function storageKey({ id, methodLabel }: DemoRecipe, menuEntryId?: string) {
+  return `smakota-cooking:${encodeURIComponent(id)}${methodLabel ? `:${encodeURIComponent(methodLabel.en)}` : ''}${menuEntryId ? `:entry:${encodeURIComponent(menuEntryId)}` : ''}`;
 }
 
 export function getStepTimerPresets(step: RecipeStep): number[] {
@@ -54,9 +59,9 @@ export function formatTimer(remainingMs: number): string {
   return hours ? `${hours}:${minutes}:${seconds}` : `${minutes}:${seconds}`;
 }
 
-export function restoreCookingSession(value: unknown, steps: readonly RecipeStep[]): CookingSession {
+export function restoreCookingSession(value: unknown, steps: readonly RecipeStep[], recipeId = ''): CookingSession {
   const saved = asRecord(value);
-  const servings = readInteger(saved.servings, 1, Number.MAX_SAFE_INTEGER) ?? null;
+  const servings = isServingCount(saved.servings) ? saved.servings : null;
   const savedTimers = asRecord(saved.timers);
   const selected = new Set(Array.isArray(saved.completed) ? saved.completed : []);
   const completed = steps.filter(({ stepNumber }) => selected.has(stepNumber)).map(({ stepNumber }) => stepNumber);
@@ -78,14 +83,70 @@ export function restoreCookingSession(value: unknown, steps: readonly RecipeStep
     servings,
     finished,
     timers,
+    ...(saved.substitutions !== undefined ? { substitutions: restoreSubstitutionChoices(recipeId, saved.substitutions) } : {}),
     ...(typeof saved.attemptId === 'string' && saved.attemptId ? { attemptId: saved.attemptId } : {}),
   };
 }
 
-export function loadCookingSession(recipe: DemoRecipe): CookingSession {
-  return restoreCookingSession(readStoredState(storageKey(recipe)), recipe.steps);
+const COOKING_VERSIONS = [1];
+
+function readCookingSnapshot(recipe: DemoRecipe, key: string) {
+  const read = userStorage.read(key);
+  if (!read.ok) return null;
+  const raw = read.value;
+  if (!isCompatibleStoredState(raw, COOKING_VERSIONS)) {
+    reportStorageFailure(key, 'incompatible');
+    return null;
+  }
+  const original = parseStoredState(raw, COOKING_VERSIONS);
+  const session = restoreCookingSession(original, recipe.steps, recipe.id);
+  const damaged = !preservesSavedValues(session, original);
+  if (damaged) reportStorageFailure(key, 'damaged');
+  return { raw, session, damaged };
 }
 
-export function saveCookingSession(recipe: DemoRecipe, session: CookingSession): void {
-  writeStoredState(storageKey(recipe), session);
+export function loadCookingSession(recipe: DemoRecipe, menuEntryId?: string): CookingSession {
+  return readCookingSnapshot(recipe, storageKey(recipe, menuEntryId))?.session ?? createCookingSession();
+}
+
+export function saveCookingSession(recipe: DemoRecipe, session: CookingSession, menuEntryId?: string): boolean {
+  const key = storageKey(recipe, menuEntryId);
+  const current = readCookingSnapshot(recipe, key);
+  if (!current || (current.damaged && current.raw !== null && !preserveStorageSnapshot(`${key}:backup:v1`, current.raw))) return false;
+  return writeStoredState(key, session);
+}
+
+export async function beginCookingAttempt(recipe: DemoRecipe, current: CookingSession, servings: number,
+  substitutions: RecipeSubstitutionChoices, restart: boolean, menuEntryId?: string): Promise<CookingSession | null> {
+  if (!isServingCount(servings)) return null;
+  const key = storageKey(recipe, menuEntryId);
+  try {
+    return await withStorageTransaction(key, () => {
+      const saved = readCookingSnapshot(recipe, key)?.session;
+      if (!saved) return null;
+      if (cookingAttemptId(recipe, saved, menuEntryId) !== cookingAttemptId(recipe, current, menuEntryId)) return saved;
+      const choices = restoreSubstitutionChoices(recipe.id, substitutions);
+      const next = restart ? { ...createCookingSession(servings), attemptId: newInventoryId(), substitutions: choices }
+        : { ...current, servings, substitutions: choices };
+      return saveCookingSession(recipe, next, menuEntryId) ? next : null;
+    });
+  } catch {
+    reportStorageFailure(key, 'coordination');
+    return null;
+  }
+}
+
+export async function persistCookingProgress(recipe: DemoRecipe, session: CookingSession, menuEntryId?: string) {
+  const key = storageKey(recipe, menuEntryId);
+  try {
+    await withStorageTransaction(key, () => {
+      const saved = readCookingSnapshot(recipe, key)?.session;
+      if (!saved) return;
+      if (cookingAttemptId(recipe, saved, menuEntryId) === cookingAttemptId(recipe, session, menuEntryId)) {
+        saveCookingSession(recipe, session, menuEntryId);
+      }
+    });
+  } catch {
+    reportStorageFailure(key, 'coordination');
+  }
 }

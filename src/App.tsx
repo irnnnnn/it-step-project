@@ -7,6 +7,7 @@ import { CookbookProvider } from '@/src/context/CookbookContext';
 import { SettingsProvider, useSettings } from '@/src/context/SettingsContext';
 import { Header } from '@/src/components/layout/Header';
 import { Footer } from '@/src/components/layout/Footer';
+import { StorageNotice } from '@/src/components/layout/StorageNotice';
 import { HomePage } from '@/src/pages/HomePage';
 import { ShoppingListPage } from '@/src/pages/ShoppingListPage';
 
@@ -108,6 +109,7 @@ export default function App() {
             <CookbookProvider>
               <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
                 <Header currentRoute={currentRoute} onNavigate={navigate} />
+                <StorageNotice />
 
                 <main className="flex-1">
                   <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>

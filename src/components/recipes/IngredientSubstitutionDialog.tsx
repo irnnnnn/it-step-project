@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import type { RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import { Check, RefreshCw } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
@@ -11,19 +13,19 @@ import { estimateRecipeServingCost, getRecipePriceIndex, type RecipeServingCost 
 import { applyRecipeSubstitutions, getSubstituteAmount, getSubstituteStock, getSubstitutionRules, isSubstitutionCompatible } from '@/src/lib/recipeSubstitutions';
 import type { DemoRecipe } from '@/src/types/navigation';
 
-export function IngredientSubstitutionDialog({ source, index, servings, onClose }: {
-  source: DemoRecipe; index: number; servings: number; onClose: () => void;
+export function IngredientSubstitutionDialog({ source, index, servings, choices, scope, onApply, onClose }: {
+  source: DemoRecipe; index: number; servings: number; choices: RecipeSubstitutionChoices | undefined;
+  scope: 'menu' | 'cooking' | 'recipe'; onApply: (ruleId: string | null, remember: boolean) => void; onClose: () => void;
 }) {
   const { language, t } = useSettings();
-  const { recipeRestrictions, recipeSubstitutions, setRecipeSubstitution, menuEntries } = usePlanner();
+  const { recipeRestrictions } = usePlanner();
+  const [remember, setRemember] = useState(false);
   const { pantryStock, selectedStore } = useCart();
   const ingredient = localizeRecipe(source, language).ingredients[index];
   const required = scaleIngredientAmount(ingredient.amount, source.baseServings, servings);
-  const choices = recipeSubstitutions[source.id];
   const selected = choices?.[index];
   const eligible = required ? getSubstitutionRules(source, index).filter((rule) => isSubstitutionCompatible(source, rule, recipeRestrictions)) : [];
   const prices = getRecipePriceIndex(selectedStore ?? SUPERMARKETS[0]);
-  const scheduled = menuEntries.some(({ recipeId }) => recipeId === source.id);
   const costLabel = ({ amountUah, unpriced }: RecipeServingCost) => {
     const price = amountUah.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return unpriced && !amountUah ? t('Оцінка недоступна', 'Estimate unavailable')
@@ -31,7 +33,7 @@ export function IngredientSubstitutionDialog({ source, index, servings, onClose 
   };
 
   function apply(ruleId: string | null) {
-    setRecipeSubstitution(source.id, index, ruleId);
+    onApply(ruleId, remember);
     onClose();
   }
 
@@ -49,9 +51,13 @@ export function IngredientSubstitutionDialog({ source, index, servings, onClose 
                'There is no verified substitute for this ingredient that fits your allergies and food preferences.')}
           </p>}
           {eligible.length > 0 && <p className="text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-            {scheduled ? t('Заміна оновить усі заплановані порції цієї страви та список покупок.', 'This updates every planned serving of this dish and your shopping list.')
-              : t('Додайте страву до меню, щоб оновити список покупок.', 'Add this dish to your menu to update your shopping list.')}
+            {scope === 'menu' ? t('Заміна оновить цей прийом їжі та його продукти в списку покупок.', 'This changes the ingredients for this meal and its shopping requirements.')
+              : t('Заміна діятиме для цього приготування.', 'This substitution applies to this cooking session.')}
           </p>}
+          {scope === 'recipe' && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+            {t('Також запам’ятати як типову заміну', 'Also remember as my default')}
+          </label>}
           {required && eligible.map((rule) => {
             const amount = getSubstituteAmount(required, rule);
             const stock = getSubstituteStock(amount, pantryStock[rule.to]);

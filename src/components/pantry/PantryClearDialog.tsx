@@ -12,6 +12,7 @@ export function PantryClearDialog({ onClose, onCleared, restoreFocus }: {
   const { clearPantry } = useCart();
   const { t } = useSettings();
   const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
@@ -24,6 +25,7 @@ export function PantryClearDialog({ onClose, onCleared, restoreFocus }: {
           {t('Усі продукти та їхні кількості також буде видалено з розділу «Мої продукти».',
             'This also removes all ingredients and their quantities from My Pantry.')}
         </DialogDescription>
+        {failed && <p role="alert" className="text-sm">{t('Не вдалося зберегти зміни. Спробуй ще раз.', 'Could not save the changes. Try again.')}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={pending}>
             {t('Скасувати', 'Cancel')}
@@ -31,8 +33,8 @@ export function PantryClearDialog({ onClose, onCleared, restoreFocus }: {
           <Button type="button" size="sm" disabled={pending} onClick={async () => {
             setPending(true);
             try {
-              await clearPantry();
-              onCleared();
+              if (await clearPantry()) onCleared();
+              else setFailed(true);
             } finally {
               setPending(false);
             }

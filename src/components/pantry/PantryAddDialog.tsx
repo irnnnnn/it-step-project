@@ -39,7 +39,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
   const groups = useMemo(() => groupPantryItems(searching ? results : suggestions.remaining, language), [searching, results, suggestions, language]);
   const availableSelection = selected.filter((id) => !Object.hasOwn(pantryStock, id));
 
-  const invalid = availableSelection.some((id) => amounts[id]?.input.trim() && parsePantryQuantity(amounts[id].input) === null);
+  const invalid = availableSelection.some((id) => amounts[id]?.input.trim() && parsePantryQuantity(amounts[id].input, amounts[id].unit) === null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,7 +48,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
     setError(false);
     const items = Object.fromEntries(availableSelection.map((id): [string, PantryStock] => {
       const draft = amounts[id];
-      const quantity = draft ? parsePantryQuantity(draft.input) : null;
+      const quantity = draft ? parsePantryQuantity(draft.input, draft.unit) : null;
       return [id, draft && quantity !== null ? { quantity, unit: draft.unit } : UNKNOWN_PANTRY_STOCK];
     }));
     try { onAdded(await addPantryItems(items)); }
@@ -154,7 +154,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
                         <span className="min-w-0 flex-1 break-words text-sm">{label}</span>
                         <input type="text" inputMode="decimal" placeholder="—" value={draft.input}
                           aria-label={t(`Кількість · ${label}`, `Quantity · ${label}`)}
-                          aria-invalid={Boolean(draft.input.trim()) && parsePantryQuantity(draft.input) === null}
+                          aria-invalid={Boolean(draft.input.trim()) && parsePantryQuantity(draft.input, draft.unit) === null}
                           onChange={(event) => setAmounts({ ...amounts, [id]: { ...draft, input: event.target.value } })}
                           className="h-10 w-19 rounded-lg border border-[#D2DDD4] bg-transparent px-2 text-base tabular-nums dark:border-[#3A4B3E]" />
                         <select value={draft.unit} aria-label={t(`Одиниця · ${label}`, `Unit · ${label}`)}

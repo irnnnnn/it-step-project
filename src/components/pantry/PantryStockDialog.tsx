@@ -41,9 +41,9 @@ export function PantryStockDialog({
     stock.quantity === null ? '' : formatPantryQuantity(stock.quantity, language)
   );
   const [unit, setUnit] = useState<PantryUnit>(stock.unit ?? 'g');
-  const invalid = draft.trim() !== '' && parsePantryQuantity(draft) === null;
+  const invalid = draft.trim() !== '' && parsePantryQuantity(draft, unit) === null;
   const step = PANTRY_UNITS[unit].step;
-  const quantity = parsePantryQuantity(draft) ?? 0;
+  const quantity = parsePantryQuantity(draft, unit) ?? 0;
 
   function save(stock: PantryStock) {
     pendingSave.current = onChange(stock);
@@ -61,13 +61,13 @@ export function PantryStockDialog({
       return;
     }
 
-    const value = parsePantryQuantity(input);
+    const value = parsePantryQuantity(input, unit);
     if (value !== null) save({ quantity: value, unit });
   }
 
   function adjustQuantity(delta: number) {
     const value = Number((quantity + delta).toPrecision(15));
-    if (!isPantryQuantity(value)) return;
+    if (!isPantryQuantity(value, unit)) return;
     setDraft(formatPantryQuantity(value, language));
     save({ quantity: value, unit });
   }

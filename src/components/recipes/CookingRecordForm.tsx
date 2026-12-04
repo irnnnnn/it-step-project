@@ -6,17 +6,16 @@ import { Button } from '@/src/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
 import { CookingRating } from '@/src/components/recipes/CookingRating';
 import { formatIngredientAmount, isValidServingCount, scaleIngredientAmount } from '@/src/lib/recipePortions';
-import { convertInventoryQuantity, previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
+import { convertInventoryQuantity, isInventoryQuantity, previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
 import type { DemoRecipe } from '@/src/types/navigation';
 
 const fieldClass = 'min-h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
 const pantryUnits = Object.keys(PANTRY_UNITS) as (keyof typeof PANTRY_UNITS)[];
 
-export function CookingRecordForm({ recipe, attemptId, initialServings, onConfirm, onSave, onCancel }: {
+export function CookingRecordForm({ recipe, attemptId, initialServings, onSave, onCancel }: {
   recipe: DemoRecipe;
   attemptId: string;
   initialServings: number;
-  onConfirm: () => void;
   onSave: (dish: CookedDish) => void;
   onCancel: () => void;
 }) {
@@ -40,15 +39,16 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, onConfir
   });
   const amounts: IngredientUse[] = rows.map(({ pantryId, unit, quantity }) => ({ pantryId,
     amount: Number(quantity) > 0 ? { value: Number(quantity), unit } : null }));
+  const invalidAmount = rows.some(({ quantity, unit }) => quantity.trim() !== '' &&
+    Number(quantity) !== 0 && !isInventoryQuantity(Number(quantity), unit));
   const preview = previewConsumption(pantryStock, amounts);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!validServings || pending) return;
+    if (!validServings || invalidAmount || pending) return;
     setPending(true);
     setError(false);
     try {
-      onConfirm();
       const saved = await recordCooking({ id: attemptId, recipeId: recipe.id, cookedAt: new Date().toISOString(), servings, rating, note: note.trim() },
         amounts, preview.deductions);
       if (saved) onSave(saved);
@@ -106,6 +106,9 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, onConfir
             );
           })}
         </div>
+        {invalidAmount && <p className="text-sm text-[#8E4234] dark:text-[#F0A698]" role="status">
+          {t('Перевірте введені кількості інгредієнтів.', 'Check the ingredient quantities you entered.')}
+        </p>}
         <div className="space-y-3">
           <p className="text-sm font-semibold">{t('Оцініть рецепт', 'Rate this recipe')}</p>
           <CookingRating rating={rating} onChange={setRating} />
@@ -119,7 +122,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, onConfir
         {error && <p role="alert" className="text-sm">{t('Запаси змінилися. Перевірте кількості й підтвердьте ще раз.', 'Your pantry changed. Review the amounts and confirm again.')}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onCancel}>{t('Назад', 'Back')}</Button>
-          <Button type="submit" size="sm" disabled={pending || !validServings}>{t('Підтвердити приготування', 'Confirm cooking')}</Button>
+          <Button type="submit" size="sm" disabled={pending || !validServings || invalidAmount}>{t('Підтвердити приготування', 'Confirm cooking')}</Button>
         </div>
       </div>
     </form>

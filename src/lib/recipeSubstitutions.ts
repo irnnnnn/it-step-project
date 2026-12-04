@@ -1,3 +1,4 @@
+import { isBoundedInteger, MAX_INGREDIENTS } from '@/src/lib/domainValidation';
 import { ingredientSubstitutionRules, type IngredientSubstitutionRule } from '@/src/data/ingredientSubstitutionRules';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
@@ -14,15 +15,20 @@ for (const rule of ingredientSubstitutionRules) {
   for (const id of rule.recipeIds) substitutionsByRecipe.set(id, [...(substitutionsByRecipe.get(id) ?? []), rule]);
 }
 
+export function restoreSubstitutionChoices(recipeId: string, value: unknown): RecipeSubstitutionChoices {
+  const rules = substitutionsByRecipe.get(recipeId);
+  if (!rules) return {};
+  return Object.fromEntries(Object.entries(asRecord(value)).flatMap(([index, ruleId]) => {
+    const rule = rules.find(({ id }) => id === ruleId);
+    return rule && /^(0|[1-9]\d*)$/.test(index) && isBoundedInteger(Number(index), 0, MAX_INGREDIENTS - 1)
+      ? [[index, rule.id]] : [];
+  }));
+}
+
 export function restoreRecipeSubstitutions(value: unknown): SavedRecipeSubstitutions {
   return Object.fromEntries(Object.entries(asRecord(value)).flatMap(([id, raw]) => {
-    const rules = substitutionsByRecipe.get(id);
-    if (!rules) return [];
-    const valid = Object.entries(asRecord(raw)).flatMap(([index, ruleId]) => {
-      const rule = rules.find(({ id: known }) => known === ruleId);
-      return rule && /^(0|[1-9]\d*)$/.test(index) && Number.isSafeInteger(Number(index)) ? [[index, rule.id] as const] : [];
-    });
-    return valid.length ? [[id, Object.fromEntries(valid)]] : [];
+    const choices = restoreSubstitutionChoices(id, raw);
+    return Object.keys(choices).length ? [[id, choices]] : [];
   }));
 }
 
@@ -53,7 +59,7 @@ const nutritionKeys = ['kcal', 'proteinG', 'fatG', 'carbsG'] as const;
 
 export function applyRecipeSubstitutions<T extends DemoRecipe>(recipe: T, choices: RecipeSubstitutionChoices | undefined, settings: RecipeRestrictions): T {
   const source = (recipe.ingredientVariant?.source ?? recipe) as T;
-  if (!choices) return source;
+  if (!choices || Object.keys(choices).length === 0) return source;
   const selected = Object.entries(choices).flatMap(([key, ruleId]) => {
     const index = Number(key);
     const rule = getSubstitutionRules(source, index).find(({ id }) => id === ruleId);

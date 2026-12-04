@@ -5,6 +5,7 @@ import { preview } from 'vite';
 const server = process.env.SMAKOTA_URL ? undefined : await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const origin = process.env.SMAKOTA_URL ?? `http://127.0.0.1:${server.httpServer.address().port}`;
 let browser;
+let activeContext;
 const errors = [];
 const stored = (page, key) => page.evaluate((key) => JSON.parse(localStorage.getItem('smakota-' + key)),key);
 const snapshot = (version, data) => JSON.stringify({version, data});
@@ -22,12 +23,14 @@ const plannerSnapshot = (data,version=2) => snapshot(version,{
 const card = (page,title) => page.getByRole('article').filter({has:heading(page,title)});
 
 async function setup({ cart, planner, cookbook, width=390, language='uk', theme='light', reuse } = {}) {
+  await activeContext?.close();
   const localStorage = [{name:'smakota-lang',value:language},{name:'smakota-theme',value:theme}];
   for (const [key,value] of Object.entries({cart, planner, cookbook})) if (value) localStorage.push({name:'smakota-'+key,value});
   const context = await browser.newContext({
     viewport:{width,height:823}, isMobile:width<700, hasTouch:width<700, reducedMotion:'reduce',
     storageState:reuse ?? {cookies:[],origins:[{origin,localStorage}]},
   });
+  activeContext = context;
   await context.route('https://fonts.googleapis.com/**',route => route.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -132,7 +135,7 @@ try {
     await button(reopened.page,'Очистити все').click();
     await button(reopened.page,'Очистити запаси').click();
     await expect(heading(reopened.page,'У холодильнику поки порожньо')).toBeVisible();
-    assert.deepEqual((await stored(reopened.page,'planner')).data.menuEntries,[dish]);
+    assert.deepEqual((await stored(reopened.page,'planner')).data.menuEntries,[{...dish,substitutions:{}}]);
     assert.deepEqual((await stored(reopened.page,'cookbook')).data.favoriteIds,[dishId]);
     await button(reopened.page,'Переглянути всі рецепти').click();
     await expect(reopened.page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
@@ -267,8 +270,183 @@ try {
       beef:stock(0.4,'kg'), potato:stock(600), onion:stock(null,null),
     });
   }
+  {
+    const invalid = '{invalid';
+    const {page,go} = await setup({cart:invalid,width:320,language:'en',theme:'dark'});
+    await go('/pantry');
+    await expect(page.getByText(/original data is still in your browser/)).toBeVisible();
+    const download = page.waitForEvent('download');
+    await button(page,'Download recovery data').click();
+    assert.equal((await download).suggestedFilename(),'smakota-recovery.json');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('smakota-cart')),invalid);
+  }
+  {
+    const {page,go} = await setup({cart:cartSnapshot({pantryStock:{potato:stock(325)}}),width:320,language:'en'});
+    await page.addInitScript(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key,value) {
+        if (key === 'smakota-cart') throw new DOMException('Quota exceeded','QuotaExceededError');
+        return original.call(this,key,value);
+      };
+    });
+    await go('/pantry');
+    await button(page,'Clear all').click();
+    const dialog = page.getByRole('dialog',{name:'Clear your pantry?'});
+    await button(dialog,'Clear pantry').click();
+    await expect(dialog.getByRole('alert')).toContainText('Could not save the changes');
+    await button(dialog,'Cancel').click();
+    await expect(page.getByText('325 g',{exact:true})).toBeVisible();
+    await expect(page.getByText(/Browser storage is full/)).toBeVisible();
+    assert.equal((await stored(page,'cart')).data.pantryStock.potato.quantity,325);
+  }
+  {
+    const {page,go} = await setup({width:1440});
+    await page.addInitScript(() => Object.defineProperty(window,'localStorage',{get() {
+      throw new DOMException('Access denied','SecurityError');
+    }}));
+    await go('/recipes');
+    await expect(page.getByText(/Збереження даних у браузері недоступне/)).toBeVisible();
+    await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
+    await go('/');
+    await button(page,/Відкрити покроковий рецепт.*Український домашній борщ/).click();
+    await button(page,'Почати готувати').click();
+    await expect(page.getByRole('navigation',{name:'Кроки готування'})).toBeVisible();
+  }
+  {
+    const ragoutId = 'vegetable-ragout';
+    const ragoutTitle = 'Рагу з овочів у томатному соусі';
+    const entries = [
+      {...dish,id:'ragout-monday',recipeId:ragoutId},
+      {...dish,id:'ragout-tuesday',recipeId:ragoutId,day:'tue'},
+      {...dish,id:'missing-wednesday',recipeId:'missing-recipe',day:'wed'},
+    ];
+    const choices = {5:'canned-tomatoes'};
+    const raw = plannerSnapshot({menuEntries:entries,recipeSubstitutions:{[ragoutId]:choices},hasInitializedPlan:true});
+    const {page,go} = await setup({width:1440,cart:cartSnapshot({}),planner:raw});
+    await go('/menu');
+    await expect(page.getByText(/Підсумки неповні/)).toBeVisible();
+    await expect(page.getByText('Рецепт відсутній у каталозі. Замініть або видаліть страву.')).toBeVisible();
+    await expect.poll(async ()=>(await stored(page,'planner')).version).toBe(3);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('smakota-planner:backup:v2')),raw);
+    const monday = button(page,ragoutTitle).first();
+    await monday.click();
+    const recipe = page.getByRole('dialog',{name:ragoutTitle,exact:true});
+    await button(recipe,/^Чим замінити\?/).first().click();
+    let swap = page.getByRole('dialog',{name:'Чим замінити?'});
+    await button(swap,'Повернути початковий продукт').click();
+    await expect.poll(async ()=>(await stored(page,'planner')).data.menuEntries
+      .slice(0,2).map(({substitutions})=>substitutions)).toEqual([{},choices]);
+    assert.deepEqual((await stored(page,'planner')).data.recipeSubstitutions[ragoutId],choices);
+    await button(recipe,'Почати готувати').click();
+    await button(page,'Інгредієнти').click();
+    await button(page,'Чим замінити?').first().click();
+    swap = page.getByRole('dialog',{name:'Чим замінити?'});
+    await button(swap,'Підтвердити заміну').click();
+    await expect.poll(()=>page.evaluate(()=>{
+      const key = Object.keys(localStorage).find((key)=>key.startsWith('smakota-cooking:vegetable-ragout') && key.endsWith('ragout-monday'));
+      return key ? JSON.parse(localStorage.getItem(key)).data.substitutions : null;
+    })).toEqual(choices);
+    assert.deepEqual((await stored(page,'planner')).data.menuEntries.slice(0,2).map(({substitutions})=>substitutions),[{},choices]);
+    await page.reload();
+    await monday.click();
+    await button(page,'Продовжити готувати').click();
+    await button(page,'Інгредієнти').click();
+    await expect(page.getByText(/Консервовані томати/i).first()).toBeVisible();
+    await go('/shopping-list');
+    await expect(page.getByText(/Сума неповна/)).toBeVisible();
+    await expect(page.getByText('Порівняння часткове до уточнення меню.')).toBeVisible();
+    await button(page,'Переглянути меню').click();
+    await expect(heading(page,'Моє меню')).toBeVisible();
+    const missingCard = page.getByRole('article').filter({hasText:'Рецепт відсутній у каталозі'});
+    await expect(missingCard).toBeVisible();
+    await button(page,'Видалити страву · Рецепт недоступний').click();
+    await expect(page.getByText(/Підсумки неповні/)).toHaveCount(0);
+    assert.deepEqual((await stored(page,'planner')).data.menuEntries.map(({substitutions})=>substitutions),[{},choices]);
+  }
+  {
+    const {page,go} = await setup({width:320,theme:'dark',cart:cartSnapshot({
+      customItems:[{id:'expense',name:'Чай вручну',quantity:1,category:'Інше',checked:false}],
+    }),planner:plannerSnapshot({activeStep:'summary',hasInitializedPlan:true})});
+    await go('/cook');
+    await expect(button(page,'Автопідбір під бюджет')).toBeDisabled();
+    await button(page,'Чернетка з неповними цінами').click();
+    await expect(page.getByText('Заповнено 1 із 1 прийомів їжі')).toBeVisible();
+    await expect(page.getByText(/Повну суму ще потрібно уточнити/)).toBeVisible();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  }
+  {
+    const {page,go} = await setup({cart:cartSnapshot({pantryStock:{potato:stock(325)}})});
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator,'locks',{value:undefined});
+      Object.defineProperty(window,'indexedDB',{value:undefined});
+    });
+    await go('/pantry');
+    await button(page,'Очистити все').click();
+    await button(page,'Очистити запаси').click();
+    await expect(page.getByRole('alert')).toContainText('Не вдалося зберегти зміни');
+    assert.equal((await stored(page,'cart')).data.pantryStock.potato.quantity,325);
+  }
+  {
+    const raw = cartSnapshot({pantryStock:{potato:{quantity:1e12,unit:'g'}},customItems:[]});
+    const {page,go} = await setup({cart:raw});
+    await go('/pantry');
+    await expect(page.getByText(/Деякі поля збережених даних потребують відновлення/)).toBeVisible();
+    await button(page,'Редагувати · Картопля').click();
+    await page.getByRole('textbox',{name:'Кількість'}).fill('250');
+    await button(page,'Готово').click();
+    await expect.poll(async()=>(await stored(page,'cart')).data.pantryStock.potato.quantity).toBe(250);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('smakota-cart:backup:v5')),raw);
+  }
+  for (const mode of ['locks','fallback','mixed']) {
+    const {page,go,context} = await setup({width:1440,cart:cartSnapshot({
+      pantryStock:{beef:stock(900)},entries:{chicken_fillet:{quantity:1,amount:{value:1000,unit:'g'}}},
+    })});
+    const other = await context.newPage();
+    other.setDefaultTimeout(8000);
+    other.on('pageerror',error=>errors.push(error.message));
+    if (mode !== 'locks') await other.addInitScript(() => Object.defineProperty(navigator,'locks',{value:undefined}));
+    if (mode === 'fallback') await page.addInitScript(() => Object.defineProperty(navigator,'locks',{value:undefined}));
+    await Promise.all([go('/pantry'),other.goto(origin+'/pantry')]);
+    await Promise.all([page,other].map(async (tab,index)=>{
+      await button(tab,'Додати продукти').first().click();
+      const picker = tab.getByRole('dialog',{name:'Додати продукти'});
+      await picker.getByRole('checkbox',{name:index===0?'Картопля':'Молоко',exact:true}).check();
+    }));
+    await Promise.all([page,other].map((tab)=>button(tab,'Додати вибране').click()));
+    await expect.poll(async()=>Object.keys((await stored(page,'cart')).data.pantryStock).sort()).toEqual(['beef','milk','potato']);
+    await Promise.all([go('/shopping-list'),other.goto(origin+'/shopping-list')]);
+    await page.getByRole('listitem').filter({hasText:/Філе курчат/}).getByRole('button',{name:/^Філе курчат/}).click();
+    const transfer = (tab)=>button(tab.getByRole('dialog',{name:'Перенести покупки в запаси'}),'Підтвердити перенесення (1)');
+    await Promise.all([page,other].map((tab)=>button(tab,'Перенести в запаси').click()));
+    await Promise.all([transfer(page).press('Enter'),transfer(other).press('Enter')]);
+    await expect.poll(async()=> (await stored(page,'cart')).data.pantryStock.chicken_fillet?.quantity).toBe(1000);
+    await Promise.all([go('/'),other.goto(origin+'/')]);
+    const cook = (tab)=>tab.getByRole('dialog',{name:'Позначити приготованим',exact:true});
+    await Promise.all([page,other].map(async (tab)=>{
+      await button(tab,/Відкрити покроковий рецепт.*Український домашній борщ/).click();
+      await button(tab,'Позначити приготованим').click();
+      await cook(tab).getByRole('spinbutton',{name:'Використано · Яловичина на кістці'}).fill('100');
+    }));
+    await Promise.all([page,other].map((tab)=>cook(tab).getByRole('button',{name:'Підтвердити приготування'}).press('Enter')));
+    await expect.poll(async()=> (await stored(page,'cart')).data.cookingHistory?.length).toBe(1);
+    const saved = (await stored(page,'cart')).data;
+    assert.equal(saved.pantryStock.beef.quantity,800,mode);
+    assert.equal(saved.pantryStock.chicken_fillet.quantity,1000,mode);
+    if (mode === 'mixed') {
+      await Promise.all([go('/'),other.goto(origin+'/')]);
+      await Promise.all([page,other].map(async (tab)=>{
+        await button(tab,/Відкрити покроковий рецепт.*Український домашній борщ/).click();
+        await button(tab,'Записати нове приготування').click();
+        await cook(tab).getByRole('spinbutton',{name:'Використано · Яловичина на кістці'}).fill('100');
+      }));
+      await Promise.all([page,other].map((tab)=>button(cook(tab),'Підтвердити приготування').press('Enter')));
+      await expect.poll(async()=> (await stored(page,'cart')).data.cookingHistory.length).toBe(2);
+      assert.equal((await stored(page,'cart')).data.pantryStock.beef.quantity,700);
+    }
+    await context.close();
+  }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: empty pantry and all 150 recipes, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, and compatible cooking deductions.');
+  console.log('Browser passed: empty pantry and all 150 recipes, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));

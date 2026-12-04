@@ -1,3 +1,4 @@
+import { isEntityId, isPositiveQuantity, isPackageCount, MAX_PACKAGES } from '@/src/lib/domainValidation';
 import { canonicalIngredientId } from '@/src/data/ingredients';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { rememberPantryItems, type PantryStock } from '@/src/data/pantryStock';
@@ -38,13 +39,13 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
     const canonical = canonicalIngredientId(legacy ? legacyProductIds.get(savedId) ?? savedId : savedId);
     // Preserve a second historical entry if an alias and its canonical id coexist.
     const id = canonical !== savedId && (entries.has(canonical) || Object.hasOwn(savedEntries, canonical)) ? savedId : canonical;
-    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(id)) continue;
+    if (!isEntityId(id)) continue;
     const product = storeProducts.get(canonical) ?? allStoreProducts.get(canonical);
     const item = asRecord(savedEntry);
-    const quantity = readInteger(item.quantity, legacy ? 1 : 0, Number.MAX_SAFE_INTEGER);
+    const quantity = readInteger(item.quantity, legacy ? 1 : 0, MAX_PACKAGES);
     const checkedQuantity = legacy && item.checked === true
       ? quantity
-      : readInteger(item.checkedQuantity, 1, Number.MAX_SAFE_INTEGER);
+      : readInteger(item.checkedQuantity, 1, MAX_PACKAGES);
     const checkedUnit = legacy ? product?.unit : item.checkedUnit;
     const storedAmount = asRecord(item.amount);
     const amountUnit = storedAmount.unit;
@@ -52,13 +53,16 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
     const legacyPack = Number(parts[2]);
     const legacyPackUnit = parts[3];
     const normalizedUnit = (unit: unknown): unit is 'g' | 'ml' | 'piece' => unit === 'g' || unit === 'ml' || unit === 'piece';
-    const amount = normalizedUnit(amountUnit) && typeof storedAmount.value === 'number' &&
-      Number.isFinite(storedAmount.value) && storedAmount.value > 0
+    const amount = normalizedUnit(amountUnit) && isPositiveQuantity(storedAmount.value)
       ? { value: storedAmount.value, unit: amountUnit }
-      : quantity && parts.length === 4 && Number.isFinite(legacyPack) && legacyPack > 0 && normalizedUnit(legacyPackUnit)
+      : quantity && parts.length === 4 && isPositiveQuantity(legacyPack * quantity) && normalizedUnit(legacyPackUnit)
         ? { value: Number((legacyPack * quantity).toPrecision(12)), unit: legacyPackUnit }
         : quantity && product ? getPackAmount(product.unit, quantity) : undefined;
 
+    if ((item.quantity !== undefined && quantity === undefined) ||
+        (item.checkedQuantity !== undefined && checkedQuantity === undefined)) {
+      if (quantity === undefined && checkedQuantity === undefined) continue;
+    }
     entries.set(id, {
       quantity,
       amount,
@@ -71,12 +75,11 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
   const customIds = new Set<string>();
   const customItems = (Array.isArray(saved.customItems) ? saved.customItems : []).flatMap((raw): CustomShoppingItem[] => {
     const { id, name, category, quantity, checked, checkedId } = asRecord(raw);
-    const count = readInteger(quantity, 1, Number.MAX_SAFE_INTEGER);
-    if (typeof id !== 'string' || !id || customIds.has(id) || typeof name !== 'string' || !name.trim() || !count) return [];
+    if (!isEntityId(id) || customIds.has(id) || typeof name !== 'string' || !name.trim() || !isPackageCount(quantity, 1)) return [];
     customIds.add(id);
     const group = typeof category === 'string' && Object.hasOwn(PRODUCT_CATEGORY_EN, category)
       ? category as CustomShoppingItem['category'] : 'Інше';
-    return [{ id, name: name.trim(), category: group, quantity: count, checked: checked === true,
+    return [{ id, name: name.trim(), category: group, quantity, checked: checked === true,
       checkedId: typeof checkedId === 'string' ? checkedId : undefined }];
   });
 

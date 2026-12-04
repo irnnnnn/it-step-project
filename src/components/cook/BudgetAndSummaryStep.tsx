@@ -53,9 +53,9 @@ import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeBut
 import { MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
 import { MenuCoverageStatus } from '@/src/components/menu/MenuCoverageStatus';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
-import { assessMenuCoverage, fillEmptyMenuSlots, getCompatibleMenuSelections, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { assessMenuCoverage, fillEmptyMenuSlots, getResolvedMenuSelections, resolveMenuEntries, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { roundUah } from '@/src/lib/retailMath';
-import { createMenuBudgetEvaluator } from '@/src/lib/menuBudget';
+import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { compareRecipeMatches, createRecipeMatcher, getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { cn } from '@/src/lib/utils';
@@ -331,16 +331,18 @@ export function SummaryStep({
 
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const compatibleRecipes = useMemo(() => matchedRecipes.map(({ recipe }) => recipe), [matchedRecipes]);
-  const recipesById = useMemo(() => new Map(compatibleRecipes.map((recipe) => [recipe.id, recipe])), [compatibleRecipes]);
+  const canonicalRecipes = useMemo(() => new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe])), []);
+  const resolvedEntries = useMemo(() => resolveMenuEntries(menuEntries, canonicalRecipes, recipeRestrictions), [menuEntries, canonicalRecipes, recipeRestrictions]);
+  const conflictCount = resolvedEntries.filter(({ conflict }) => conflict).length;
   const evaluateBudget = useMemo(() => selectedStore ? createMenuBudgetEvaluator(pantryStock, selectedStore, getBudgetCartQuantities) : null,
     [pantryStock, selectedStore, getBudgetCartQuantities]);
   const autoOptions = useMemo(() => evaluateBudget ? ({
-    slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget,
-  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget]);
-  const coverage = useMemo(() => autoOptions && hasInitializedPlan ? assessMenuCoverage(menuEntries, autoOptions) : null,
-    [autoOptions, hasInitializedPlan, menuEntries]);
-  const selectionsForEdit = useMemo(() => editor ? getCompatibleMenuSelections(menuEntries, recipesById, editor.id) : [],
-    [editor, menuEntries, recipesById]);
+    slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries,
+  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries]);
+  const coverage = useMemo(() => autoOptions && (hasInitializedPlan || conflictCount) ? assessMenuCoverage(menuEntries, autoOptions) : null,
+    [autoOptions, hasInitializedPlan, menuEntries, conflictCount]);
+  const selectionsForEdit = useMemo(() => editor ? getResolvedMenuSelections(resolvedEntries, editor.id) : [],
+    [editor, resolvedEntries]);
   const menuCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const { recipeId } of menuEntries) counts.set(recipeId, (counts.get(recipeId) ?? 0) + 1);
@@ -349,18 +351,19 @@ export function SummaryStep({
   const plannedMatches = compatibleRecipes.filter(({ id }) => menuCounts.has(id)).length;
   const hasEmptySlots = slots.some((slot) => !menuEntries.some(({ day, meal }) => slot.day === day && slot.meal === meal));
 
-  const autoPickRecipesWithinBudget = useCallback((refreshAutomatic: boolean) => {
-    if (activeStep === 'summary' && autoOptions) updateMenu((entries) => fillEmptyMenuSlots(
-      refreshAutomatic ? entries.filter(({ source }) => source !== 'automatic') : entries,
-      autoOptions,
-    ));
-  }, [activeStep, autoOptions, updateMenu]);
+  const autoPickRecipesWithinBudget = useCallback((refreshAutomatic: boolean, allowIncompletePrices = false) => {
+    if (activeStep !== 'summary' || !autoOptions || conflictCount) return;
+    // Calculate outside the persistence lock and keep any concurrent menu edits.
+    const baseEntries = refreshAutomatic ? menuEntries.filter(({ source }) => source !== 'automatic') : menuEntries;
+    const next = fillEmptyMenuSlots(baseEntries, { ...autoOptions, allowIncompletePrices });
+    updateMenu((latest) => latest === menuEntries && next !== baseEntries ? next : latest);
+  }, [activeStep, autoOptions, conflictCount, menuEntries, updateMenu]);
 
   useEffect(() => {
-    if (selectedStore && !hasInitializedPlan) {
+    if (selectedStore && !hasInitializedPlan && !conflictCount) {
       autoPickRecipesWithinBudget(true);
     }
-  }, [selectedStore, hasInitializedPlan, autoPickRecipesWithinBudget]);
+  }, [selectedStore, hasInitializedPlan, autoPickRecipesWithinBudget, conflictCount]);
 
   const handleScheduleRecipe = (recipe: PlannerRecipe) => {
     setEditor(getRecipeMenuDraft(recipe, slots, menuEntries, effectivePortions));
@@ -417,8 +420,8 @@ export function SummaryStep({
   const localizedStore = localizeStore(selectedStore, language);
   const projectedCost = coverage?.quote.amountUah ?? subtotalUah;
   const remainingBudget = roundUah(weeklyBudget - projectedCost);
-  const budgetIncomplete = (coverage?.quote.unresolved ?? basketMissing + customItems.length) > 0;
-  const shoppingIncomplete = basketMissing > 0 || customItems.length > 0;
+  const budgetIncomplete = conflictCount > 0 || (coverage?.quote.unresolved ?? basketMissing + customItems.length) > 0;
+  const shoppingIncomplete = conflictCount > 0 || basketMissing > 0 || customItems.length > 0;
   const budgetProgressPct = Math.round((projectedCost / Math.max(1, weeklyBudget)) * 100);
   const rawDiet = DIET_STYLES.find((d) => d.id === selectedDiet);
   const dietLabel = rawDiet
@@ -526,11 +529,17 @@ export function SummaryStep({
                 variant="outline"
                 size="sm"
                 onClick={() => autoPickRecipesWithinBudget(false)}
-                disabled={matchedRecipes.length === 0 || !hasEmptySlots ||
+                disabled={conflictCount > 0 || matchedRecipes.length === 0 || !hasEmptySlots ||
                   Boolean(coverage && (coverage.quote.unresolved > 0 || coverage.quote.amountUah > weeklyBudget))}
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{t('Автопідбір під бюджет', 'Auto-fit to budget')}</span>
+              </Button>
+              <Button type="button" variant="outline" size="sm"
+                disabled={conflictCount > 0 || matchedRecipes.length === 0 || !hasEmptySlots ||
+                  Boolean(coverage && coverage.quote.amountUah > weeklyBudget)}
+                onClick={() => autoPickRecipesWithinBudget(false, true)}>
+                {t('Чернетка з неповними цінами', 'Draft with partial prices')}
               </Button>
               <Button type="button" variant="secondary" size="sm" onClick={onOpenMenu}>
                 <CalendarDays className="h-4 w-4" aria-hidden="true" />
@@ -544,6 +553,10 @@ export function SummaryStep({
               </Button>
             </div>
           </div>
+          {hasEmptySlots && !conflictCount && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+            {t('У чернетці частину цін може бути не враховано. Відповідність бюджету потрібно перевірити після уточнення цін.',
+              'A draft may have missing prices. Check the budget after confirming those prices.')}
+          </p>}
           {coverage && (
             <div className="mt-3">
               <MenuBudgetStatus quote={coverage.quote} budget={weeklyBudget} />
@@ -1044,7 +1057,8 @@ export function SummaryStep({
       </ScrollReveal>
       {editor && (
         <MenuEntryDialog initial={editor} recipes={compatibleRecipes} weeklyBudget={weeklyBudget}
-          estimateChange={(recipe, servings) => evaluateBudget([...selectionsForEdit, { recipe, servings }])}
+          estimateChange={(recipe, servings) => withMenuConflicts(evaluateBudget([...selectionsForEdit, { recipe, servings }]),
+            resolvedEntries.filter(({ entry, conflict }) => conflict && entry.id !== editor.id).length)}
           onClose={() => setEditor(null)} onSave={(draft) => {
           saveMenuEntry(draft);
           setEditor(null);

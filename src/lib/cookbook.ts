@@ -1,3 +1,4 @@
+import { isEntityId } from '@/src/lib/domainValidation';
 import { asRecord } from '@/src/lib/localStorage';
 import { normalizeRecipeSearch } from '@/src/lib/recipeSearch';
 
@@ -20,12 +21,8 @@ export type CookbookAction =
   | { type: 'deleteCollection'; id: string }
   | { type: 'note'; recipeId: string; text: string };
 
-function isId(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(value);
-}
-
 function readRecipeIds(value: unknown): string[] {
-  return Array.isArray(value) ? [...new Set(value.filter(isId))] : [];
+  return Array.isArray(value) ? [...new Set(value.filter(isEntityId))] : [];
 }
 
 export function restoreCookbook(value: unknown): Cookbook {
@@ -33,12 +30,12 @@ export function restoreCookbook(value: unknown): Cookbook {
   const usedIds = new Set<string>();
   const collections = (Array.isArray(saved.collections) ? saved.collections : []).flatMap((raw): RecipeCollection[] => {
     const { id, name, recipeIds } = asRecord(raw);
-    if (!isId(id) || usedIds.has(id) || typeof name !== 'string' || !name.trim()) return [];
+    if (!isEntityId(id) || usedIds.has(id) || typeof name !== 'string' || !name.trim()) return [];
     usedIds.add(id);
     return [{ id, name: name.trim(), recipeIds: readRecipeIds(recipeIds) }];
   });
   const notes = Object.fromEntries(Object.entries(asRecord(saved.notes))
-    .filter(([id, text]) => isId(id) && typeof text === 'string' && text !== '')) as Cookbook['notes'];
+    .filter(([id, text]) => isEntityId(id) && typeof text === 'string' && text !== '')) as Cookbook['notes'];
   return { favoriteIds: readRecipeIds(saved.favoriteIds), collections, notes };
 }
 
@@ -52,6 +49,8 @@ export function hasCollectionName(collections: RecipeCollection[], name: string,
 }
 
 export function changeCookbook(state: Cookbook, action: CookbookAction): Cookbook {
+  if (('recipeId' in action && action.recipeId !== undefined && !isEntityId(action.recipeId)) ||
+      ('id' in action && !isEntityId(action.id))) return state;
   switch (action.type) {
     case 'favorite':
       return { ...state, favoriteIds: toggleId(state.favoriteIds, action.recipeId) };

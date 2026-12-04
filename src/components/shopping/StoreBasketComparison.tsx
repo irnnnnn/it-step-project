@@ -12,10 +12,11 @@ interface StoreBasketComparisonProps {
   comparison: ReturnType<typeof compareShoppingBaskets>;
   customCount: number;
   loading: boolean;
+  incompleteMenu?: boolean;
   onSelect: (id: SupermarketId) => void;
 }
 
-export function StoreBasketComparison({ stores, selectedStore, comparison, customCount, loading, onSelect }: StoreBasketComparisonProps) {
+export function StoreBasketComparison({ stores, selectedStore, comparison, customCount, loading, incompleteMenu = false, onSelect }: StoreBasketComparisonProps) {
   const { language, t } = useSettings();
   const { quotes, requestedCount, comparableCount, cheapestUah, usingCommonSubset } = comparison;
   const date = new Intl.DateTimeFormat(language === 'uk' ? 'uk-UA' : 'en-GB', { dateStyle: 'medium', timeZone: 'UTC' })
@@ -26,7 +27,7 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
   const comparableTotals = quotes.flatMap(({ comparableUah }) => comparableUah === null ? [] : [comparableUah]);
   const maximumSaving = cheapestUah === null ? 0 : Math.max(...comparableTotals) - cheapestUah;
   const savingFromSelected = active == null || cheapestUah === null ? 0 : active - cheapestUah;
-  const canCompare = !loading && cheapestUah !== null;
+  const canCompare = !loading && !incompleteMenu && cheapestUah !== null;
 
   return (
     <section className="mt-8" aria-labelledby="basket-comparison-heading">
@@ -41,6 +42,9 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
         {t('Збережені ціни для Одеси. Перевірені ціни взято з каталогів на вказані дати. Для інших позицій використано довідкові оцінки.',
            'Saved prices for Odesa. Checked prices come from catalogs on the dates shown. Other items use reference estimates.')}
       </p>
+      {incompleteMenu && <p className="mb-3 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+        {t('Порівняння часткове до уточнення меню.', 'The comparison is partial until you review your menu.')}
+      </p>}
       {customCount > 0 && <p className="mb-3 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
         {t(`Власних позицій без ціни — ${customCount}. Підсумки охоплюють товари з каталогу.`,
            `Custom items without a price — ${customCount}. Totals cover catalog products.`)}
@@ -65,7 +69,7 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
         {stores.map((store) => {
           const quote = quotes.find(({ storeId }) => storeId === store.id);
           const isSelected = store.id === selectedStore.id;
-          const winner = canCompare && quote?.comparableUah === cheapestUah;
+          const winner = !incompleteMenu && canCompare && quote?.comparableUah === cheapestUah;
           const amount = quote && usingCommonSubset ? quote.comparableUah : quote?.totalUah;
           const showBasketTotal = usingCommonSubset && Boolean(quote?.pricedCount) && quote?.totalUah !== amount;
           const quoteId = `store-quote-${store.id}`;

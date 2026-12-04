@@ -1,3 +1,4 @@
+import { isServingCount } from '@/src/lib/domainValidation';
 import type { AppLanguage } from '@/src/context/SettingsContext';
 import type { RecipeAmount, RecipeNutrition, RecipeUnit } from '@/src/types/navigation';
 
@@ -73,7 +74,7 @@ export function formatServings(servings: number, language: AppLanguage): string 
 }
 
 export function isValidServingCount(servings: number): boolean {
-  return Number.isSafeInteger(servings) && servings > 0;
+  return isServingCount(servings);
 }
 
 export function scaleIngredientAmount(

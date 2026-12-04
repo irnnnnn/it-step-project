@@ -10,7 +10,7 @@ export interface UnmatchedPantryStock {
 
 function restoreStock(raw: unknown): PantryStock {
   const { quantity, unit } = asRecord(raw);
-  return isPantryQuantity(quantity) && isPantryUnit(unit) ? { quantity, unit } : UNKNOWN_PANTRY_STOCK;
+  return isPantryUnit(unit) && isPantryQuantity(quantity, unit) ? { quantity, unit } : UNKNOWN_PANTRY_STOCK;
 }
 
 export function restorePantryData(saved: Record<string, unknown>) {
@@ -49,7 +49,7 @@ export function restorePantryData(saved: Record<string, unknown>) {
     const a = normalizeStock(current.quantity, current.unit);
     const b = normalizeStock(savedStock.quantity, savedStock.unit);
     const quantity = (a.value + b.value) / normalizeStock(1, current.unit).value;
-    if (a.unit === b.unit && isPantryQuantity(quantity)) {
+    if (a.unit === b.unit && isPantryQuantity(quantity, current.unit)) {
       stock.set(id, { quantity: Number(quantity.toPrecision(12)), unit: current.unit });
     } else {
       unmatched.set(previousId, { previousId, stock: savedStock });

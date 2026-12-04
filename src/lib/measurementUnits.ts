@@ -1,3 +1,4 @@
+import { isPackageCount, isPositiveQuantity, MAX_BASE_QUANTITY } from '@/src/lib/domainValidation';
 import type { PantryUnit } from '@/src/data/pantryStock';
 import type { RecipeAmount } from '@/src/types/navigation';
 
@@ -30,7 +31,7 @@ export function readGroceryPackage(label: string): RecipeAmount | null {
   const unit = packageUnits.get(match[2]);
   if (!unit || !Number.isFinite(value) || value <= 0 || (unit === 'pcs' && !Number.isInteger(value))) return null;
   const amount = normalizeStock(value, unit);
-  return Number.isFinite(amount.value) ? amount : null;
+  return isPositiveQuantity(amount.value) ? amount : null;
 }
 
 // Discard floating-point tails before comparing measured amounts or rounding up a pack.
@@ -43,8 +44,8 @@ export function quantityShortage(required: number, available: number): number {
 }
 
 export function requiredPackCount(amount: RecipeAmount, pack: RecipeAmount): number | null {
-  if (amount.unit !== pack.unit || !Number.isFinite(amount.value) || amount.value < 0 ||
-    !Number.isFinite(pack.value) || pack.value <= 0) return null;
+  if (amount.unit !== pack.unit || !Number.isFinite(amount.value) || amount.value < 0 || amount.value > MAX_BASE_QUANTITY ||
+    !isPositiveQuantity(pack.value)) return null;
   const count = Math.ceil(normalizeQuantity(amount.value / pack.value));
-  return Number.isSafeInteger(count) ? count : null;
+  return isPackageCount(count) ? count : null;
 }

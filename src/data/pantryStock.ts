@@ -1,3 +1,4 @@
+import { isPositiveQuantity, MAX_BASE_QUANTITY } from '@/src/lib/domainValidation';
 export const PANTRY_UNITS = {
   g: { uk: 'г', en: 'g', step: 1 },
   kg: { uk: 'кг', en: 'kg', step: 0.1 },
@@ -21,15 +22,15 @@ export function isPantryUnit(value: unknown): value is PantryUnit {
   return typeof value === 'string' && Object.hasOwn(PANTRY_UNITS, value);
 }
 
-export function isPantryQuantity(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+export function isPantryQuantity(value: unknown, unit?: PantryUnit): value is number {
+  return isPositiveQuantity(value, unit === 'kg' || unit === 'l' ? MAX_BASE_QUANTITY / 1000 : MAX_BASE_QUANTITY);
 }
 
-export function parsePantryQuantity(input: string): number | null {
+export function parsePantryQuantity(input: string, unit?: PantryUnit): number | null {
   const text = input.trim();
   if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text)) return null;
   const value = Number(text.replace(',', '.'));
-  return isPantryQuantity(value) ? value : null;
+  return isPantryQuantity(value, unit) ? value : null;
 }
 
 const quantityFormats = {
