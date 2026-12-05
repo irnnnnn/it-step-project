@@ -33,7 +33,7 @@ export interface RecipeIngredient extends RecipeIngredientText {
   /** Compatibility for consumers of tracked pantry ingredients. */
   pantryId?: string;
   alternativeIngredientIds?: string[];
-  measurementBasis?: 'cooked';
+  measurementBasis?: 'cooked' | 'drained';
 }
 
 export interface RecipeStep {

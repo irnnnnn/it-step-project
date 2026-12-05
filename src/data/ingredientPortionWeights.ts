@@ -32,8 +32,11 @@ export const INGREDIENT_PORTION_WEIGHTS: Partial<Record<string, Partial<Record<R
   flour: { ml: 125 / 240 }, // 168936, all-purpose
   garlic: { clove: 3 }, // 169230
   ginger: { ml: 2 / 5 }, // 169231
+  kefir: { ml: 243 / 240 }, // 170904, cultured low-fat kefir
+  light_cream: { ml: 242 / 240 }, // 171255, light cream proxy
+  whipping_cream: { ml: 238 / 240 }, // 170859, heavy cream before whipping
   leek: { piece: 89 }, // 169246
-  lemon: { piece: 58, ml: 244 / 240 }, // 167746, small fruit and 167747, juice
+  lemon: { piece: 58 }, // 167746, small whole fruit. Juice needs a separate yield.
   lime: { piece: 67 }, // 168155
   marjoram: { ml: 0.6 / 5 }, // 170928, dried
   milk: { ml: 244 / 240 }, // 171267

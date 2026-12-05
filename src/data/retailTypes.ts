@@ -1,3 +1,4 @@
+import type { RetailBrandId } from '@/src/data/retailBrands';
 import type { RecipeAmount } from '@/src/types/navigation';
 import type { SupermarketId } from '@/src/types/supermarket';
 
@@ -9,6 +10,7 @@ export interface RetailProduct {
   storeId: SupermarketId;
   name: string;
   identity: 'catalog' | 'reference';
+  brandId?: RetailBrandId;
 }
 
 export interface RetailPackage {

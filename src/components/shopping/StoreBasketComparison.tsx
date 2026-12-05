@@ -96,7 +96,7 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
                           ? t(`Відомий підсумок ${money(quote.totalUah)}`, `Known subtotal ${money(quote.totalUah)}`)
                           : t(`Увесь кошик ${money(quote.totalUah)}`, `Full basket ${money(quote.totalUah)}`)
                         : t('Часткова сума', 'Partial total')}
-                      {quote.missing > 0 && t(` · бракує ${quote.missing}`, ` · ${quote.missing} missing`)}
+                      {quote.missing > 0 && t(` · без оцінки — ${quote.missing}`, ` · unpriced — ${quote.missing}`)}
                     </span>}
                     {quote.pricedCount > 0 && <span className="text-[11px] leading-snug text-[#5C695F] dark:text-[#A9B8AC]">
                       {t(`Перевірені — ${quote.pricedCount - quote.referenceCount} · довідкові — ${quote.referenceCount}`,

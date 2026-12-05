@@ -31,7 +31,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const { language, t } = useSettings();
   const { menuEntries, updateMenu, saveMenuEntry, recipeRestrictions, recipeSubstitutions, selectedDays, diners, weeklyBudget } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, basketMissing, customItems, plannedGroceries, planLoading, planUnavailable,
-    planningPantryStock, getBudgetCartQuantities } = useCart();
+    planningPantryStock, budgetBasket } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
     WEEK_DAYS.find(({ id }) => menuEntries.some((entry) => entry.day === id))?.id ??
     WEEK_DAYS.find(({ id }) => selectedDays.includes(id))?.id ?? 'mon'
@@ -51,8 +51,8 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   [recipeRestrictions, recipeSubstitutions]);
   const scopedRows = useMemo(() => resolveMenuEntries(menuEntries, catalogById, recipeRestrictions), [menuEntries, recipeRestrictions]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
-  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, priceStore, getBudgetCartQuantities),
-    [planningPantryStock, priceStore, getBudgetCartQuantities]);
+  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, priceStore, budgetBasket),
+    [planningPantryStock, priceStore, budgetBasket]);
   const blockedCount = scopedRows.filter(({ conflict }) => conflict).length;
   const budgetQuote = useMemo(() => withMenuConflicts(evaluateBudget(getResolvedMenuSelections(scopedRows)), blockedCount),
     [evaluateBudget, scopedRows, blockedCount]);

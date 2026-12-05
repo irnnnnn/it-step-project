@@ -1,19 +1,21 @@
-import { isPackageCount, isStorePrice } from '@/src/lib/domainValidation';
+import { isPackageCount } from '@/src/lib/domainValidation';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { GroceryNeed, GroceryPurchase } from '@/src/lib/groceryRequirements';
 import { readGroceryPackage, requiredPackCount } from '@/src/lib/measurementUnits';
-import { getProductPack, multiplyPack, packCostKopiykas, toKopiykas } from '@/src/lib/retailMath';
+import { getOfferPriceStatus, getProductPack, getStoreOfferIndex, multiplyPack, packCostKopiykas, toKopiykas } from '@/src/lib/retailMath';
 import { isPlainCookingWater } from '@/src/lib/recipeServingCost';
 import type { RecipeAmount } from '@/src/types/navigation';
-import type { ProductCategory, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
+import type { ProductCategory, SupermarketId, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
 
 export interface CartEntry {
   quantity?: number;
   amount?: RecipeAmount;
   basis?: string;
+  fulfilled?: true;
   checkedQuantity?: number;
   checkedUnit?: string;
   checkedId?: string;
+  checkedOfferId?: string;
 }
 
 export interface CustomShoppingItem {
@@ -40,6 +42,15 @@ interface BasketNeed {
   amount: RecipeAmount | null;
   packageCount?: number;
   need?: GroceryNeed;
+}
+
+export function getCheckedOfferId(storeId: SupermarketId, product: SupermarketProduct) {
+  return JSON.stringify([storeId, product.package?.id ?? product.id, product.unit]);
+}
+
+export function isBasketLineChecked(entry: CartEntry | undefined, storeId: SupermarketId, product: SupermarketProduct, quantity: number) {
+  return entry?.checkedQuantity === quantity && entry.checkedUnit === product.unit &&
+    (!entry.checkedOfferId || entry.checkedOfferId === getCheckedOfferId(storeId, product));
 }
 
 export function getPurchaseBasis(need: GroceryNeed) {
@@ -76,9 +87,13 @@ export function getBasketNeeds(
       used.add(pantryId);
       if (entry?.quantity === 0) continue;
       amount = target ?? shortage;
+      packageCount = target ? undefined : entry?.quantity;
     } else if (sameUnit && target && shortage) {
       used.add(pantryId);
       amount = target.value > shortage.value ? target : shortage;
+    } else if (shortage && entry?.quantity && !target) {
+      used.add(pantryId);
+      packageCount = entry.quantity;
     } else if (!shortage && entry?.quantity) {
       used.add(pantryId);
       amount = target ?? null;
@@ -101,7 +116,7 @@ export function priceShoppingBasket(
   needs: readonly BasketNeed[],
   entries: Readonly<Record<string, CartEntry>>,
 ) {
-  const products = new Map(store.products.map((product) => [product.pantryMatchId, product]));
+  const products = getStoreOfferIndex(store);
   const priced = new Map<string, ShoppingListItemDetail>();
   const missing: BasketNeed[] = [];
   const manualIds = new Set(needs.filter(({ need }) => !need).map(({ pantryId }) => pantryId));
@@ -114,19 +129,25 @@ export function priceShoppingBasket(
       missing.push(item);
       continue;
     }
-    if (need && product?.package?.basis === 'prepared') {
-      // A prepared item can be bought explicitly, while the raw recipe quantity still needs review.
+    const pack = product ? getProductPack(product) : null;
+    const matchingPacks = amount && pack && product?.package?.basis !== 'prepared'
+      ? requiredPackCount(amount, pack) : null;
+    let quantity = amount
+      ? matchingPacks === null ? null : Math.max(matchingPacks, packageCount ?? 0)
+      : packageCount;
+    if (!need && amount && pack) quantity = requiredPackCount(amount, pack);
+    if (need && (product?.package?.basis === 'prepared' || (amount && matchingPacks === null))) {
+      // Preserve an explicit purchase independently when it cannot cover the recipe.
       missing.push(item);
       if (!entry?.quantity || manualIds.has(pantryId)) continue;
       key = `${pantryId}:manual`;
       amount = entry.amount ?? null;
-      packageCount = amount ? undefined : entry.quantity;
+      quantity = amount && pack ? requiredPackCount(amount, pack) : entry.quantity;
       need = undefined;
     }
-    const pack = product ? getProductPack(product) : null;
-    const quantity = amount && pack ? requiredPackCount(amount, pack) : packageCount;
-    if (!product || !isStorePrice(product.priceUah) || !isPackageCount(quantity, 1)) {
+    if (!product || !pack || !isPackageCount(quantity, 1)) {
       if (key === item.key) missing.push(item);
+      else missing.push({ key, pantryId, amount, packageCount: entry?.quantity });
       continue;
     }
     const plannedQuantity = need?.shortage && pack ? requiredPackCount(need.shortage, pack) : null;
@@ -135,7 +156,7 @@ export function priceShoppingBasket(
       : undefined;
     priced.set(key, {
       product, quantity, requested: amount, lineTotalUah: packCostKopiykas(product.priceUah, quantity) / 100, planned,
-      checked: entry?.checkedQuantity === quantity && entry.checkedUnit === product.unit,
+      checked: isBasketLineChecked(entry, store.id, product, quantity),
     });
   }
   return { priced, missing };
@@ -171,7 +192,7 @@ export function compareShoppingBaskets(
       totalUah: sumShoppingPrices(items),
       missing: missing.length,
       pricedCount: items.length,
-      referenceCount: items.filter(({ product }) => product.price ? product.price.status === 'estimate' : !product.priceSource).length,
+      referenceCount: items.filter(({ product }) => getOfferPriceStatus(product) === 'estimate').length,
       comparableUah: comparable.length > 0 ? sumShoppingPrices(comparable) : null,
     };
   });

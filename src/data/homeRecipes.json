@@ -42,12 +42,12 @@
     ],
     "ingredients": [
       {
-        "name": "Куряче стегно / гомілка",
+        "name": "Філе курячого стегна",
         "amount": {
           "value": 460,
           "unit": "g"
         },
-        "ingredientId": "chicken_thigh",
+        "ingredientId": "chicken_thigh_fillet",
         "note": "Стегно без кістки, зі шкіркою"
       },
       {
@@ -124,7 +124,7 @@
       "shortDescription": "In the soup — chicken thighs / drumsticks, vermicelli, carrots.",
       "ingredients": [
         {
-          "name": "Chicken thighs / drumsticks",
+          "name": "Boneless chicken thigh",
           "note": "Boneless thigh, skin on"
         },
         {
@@ -7872,12 +7872,12 @@
     ],
     "ingredients": [
       {
-        "name": "Куряче стегно / гомілка",
+        "name": "Філе курячого стегна",
         "amount": {
           "value": 720,
           "unit": "g"
         },
-        "ingredientId": "chicken_thigh",
+        "ingredientId": "chicken_thigh_fillet",
         "note": "Стегно без кістки, зі шкіркою"
       },
       {
@@ -7949,7 +7949,7 @@
       "shortDescription": "Main ingredients — chicken thighs / drumsticks, onions, tomato paste.",
       "ingredients": [
         {
-          "name": "Chicken thighs / drumsticks",
+          "name": "Boneless chicken thigh",
           "note": "Boneless thigh, skin on"
         },
         {
@@ -8540,12 +8540,12 @@
     ],
     "ingredients": [
       {
-        "name": "Куряче стегно / гомілка",
+        "name": "Філе курячого стегна",
         "amount": {
           "value": 790,
           "unit": "g"
         },
-        "ingredientId": "chicken_thigh",
+        "ingredientId": "chicken_thigh_fillet",
         "note": "Стегно без кістки, зі шкіркою"
       },
       {
@@ -8609,7 +8609,7 @@
       "shortDescription": "Main ingredients — chicken thighs / drumsticks, mustard.",
       "ingredients": [
         {
-          "name": "Chicken thighs / drumsticks",
+          "name": "Boneless chicken thigh",
           "note": "Boneless thigh, skin on"
         },
         {
@@ -8689,12 +8689,12 @@
     ],
     "ingredients": [
       {
-        "name": "Куряче стегно / гомілка",
+        "name": "Філе курячого стегна",
         "amount": {
           "value": 650,
           "unit": "g"
         },
-        "ingredientId": "chicken_thigh",
+        "ingredientId": "chicken_thigh_fillet",
         "note": "Стегно без кістки, зі шкіркою"
       },
       {
@@ -8766,7 +8766,7 @@
       "shortDescription": "Main ingredients — chicken thighs / drumsticks, buckwheat, carrots.",
       "ingredients": [
         {
-          "name": "Chicken thighs / drumsticks",
+          "name": "Boneless chicken thigh",
           "note": "Boneless thigh, skin on"
         },
         {
@@ -12751,7 +12751,8 @@
           "unit": "g"
         },
         "ingredientId": "tuna",
-        "note": "Консервований у власному соку, зціджений"
+        "note": "Консервований у власному соку, зціджений",
+        "measurementBasis": "drained"
       },
       {
         "name": "Зелений горошок",
@@ -15353,7 +15354,8 @@
           "unit": "g"
         },
         "ingredientId": "canned_green_peas",
-        "note": "Зціджений"
+        "note": "Зціджений",
+        "measurementBasis": "drained"
       },
       {
         "name": "Цибуля",
@@ -16583,7 +16585,8 @@
           "unit": "g"
         },
         "ingredientId": "corn",
-        "note": "Консервована, зціджена"
+        "note": "Консервована, зціджена",
+        "measurementBasis": "drained"
       },
       {
         "name": "Кріп",
@@ -17040,7 +17043,8 @@
           "unit": "g"
         },
         "ingredientId": "tuna",
-        "note": "Консервований у власному соку, зціджений"
+        "note": "Консервований у власному соку, зціджений",
+        "measurementBasis": "drained"
       },
       {
         "name": "Рис",
@@ -24686,12 +24690,12 @@
         "ingredientId": "icing_sugar"
       },
       {
-        "name": "Ваніль",
+        "name": "Екстракт ванілі",
         "amount": {
           "value": 3,
           "unit": "g"
         },
-        "ingredientId": "vanilla",
+        "ingredientId": "vanilla_extract",
         "note": "Ванільний екстракт"
       },
       {
@@ -24732,7 +24736,7 @@
           "name": "Icing sugar"
         },
         {
-          "name": "Vanilla",
+          "name": "Vanilla extract",
           "note": "Vanilla extract"
         },
         {

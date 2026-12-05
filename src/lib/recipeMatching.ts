@@ -99,7 +99,10 @@ export function createRecipeMatcher(pantry: Readonly<Record<string, PantryStock>
       missingIngredients,
       percent: fullyCovered ? 100 : Math.min(99, Math.round(coverage * 100)),
       estimatedBuyUah: purchaseQuote?.amountUah ?? groceries.estimatedBuyUah,
-      usesPackAllowance: (purchaseQuote?.estimatedIngredients ?? 0) > 0,
+      basketUah: purchaseQuote?.basketUah ?? groceries.estimatedBuyUah,
+      basketUnpriced: purchaseQuote?.basketUnpriced ?? groceries.review.length,
+      basketReference: purchaseQuote?.basketReference ?? 0,
+      reserveUah: purchaseQuote?.reserveUah ?? 0,
       unpriced,
     };
   };

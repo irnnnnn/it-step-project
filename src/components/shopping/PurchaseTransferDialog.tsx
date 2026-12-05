@@ -26,7 +26,7 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
     const draft = edits[key] ?? { pantryId: item.pantryId ?? '', quantity: '', unit: 'pcs' as const };
     const pantryId = item.pantryId ?? draft.pantryId;
     const amount = item.amount ?? { value: Number(draft.quantity), unit: draft.unit };
-    const provided = Boolean(pantryId && amount.value > 0);
+    const provided = Boolean(!item.incompatibleForm && pantryId && amount.value > 0);
     const next = provided ? addToPantry(projected, pantryId, amount) : null;
     if (next) {
       projected = next;
@@ -53,8 +53,8 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
           <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">
             <div className="space-y-2 pr-12">
               <DialogTitle>{t('Перенести покупки в запаси', 'Transfer purchases to pantry')}</DialogTitle>
-              <DialogDescription>{t('Перевірте кількість придбаного. Для власних товарів оберіть продукт із домашнього каталогу й укажіть фактичну кількість.',
-                'Review the amounts. For custom items, select a pantry ingredient and enter the actual amount.')}</DialogDescription>
+              <DialogDescription>{t('Перевірте кількість придбаного. Для власних товарів оберіть інгредієнт, а для довідкових упаковок укажіть фактичну кількість.',
+                'Review the amounts. Match custom items to a pantry ingredient and enter the actual amount for reference packs.')}</DialogDescription>
             </div>
             {rows.length === 0 && <p role="status">{t('Немає покупок для перенесення.', 'There are no purchases to transfer.')}</p>}
             <ul className="divide-y divide-[#E3EAE4] rounded-2xl bg-[#EDF4EE]/60 px-3 dark:divide-[#3A4B3E] dark:bg-[#202A22]">
@@ -67,12 +67,16 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
                       <p className="font-semibold">{name}</p>
                       {item.amount && <p className="font-medium tabular-nums">{formatIngredientAmount(item.amount, language)}</p>}
                     </div>
-                    {!item.pantryId && <select value={draft.pantryId} onChange={(event) => update({ pantryId: event.target.value })}
+                    {item.incompatibleForm && <p className="text-xs text-[#8E4234] dark:text-[#F0A698]">
+                      {t('Готовий продукт залишиться в покупках. Для нього немає сумісної позиції в запасах.',
+                        'This prepared product will stay on the shopping list. There is no matching form in the pantry.')}
+                    </p>}
+                    {!item.incompatibleForm && !item.pantryId && <select value={draft.pantryId} onChange={(event) => update({ pantryId: event.target.value })}
                       aria-label={t(`Продукт у запасах · ${name}`, `Pantry ingredient · ${name}`)} className={field}>
                       <option value="">{t('Оберіть продукт', 'Choose an ingredient')}</option>
                       {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
                     </select>}
-                    {!item.amount && <div className="grid grid-cols-2 gap-2">
+                    {!item.incompatibleForm && !item.amount && <div className="grid grid-cols-2 gap-2">
                       <input type="number" min="0" step="any" inputMode="decimal" value={draft.quantity} className={field}
                         onChange={(event) => update({ quantity: event.target.value })} placeholder={t('Кількість', 'Quantity')}
                         aria-label={t(`Придбано · ${name}`, `Purchased amount · ${name}`)} />
@@ -81,7 +85,7 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
                         {Object.entries(PANTRY_UNITS).map(([unit, labels]) => <option key={unit} value={unit}>{labels[language]}</option>)}
                       </select>
                     </div>}
-                    {!ready && <p className="text-xs font-medium text-[#8E4234] dark:text-[#F0A698]">
+                    {!item.incompatibleForm && !ready && <p className="text-xs font-medium text-[#8E4234] dark:text-[#F0A698]">
                       {provided ? t('Одиниці несумісні із запасом. Позиція залишиться у списку.', 'Units conflict with the pantry stock. This item will stay on the list.')
                         : t('Поки залишиться у списку покупок.', 'This item will stay on the shopping list for now.')}
                     </p>}

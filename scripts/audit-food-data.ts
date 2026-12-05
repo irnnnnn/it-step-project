@@ -4,10 +4,14 @@ import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights'
 import { ingredientSubstitutionRules } from '@/src/data/ingredientSubstitutionRules';
 import { HOME_PANTRY_CATEGORIES } from '@/src/data/planner';
 import { EMPTY_PANTRY_STARTERS, RECIPE_COLLECTION_MEMBERS } from '@/src/data/recipeCollections';
-import { RAW_RECIPES } from '@/src/data/plannerRecipes';
+import { PLANNER_RECIPES, RAW_RECIPES } from '@/src/data/plannerRecipes';
+import { isRetailBrandId } from '@/src/data/retailBrands';
 import { getRecordedOffers, PRICE_SNAPSHOT, PRODUCT_REFERENCE_SEEDS } from '@/src/data/products';
 import { PRICE_REGION } from '@/src/data/retailTypes';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
+import { createGroceryCalculator } from '@/src/lib/groceryRequirements';
+import { createGroceryQuote } from '@/src/lib/menuBudget';
+import { compareShoppingBaskets, getBasketNeeds } from '@/src/lib/shoppingBasket';
 import { readGroceryPackage } from '@/src/lib/measurementUnits';
 import { validatePriceSnapshot } from '@/src/lib/priceSnapshot';
 import { normalizeRecipeSearch } from '@/src/lib/recipeSearch';
@@ -44,6 +48,7 @@ for (const [alias, canonical] of Object.entries(LEGACY_INGREDIENT_IDS)) {
 
 let ingredientLines = 0;
 let cookedLines = 0;
+let drainedLines = 0;
 let householdLines = 0;
 let supplyLines = 0;
 const recipes = new Map(RAW_RECIPES.map((recipe) => [recipe.id, recipe]));
@@ -93,8 +98,11 @@ for (const recipe of RAW_RECIPES) {
     if (!line.name?.trim() || !en?.name?.trim() || Boolean(line.note?.trim()) !== Boolean(en?.note?.trim())) errors.push(`${where}: incomplete bilingual preparation text`);
     if (line.amount !== null && (!line.amount || !positive(line.amount.value) || !units.has(line.amount.unit))) errors.push(`${where}: invalid measurement`);
     if (line.measurementBasis !== undefined) {
-      cookedLines++;
-      if (line.measurementBasis !== 'cooked' || !line.amount || !line.note?.trim() || !en?.note?.trim()) errors.push(`${where}: unsupported preparation basis`);
+      if (line.measurementBasis === 'cooked') cookedLines++;
+      if (line.measurementBasis === 'drained') drainedLines++;
+      if (!['cooked', 'drained'].includes(line.measurementBasis) || !line.amount || !line.note?.trim() || !en?.note?.trim()) {
+        errors.push(`${where}: unsupported preparation basis`);
+      }
     }
     for (const id of line.alternativeIngredientIds ?? []) {
       if (!getIngredient(id) || id === line.ingredientId) errors.push(`${where}: invalid alternative ${id}`);
@@ -141,6 +149,7 @@ let expired = 0;
 let estimates = 0;
 for (const store of SUPERMARKETS) {
   unique(store.products.map(({ id }) => id), `${store.id} compatibility IDs`);
+  unique(store.products.map(({ pantryMatchId }) => pantryMatchId), `${store.id} offer ingredient IDs`);
   const offers = getRecordedOffers(store.id);
   const ids = new Set(store.products.map(({ pantryMatchId }) => pantryMatchId));
   for (const [ingredientId, { product, package: pack, price }] of offers) {
@@ -149,7 +158,8 @@ for (const store of SUPERMARKETS) {
     const active = price.status === 'verified' && price.asOf <= today && (!price.validThrough || price.validThrough >= today);
     if ((active && !ids.has(ingredientId)) || product.ingredientId !== ingredientId || product.storeId !== store.id || product.identity !== 'catalog' ||
       pack.productId !== product.id || price.packageId !== pack.id || price.storeId !== store.id || price.status !== 'verified' ||
-      price.region !== PRICE_REGION.id || !positive(price.amountUah)) errors.push(`Invalid observed offer: ${store.id}/${ingredientId}`);
+      price.region !== PRICE_REGION.id || !positive(price.amountUah) ||
+      (product.brandId !== undefined && !isRetailBrandId(product.brandId))) errors.push(`Invalid observed offer: ${store.id}/${ingredientId}`);
   }
   for (const product of store.products) {
     const { retailProduct, package: pack, price, priceSource, pantryMatchId } = product;
@@ -164,7 +174,7 @@ for (const store of SUPERMARKETS) {
     }
     if (price.status === 'estimate') {
       estimates++;
-      if (retailProduct.identity !== 'reference' || price.asOf !== null || price.source.kind !== 'reference_model' ||
+      if (retailProduct.identity !== 'reference' || retailProduct.brandId !== undefined || price.asOf !== null || price.source.kind !== 'reference_model' ||
         !positive(price.source.basePriceUah) || !positive(price.source.coefficient) ||
         price.amountUah !== Math.round(price.source.basePriceUah * price.source.coefficient * 10) / 10) {
         errors.push(`Invalid estimate provenance: ${product.id}`);
@@ -172,11 +182,35 @@ for (const store of SUPERMARKETS) {
     }
   }
 }
+const auditStores = SUPERMARKETS.map((store) => ({
+  store, quote: createGroceryQuote({}, store), completeBaskets: 0, onlyVerifiedPrices: 0, missingBasketLines: 0,
+}));
+const calculateNeeds = createGroceryCalculator({}, null);
+for (const recipe of PLANNER_RECIPES) {
+  const groceries = calculateNeeds([{ recipe, servings: recipe.baseServings }]);
+  const comparison = compareShoppingBaskets(SUPERMARKETS, getBasketNeeds(groceries.needs, {}, {}), {});
+  for (const [index, audit] of auditStores.entries()) {
+    const compared = comparison.quotes[index];
+    const quote = audit.quote(groceries);
+    if (compared.totalUah !== quote.basketUah || compared.missing !== quote.basketUnpriced ||
+        compared.referenceCount !== quote.basketReference) {
+      errors.push(`${audit.store.id}/${recipe.id}: budget and supermarket comparison diverge`);
+    }
+    if (!compared.missing) {
+      audit.completeBaskets++;
+      if (!compared.referenceCount) audit.onlyVerifiedPrices++;
+    }
+    audit.missingBasketLines += compared.missing;
+  }
+}
 if (errors.length) {
   for (const error of errors) console.error(error);
   process.exitCode = 1;
 } else {
   console.log(`Data audit passed. ${INGREDIENTS.length} ingredient identities, ${RAW_RECIPES.length} recipes, ${ingredientLines} ingredient lines.`);
-  console.log(`${householdLines} household lines, ${supplyLines} supply line, ${cookedLines} cooked-basis lines.`);
+  console.log(`${householdLines} household lines, ${supplyLines} supply line, ${cookedLines} cooked-basis lines, ${drainedLines} drained-basis lines.`);
   console.log(`${SUPERMARKETS.length} retailers, ${observed} sourced price records (${expired} expired promotions), ${estimates} active reference estimates.`);
+  for (const { store, completeBaskets, onlyVerifiedPrices, missingBasketLines } of auditStores) {
+    console.log(`${store.id}: ${completeBaskets}/${PLANNER_RECIPES.length} complete baskets (${onlyVerifiedPrices} with verified prices only), ${missingBasketLines} lines for review.`);
+  }
 }

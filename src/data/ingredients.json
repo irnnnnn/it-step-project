@@ -2701,5 +2701,35 @@
         "blue poppy seeds"
       ]
     }
+  },
+  {
+    "id": "chicken_thigh_fillet",
+    "label": "Філе курячого стегна",
+    "labelEn": "Boneless chicken thigh",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "м’якоть курячого стегна",
+        "стегно без кістки"
+      ],
+      "en": [
+        "boneless thigh",
+        "chicken thigh fillet"
+      ]
+    }
+  },
+  {
+    "id": "vanilla_extract",
+    "label": "Екстракт ванілі",
+    "labelEn": "Vanilla extract",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "ванільний екстракт"
+      ],
+      "en": [
+        "liquid vanilla extract"
+      ]
+    }
   }
 ]

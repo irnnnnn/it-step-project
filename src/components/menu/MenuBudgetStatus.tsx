@@ -38,8 +38,8 @@ export function MenuBudgetStatus({ quote, budget, heading }: {
       </p>}
       {over && <p>{t(`Понад бюджет на ${money(roundUah(quote.amountUah - budget))}.`, `Over budget by ${money(roundUah(quote.amountUah - budget))}.`)}</p>}
       {quote.reserveUah > 0 && <p className="text-xs">
-        {t(`У суму включено резерв ${money(quote.reserveUah)} на упаковки для довідкових кількостей і продуктів «за смаком».`,
-           `Includes a ${money(quote.reserveUah)} pack allowance for reference quantities and ingredients listed to taste.`)}
+        {t(`У списку покупок — ${money(quote.basketUah)}. Резерв до бюджету — ${money(quote.reserveUah)} на довідкові кількості, продукти «за смаком» і залишок потреби після ручних змін.`,
+           `Shopping list subtotal — ${money(quote.basketUah)}. Budget allowance — ${money(quote.reserveUah)} for reference quantities, ingredients listed to taste and quantities still needed after edits.`)}
       </p>}
       {quote.estimatedIngredients > 0 && quote.reserveUah === 0 && <p className="text-xs">
         {t('Для частини інгредієнтів використано довідкові кількості.', 'Some ingredient quantities use reference measurements.')}

@@ -1359,7 +1359,7 @@
     "shortDescription": "Курка в йогуртовому маринаді, у вершково-томатному соусі з пажитником.",
     "ingredients": [
       {
-        "ingredientId": "chicken_thigh",
+        "ingredientId": "chicken_thigh_fillet",
         "name": "Куряче стегно без кісток",
         "amount": {"value": 700, "unit": "g"}
       },
@@ -16738,8 +16738,8 @@
         "amount": {"value": 2, "unit": "tsp"}
       },
       {
-        "ingredientId": "vanilla",
-        "name": "Ваніль",
+        "ingredientId": "vanilla_extract",
+        "name": "Екстракт ванілі",
         "amount": {"value": 1, "unit": "tsp"}
       },
       {
@@ -16829,7 +16829,7 @@
           "name": "Baking powder"
         },
         {
-          "name": "Vanilla"
+          "name": "Vanilla extract"
         },
         {
           "name": "Icing sugar"
@@ -16952,8 +16952,8 @@
         "amount": {"value": 1, "unit": "tsp"}
       },
       {
-        "ingredientId": "vanilla",
-        "name": "Ваніль",
+        "ingredientId": "vanilla_extract",
+        "name": "Екстракт ванілі",
         "amount": {"value": 1, "unit": "tsp"}
       },
       {
@@ -17032,7 +17032,7 @@
           "name": "White vinegar"
         },
         {
-          "name": "Vanilla"
+          "name": "Vanilla extract"
         },
         {
           "name": "Double cream"
@@ -20779,8 +20779,8 @@
         "amount": {"value": 250, "unit": "g"}
       },
       {
-        "ingredientId": "vanilla",
-        "name": "Ваніль",
+        "ingredientId": "vanilla_extract",
+        "name": "Екстракт ванілі",
         "amount": {"value": 1, "unit": "tsp"}
       },
       {
@@ -20860,7 +20860,7 @@
           "name": "Pearl sugar"
         },
         {
-          "name": "Vanilla"
+          "name": "Vanilla extract"
         },
         {
           "name": "Cinnamon"

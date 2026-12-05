@@ -134,7 +134,7 @@ export const PRODUCT_BY_PANTRY_EN: Record<string, { name: string; unit: string }
   lemon: { name: 'Fresh Lemons', unit: '250 g' },
   berries: { name: 'Frozen Berry Mix', unit: '300 g' },
   chicken_fillet: { name: 'Chilled Chicken Breast Fillet', unit: '1 kg' },
-  chicken_thigh: { name: 'Boneless Chicken Thighs', unit: '1 kg' },
+  chicken_thigh: { name: 'Chicken Thighs / Drumsticks', unit: '1 kg' },
   pork: { name: 'Boneless Pork Shoulder', unit: '1 kg' },
   beef: { name: 'Beef on the Bone / Ribs', unit: '1 kg' },
   turkey: { name: 'Chilled Turkey Fillet', unit: '600 g' },

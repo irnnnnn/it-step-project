@@ -251,7 +251,7 @@
       "carbsG": 0.0
     }
   },
-  "chicken_thigh": {
+  "chicken_thigh_fillet": {
     "fdcId": 172385,
     "food": "Chicken, broilers or fryers, thigh, meat and skin, raw",
     "per100g": {
@@ -1041,7 +1041,7 @@
       "carbsG": 0.0
     }
   },
-  "vanilla": {
+  "vanilla_extract": {
     "fdcId": 173471,
     "food": "Vanilla extract",
     "per100g": {

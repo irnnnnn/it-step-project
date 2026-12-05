@@ -14,7 +14,7 @@ import { estimateQuantityInUnit, estimateRecipeIngredientCost, estimateRecipeSer
 import { applyRecipeSubstitutions } from '../src/lib/recipeSubstitutions.ts';
 import { getPurchasedItems } from '../src/lib/purchaseTransfers.ts';
 import { packCostKopiykas, roundUah } from '../src/lib/retailMath.ts';
-import { getBasketNeeds, priceShoppingBasket, sumShoppingPrices } from '../src/lib/shoppingBasket.ts';
+import { getBasketNeeds, getPurchaseBasis, priceShoppingBasket, sumShoppingPrices } from '../src/lib/shoppingBasket.ts';
 
 const amount = (value, unit = 'g') => ({ value, unit });
 const stock = (quantity, unit = 'g') => ({ quantity, unit });
@@ -105,7 +105,7 @@ test('keeps store pack totals and ingredient-used prices separate and rounds onl
 test('exposes missing prices and does not subtract grocery purchases from a menu estimate as pantry stock', () => {
   const store = { products: [product('rice', '500 г', 19.99), product('salt', '500 г', 2.05)] };
   const item = recipe([ingredient('rice', amount(200)), ingredient('salt', null)]);
-  const evaluate = createMenuBudgetEvaluator({}, store, () => new Map([['custom:unpriced', null], ['not-listed', 2], ['rice', 2]]));
+  const evaluate = createMenuBudgetEvaluator({}, store, { entries: { 'not-listed': { quantity: 2 }, rice: { quantity: 2 } }, customCount: 1 });
   const quote = evaluate([{ recipe: item, servings: 4 }]);
   assert.equal(quote.amountUah, 42.03);
   assert.equal(quote.reserveUah, 2.05);
@@ -189,6 +189,8 @@ test('checks priced purchases and weekly estimates for every recipe across all s
       const weekly = evaluate(selections);
       const used = estimateRecipeIngredientCost(item, prices, item.baseServings);
       assert.equal(groceries.estimatedBuyUah, subtotal, context);
+      assert.equal(weekly.basketUah, subtotal, context);
+      assert.equal(weekly.basketUnpriced, basket.missing.length, context);
       assert.ok(Number.isFinite(weekly.amountUah) && weekly.amountUah >= subtotal, context);
       assert.ok(Number.isFinite(used.amountUah) && used.amountUah >= 0, context);
       for (const { need, pack, quantity } of groceries.purchases) {
@@ -196,4 +198,50 @@ test('checks priced purchases and weekly estimates for every recipe across all s
       }
     }
   }
+});
+
+test('uses the edited checkout subtotal for planning and keeps an unmeasured allowance separate', () => {
+  const store = { products: [product('rice', '250 г', 28), product('milk', '500 г', 32)] };
+  const item = recipe([ingredient('rice', amount(650)), ingredient('milk', amount(850, 'ml'))]);
+  const pantry = { rice: stock(200) };
+  const selections = [{ recipe: item, servings: 4 }];
+  const planned = calculateGroceries(selections, pantry, store);
+  const entries = { rice: { quantity: 1, amount: amount(250), basis: getPurchaseBasis(planned.purchases[0].need) } };
+  const basket = priceShoppingBasket(store, getBasketNeeds(planned.needs, entries, pantry), entries);
+  const quote = createMenuBudgetEvaluator(pantry, store, { entries, customCount: 0 })(selections);
+  assert.equal(sumShoppingPrices(basket.priced.values()), 28);
+  assert.equal(quote.basketUah, 28);
+  assert.equal(quote.basketUnpriced, 1);
+  assert.equal(quote.reserveUah, 92);
+  assert.equal(quote.amountUah, 120);
+  assert.equal(quote.status, 'reference');
+});
+
+test('distinguishes the thigh fillet, drained ingredients and vanilla extract at the checkout', () => {
+  const store = SUPERMARKETS.find(({ id }) => id === 'atb');
+  const chicken = find('paprika-chicken-onions');
+  const stock = { chicken_thigh: { quantity: 900, unit: 'g' }, chicken_thigh_fillet: { quantity: 0.25, unit: 'kg' } };
+  const quote = calculateGroceries([{ recipe: chicken, servings: chicken.baseServings }], stock, store);
+  const thigh = quote.purchases.find(({ product }) => product.pantryMatchId === 'chicken_thigh_fillet');
+  assert.equal(thigh.need.shortage.value, 470);
+  assert.equal(thigh.quantity, 1);
+  const tuna = find('tuna-pea-pasta');
+  const tunaQuote = calculateGroceries([{ recipe: tuna, servings: tuna.baseServings }], { tuna: { quantity: 300, unit: 'g' } }, store);
+  assert.ok(tunaQuote.review.some(({ pantryId, manualReview }) => pantryId === 'tuna' && manualReview));
+  assert.ok(!tunaQuote.purchases.some(({ product }) => product.pantryMatchId === 'tuna'));
+
+  const lemon = estimateQuantityInUnit('lemon', amount(30, 'ml'), 'g');
+  assert.equal(lemon, undefined);
+  assert.ok(find('creme-brulee').ingredients.some(({ ingredientId }) => ingredientId === 'vanilla'));
+  assert.ok(find('butter-shortbread-crescents').ingredients.some(({ ingredientId }) => ingredientId === 'vanilla_extract'));
+});
+
+test('reserves omitted packs until a purchase fulfils the matching plan need', () => {
+  const store = { products: [product('rice', '250 г', 28)] };
+  const selections = [{ recipe: recipe([ingredient('rice', amount(450))]), servings: 4 }];
+  const basis = getPurchaseBasis(calculateGroceries(selections, {}, store).purchases[0].need);
+  const price = (entry) => createMenuBudgetEvaluator({}, store, { entries: { rice: entry }, customCount: 0 })(selections);
+  assert.equal(price({ quantity: 0, basis }).basketUah, 0);
+  assert.equal(price({ quantity: 0, basis }).reserveUah, 56);
+  assert.equal(price({ quantity: 0, basis, fulfilled: true }).amountUah, 0);
 });
