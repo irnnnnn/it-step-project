@@ -12,10 +12,10 @@ const catalog = new Map(PLANNER_RECIPES.map((item) => [item.id, item]));
 export function ScheduleSubstitutedRecipe({ recipe, servings, onClose, onSave }: {
   recipe: PlannerRecipe; servings: number; onClose: () => void; onSave: () => void;
 }) {
-  const { planningPantryStock, selectedStore, setSelectedStoreId, getBudgetCartQuantities } = useCart();
+  const { planningPantryStock, selectedStore, setSelectedStoreId, budgetBasket } = useCart();
   const { menuEntries, recipeRestrictions, selectedMeals, selectedDays, weeklyBudget, saveMenuEntry } = usePlanner();
   const store = selectedStore ?? SUPERMARKETS[0];
-  const evaluate = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, store, getBudgetCartQuantities), [planningPantryStock, store, getBudgetCartQuantities]);
+  const evaluate = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, store, budgetBasket), [planningPantryStock, store, budgetBasket]);
   const rows = useMemo(() => resolveMenuEntries(menuEntries, catalog, recipeRestrictions), [menuEntries, recipeRestrictions]);
   const existing = useMemo(() => getResolvedMenuSelections(rows), [rows]);
   return <MenuEntryDialog fixedRecipe recipes={[recipe]} weeklyBudget={weeklyBudget}

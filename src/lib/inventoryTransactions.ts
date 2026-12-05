@@ -16,6 +16,7 @@ export type CookedDish = CookingDraft & { deductions: StockDeduction[]; reversed
 export type PurchaseCandidate = {
   source: 'store' | 'custom'; id: string; token: string; title: string; titleEn: string;
   pantryId?: string; amount?: BaseAmount;
+  incompatibleForm?: true;
 };
 export type PurchaseTransfer = Pick<PurchaseCandidate, 'source' | 'id' | 'token'> & {
   pantryId: string; amount: InventoryAmount;

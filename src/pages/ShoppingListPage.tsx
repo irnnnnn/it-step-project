@@ -343,7 +343,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                           </p>
                         )}
                         <div className="ml-[2.375rem] mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                          <ProductPriceSource source={product.priceSource} />
+                          <ProductPriceSource source={product.priceSource} brandId={product.retailProduct?.brandId} />
                           <a
                             href={STOREFRONTS[activeStore.id].search(searchName)}
                             target="_blank"
@@ -441,7 +441,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
           <GroceryReview needs={plannedGroceries.review} />
           {missingBasketLabels.length > 0 && (
             <details className="rounded-2xl border border-[#E3EAE4] p-4 text-sm dark:border-[#2A372D]">
-              <summary className="cursor-pointer font-semibold">{t('Позиції без сумісної упаковки', 'Items without a matching pack')}</summary>
+              <summary className="cursor-pointer font-semibold">{t('Позиції без ціни або сумісної упаковки', 'Items without a price or matching pack')}</summary>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 {missingBasketLabels.map((name, index) => <li key={index}>{name[language]}</li>)}
               </ul>
@@ -546,7 +546,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
                       ))}
                     </select>
                     <p className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                      <ProductPriceSource source={selectedQuickProduct?.priceSource} />
+                      <ProductPriceSource source={selectedQuickProduct?.priceSource} brandId={selectedQuickProduct?.retailProduct?.brandId} />
                     </p>
                   </>
                 )}

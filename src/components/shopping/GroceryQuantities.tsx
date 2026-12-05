@@ -49,8 +49,13 @@ export function GroceryQuantities({
   );
 }
 
-export function GroceryNeedsList({ needs, className }: { needs: GroceryNeed[]; className: string }) {
-  const { language } = useSettings();
+export function GroceryNeedsList({ needs, className, showReviewReason = false }: { needs: GroceryNeed[]; className: string; showReviewReason?: boolean }) {
+  const { language, t } = useSettings();
+  const reason = {
+    'no-price': t('Ціни для цієї мережі немає', 'No price for this store'),
+    'incompatible-pack': t('Упаковка має несумісну одиницю або форму продукту', 'The pack uses an incompatible unit or product form'),
+    quantity: t('Кількість потрібно уточнити', 'Quantity needs confirmation'),
+  };
   return (
     <ul className={className}>
       {needs.map((need) => {
@@ -61,6 +66,7 @@ export function GroceryNeedsList({ needs, className }: { needs: GroceryNeed[]; c
               {need.label?.[language] ?? (item ? localizePantryItem(item, language).label : need.pantryId)}
             </p>
             <GroceryQuantities need={need} />
+            {showReviewReason && need.reviewReason && <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">{reason[need.reviewReason]}</p>}
           </li>
         );
       })}
@@ -88,12 +94,12 @@ export function GroceryReview({
       {storeSelected && (
         <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
           {t(
-            'Для цих позицій бракує сумісної фасовки або точної кількості в рецепті.',
-            'These ingredients need a compatible pack size or a measured amount in the recipe.'
+            'Для цих позицій бракує ціни, сумісної упаковки або точної кількості в рецепті.',
+            'These ingredients need a price, a compatible pack size, or a measured amount in the recipe.'
           )}
         </p>
       )}
-      <GroceryNeedsList needs={needs} className="mt-2 divide-y divide-[#E3EAE4] dark:divide-[#2A372D]" />
+      <GroceryNeedsList needs={needs} showReviewReason={storeSelected} className="mt-2 divide-y divide-[#E3EAE4] dark:divide-[#2A372D]" />
     </details>
   );
 }

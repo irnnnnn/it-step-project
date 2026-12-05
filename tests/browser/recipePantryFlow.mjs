@@ -256,6 +256,29 @@ try {
     await expect.poll(async ()=>(await stored(page,'planner')).data.selectedAllergens).toEqual(['dairy']);
   }
   {
+    const {page,go} = await setup({cart: cartSnapshot({entries: {
+      whipping_cream: {quantity: 1, amount: {value: 250, unit: 'ml'}},
+      pork_loin: {quantity: 1, amount: {value: 1000, unit: 'g'}},
+      vanilla_extract: {quantity: 1, amount: {value: 25, unit: 'ml'}},
+    }})});
+    await go('/shopping-list');
+    const cream = page.getByRole('listitem').filter({hasText: 'Laciata 30'});
+    const loin = page.getByRole('listitem').filter({hasText: 'Свиняча корейка'});
+    await expect(cream.getByRole('link', {name: /Łaciata.*перевірено/})).toBeVisible();
+    await expect(loin.getByText('Довідкова оцінка')).toBeVisible();
+    await page.getByText('Позиції без ціни або сумісної упаковки', {exact:true}).click();
+    await expect(page.getByText('Екстракт ванілі', {exact:true})).toBeVisible();
+    await loin.getByRole('button', {name: /^Свиняча корейка/}).click();
+    await button(page, 'Перенести в запаси').click();
+    const transfer = page.getByRole('dialog', {name: 'Перенести покупки в запаси'});
+    const quantity = transfer.getByRole('spinbutton', {name: 'Придбано · Свиняча корейка'});
+    await expect(button(transfer, 'Підтвердити перенесення (0)')).toBeDisabled();
+    await quantity.fill('720');
+    await transfer.getByRole('combobox', {name: 'Одиниця · Свиняча корейка'}).selectOption('g');
+    await button(transfer, 'Підтвердити перенесення (1)').click();
+    await expect.poll(async () => (await stored(page, 'cart')).data.pantryStock.pork_loin).toEqual(stock(720));
+  }
+  {
     const {page,go} = await setup({
       cart:cartSnapshot({pantryStock:{}, entries:{chicken_fillet:{quantity:1,amount:{value:1000,unit:'g'}}}}),
     });
@@ -545,7 +568,7 @@ try {
     await expect.poll(()=>readRagoutSession(stale)).toMatchObject({index:1,completed:['01','03'],servings:4});
   }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: empty pantry and all 300 recipes, new recipe photo, English details and serving controls, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations, persisted cooking progress and substitutions, menu-to-basket arithmetic, and browser console diagnostics.');
+  console.log('Browser passed: empty pantry and all 300 recipes, new recipe photo, English details and serving controls, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations, persisted cooking progress and substitutions, menu-to-basket arithmetic, three price statuses, measured transfer of a reference pack, and browser console diagnostics.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));

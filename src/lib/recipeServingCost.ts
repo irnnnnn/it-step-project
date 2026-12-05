@@ -1,21 +1,21 @@
-import { isStorePrice } from '@/src/lib/domainValidation';
 import { getIngredient } from '@/src/data/ingredients';
 import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights';
 import { normalizeRecipeAmount } from '@/src/lib/measurementUnits';
 import { scaleIngredientAmount } from '@/src/lib/recipePortions';
-import { getProductPack, roundUah } from '@/src/lib/retailMath';
+import { getOfferPriceStatus, getProductPack, getStoreOfferIndex, roundUah } from '@/src/lib/retailMath';
 import type { DemoRecipe, RecipeAmount } from '@/src/types/navigation';
 import type { SupermarketInfo } from '@/src/types/supermarket';
 
 export interface RecipeServingCost {
   amountUah: number;
   unpriced: number;
+  usesReference: boolean;
 }
 
 export function getRecipePriceIndex(store: SupermarketInfo) {
-  return new Map(store.products.filter(({ priceUah }) => isStorePrice(priceUah)).map((product) =>
-    [product.pantryMatchId, { pack: getProductPack(product, true), priceUah: product.priceUah,
-      verified: product.price ? product.price.status === 'verified' : Boolean(product.priceSource) }] as const
+  return new Map([...getStoreOfferIndex(store)].map(([id, product]) =>
+    [id, { pack: getProductPack(product, true), priceUah: product.priceUah,
+      verified: getOfferPriceStatus(product) === 'verified' }] as const
   ));
 }
 
@@ -44,6 +44,7 @@ export function estimateRecipeIngredientCost(
 ): RecipeServingCost {
   let amountUah = 0;
   let unpriced = 0;
+  let usesReference = false;
 
   for (const [index, ingredient] of recipe.ingredients.entries()) {
     const pantryId = ingredient.ingredientId ?? ingredient.pantryId;
@@ -52,7 +53,7 @@ export function estimateRecipeIngredientCost(
 
     const product = pantryId ? prices.get(pantryId) : undefined;
     const scaled = scaleIngredientAmount(ingredient.amount, recipe.baseServings, servings);
-    if (!scaled || ingredient.measurementBasis === 'cooked' || !pantryId || !product?.pack) {
+    if (!scaled || ingredient.measurementBasis || !pantryId || !product?.pack) {
       unpriced++;
       continue;
     }
@@ -63,10 +64,11 @@ export function estimateRecipeIngredientCost(
       unpriced++;
       continue;
     }
+    usesReference ||= !product.verified || needed.unit !== product.pack.unit;
     amountUah += amount / product.pack.value * product.priceUah;
   }
 
-  return { amountUah, unpriced };
+  return { amountUah, unpriced, usesReference };
 }
 
 export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType<typeof getRecipePriceIndex>): RecipeServingCost {

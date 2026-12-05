@@ -305,7 +305,8 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
                         ? t(`≈ ${servingPrice} ₴/порц.`, `≈ ${servingPrice} UAH/serving`)
                         : price.amountUah > 0
                           ? t(`Від ${servingPrice} ₴/порц. · Неповна оцінка`, `From ${servingPrice} UAH/serving · Partial estimate`)
-                          : t('Вартість порції невідома', 'Serving cost unavailable')}</span>
+                          : t('Вартість порції невідома', 'Serving cost unavailable')}
+                        {price.usesReference && price.amountUah > 0 && t(' · Довідково', ' · Reference')}</span>
                       {missingIngredients > 0 && <span>{(match.unknownQuantities > 0
                         ? t(`Бракує або треба уточнити — ${missingIngredients}`, `Missing or unconfirmed — ${missingIngredients}`)
                         : t(`Бракує продуктів — ${missingIngredients}`, `Missing ingredients — ${missingIngredients}`))}</span>}

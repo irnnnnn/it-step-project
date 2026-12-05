@@ -54,3 +54,15 @@ test('rejects estimated prices, other regions and mismatched retail sources', ()
   const wrongCity = { ...metroPrice, url: metroPrice.url.replace('/odesa/', '/kyiv/') };
   assert.throws(() => validate({ checkedOn, stores: { metro: { potato: wrongCity } } }), /source/);
 });
+
+test('stores a verified brand on the retail product independently from the ingredient, pack and price', () => {
+  const exact = getRecordedOffers('atb').get('whipping_cream');
+  assert.equal(exact.product.ingredientId, 'whipping_cream');
+  assert.equal(exact.product.brandId, 'laciata');
+  assert.deepEqual(exact.package.amount, { value: 250, unit: 'ml' });
+  assert.equal(exact.price.asOf, '2026-12-05');
+  const reference = buildPriceCatalog('silpo', 1, {}, '2026-12-05').find(({ pantryMatchId }) => pantryMatchId === 'whipping_cream');
+  assert.equal(reference.retailProduct.brandId, undefined);
+  assert.equal(reference.price.status, 'estimate');
+  assert.throws(() => validate({ checkedOn: '2026-12-02', stores: { atb: { potato: { ...price, brandId: 'made_up' } } } }), /Unknown brand/);
+});

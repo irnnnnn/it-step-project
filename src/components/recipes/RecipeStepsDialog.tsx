@@ -397,7 +397,7 @@ function RecipeDetails({
               </p>}
               {estimate && <div className="mt-3 space-y-2 text-sm">
                 <p>{t('Орієнтовна вартість порції', 'Estimated cost per serving')} · {estimate.unpriced && !estimate.amountUah ? t('Потрібно уточнити', 'Estimate incomplete')
-                  : `${estimate.unpriced ? t('від', 'from') : '≈'} ${estimate.amountUah.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('₴', 'UAH')}`}</p>
+                  : `${estimate.unpriced ? t('від', 'from') : '≈'} ${estimate.amountUah.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('₴', 'UAH')}`}{estimate.usesReference && estimate.amountUah > 0 && t(' · Довідкові дані', ' · Reference data')}</p>
                 {entry && !useAttempt && <p role="status" className="text-xs text-[#487253] dark:text-[#9AC9A6]">{t('Список покупок враховує заміни.', 'Your shopping list includes these substitutions.')}</p>}
                 {scheduledRecipe && <Button type="button" variant="outline" size="sm" onClick={() => setScheduleOpen(true)}>
                   {t('Додати до меню', 'Add to menu')}

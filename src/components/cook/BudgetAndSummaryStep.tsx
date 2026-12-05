@@ -285,7 +285,7 @@ export function SummaryStep({
     subtotalUah,
     basketMissing,
     customItems,
-    getBudgetCartQuantities,
+    budgetBasket,
     addItem,
     setQuantity,
     planningPantryStock: pantryStock,
@@ -334,8 +334,8 @@ export function SummaryStep({
   const canonicalRecipes = useMemo(() => new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe])), []);
   const resolvedEntries = useMemo(() => resolveMenuEntries(menuEntries, canonicalRecipes, recipeRestrictions), [menuEntries, canonicalRecipes, recipeRestrictions]);
   const conflictCount = resolvedEntries.filter(({ conflict }) => conflict).length;
-  const evaluateBudget = useMemo(() => selectedStore ? createMenuBudgetEvaluator(pantryStock, selectedStore, getBudgetCartQuantities) : null,
-    [pantryStock, selectedStore, getBudgetCartQuantities]);
+  const evaluateBudget = useMemo(() => selectedStore ? createMenuBudgetEvaluator(pantryStock, selectedStore, budgetBasket) : null,
+    [pantryStock, selectedStore, budgetBasket]);
   const autoOptions = useMemo(() => evaluateBudget ? ({
     slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries,
   }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries]);
@@ -982,7 +982,7 @@ export function SummaryStep({
                         </div>
                       )}
                       <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                        <ProductPriceSource source={product.priceSource} />
+                        <ProductPriceSource source={product.priceSource} brandId={product.retailProduct?.brandId} />
                       </p>
                     </div>
 

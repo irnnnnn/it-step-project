@@ -89,7 +89,7 @@ test('accounts for measured stock, mixed unit estimates and existing extra cart 
   const weighed = dish('weighed', ['lunch'], 'milk', 400);
   const measured = dish('measured', ['lunch'], 'milk', 200, 'ml');
   const availableStore = { products: [product('milk', 80, '500 г'), product('rice', 50)] };
-  const evaluate = createMenuBudgetEvaluator({ milk: { unit: 'g', quantity: 100 } }, availableStore, () => new Map([['rice', 2]]));
+  const evaluate = createMenuBudgetEvaluator({ milk: { unit: 'g', quantity: 100 } }, availableStore, { entries: { rice: { quantity: 2 } }, customCount: 0 });
   const quote = evaluate([{ recipe: weighed, servings: 2 }, { recipe: measured, servings: 2 }]);
   assert.equal(quote.amountUah, 260);
   assert.equal(quote.reserveUah, 80);

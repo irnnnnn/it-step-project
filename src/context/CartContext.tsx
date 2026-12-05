@@ -14,13 +14,12 @@ import {
 } from '@/src/data/pantryStock';
 import { getStoreById, SUPERMARKETS } from '@/src/data/supermarkets';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
-import { requiredPackCount } from '@/src/lib/measurementUnits';
 import { getProductPack, multiplyPack } from '@/src/lib/retailMath';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getResolvedMenuSelections, resolveMenuEntries } from '@/src/lib/mealPlan';
-import type { CartBudgetQuantities } from '@/src/lib/menuBudget';
+import type { BudgetBasket } from '@/src/lib/menuBudget';
 import {
-  compareShoppingBaskets, getBasketNeeds, getPurchaseBasis, priceShoppingBasket, sumShoppingPrices,
+  compareShoppingBaskets, getBasketNeeds, getCheckedOfferId, getPurchaseBasis, isBasketLineChecked, priceShoppingBasket, sumShoppingPrices,
   type CartEntry, type CustomShoppingItem, type ShoppingListItemDetail,
 } from '@/src/lib/shoppingBasket';
 import type { SupermarketId, SupermarketInfo } from '@/src/types/supermarket';
@@ -53,7 +52,7 @@ interface CartContextValue {
   missingBasketLabels: { uk: string; en: string }[];
   totalItemsCount: number;
   subtotalUah: number;
-  getBudgetCartQuantities: CartBudgetQuantities;
+  budgetBasket: BudgetBasket;
   plannedGroceries: ReturnType<typeof calculateGroceries>;
   plannedSubstitutes: ReadonlyMap<string, ReadonlyMap<string, { uk: string; en: string }>>;
   planLoading: boolean;
@@ -150,19 +149,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const item = HOME_PANTRY_ITEMS.find(({ id }) => id === pantryId);
       return { uk: item?.label ?? pantryId, en: item?.labelEn ?? item?.label ?? pantryId };
     }), [activeProjection]);
-  const activePacks = useMemo(() => new Map((selectedStore ?? SUPERMARKETS[0]).products.map((product) =>
-    [product.pantryMatchId, getProductPack(product)])), [selectedStore]);
-  const getBudgetCartQuantities = useCallback<CartBudgetQuantities>(() => {
-    const quantities = new Map<string, number | null>();
-    for (const [id, entry] of Object.entries(entries)) {
-      if (!entry.quantity) continue;
-      const pack = activePacks.get(id);
-      const amount = entry.amount;
-      quantities.set(id, amount ? (pack ? requiredPackCount(amount, pack) : null) : entry.quantity);
-    }
-    for (const { id } of customItems) quantities.set(`custom:${id}`, null);
-    return quantities;
-  }, [entries, activePacks, customItems]);
+  const budgetBasket = useMemo<BudgetBasket>(() => ({ entries, customCount: customItems.length }), [entries, customItems.length]);
 
   const setSelectedStoreId = useCallback((newStoreId: SupermarketId) => {
     setState((prev) => prev.selectedStoreId === newStoreId ? prev : { ...prev, selectedStoreId: newStoreId });
@@ -252,8 +239,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const quantity = [...priceShoppingBasket(store, needs, prev.entries).priced.values()].find(({ product }) => product.id === productId)?.quantity ?? 0;
       if (quantity <= 0) return prev;
 
-      const checked = entry?.checkedQuantity === quantity && entry.checkedUnit === product.unit;
-      const next = { ...entry, checkedQuantity: checked ? undefined : quantity, checkedUnit: product.unit, checkedId: checked ? undefined : checkedId };
+      const checked = isBasketLineChecked(entry, store.id, product, quantity);
+      const next = { ...entry, checkedQuantity: checked ? undefined : quantity, checkedUnit: product.unit, checkedId: checked ? undefined : checkedId,
+        checkedOfferId: checked ? undefined : getCheckedOfferId(store.id, product) };
       return { ...prev, entries: { ...prev.entries, [id]: next } };
     });
   }, [getLatestGroceries, setState]);
@@ -342,7 +330,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const planned = new Map(rows.flatMap(({ product, planned }) => planned ? [[product.pantryMatchId, planned.need] as const] : []));
         for (const { source, id } of transfers) {
           const need = source === 'store' ? planned.get(id) : undefined;
-          if (need) result.entries[id] = { quantity: 0, basis: getPurchaseBasis(need) };
+          if (need) result.entries[id] = { quantity: 0, basis: getPurchaseBasis(need), fulfilled: true };
         }
       }
       expected = { ...prev, ...result, recentPantryIds: rememberPantryItems(prev.recentPantryIds, transfers.map(({ pantryId }) => pantryId)) };
@@ -356,14 +344,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const basketMissing = activeProjection?.missing.length ?? 0;
   const value = useMemo<CartContextValue>(() => ({
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, planningPantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
-    setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
+    setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket,
     plannedGroceries, plannedSubstitutes, planLoading, menuConflictCount, planUnavailable: hasPlan && planUnavailable,
     addItem, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,
   }), [
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, planningPantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
-    setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, getBudgetCartQuantities,
+    setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket,
     plannedGroceries, plannedSubstitutes, planLoading, planUnavailable, hasPlan, menuConflictCount,
     addItem, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,

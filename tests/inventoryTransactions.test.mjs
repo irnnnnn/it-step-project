@@ -3,6 +3,7 @@ import test from 'node:test';
 import { addToPantry, previewConsumption, restoreCookingHistory, reverseConsumption } from '../src/lib/inventoryTransactions.ts';
 import { getPurchasedItems, transferPurchases } from '../src/lib/purchaseTransfers.ts';
 import { SUPERMARKETS } from '../src/data/supermarkets.ts';
+import { buildPriceCatalog } from '../src/data/products.ts';
 
 test('deducts only compatible measured stock, including repeated ingredients and partial use', () => {
   const stock = { potato: { quantity: 0.6, unit: 'kg' }, oil: { quantity: null, unit: null }, carrot: { quantity: 2, unit: 'pcs' } };
@@ -50,4 +51,19 @@ test('validates restored cooking history and never mixes weight, volume, and cou
     [{ ...draft, deductions: [used], reversed: true }]);
   assert.equal(addToPantry({ oil: { quantity: 1, unit: 'l' } }, 'oil', { value: 25, unit: 'g' }), null);
   assert.equal(addToPantry({ oil: { quantity: 1, unit: 'l' } }, 'oil', { value: 2, unit: 'tbsp' }).oil.quantity, 1.03);
+});
+
+test('keeps prepared foods out of raw stock and requests measured quantities for reference packs', () => {
+  const bulk = SUPERMARKETS.find(({ id }) => id === 'metro').products.find(({ pantryMatchId }) => pantryMatchId === 'white_beans');
+  const reference = buildPriceCatalog('atb', 1, {}, '2026-12-05').find(({ pantryMatchId }) => pantryMatchId === 'pork_loin');
+  const purchased = getPurchasedItems([bulk, reference].map((product) => ({ product, quantity: 1, checked: true })), {}, []);
+  const [beans, loin] = purchased;
+  assert.equal(beans.incompatibleForm, true);
+  assert.equal(beans.amount, undefined);
+  assert.equal(transferPurchases({}, {}, [], purchased, [{ source: 'store', id: beans.id, token: beans.token,
+    pantryId: 'white_beans', amount: { value: 350, unit: 'g' } }]), null);
+  assert.equal(loin.pantryId, 'pork_loin');
+  assert.equal(loin.amount, undefined);
+  assert.equal(transferPurchases({}, {}, [], purchased, [{ source: 'store', id: loin.id, token: loin.token,
+    pantryId: 'pork_loin', amount: { value: 720, unit: 'g' } }]).pantryStock.pork_loin.quantity, 720);
 });

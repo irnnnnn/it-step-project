@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareShoppingBaskets, getBasketNeeds, getPackAmount, getPurchaseBasis, getUnitPrice, priceShoppingBasket } from '../src/lib/shoppingBasket.ts';
+import { compareShoppingBaskets, getBasketNeeds, getCheckedOfferId, getPackAmount, getPurchaseBasis, getUnitPrice, priceShoppingBasket } from '../src/lib/shoppingBasket.ts';
 
 const amount = (value, unit = 'g') => ({ value, unit });
 const need = (pantryId, required, short = required, unit = 'g') => ({
@@ -93,4 +93,25 @@ test('keeps a positive quantity edited in the basket when pantry stock changes o
   assert.deepEqual(getBasketNeeds([need('rice', 550)], entry, {})[0].amount, amount(900));
   assert.deepEqual(getBasketNeeds([need('rice', 550, 0)], entry, { rice: { quantity: 550, unit: 'g' } })[0].amount, amount(900));
   assert.equal(getBasketNeeds([need('rice', 1050)], entry, {})[0].amount.value, 1050);
+});
+
+test('counts quantity-only legacy basket entries once when the same ingredient is planned', () => {
+  const prices = store('atb', [offer('rice', '500 г', 25)]);
+  const entries = { rice: { quantity: 2 } };
+  const needs = getBasketNeeds([need('rice', 630, 530)], entries, {});
+  const basket = priceShoppingBasket(prices, needs, entries);
+  assert.equal(basket.priced.size, 1);
+  assert.equal([...basket.priced.values()][0].lineTotalUah, 50);
+});
+
+test('binds a purchase mark to the original store and offer even with the same pack size', () => {
+  const first = offer('rice-first', '500 г', 60);
+  const second = offer('rice-second', '500 г', 55);
+  first.pantryMatchId = second.pantryMatchId = 'rice';
+  const entries = { rice: { quantity: 1, amount: amount(500), checkedQuantity: 1, checkedUnit: '500 г',
+    checkedOfferId: getCheckedOfferId('atb', first) } };
+  const needs = getBasketNeeds([], entries, {});
+  assert.equal([...priceShoppingBasket(store('atb', [first]), needs, entries).priced.values()][0].checked, true);
+  assert.equal([...priceShoppingBasket(store('metro', [second]), needs, entries).priced.values()][0].checked, false);
+  assert.equal([...priceShoppingBasket(store('atb', [second]), needs, entries).priced.values()][0].checked, false);
 });

@@ -63,3 +63,12 @@ test('unsupported versions and malformed storage are protected from writes', () 
   assert.equal(aliases.entries.chilli.quantity, 2);
   assert.equal(aliases.entries.chili.quantity, 1);
 });
+
+test('keeps a retired store offer under its culinary ingredient without moving it into stock', () => {
+  const state = readCart(serialize(1, {
+    selectedStoreId: 'atb', items: { 'atb-dashi': { quantity: 2 } },
+  }));
+  assert.equal(state.entries.dashi.quantity, 2);
+  assert.equal(state.entries.dashi.amount, undefined);
+  assert.deepEqual(state.pantryStock, {});
+});

@@ -1188,12 +1188,6 @@
     "priceUah": 81
   },
   {
-    "ingredientId": "dashi",
-    "legacySlot": "dashi",
-    "unit": "50 г",
-    "priceUah": 91
-  },
-  {
     "ingredientId": "miso",
     "legacySlot": "miso",
     "unit": "200 г",
@@ -1588,5 +1582,29 @@
     "legacySlot": "home-4",
     "unit": "125 г",
     "priceUah": 34.4
+  },
+  {
+    "ingredientId": "chicken_thigh_fillet",
+    "legacySlot": "chicken_thigh_fillet",
+    "unit": "1 кг",
+    "priceUah": 169.9
+  },
+  {
+    "ingredientId": "pork_loin",
+    "legacySlot": "pork_loin",
+    "unit": "1 кг",
+    "priceUah": 269.36
+  },
+  {
+    "ingredientId": "pork_belly",
+    "legacySlot": "pork_belly",
+    "unit": "1 кг",
+    "priceUah": 217.36
+  },
+  {
+    "ingredientId": "whipping_cream",
+    "legacySlot": "whipping_cream",
+    "unit": "250 мл",
+    "priceUah": 88.4
   }
 ]

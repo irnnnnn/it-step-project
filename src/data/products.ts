@@ -33,7 +33,8 @@ export function getRecordedOffers(storeId: SupermarketId): Map<string, PriceEntr
     if (!source) return [];
     // Use the listing title and source because category pages can list multiple distinct items.
     const id = `${storeId}/catalog/${ingredientId}/${encodeURIComponent(row.name)}`;
-    const product: RetailProduct = { id, ingredientId, storeId, name: row.name, identity: 'catalog' };
+    const product: RetailProduct = { id, ingredientId, storeId, name: row.name, identity: 'catalog',
+      ...(row.brandId ? { brandId: row.brandId } : {}) };
     const pack = makePackage(id, row.unit, row.basis ?? 'as_sold');
     const price: RecordedPrice = {
       packageId: pack.id, storeId, region: PRICE_REGION.id, amountUah: row.priceUah,

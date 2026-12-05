@@ -1,5 +1,6 @@
 import { isEntityId, isStorePrice } from '@/src/lib/domainValidation';
 import { getIngredient } from '@/src/data/ingredients';
+import { isRetailBrandId, type RetailBrandId } from '@/src/data/retailBrands';
 import { readGroceryPackage } from '@/src/lib/measurementUnits';
 import { PRICE_REGION, type RecordedPrice } from '@/src/data/retailTypes';
 import { asRecord } from '@/src/lib/localStorage';
@@ -7,6 +8,7 @@ import type { SupermarketId, SupermarketInfo, SupermarketProduct } from '@/src/t
 
 export type CatalogPrice = Pick<SupermarketProduct, 'name' | 'unit' | 'priceUah'> & {
   url: string;
+  brandId?: RetailBrandId;
   checkedOn?: string;
   validThrough?: string;
   basis?: 'as_sold' | 'prepared';
@@ -63,7 +65,7 @@ export function validatePriceSnapshot(raw: unknown, catalogs: readonly Supermark
       const label = `${id}/${productId}`;
       const ingredient = getIngredient(productId);
       if (!isEntityId(productId) || !ingredient || ingredient.kind) throw new Error(`Unknown product ${label}.`);
-      const { name, unit, priceUah, url, checkedOn: rowDate, validThrough: promoEnd, basis, status } = asRecord(rawOffer);
+      const { name, unit, priceUah, url, checkedOn: rowDate, validThrough: promoEnd, basis, status, brandId } = asRecord(rawOffer);
       const offerDate = rowDate === undefined ? checkedOn : readDate(rowDate, `${label} checkedOn`);
       const validThrough = promoEnd === undefined ? undefined : readDate(promoEnd, `${label} validThrough`);
       if (offerDate > checkedOn || (validThrough && validThrough < offerDate)) throw new Error(`Invalid verification period for ${label}.`);
@@ -74,12 +76,13 @@ export function validatePriceSnapshot(raw: unknown, catalogs: readonly Supermark
         throw new Error(`A positive price in UAH with up to two decimals is required for ${label}.`);
       }
       if (status !== undefined && status !== 'verified') throw new Error(`Only a verified observation can be imported for ${label}.`);
+      if (brandId !== undefined && !isRetailBrandId(brandId)) throw new Error(`Unknown brand for ${label}.`);
       if (basis !== undefined && basis !== 'as_sold' && basis !== 'prepared') throw new Error(`Invalid package basis for ${label}.`);
       if (typeof url !== 'string' || !getVerifiedPriceSource(storeId, url)) {
         throw new Error(`An approved HTTPS source for the store is required for ${label}.`);
       }
       offerCount++;
-      return [productId, { name, unit, priceUah, url, checkedOn: offerDate, ...(validThrough ? { validThrough } : {}), ...(basis ? { basis } : {}) }];
+      return [productId, { name, unit, priceUah, url, checkedOn: offerDate, ...(brandId ? { brandId } : {}), ...(validThrough ? { validThrough } : {}), ...(basis ? { basis } : {}) }];
     }));
   }
   if (!offerCount) throw new Error('The file must contain at least one price.');

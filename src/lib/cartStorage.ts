@@ -1,5 +1,5 @@
 import { isEntityId, isPositiveQuantity, isPackageCount, MAX_PACKAGES } from '@/src/lib/domainValidation';
-import { canonicalIngredientId } from '@/src/data/ingredients';
+import { canonicalIngredientId, getIngredient } from '@/src/data/ingredients';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { rememberPantryItems, type PantryStock } from '@/src/data/pantryStock';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
@@ -7,7 +7,7 @@ import { PRODUCT_CATEGORY_EN } from '@/src/data/translations';
 import { pantryItemIds, restoreCookingHistory, type CookedDish } from '@/src/lib/inventoryTransactions';
 import { asRecord, parseStoredState, readIds, readInteger } from '@/src/lib/localStorage';
 import { restorePantryData, type UnmatchedPantryStock } from '@/src/lib/pantryMigration';
-import { getPackAmount, type CartEntry, type CustomShoppingItem } from '@/src/lib/shoppingBasket';
+import { getCheckedOfferId, getPackAmount, type CartEntry, type CustomShoppingItem } from '@/src/lib/shoppingBasket';
 import type { SupermarketId } from '@/src/types/supermarket';
 
 export interface CartState {
@@ -36,11 +36,16 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
   const storeProducts = new Map((store ?? SUPERMARKETS[0]).products.map((product) => [product.pantryMatchId, product]));
 
   for (const [savedId, savedEntry] of Object.entries(savedEntries)) {
-    const canonical = canonicalIngredientId(legacy ? legacyProductIds.get(savedId) ?? savedId : savedId);
+    const prefix = legacy ? SUPERMARKETS.find(({ id }) => savedId.startsWith(`${id}-`))?.id : undefined;
+    const retiredIngredient = prefix ? savedId.slice(prefix.length + 1) : undefined;
+    const canonical = canonicalIngredientId(legacy
+      ? legacyProductIds.get(savedId) ?? getIngredient(retiredIngredient)?.id ?? savedId
+      : savedId);
     // Preserve a second historical entry if an alias and its canonical id coexist.
     const id = canonical !== savedId && (entries.has(canonical) || Object.hasOwn(savedEntries, canonical)) ? savedId : canonical;
     if (!isEntityId(id)) continue;
-    const product = storeProducts.get(canonical) ?? allStoreProducts.get(canonical);
+    const selectedOffer = storeProducts.get(canonical);
+    const product = selectedOffer ?? allStoreProducts.get(canonical);
     const item = asRecord(savedEntry);
     const quantity = readInteger(item.quantity, legacy ? 1 : 0, MAX_PACKAGES);
     const checkedQuantity = legacy && item.checked === true
@@ -67,9 +72,12 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
       quantity,
       amount,
       basis: parts.length >= 2 ? parts.slice(0, 2).join('/') : undefined,
+      ...(item.fulfilled === true && quantity === 0 && parts.length >= 2 && { fulfilled: true }),
       checkedQuantity,
       checkedUnit: typeof checkedUnit === 'string' ? checkedUnit : undefined,
       checkedId: typeof item.checkedId === 'string' ? item.checkedId : undefined,
+      checkedOfferId: typeof item.checkedOfferId === 'string' ? item.checkedOfferId
+        : checkedQuantity && store && selectedOffer ? getCheckedOfferId(store.id, selectedOffer) : undefined,
     });
   }
   const customIds = new Set<string>();

@@ -25,22 +25,23 @@ export function PantryMatchBadge({ match }: { match: RecipeMatch }) {
 
 export function RecipeShoppingEstimate({ match }: { match: RecipeMatch }) {
   const { language, t } = useSettings();
-  const currency = t('₴', 'UAH');
-  const amount = match.estimatedBuyUah.toLocaleString(language === 'uk' ? 'uk-UA' : 'en-US', {
-    maximumFractionDigits: 2,
-  });
+  const money = (value: number) => `${value.toLocaleString(language, { maximumFractionDigits: 2 })} ${t('₴', 'UAH')}`;
+  const amount = money(match.basketUah);
   return (
     <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
       {match.fullyCovered
         ? t('Докупити нічого не потрібно', 'No groceries needed')
-        : match.unpriced === 0
-          ? t(`Докупити приблизно на ${amount} ${currency}`, `Estimated groceries ${amount} ${currency}`)
-          : match.estimatedBuyUah > 0
-            ? t(`Докупити від ${amount} ${currency} · Частину цін треба уточнити`,
-                `Groceries from ${amount} ${currency} · Some prices need confirmation`)
+        : match.basketUnpriced === 0
+          ? t(`Докупити приблизно на ${amount}`, `Estimated groceries ${amount}`)
+          : match.basketUah > 0
+            ? t(`Докупівля від ${amount} · Неповна сума`, `Groceries from ${amount} · Partial total`)
             : t('Вартість докупки треба уточнити', 'Grocery cost needs confirmation')}
-      {match.usesPackAllowance && <span className="block">
-        {t('Є резерв на позиції, кількість яких треба уточнити.', 'Includes a pack allowance for quantities that need confirmation.')}
+      {match.basketReference > 0 && <span className="block">
+        {t('Є довідкові ціни.', 'Includes reference prices.')}
+      </span>}
+      {match.reserveUah > 0 && <span className="block">
+        {t(`Окремий резерв на невідміряні покупки — ${money(match.reserveUah)}.`,
+          `Separate allowance for unmeasured purchases — ${money(match.reserveUah)}.`)}
       </span>}
       {match.pantryStatus === 'partial' && match.unknownQuantities > 0 &&
         <span className="block">{t('Частину залишків треба уточнити.', 'Some pantry quantities need confirmation.')}</span>}

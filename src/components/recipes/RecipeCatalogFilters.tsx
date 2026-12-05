@@ -132,7 +132,7 @@ export function RecipeCatalogFilterPanel({ filters, origins, active, onChange }:
         <FilterSelect label={t('Рівень складності', 'Difficulty')} value={filters.difficulty} options={[any, ...difficulties]} onChange={(value) => onChange('difficulty', value)} />
         <NumberLimit label={t('Калорійність порції до, ккал', 'Calories per serving up to')} value={filters.maxCalories} onChange={(value) => onChange('maxCalories', value)} />
         <NumberLimit label={t('Вартість порції до, ₴', 'Serving cost up to (UAH)')} value={filters.maxPrice} step="0.01" onChange={(value) => onChange('maxPrice', value)} />
-        <NumberLimit label={t('Вартість необхідних покупок до, ₴', 'Required grocery cost up to (UAH)')} value={filters.maxPurchaseCost} step="0.01" onChange={(value) => onChange('maxPurchaseCost', value)} />
+        <NumberLimit label={t('Покупки з резервом до, ₴', 'Groceries with allowance up to (UAH)')} value={filters.maxPurchaseCost} step="0.01" onChange={(value) => onChange('maxPurchaseCost', value)} />
         <NumberLimit label={t('Кількість відсутніх продуктів до', 'Missing ingredients up to')} value={filters.maxMissing} onChange={(value) => onChange('maxMissing', value)} />
         <FilterSelect label={t('Кухня або країна', 'Cuisine or country')} value={filters.origin} options={[any, ...originOptions]} onChange={(value) => onChange('origin', value)} />
         <FilterSelect<RecipeCatalogFilters['appliance']>

@@ -1,7 +1,24 @@
-import { isPositiveQuantity } from '@/src/lib/domainValidation';
+import { isPositiveQuantity, isStorePrice } from '@/src/lib/domainValidation';
 import { normalizeQuantity, readGroceryPackage } from '@/src/lib/measurementUnits';
 import type { RecipeAmount } from '@/src/types/navigation';
-import type { SupermarketProduct } from '@/src/types/supermarket';
+import type { SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
+
+const storeIndex = new WeakMap<SupermarketInfo, ReadonlyMap<string, SupermarketProduct>>();
+
+export function getStoreOfferIndex(store: SupermarketInfo) {
+  let index = storeIndex.get(store);
+  if (!index) {
+    index = new Map(store.products.filter(({ priceUah }) => isStorePrice(priceUah))
+      .map((product) => [product.pantryMatchId, product]));
+    storeIndex.set(store, index);
+  }
+  return index;
+}
+
+export function getOfferPriceStatus(product: SupermarketProduct | undefined) {
+  if (!product || !isStorePrice(product.priceUah)) return 'missing';
+  return product.price?.status ?? (product.priceSource ? 'verified' : 'estimate');
+}
 
 export function getProductPack(product: SupermarketProduct, forRecipe = false): RecipeAmount | null {
   if (forRecipe && product.package?.basis === 'prepared') return null;

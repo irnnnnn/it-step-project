@@ -1,10 +1,9 @@
-import { isStorePrice } from '@/src/lib/domainValidation';
 import { getIngredient } from '@/src/data/ingredients';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage, requiredPackCount } from '@/src/lib/measurementUnits';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { DemoRecipe, RecipeAmount, RecipeUnit } from '@/src/types/navigation';
 import type { DinersState, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
-import { getProductPack, packCostKopiykas } from '@/src/lib/retailMath';
+import { getProductPack, getStoreOfferIndex, packCostKopiykas } from '@/src/lib/retailMath';
 import { scaleIngredientAmount } from '@/src/lib/recipePortions';
 
 export interface RecipeSelection {
@@ -19,6 +18,7 @@ export interface GroceryNeed {
   shortage: RecipeAmount | null;
   manualReview?: true;
   unknownStock?: true;
+  reviewReason?: 'no-price' | 'incompatible-pack' | 'quantity';
 }
 
 export interface GroceryPurchase {
@@ -46,9 +46,9 @@ export function createGroceryCalculator(
   pantry: Readonly<Record<string, PantryStock>>,
   store: SupermarketInfo | null,
 ) {
-  const storeProducts = new Map(store?.products.filter(({ priceUah }) => isStorePrice(priceUah)).map((product) =>
-    [product.pantryMatchId, { product, pack: getProductPack(product, true) }] as const
-  ));
+  const storeProducts = new Map(store ? [...getStoreOfferIndex(store)].map(([id, product]) =>
+    [id, { product, pack: getProductPack(product, true) }] as const
+  ) : []);
   return (selections: readonly RecipeSelection[]) => calculateGroceriesWithProducts(selections, pantry, storeProducts);
 }
 
@@ -71,14 +71,16 @@ function calculateGroceriesWithProducts(
       const translated = recipe.english.ingredients[index];
       const label = { uk: ingredient.name, en: translated?.name ?? ingredient.name };
       const scaled = scaleIngredientAmount(ingredient.amount, recipe.baseServings, servings);
-      if (ingredient.measurementBasis === 'cooked' || definition?.kind === 'supply') {
-        const prepared = ingredient.measurementBasis === 'cooked';
+      const basis = ingredient.measurementBasis;
+      if (basis || definition?.kind === 'supply') {
         const required = scaled ? normalizeRecipeAmount(scaled) : null;
-        const key = `${id}/${prepared ? 'cooked' : 'supply'}/${required?.unit ?? ''}`;
+        const key = `${id}/${basis ?? 'supply'}/${required?.unit ?? ''}`;
         const previous = manual.get(key)?.required;
         if (required && previous) required.value += previous.value;
-        manual.set(key, { pantryId: id, required, shortage: null, manualReview: true, label: prepared
-          ? { uk: `${label.uk} (після приготування)`, en: `${label.en} (cooked quantity)` } : label });
+        const basisLabel = basis === 'cooked' ? { uk: 'після приготування', en: 'cooked quantity' }
+          : basis === 'drained' ? { uk: 'зціджена вага', en: 'drained weight' } : null;
+        manual.set(key, { pantryId: id, required, shortage: null, manualReview: true, reviewReason: 'quantity', label: basisLabel
+          ? { uk: `${label.uk} (${basisLabel.uk})`, en: `${label.en} (${basisLabel.en})` } : label });
         continue;
       }
       if (!canonicalId && !untracked.has(id)) untracked.set(id, label);
@@ -120,7 +122,7 @@ function calculateGroceriesWithProducts(
       if (product && pack && quantity) {
         purchases.push({ need, product, pack, quantity });
         totalKopiykas += packCostKopiykas(product.priceUah, quantity);
-      } else review.push(need);
+      } else review.push({ ...need, reviewReason: product ? 'incompatible-pack' : 'no-price' });
     }
 
   }
@@ -132,7 +134,7 @@ function calculateGroceriesWithProducts(
     const need = { pantryId, label: untracked.get(pantryId), required: null, shortage: null,
       ...(stock?.quantity === null && { unknownStock: true as const }) };
     needs.push(need);
-    if (!stock?.quantity) review.push(need);
+    if (!stock?.quantity) review.push({ ...need, reviewReason: 'quantity' });
   }
 
   needs.push(...manual.values());

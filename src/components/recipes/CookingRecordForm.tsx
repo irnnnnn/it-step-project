@@ -32,7 +32,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, onSave, 
   const rows = recipe.ingredients.map((item, index) => {
     const amount = scaleIngredientAmount(item.amount, recipe.baseServings, validServings ? servings : initialServings);
     const originalUnit: InventoryUnit | undefined = amount?.unit === 'piece' ? 'pcs' : amount?.unit;
-    const pantryId = item.measurementBasis === 'cooked' ? undefined : item.ingredientId ?? item.pantryId;
+    const pantryId = item.measurementBasis ? undefined : item.ingredientId ?? item.pantryId;
     const unit = originalUnit ?? (pantryId ? pantryStock[pantryId]?.unit : undefined) ?? 'g';
     return { item, pantryId, originalUnit, unit: edits[index]?.unit ?? unit,
       quantity: edits[index]?.quantity ?? (amount ? String(amount.value) : '') };
