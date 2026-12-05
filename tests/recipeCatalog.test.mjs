@@ -15,7 +15,7 @@ const apply = (filters = {}, query = '', sort = 'pantry', restrictions = unrestr
   filterRecipeCatalog(entries, { ...DEFAULT_RECIPE_FILTERS, ...filters }, query, sort, restrictions);
 
 test('catalog metadata and labels cover every recipe without repurposing meal categories', () => {
-  assert.equal(catalog.length, 150);
+  assert.equal(catalog.length, 300);
   for (const { recipe } of catalog) {
     assert.ok(recipe.origin && Object.hasOwn(RECIPE_DIFFICULTIES, recipe.difficulty));
     assert.ok(Object.hasOwn(RECIPE_DISH_TYPES, recipe.dishType));
@@ -115,14 +115,14 @@ test('counts missing pantry products once and uses measured full coverage for th
 
 test('shows every recipe with an empty pantry and ranks simple home dishes consistently across input order', () => {
   const results = apply().entries;
-  assert.equal(results.length, 150);
+  assert.equal(results.length, 300);
   assert.deepEqual(results.map(({ recipe }) => recipe.id),
     apply({}, '', 'pantry', unrestricted, [...catalog].reverse()).entries.map(({ recipe }) => recipe.id));
   assert.equal(results[0].recipe.difficulty, 'easy');
   assert.ok(results[0].recipe.vibes.includes('home_classic'));
   assert.ok(results.every(({ pantryStatus }) => pantryStatus === 'empty'));
   assert.equal(apply({ pantryOnly: true }).entries.length, 0);
-  assert.equal(apply().entries.length, 150);
+  assert.equal(apply().entries.length, 300);
 });
 
 test('filters and sorts complete purchase quotes separately from per-serving prices', () => {
@@ -143,7 +143,7 @@ test('resetting browse filters keeps saved allergens and drops optional planner 
   const preferences = { selectedAllergens: ['dairy'], selectedDislikes: ['onion'], selectedDiet: 'keto', selectedAppliances: [] };
   const reset = getCatalogRestrictions(preferences, false);
   const results = apply({}, '', 'pantry', reset).entries;
-  assert.ok(results.length > 30 && results.length < 150);
+  assert.ok(results.length > 30 && results.length < catalog.length);
   assert.ok(results.every(({ recipe }) => !recipe.allergens.includes('dairy')));
   assert.equal(apply({}, 'Souvlaki', 'pantry', reset).blockedByPreferences, true);
   assert.equal(apply({}, 'Guacamole', 'pantry', reset).entries.length, 1);

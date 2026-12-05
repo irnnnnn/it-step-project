@@ -1,3 +1,5 @@
+import homeRecipeGroups from '@/src/data/homeRecipeGroups.json';
+
 export const RECIPE_COLLECTIONS = [
   { id: 'everyday', uk: 'Повсякденні домашні страви', en: 'Everyday home cooking' },
   { id: 'budget', uk: 'Бюджетні страви', en: 'Budget-friendly dishes' },
@@ -15,6 +17,7 @@ export const RECIPE_COLLECTION_MEMBERS: Readonly<Record<RecipeCollectionId, read
     'turkey-stirfry-pepper', 'pork-cabbage-stew', 'airfryer-chicken-thighs', 'cheese-omelette-herbs',
     'pasta-creamy-chicken', 'cottage-cheese-apple-bake', 'beef-goulash-puree', 'banana-berry-smoothie',
     'meatball-soup', 'keto-pork-zucchini', 'adobo', 'frikadeller',
+    ...homeRecipeGroups.everyday,
   ],
   budget: [
     'oatmeal-banana-berries', 'potato-bacon-skillet', 'vegan-buckwheat-veggies', 'zucchini-fritters',
@@ -23,10 +26,12 @@ export const RECIPE_COLLECTION_MEMBERS: Readonly<Record<RecipeCollectionId, read
     'mamaliga', 'soda-bread', 'bryndzove-halusky', 'saltibarsciai',
     'draniki', 'chakalaka', 'tavce-gravce', 'colcannon',
     'rolex-uganda', 'baleadas',
+    ...homeRecipeGroups.budget,
   ],
   traditional: [
     'ukrainian-borscht', 'breakfast-syrnyky', 'banosh-brynza', 'green-borscht-sorrel',
     'buckwheat-mushroom-holubtsi', 'varenyky-z-vyshnyamy',
+    ...homeRecipeGroups.traditional,
   ],
   international: [
     'tomato-basil-pasta', 'shakshuka-skillet', 'greek-fresh-salad', 'spaghetti-carbonara',
@@ -41,6 +46,7 @@ export const RECIPE_COLLECTION_MEMBERS: Readonly<Record<RecipeCollectionId, read
     'sernik', 'chakhokhbili', 'appelkaka', 'erwtensoep',
     'arroz-con-pollo-cubano', 'tarator', 'anzac-biscuits', 'french-onion-soup',
     'miso-soup', 'smorrebrod', 'kulajda',
+    ...homeRecipeGroups.international,
   ],
   occasion: [
     'risotto-alla-milanese', 'dal-tadka', 'katsudon', 'croquetas-de-jamon',
@@ -57,6 +63,7 @@ export const RECIPE_COLLECTION_MEMBERS: Readonly<Record<RecipeCollectionId, read
     'sardinhas-assadas', 'risalamande', 'belgian-waffles', 'skyr-with-berries',
     'muhammara', 'chorreadas', 'kaya-toast', 'rice-and-peas',
     'bigos', 'hoppers', 'causa-limena',
+    ...homeRecipeGroups.occasion,
   ],
 };
 
@@ -67,6 +74,13 @@ export const EMPTY_PANTRY_STARTERS: ReadonlySet<string> = new Set([
   'cheese-omelette-herbs', 'oatmeal-banana-berries', 'vegan-buckwheat-veggies', 'potato-bacon-skillet',
   'cabbage-carrot-salad', 'zucchini-fritters', 'draniki', 'garlic-cheese-toasts',
   'breakfast-syrnyky', 'banosh-brynza',
+  'banana-oat-pancakes', 'buckwheat-with-mushrooms', 'cabbage-apple-slaw',
+  'cabbage-carrot-rice-pilaf', 'chicken-mushroom-skillet', 'chicken-sour-cream-dill',
+  'chopped-chicken-zucchini-patties', 'cottage-cheese-onion-macaroni', 'cucumber-radish-dill-salad',
+  'folded-spinach-omelette', 'hake-tomato-carrots', 'light-chicken-rice-soup',
+  'mashed-egg-rye-sandwiches', 'paprika-potato-wedges', 'rustic-red-lentil-tomato-soup',
+  'rye-toast-curds-radish', 'spinach-potato-egg-soup', 'summer-zucchini-potato-soup',
+  'tuna-pea-pasta',
 ]);
 
 const collectionByRecipe = new Map<string, RecipeCollectionId>();

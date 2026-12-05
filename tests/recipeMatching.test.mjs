@@ -90,8 +90,8 @@ test('selects documented grill instructions in both languages and rejects incomp
   }
 });
 
-test('scores all 150 catalog recipes and resolves every published alternative', () => {
-  assert.equal(PLANNER_RECIPES.length, 150);
+test('scores all 300 catalog recipes and resolves every published alternative', () => {
+  assert.equal(PLANNER_RECIPES.length, 300);
   for (const entry of PLANNER_RECIPES) {
     assert.equal(getCompatibleRecipe(entry, { ...unrestricted, selectedAppliances: entry.appliances }), entry);
     assert.equal(getRecipeMatch(entry, entry.baseServings, {}, null).percent, 0);

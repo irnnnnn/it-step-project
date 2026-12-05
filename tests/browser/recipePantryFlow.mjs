@@ -65,7 +65,7 @@ try {
     await expect(page.getByRole('dialog',{name:'Додати продукти'})).toBeVisible();
     await button(page,'Закрити вікно').click();
     await button(page,'Переглянути всі рецепти').click();
-    await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
     await expect(page.getByRole('article').first()).toContainText('Потрібно придбати інгредієнти');
     await expect(page.getByRole('article').first()).toContainText('Легкий');
     await expect(page.getByText(/0% за запасами/)).toHaveCount(0);
@@ -74,29 +74,48 @@ try {
     await page.getByRole('checkbox',{name:'Усі інгредієнти є вдома'}).check();
     await expect(page.getByText(/Вимкніть фільтр наявності/)).toBeVisible();
     await button(page,'Скинути фільтри').click();
-    await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
-    for (const count of [48,72,96,120,144,150]) {
+    await expect(page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
+    for (const count of [48, 72, 96, 120, 144, 168, 192, 216, 240, 264, 288, 300]) {
       await button(page,'Показати більше рецептів').click();
-      await expect(page.getByText(`Показано ${count} із 150 рецептів`)).toBeVisible();
+      await expect(page.getByText(`Показано ${count} із 300 рецептів`)).toBeVisible();
     }
     const titles = await page.getByRole('article').getByRole('heading').allTextContents();
-    assert.equal(new Set(titles).size,150);
+    assert.equal(new Set(titles).size,300);
     await page.getByRole('searchbox',{name:'Пошук рецептів'}).fill('Apfelstrudel');
     await expect(page.getByText('Показано 1 із 1 рецептів')).toBeVisible();
     await button(page,'Скинути фільтри').click();
-    await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
     const collection = page.getByRole('combobox',{name:'Добірка',exact:true});
     await collection.selectOption('traditional');
-    await expect(page.getByText('Показано 6 із 6 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 27 рецептів')).toBeVisible();
+    await page.getByRole('searchbox',{name:'Пошук рецептів'}).fill('Український домашній борщ');
     await expect(card(page,'Український домашній борщ')).toBeVisible();
     await collection.selectOption('occasion');
     await page.getByRole('searchbox',{name:'Пошук рецептів'}).fill('waffles');
     await expect(card(page,'Льєжські вафлі')).toBeVisible();
     await button(page,'Скинути фільтри').click();
     await expect(collection).toHaveValue('any');
-    await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
     await go('/shopping-list');
     assert.equal(Object.keys((await stored(page,'cart'))?.data.entries ?? {}).length,0);
+  }
+  {
+    const {page,go} = await setup({width: 1280, language: 'en'});
+    await go('/recipes');
+    const title = 'Baked paprika potato wedges';
+    await page.getByRole('searchbox', {name: 'Search recipes'}).fill(title);
+    const recipeCard = card(page, title);
+    const photo = recipeCard.getByRole('img', {name: title});
+    await expect.poll(() => photo.evaluate((image) => image.naturalWidth)).toBe(320);
+    await photo.click();
+    const details = page.getByRole('dialog', {name: title, exact: true});
+    await expect(details.getByRole('group', {name: 'Number of servings'})).toContainText('4 servings');
+    const calories = details.getByRole('row', {name: /^Calories/});
+    await expect(calories.getByRole('cell').first()).toHaveText('226 kcal');
+    await expect(calories.getByRole('cell').last()).toHaveText('904 kcal');
+    await button(details, 'Increase servings').click();
+    await expect(details.getByRole('group', {name: 'Number of servings'})).toContainText('5 servings');
+    await expect(calories.getByRole('cell').last()).toHaveText('1130 kcal');
   }
   for (const [hasStock,hasList] of [[false,true],[true,false],[true,true]]) {
     const entries = hasList ? {chicken_fillet:{quantity:2,amount:{value:2000,unit:'g'}}} : {};
@@ -107,7 +126,7 @@ try {
     await go('/pantry');
     await button(page,'Що можна приготувати?').click();
     if (!hasStock) await button(page,'Переглянути всі рецепти').click();
-    await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
     const found = await findDish(page);
     const matchStatus = hasStock ? /[1-9][0-9]?% за запасами/ : 'Потрібно придбати інгредієнти';
     await expect(found.getByText(matchStatus)).toBeVisible();
@@ -157,7 +176,7 @@ try {
     assert.deepEqual((await stored(reopened.page,'planner')).data.menuEntries,[{...dish,substitutions:{}}]);
     assert.deepEqual((await stored(reopened.page,'cookbook')).data.favoriteIds,[dishId]);
     await button(reopened.page,'Переглянути всі рецепти').click();
-    await expect(reopened.page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
+    await expect(reopened.page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
   }
   {
     const {page,go} = await setup({
@@ -325,7 +344,7 @@ try {
     }}));
     await go('/recipes');
     await expect(page.getByText(/Збереження даних у браузері недоступне/)).toBeVisible();
-    await expect(page.getByText('Показано 24 із 150 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
     await go('/');
     await button(page,/Відкрити покроковий рецепт.*Український домашній борщ/).click();
     await button(page,'Почати готувати').click();
@@ -526,7 +545,7 @@ try {
     await expect.poll(()=>readRagoutSession(stale)).toMatchObject({index:1,completed:['01','03'],servings:4});
   }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: empty pantry and all 150 recipes, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations, persisted cooking progress and substitutions, menu-to-basket arithmetic, and browser console diagnostics.');
+  console.log('Browser passed: empty pantry and all 300 recipes, new recipe photo, English details and serving controls, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations, persisted cooking progress and substitutions, menu-to-basket arithmetic, and browser console diagnostics.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));

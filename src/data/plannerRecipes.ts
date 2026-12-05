@@ -1,4 +1,5 @@
 import { getIngredient } from '@/src/data/ingredients';
+import homeRecipes from '@/src/data/homeRecipes.json';
 import legacyRecipes from '@/src/data/legacyRecipes.json';
 import worldRecipes from '@/src/data/worldRecipes.json';
 import type { DemoRecipe } from '@/src/types/navigation';
@@ -38,7 +39,7 @@ export type CatalogRecipe = Omit<PlannerRecipe, 'ingredients' | 'pantryIds'> & {
   ingredients: (Omit<DemoRecipe['ingredients'][number], 'pantryId' | 'ingredientId'> & { ingredientId: string })[];
 };
 
-export const RAW_RECIPES = [...legacyRecipes, ...worldRecipes] as CatalogRecipe[];
+export const RAW_RECIPES = [...legacyRecipes, ...worldRecipes, ...homeRecipes] as CatalogRecipe[];
 
 export const PLANNER_RECIPES: PlannerRecipe[] = RAW_RECIPES.map((recipe) => {
   const ingredients = recipe.ingredients.map((ingredient) => ({
