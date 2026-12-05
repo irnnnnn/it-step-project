@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EMPTY_PANTRY_STARTERS, RECIPE_COLLECTIONS, RECIPE_COLLECTION_MEMBERS, getRecipeCollection } from '../src/data/recipeCollections.ts';
 import { PLANNER_RECIPES } from '../src/data/plannerRecipes.ts';
+import { BATCH_COOKING_RECIPES, RECIPE_THEMES } from '../src/data/recipeThemes.ts';
 import { getRecipeOriginLabel, RECIPE_DIFFICULTIES, RECIPE_DISH_TYPES } from '../src/data/recipeCatalogLabels.ts';
 import { SUPERMARKETS } from '../src/data/supermarkets.ts';
 import { buildRecipeCatalog, DEFAULT_RECIPE_FILTERS, filterRecipeCatalog, getCatalogRestrictions } from '../src/lib/recipeCatalog.ts';
@@ -190,4 +191,55 @@ test('uses the audited appliance, timing and poultry instructions in both langua
       assert.ok(localized.steps.every(({ instruction }) => !instruction.includes('71 °C')));
     }
   }
+});
+
+test('supports all daily themes without removing the editorial collections', () => {
+  const select = (theme, entries = catalog) => apply({ theme }, '', 'pantry', unrestricted, entries).entries;
+  assert.equal(select('any').length, 300);
+  for (const { id } of RECIPE_THEMES) assert.ok(select(id).length > 0, id);
+  assert.ok(select('home').every(({ collection }) => ['everyday', 'budget', 'traditional'].includes(collection)));
+  assert.ok(select('today').every(({ recipe, totalMinutes }) => totalMinutes <= 45 && recipe.difficulty === 'easy'));
+  assert.deepEqual(select('pantry').map(({ recipe }) => recipe.id), select('any').map(({ recipe }) => recipe.id));
+  assert.ok(select('quick').every(({ totalMinutes }) => totalMinutes <= 30));
+  assert.equal(select('budget').length, RECIPE_COLLECTION_MEMBERS.budget.length);
+  assert.deepEqual(new Set(select('batch').map(({ recipe }) => recipe.id)), BATCH_COOKING_RECIPES);
+  assert.ok(select('ukrainian').some(({ recipe }) => recipe.id === 'ukrainian-borscht'));
+  assert.ok(select('breakfast').every(({ recipe }) => recipe.meals.includes('breakfast')));
+  assert.ok(select('main_meals').every(({ recipe }) => recipe.meals.includes('lunch') || recipe.meals.includes('dinner')));
+  assert.ok(select('baking').every(({ recipe }) => ['dessert', 'bread'].includes(recipe.dishType)));
+  assert.equal(apply({ theme: 'baking', collection: 'occasion' }, 'apple strudel').entries[0]?.recipe.id, 'apfelstrudel');
+  assert.deepEqual(apply({ theme: 'main_meals' }, 'souvlaki', 'pantry',
+    { ...unrestricted, selectedAllergens: ['dairy'] }), { entries: [], blockedByPreferences: true });
+});
+
+test('finds common names and ingredient combinations regardless of word order and punctuation', () => {
+  assert.equal(apply({}, '  КАРТОПЛЯНІ   МЛИНЦІ ').entries[0]?.recipe.id, 'draniki');
+  assert.equal(apply({}, 'syrniki').entries[0]?.recipe.id, 'breakfast-syrnyky');
+  assert.equal(apply({}, 'мʼясні   кульки, рисом').entries[0]?.recipe.id, 'porcupine-beef-meatballs');
+  for (const query of ['помідори, базилік', 'базилік помідори', 'tomatoes & basil']) {
+    assert.ok(apply({}, query).entries.some(({ recipe }) => recipe.id === 'tomato-basil-pasta'), query);
+  }
+  assert.ok(apply({}, 'мерлуза').entries.some(({ recipe }) => recipe.id === 'hake-tomato-carrots'));
+  assert.equal(apply({}, 'курка_інгредієнт_якого_немає').entries.length, 0);
+});
+
+test('prioritizes complete pantry matches and fewer missing products while keeping partial options', () => {
+  const pantry = {
+    bananas: { quantity: 2, unit: 'pcs' },
+    berries: { quantity: 150, unit: 'g' },
+    milk: { quantity: 0.3, unit: 'l' },
+    yogurt: { quantity: 80, unit: 'g' },
+  };
+  const entries = buildRecipeCatalog(PLANNER_RECIPES, pantry, store);
+  const full = apply({}, '', 'pantry', unrestricted, entries).entries;
+  const available = apply({ theme: 'pantry' }, '', 'pantry', unrestricted, entries).entries;
+  assert.equal(full.length, 300);
+  assert.ok(full[0].fullyCovered);
+  assert.ok(available.length < full.length);
+  assert.ok(available.every(({ coverage, fullyCovered }) => coverage > 0 || fullyCovered));
+  const partial = available.filter(({ fullyCovered }) => !fullyCovered);
+  assert.ok(partial.length > 1);
+  assert.ok(partial.every(({ missingIngredients }, index) => !index || missingIngredients >= partial[index - 1].missingIngredients));
+  const unmeasured = buildRecipeCatalog(PLANNER_RECIPES, { milk: { quantity: null, unit: null } }, store);
+  assert.equal(apply({ theme: 'pantry' }, '', 'pantry', unrestricted, unmeasured).entries.length, 300);
 });

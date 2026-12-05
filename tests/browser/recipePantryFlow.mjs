@@ -100,6 +100,33 @@ try {
     assert.equal(Object.keys((await stored(page,'cart'))?.data.entries ?? {}).length,0);
   }
   {
+    const {page,go} = await setup({width: 320});
+    await go('/recipes');
+    const themes = page.getByRole('navigation', {name: 'Тематичні добірки'});
+    await expect(themes.getByRole('button')).toHaveCount(11);
+    await expect(page.getByRole('spinbutton', {name: 'Загальний час до, хв'})).toHaveCount(0);
+    await button(themes, 'З того, що є вдома').click();
+    await expect(page.getByText('Запаси порожні. Спочатку показуємо прості домашні страви.')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
+    await button(themes, 'До 30 хвилин').click();
+    await expect(button(themes, 'До 30 хвилин')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('searchbox', {name: 'Пошук рецептів'}).fill('базилік, помідори');
+    await expect(card(page, 'Паста з томатами, часником та зеленню')).toBeVisible();
+    await button(page, 'Скинути фільтри').click();
+    await expect(button(themes, 'Усі рецепти')).toHaveAttribute('aria-pressed', 'true');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    await page.getByRole('searchbox', {name: 'Пошук рецептів'}).fill('український borsch');
+    const borscht = card(page, 'Український домашній борщ');
+    const image = borscht.getByRole('img');
+    await expect(image).toHaveAttribute('src', /\/assets\/recipes\/previews\/ukrainian-borscht-384\.webp$/);
+    await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0);
+    const favorite = borscht.getByRole('button', {name: 'Обране · Український домашній борщ'});
+    await favorite.click();
+    await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+    await go('/cookbook');
+    await expect(heading(page, 'Український домашній борщ')).toBeVisible();
+  }
+  {
     const {page,go} = await setup({width: 1280, language: 'en'});
     await go('/recipes');
     const title = 'Baked paprika potato wedges';
@@ -568,7 +595,7 @@ try {
     await expect.poll(()=>readRagoutSession(stale)).toMatchObject({index:1,completed:['01','03'],servings:4});
   }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: empty pantry and all 300 recipes, new recipe photo, English details and serving controls, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations, persisted cooking progress and substitutions, menu-to-basket arithmetic, three price statuses, measured transfer of a reference pack, and browser console diagnostics.');
+  console.log('Browser passed: empty pantry and all 300 recipes, theme navigation with empty stock, compact mobile filters, responsive photo, cookbook integration, English details and serving controls, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations, persisted cooking progress and substitutions, menu-to-basket arithmetic, three price statuses, measured transfer of a reference pack, and browser console diagnostics.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));
