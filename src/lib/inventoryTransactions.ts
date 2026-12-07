@@ -4,6 +4,8 @@ import { isPantryQuantity, isPantryUnit, type PantryStock, type PantryUnit } fro
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
 import { asRecord, readInteger } from '@/src/lib/localStorage';
 import type { RecipeUnit } from '@/src/types/navigation';
+import { isMenuWeek } from '@/src/lib/menuWeeks';
+import { restoreSubstitutionChoices, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 
 type StockById = Record<string, PantryStock>;
 export type InventoryUnit = PantryUnit | RecipeUnit;
@@ -11,7 +13,10 @@ export type InventoryAmount = { value: number; unit: InventoryUnit };
 type BaseAmount = { value: number; unit: 'g' | 'ml' | 'piece' };
 export type StockDeduction = BaseAmount & { pantryId: string; stockUnit: PantryUnit };
 export type IngredientUse = { pantryId?: string; amount: InventoryAmount | null };
-export type CookingDraft = { id: string; recipeId: string; cookedAt: string; servings: number; rating: number | null; note: string };
+export type CookingDraft = {
+  id: string; recipeId: string; cookedAt: string; servings: number; rating: number | null; note: string;
+  menuEntryId?: string; menuWeek?: string; menuSubstitutions?: RecipeSubstitutionChoices;
+};
 export type CookedDish = CookingDraft & { deductions: StockDeduction[]; reversed: boolean };
 export type PurchaseCandidate = {
   source: 'store' | 'custom'; id: string; token: string; title: string; titleEn: string;
@@ -100,7 +105,7 @@ export function restoreCookingHistory(value: unknown): CookedDish[] {
   const seen = new Set<string>();
   if (!Array.isArray(value)) return [];
   return value.flatMap((raw): CookedDish[] => {
-    const { id, recipeId, cookedAt, servings, rating, note, deductions, reversed } = asRecord(raw);
+    const { id, recipeId, cookedAt, servings, rating, note, deductions, reversed, menuWeek, menuEntryId, menuSubstitutions } = asRecord(raw);
     if (typeof id !== 'string' || !id || id.length > 500 || seen.has(id) || !isEntityId(recipeId) ||
       typeof cookedAt !== 'string' || !Number.isFinite(Date.parse(cookedAt)) || !isServingCount(servings)) return [];
     seen.add(id);
@@ -111,6 +116,19 @@ export function restoreCookingHistory(value: unknown): CookedDish[] {
       return [{ pantryId, stockUnit, value, unit }];
     });
     return [{ id, recipeId, cookedAt, servings, rating: readInteger(rating, 1, 5) ?? null,
-      note: typeof note === 'string' ? note : '', deductions: validDeductions, reversed: reversed === true }];
+      note: typeof note === 'string' ? note : '', deductions: validDeductions, reversed: reversed === true,
+      ...(isEntityId(menuEntryId) && isMenuWeek(menuWeek) ? { menuEntryId, menuWeek } : {}),
+      ...(menuSubstitutions === undefined ? {} : { menuSubstitutions: restoreSubstitutionChoices(recipeId, menuSubstitutions) }),
+    }];
   });
+}
+
+export function getCookedMenuBatches(history: readonly CookedDish[], week: string, legacyWeek: string) {
+  const batches = new Map<string, CookedDish>();
+  for (const dish of history) {
+    const id = dish.menuWeek === week ? dish.menuEntryId : !dish.menuWeek && week === legacyWeek
+      ? /^smakota-cooking:.*:entry:([a-z0-9_-]+)$/i.exec(dish.id)?.[1] : undefined;
+    if (id && !batches.has(id)) batches.set(id, dish);
+  }
+  return batches;
 }

@@ -12,10 +12,12 @@ import type { DemoRecipe } from '@/src/types/navigation';
 const fieldClass = 'min-h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
 const pantryUnits = Object.keys(PANTRY_UNITS) as (keyof typeof PANTRY_UNITS)[];
 
-export function CookingRecordForm({ recipe, attemptId, initialServings, onSave, onCancel }: {
+export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntryId, menuWeek, onSave, onCancel }: {
   recipe: DemoRecipe;
   attemptId: string;
   initialServings: number;
+  menuEntryId?: string;
+  menuWeek?: string;
   onSave: (dish: CookedDish) => void;
   onCancel: () => void;
 }) {
@@ -49,7 +51,8 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, onSave, 
     setPending(true);
     setError(false);
     try {
-      const saved = await recordCooking({ id: attemptId, recipeId: recipe.id, cookedAt: new Date().toISOString(), servings, rating, note: note.trim() },
+      const saved = await recordCooking({ id: attemptId, recipeId: recipe.id, cookedAt: new Date().toISOString(), servings, rating, note: note.trim(),
+        ...(menuEntryId && menuWeek ? { menuEntryId, menuWeek, menuSubstitutions: recipe.ingredientVariant?.applied ?? {} } : {}) },
         amounts, preview.deductions);
       if (saved) onSave(saved);
       else setError(true);

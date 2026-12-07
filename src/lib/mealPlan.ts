@@ -27,6 +27,7 @@ export interface MenuEntry extends MealSlot {
 }
 
 export type MenuEntryDraft = Omit<MenuEntry, 'id' | 'source'> & { id?: string };
+type ResolvedRow = { entry: MenuEntry; recipe: PlannerRecipe | null; conflict: 'missing' | 'restrictions' | 'leftover' | null };
 
 export function getMenuSlots(days: readonly WeekDayId[], meals: readonly MealTypeId[]): MealSlot[] {
   return WEEK_DAYS.filter(({ id }) => days.includes(id)).flatMap(({ id: day }) =>
@@ -71,14 +72,16 @@ export function resolveMenuEntries(
   catalog: ReadonlyMap<string, PlannerRecipe>,
   restrictions: RecipeRestrictions,
   resolveIngredients?: (recipe: PlannerRecipe, entry: MenuEntry) => PlannerRecipe,
+  preparedBatches?: PreparedBatches,
 ) {
   const compatible = new Map<string, PlannerRecipe | null>();
-  const rows = entries.map((entry) => {
+  const rows = entries.map((entry): ResolvedRow => {
     const source = catalog.get(entry.recipeId);
     if (!source) return { entry, recipe: null, conflict: 'missing' as const };
-    const key = resolveIngredients ? entry.id : JSON.stringify([entry.recipeId, Object.entries(entry.substitutions ?? {})]);
+    const cooked = preparedBatches?.get(entry.id);
+    const choices = (cooked?.recipeId === entry.recipeId ? cooked.menuSubstitutions : undefined) ?? entry.substitutions ?? {};
+    const key = resolveIngredients ? entry.id : JSON.stringify([entry.recipeId, Object.entries(choices)]);
     if (!compatible.has(key)) {
-      const choices = entry.substitutions ?? {};
       const resolved = resolveIngredients ? resolveIngredients(source, entry) : applyRecipeSubstitutions(source, choices, restrictions);
       const accepted = resolved.ingredientVariant?.applied ?? {};
       const blocked = Object.entries(choices).some(([index, rule]) => accepted[Number(index)] !== rule);
@@ -89,17 +92,22 @@ export function resolveMenuEntries(
   });
   const byId = new Map(rows.map((row) => [row.entry.id, row]));
   const batchServings = new Map<string, number>();
-  return rows.map((row) => {
-    const { entry } = row;
-    if (!entry.leftoverOf) return row;
+  const consumers = rows.filter(({ entry }) => entry.leftoverOf).sort((a, b) =>
+    (dayOrder.get(a.entry.day)! - dayOrder.get(b.entry.day)!) || (mealOrder.get(a.entry.meal)! - mealOrder.get(b.entry.meal)!));
+  for (const { entry } of consumers) {
+    if (!entry.leftoverOf) continue;
     const parent = byId.get(entry.leftoverOf);
     const serves = (batchServings.get(entry.leftoverOf) ?? parent?.entry.servings ?? 0) + entry.servings;
-    if (!parent?.recipe || !canUseLeftover(parent.entry, entry) || !isServingCount(serves)) {
-      return { entry, recipe: null, conflict: 'leftover' as const };
+    const prepared = preparedBatches?.get(entry.leftoverOf);
+    if (!parent?.recipe || !canUseLeftover(parent.entry, entry) || !isServingCount(serves) ||
+        (prepared?.recipeId === parent.entry.recipeId && serves > prepared.servings)) {
+      byId.set(entry.id, { entry, recipe: null, conflict: 'leftover' });
+      continue;
     }
     batchServings.set(parent.entry.id, serves);
-    return { entry, recipe: parent.recipe, conflict: null };
-  });
+    byId.set(entry.id, { entry, recipe: parent.recipe, conflict: null });
+  }
+  return rows.map(({ entry }) => byId.get(entry.id)!);
 }
 
 export function getMenuRecipeSelections(
@@ -110,11 +118,12 @@ export function getMenuRecipeSelections(
 
 type ResolvedRows = ReturnType<typeof resolveMenuEntries>;
 type CookSelection = RecipeSelection & { entryId: string };
+type PreparedBatches = ReadonlyMap<string, Pick<MenuEntry, 'recipeId' | 'servings'> & { menuSubstitutions?: RecipeSubstitutionChoices }>;
 
-function getCookSelections(rows: ResolvedRows, exceptId?: string): CookSelection[] {
+function getCookSelections(rows: ResolvedRows, exceptId?: string, preparedBatches?: PreparedBatches): CookSelection[] {
   const cooks = new Map<string, CookSelection>();
   for (const { entry, recipe } of rows) {
-    if (recipe && !entry.leftoverOf && entry.id !== exceptId) {
+    if (recipe && !entry.leftoverOf && entry.id !== exceptId && preparedBatches?.get(entry.id)?.recipeId !== entry.recipeId) {
       cooks.set(entry.id, { entryId: entry.id, recipe, servings: entry.servings });
     }
   }
@@ -126,8 +135,8 @@ function getCookSelections(rows: ResolvedRows, exceptId?: string): CookSelection
   return [...cooks.values()];
 }
 
-export function getResolvedMenuSelections(rows: ResolvedRows, exceptId?: string): RecipeSelection[] {
-  return getCookSelections(rows, exceptId).map(({ recipe, servings }) => ({ recipe, servings }));
+export function getResolvedMenuSelections(rows: ResolvedRows, exceptId?: string, preparedBatches?: PreparedBatches): RecipeSelection[] {
+  return getCookSelections(rows, exceptId, preparedBatches).map(({ recipe, servings }) => ({ recipe, servings }));
 }
 
 export function getBatchServings(rows: ResolvedRows, entry: MenuEntry) {
@@ -154,6 +163,7 @@ export interface AutoMenuOptions {
   month?: number;
   reservedIds?: readonly string[];
   avoidEntries?: readonly MenuEntry[];
+  preparedBatches?: PreparedBatches;
 }
 
 const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
@@ -164,6 +174,7 @@ export function getCompatibleMenuSelections(entries: readonly MenuEntry[], recip
 
 const sameSlot = (a: MealSlot, b: MealSlot) => a.day === b.day && a.meal === b.meal;
 const dayOrder = new Map(WEEK_DAYS.map(({ id }, index) => [id, index]));
+const mealOrder = new Map(MEAL_OPTIONS.map(({ id }, index) => [id, index]));
 
 export function canUseLeftover(source: MenuEntry, consumer: Pick<MenuEntry, 'recipeId' | 'day'>) {
   const distance = (dayOrder.get(consumer.day) ?? -1) - (dayOrder.get(source.day) ?? -1);
@@ -194,7 +205,7 @@ type QuoteItems = (selection: readonly RecipeSelection[]) => MenuBudgetQuote;
 
 function plannerRows(entries: readonly MenuEntry[], options: AutoMenuOptions) {
   if (!options.resolvedEntries) {
-    return resolveMenuEntries(entries, new Map(options.recipes.map((recipe) => [recipe.id, recipe])), unrestricted);
+    return resolveMenuEntries(entries, new Map(options.recipes.map((recipe) => [recipe.id, recipe])), unrestricted, undefined, options.preparedBatches);
   }
   const active = new Set(entries.map(({ id }) => id));
   return options.resolvedEntries.filter(({ entry }) => active.has(entry.id));
@@ -309,7 +320,7 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
   if (!isServingCount(servings)) return entries;
   const rows = plannerRows(entries, options);
   if (rows.length !== entries.length || rows.some(({ conflict }) => conflict)) return entries;
-  const selections = getCookSelections(rows);
+  const selections = getCookSelections(rows, undefined, options.preparedBatches);
   const evaluate = quoteCache(options.evaluate);
   const accepts = (quote: MenuBudgetQuote) => (allowIncompletePrices || quote.unresolved === 0) && quote.amountUah <= weeklyBudget;
   const quote = evaluate(selections);
@@ -325,7 +336,8 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
     const byQuality = [...choices].sort((a, b) => a.penalty - b.penalty);
     byMeal.set(meal, [...new Set([...byQuality.slice(0, 22), ...byPrice.slice(0, 14)])]);
   }
-  const reserved = new Set([...entries.flatMap(({ id, leftoverOf }) => leftoverOf ? [id, leftoverOf] : [id]), ...(options.reservedIds ?? [])]);
+  const reserved = new Set([...entries.flatMap(({ id, leftoverOf }) => leftoverOf ? [id, leftoverOf] : [id]),
+    ...(options.preparedBatches?.keys() ?? []), ...(options.reservedIds ?? [])]);
   let nextId = 0;
   const newId = () => {
     while (reserved.has(`auto-${nextId}`)) nextId++;
@@ -385,7 +397,9 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
 }
 
 export function regenerateMenu(entries: MenuEntry[], options: AutoMenuOptions, day?: WeekDayId) {
-  const retained = new Set(entries.filter((entry) => entry.pinned || (day ? entry.day !== day : entry.source !== 'automatic'))
+  const retained = new Set(entries.filter((entry) => entry.pinned ||
+    options.preparedBatches?.get(entry.leftoverOf ?? entry.id)?.recipeId === entry.recipeId ||
+    (day ? entry.day !== day : entry.source !== 'automatic'))
     .map(({ id }) => id));
   for (const entry of entries) {
     if (retained.has(entry.id) && entry.leftoverOf) retained.add(entry.leftoverOf);
@@ -394,7 +408,7 @@ export function regenerateMenu(entries: MenuEntry[], options: AutoMenuOptions, d
   const removed = entries.filter(({ id }) => !retained.has(id));
   const slots = day ? options.slots.filter((slot) => slot.day === day) : options.slots;
   const next = fillEmptyMenuSlots(base, {
-    ...options, slots, avoidEntries: removed, reservedIds: entries.map(({ id }) => id),
+    ...options, slots, avoidEntries: removed, reservedIds: [...entries.map(({ id }) => id), ...(options.reservedIds ?? [])],
     preferences: day ? { ...options.preferences ?? DEFAULT_MENU_PREFERENCES, useLeftovers: false } : options.preferences,
   });
   const filled = (plan: MenuEntry[]) => slots.filter((slot) => plan.some((entry) => sameSlot(entry, slot))).length;
@@ -406,7 +420,7 @@ export function regenerateMenu(entries: MenuEntry[], options: AutoMenuOptions, d
 export function assessMenuCoverage(entries: readonly MenuEntry[], options: AutoMenuOptions) {
   const { slots, weeklyBudget, evaluate } = options;
   const resolved = plannerRows(entries, options);
-  const selections = getCookSelections(resolved);
+  const selections = getCookSelections(resolved, undefined, options.preparedBatches);
   const conflicts = resolved.filter(({ conflict }) => conflict).length;
   const quote = withMenuConflicts(evaluate(selections), conflicts);
   const remaining = slots.filter((slot) => !resolved.some(({ entry, recipe }) => recipe && sameSlot(entry, slot)));

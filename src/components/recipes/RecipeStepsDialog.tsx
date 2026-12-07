@@ -70,13 +70,16 @@ function RecipeDetails({
   onOpenChange,
 }: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
   const { language, t } = useSettings();
-  const { pantryStock, cookingHistory, selectedStore } = useCart();
-  const { recipeRestrictions, recipeSubstitutions, menuEntries, setMenuSubstitutions, setRecipeSubstitution } = usePlanner();
+  const { pantryStock, cookingHistory, selectedStore, preparedMenuBatches } = useCart();
+  const { recipeRestrictions, recipeSubstitutions, menuEntries, menuWeek, legacyMenuWeek, setMenuSubstitutions, setRecipeSubstitution } = usePlanner();
   const source = inputRecipe.ingredientVariant?.source ?? inputRecipe;
   const entry = menuEntries.find(({ id }) => id === menuEntryId);
+  const sessionEntryId = menuEntryId && menuWeek !== legacyMenuWeek ? `${menuWeek}_${menuEntryId}` : menuEntryId;
+  const cookedRecord = menuEntryId ? preparedMenuBatches.get(menuEntryId) : undefined;
+  const menuCooked = cookedRecord?.recipeId === inputRecipe.id;
   const [substitutionIndex, setSubstitutionIndex] = useState<number | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [session, setSession] = useState(() => loadCookingSession(inputRecipe, menuEntryId));
+  const [session, setSession] = useState(() => loadCookingSession(inputRecipe, sessionEntryId));
   const [cooking, setCooking] = useState(false);
   const [starting, setStarting] = useState(false);
   const [transient, setTransient] = useState(false);
@@ -86,10 +89,11 @@ function RecipeDetails({
   const [servingsEdited, setServingsEdited] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
   const completedSteps = session.completed;
-  const attemptId = cookingAttemptId(inputRecipe, session, menuEntryId);
-  const hasSavedRecord = cookingHistory.some(({ id }) => id === attemptId);
+  const attemptId = cookingAttemptId(inputRecipe, session, sessionEntryId);
+  const hasSavedRecord = menuCooked || cookingHistory.some(({ id }) => id === attemptId);
   const recorded = hasSavedRecord && !transient;
-  const plannedChoices = entry ? entry.substitutions : nextAttemptChoices ?? recipeSubstitutions[source.id];
+  const plannedChoices = entry ? (menuCooked ? cookedRecord.menuSubstitutions ?? entry.substitutions : entry.substitutions)
+    : nextAttemptChoices ?? recipeSubstitutions[source.id];
   const isLiveAttempt = session.servings !== null && !session.finished && !recorded;
   const useAttempt = cooking || recordAttempt !== null || (!entry && !session.finished && !recorded);
   const choices = useAttempt ? session.substitutions ?? plannedChoices : plannedChoices;
@@ -124,11 +128,11 @@ function RecipeDetails({
     const before = submittedSession.current;
     if (transient || session === before) return;
     submittedSession.current = session;
-    void persistCookingProgress(inputRecipe, before, session, menuEntryId);
-  }, [inputRecipe, session, menuEntryId, transient]);
+    void persistCookingProgress(inputRecipe, before, session, sessionEntryId);
+  }, [inputRecipe, session, sessionEntryId, transient]);
 
   function applySubstitution(ruleId: string | null, remember: boolean) {
-    if (substitutionIndex === null) return;
+    if (substitutionIndex === null || menuCooked) return;
     const index = substitutionIndex;
     const update = (previous: NonNullable<typeof choices>) => {
       const next = { ...previous };
@@ -153,6 +157,7 @@ function RecipeDetails({
   }
 
   async function prepareAttempt(mode: 'cook' | 'record') {
+    if (menuCooked) return;
     setStarting(true);
     try {
       const restart = hasSavedRecord || (mode === 'cook' && session.finished);
@@ -162,7 +167,7 @@ function RecipeDetails({
       const choicesForAttempt = restart ? plannedChoices : session.substitutions ?? choices;
       const pending = await beginCookingAttempt(inputRecipe, current, {
         servings: quantity, substitutions: choicesForAttempt ?? {}, restart, servingsEdited,
-      }, menuEntryId);
+      }, sessionEntryId);
       if (!pending) {
         if (mode === 'cook') {
           setTransient(true);
@@ -179,7 +184,7 @@ function RecipeDetails({
       if (restart) setNextAttemptChoices(undefined);
       setServings(pending.servings ?? quantity);
       if (mode === 'cook') setCooking(true);
-      else setRecordAttempt(cookingAttemptId(inputRecipe, pending, menuEntryId));
+      else setRecordAttempt(cookingAttemptId(inputRecipe, pending, sessionEntryId));
     } finally {
       setStarting(false);
     }
@@ -199,7 +204,7 @@ function RecipeDetails({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={cooking || recordAttempt ? 'h-[min(44rem,90dvh)] max-w-2xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-none' : undefined}>
         {recordAttempt ? (
-          <CookingRecordForm recipe={localized} attemptId={recordAttempt}
+          <CookingRecordForm recipe={localized} attemptId={recordAttempt} menuEntryId={menuEntryId} menuWeek={menuWeek}
             initialServings={recordAttempt === attemptId && !servingsEdited ? session.servings ?? servings : servings}
             onSave={finishRecording} onCancel={() => setRecordAttempt(null)} />
         ) : cooking ? (
@@ -280,19 +285,19 @@ function RecipeDetails({
               </DialogDescription>
 
               {localized.steps.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Button ref={startButton} type="button" disabled={starting} onClick={() => void prepareAttempt('cook')}>
+                {!menuCooked && <Button ref={startButton} type="button" disabled={starting} onClick={() => void prepareAttempt('cook')}>
                   <CookingPot className="size-4" aria-hidden="true" />
                   {session.finished || recorded ? t('Готувати знову', 'Cook again')
                     : session.servings !== null ? t('Продовжити готувати', 'Resume cooking') : t('Почати готувати', 'Start cooking')}
-                </Button>
+                </Button>}
                 {!session.finished && !recorded && session.servings !== null && <span className="text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
                   {t(`Крок ${session.index + 1} із ${localized.steps.length}`, `Step ${session.index + 1} of ${localized.steps.length}`)}
                   {' · '}{formatServings(servingsEdited ? servings : session.servings, language)}
                 </span>}
-                <Button type="button" variant="outline" disabled={blockedChoice || starting} onClick={() => void prepareAttempt('record')}>
+                {!menuCooked && <Button type="button" variant="outline" disabled={blockedChoice || starting} onClick={() => void prepareAttempt('record')}>
                   <Check className="size-4" aria-hidden="true" />
                   {recorded ? t('Записати нове приготування', 'Log another cooking') : t('Позначити приготованим', 'Mark as cooked')}
-                </Button>
+                </Button>}
                 {recorded && <span className="text-xs font-medium text-[#487253] dark:text-[#9AC9A6]">{t('Приготовано', 'Cooked')}</span>}
               </div>}
 
@@ -384,7 +389,7 @@ function RecipeDetails({
                 {t('Інгредієнти', 'Ingredients')}
               </h3>
               <RecipeIngredientList ingredients={localized.ingredients} baseServings={recipe.baseServings} servings={servings} className="mt-4"
-                renderAction={(index) => getSubstitutionRules(source, index).length > 0 ? (
+                renderAction={(index) => !menuCooked && getSubstitutionRules(source, index).length > 0 ? (
                   <Button type="button" variant="ghost" size="sm" className="mt-1 min-h-10 px-0 text-xs text-[#487253] dark:text-[#9AC9A6]"
                     aria-label={t(`Чим замінити? · ${localized.ingredients[index].name}`, `What can I substitute? · ${localized.ingredients[index].name}`)}
                     onClick={() => setSubstitutionIndex(index)}>

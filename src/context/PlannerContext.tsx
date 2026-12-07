@@ -20,11 +20,14 @@ import {
   WEEK_DAYS,
   type PlannerStepId,
 } from '@/src/data/planner';
-import { asRecord, readIds, readInteger } from '@/src/lib/localStorage';
+import { asRecord, readIds, readInteger, userStorage } from '@/src/lib/localStorage';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { canUseLeftover, migrateFlatMenu, restoreMenuEntries, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { DEFAULT_MENU_PREFERENCES, MENU_MODES, MENU_DIFFICULTY, MENU_TIME_LIMITS, type MenuPreferences } from '@/src/lib/menuPreferences';
+import { copyPreviousMenu, currentMenuWeek, isMenuWeek, shiftMenuWeek } from '@/src/lib/menuWeeks';
+import { getCookedMenuBatches, newInventoryId } from '@/src/lib/inventoryTransactions';
+import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import { restoreRecipeSubstitutions, restoreSubstitutionChoices, substitutionsByRecipe, type SavedRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import type {
@@ -57,6 +60,9 @@ interface PlannerState {
   menuPreferences: MenuPreferences;
   excludedRecipeIds: string[];
   menuEntries: MenuEntry[];
+  menuWeek: string;
+  legacyMenuWeek: string;
+  savedMenuWeeks: Record<string, { entries: MenuEntry[]; initialized: boolean }>;
   hasInitializedPlan: boolean;
   recipeSubstitutions: SavedRecipeSubstitutions;
 }
@@ -65,7 +71,7 @@ type PlannerSetter<K extends keyof PlannerState> = Dispatch<SetStateAction<Plann
 
 interface PlannerContextValue extends PlannerState {
   recipeRestrictions: RecipeRestrictions;
-  readPlan: () => { menuEntries: MenuEntry[]; recipeRestrictions: RecipeRestrictions; usePantryForPlan: boolean } | null;
+  readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan'> & { recipeRestrictions: RecipeRestrictions } | null;
   setActiveStep: PlannerSetter<'activeStep'>;
   markSummaryReached: () => void;
   setDiners: PlannerSetter<'diners'>;
@@ -82,6 +88,8 @@ interface PlannerContextValue extends PlannerState {
   clearMenuExclusions: () => void;
   confirmPantryForPlan: (usePantry: boolean) => void;
   updateMenu: PlannerSetter<'menuEntries'>;
+  selectMenuWeek: (week: string) => void;
+  copyPreviousWeek: () => Promise<boolean>;
   saveMenuEntry: (draft: MenuEntryDraft) => void;
   setRecipeSubstitution: (recipeId: string, index: number, ruleId: string | null) => void;
   setMenuSubstitutions: (entryId: string, update: (choices: NonNullable<MenuEntry['substitutions']>) => NonNullable<MenuEntry['substitutions']>) => void;
@@ -91,8 +99,9 @@ interface PlannerContextValue extends PlannerState {
 
 const PlannerContext = createContext<PlannerContextValue | null>(null);
 const PLANNER_STORAGE_KEY = 'smakota-planner';
-const PLANNER_STORAGE_VERSION = 3;
-const PLANNER_READ_VERSIONS = [1, 2, PLANNER_STORAGE_VERSION];
+const ENTRY_SUBSTITUTIONS_VERSION = 3;
+const PLANNER_STORAGE_VERSION = 4;
+const PLANNER_READ_VERSIONS = [1, 2, ENTRY_SUBSTITUTIONS_VERSION, PLANNER_STORAGE_VERSION];
 const DEFAULT_APPLIANCES: KitchenApplianceId[] = ['stove', 'oven'];
 const KITCHEN_STEP_INDEX = PLANNER_STEPS.findIndex(({ id }) => id === 'kitchen');
 
@@ -110,7 +119,7 @@ function restorePlanner(saved: Record<string, unknown>, version = PLANNER_STORAG
     ? migrateFlatMenu(saved.plannedRecipeIds, selectedDays, selectedMeals, getPlannedServings(diners))
     : restoreMenuEntries(saved.menuEntries);
   const recipeSubstitutions = restoreRecipeSubstitutions(saved.recipeSubstitutions);
-  const menuEntries = version < PLANNER_STORAGE_VERSION
+  const menuEntries = version < ENTRY_SUBSTITUTIONS_VERSION
     ? entries.map((entry) => ({ ...entry, substitutions: entry.substitutions ?? recipeSubstitutions[entry.recipeId] ?? {} }))
     : entries;
   const hasInitializedPlan = typeof saved.hasInitializedPlan === 'boolean'
@@ -125,6 +134,14 @@ function restorePlanner(saved: Record<string, unknown>, version = PLANNER_STORAG
       selectedAppliances.some((id) => !DEFAULT_APPLIANCES.includes(id));
 
   const preferences = asRecord(saved.menuPreferences);
+  const legacyMenuWeek = isMenuWeek(saved.legacyMenuWeek) ? saved.legacyMenuWeek
+    : isMenuWeek(saved.menuWeek) ? saved.menuWeek : currentMenuWeek();
+  const menuWeek = isMenuWeek(saved.menuWeek) ? saved.menuWeek : legacyMenuWeek;
+  const savedMenuWeeks = Object.fromEntries(Object.entries(asRecord(saved.savedMenuWeeks)).flatMap(([week, raw]) => {
+    if (!isMenuWeek(week) || week === menuWeek) return [];
+    const { entries, initialized } = asRecord(raw);
+    return [[week, { entries: restoreMenuEntries(entries), initialized: initialized === true }]];
+  }));
   return {
     activeStep,
     hasReachedSummary: saved.hasReachedSummary === true || activeStep === 'summary' || (isLegacyPlan && hasInitializedPlan),
@@ -148,6 +165,9 @@ function restorePlanner(saved: Record<string, unknown>, version = PLANNER_STORAG
     },
     excludedRecipeIds: Array.isArray(saved.excludedRecipeIds) ? [...new Set(saved.excludedRecipeIds.filter(isEntityId))] : [],
     menuEntries,
+    menuWeek,
+    legacyMenuWeek,
+    savedMenuWeeks,
     hasInitializedPlan,
     recipeSubstitutions,
   };
@@ -165,7 +185,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const [state, persist, latest] = useStoredUserState(schema);
   const readPlan = useMemo(() => () => {
     const saved = latest();
-    return saved ? { menuEntries: saved.menuEntries, usePantryForPlan: saved.usePantryForPlan, recipeRestrictions: getRestrictions(saved) } : null;
+    return saved ? { menuEntries: saved.menuEntries, menuWeek: saved.menuWeek, legacyMenuWeek: saved.legacyMenuWeek,
+      usePantryForPlan: saved.usePantryForPlan, recipeRestrictions: getRestrictions(saved) } : null;
   }, [latest]);
   const actions = useMemo<Omit<PlannerContextValue, keyof PlannerState | 'recipeRestrictions' | 'readPlan'>>(() => {
     const setState: Dispatch<SetStateAction<PlannerState>> = (next) => {
@@ -200,7 +221,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       }));
     };
 
-    const updateMenu: PlannerSetter<'menuEntries'> = (next) => setState((prev) => ({
+    const updateMenu: PlannerSetter<'menuEntries'> = (next) => setState((prev) => prev.menuWeek !== state.menuWeek ? prev : ({
       ...prev,
       menuEntries: typeof next === 'function' ? next(prev.menuEntries) : next,
       hasInitializedPlan: true,
@@ -220,6 +241,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setWeeklyBudget: setter('weeklyBudget'),
       setMenuPreferences: setter('menuPreferences'),
       excludeMenuDish: (id) => setState((prev) => {
+        if (prev.menuWeek !== state.menuWeek) return prev;
         const entry = prev.menuEntries.find((item) => item.id === id);
         if (!entry) return prev;
         return { ...prev, excludedRecipeIds: [...new Set([...prev.excludedRecipeIds, entry.recipeId])],
@@ -228,14 +250,43 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       clearMenuExclusions: () => setState((prev) => ({ ...prev, excludedRecipeIds: [] })),
       confirmPantryForPlan: (usePantryForPlan: boolean) => setState((prev) => ({ ...prev, usePantryForPlan, activeStep: 'budget' })),
       updateMenu,
-      requestAutoFill: () => setState((prev) => ({ ...prev, hasInitializedPlan: false })),
+      selectMenuWeek: (week) => {
+        if (!isMenuWeek(week)) return;
+        setState((prev) => {
+          if (prev.menuWeek === week) return prev;
+          const savedMenuWeeks = { ...prev.savedMenuWeeks };
+          const target = savedMenuWeeks[week];
+          delete savedMenuWeeks[week];
+          if (prev.hasInitializedPlan || prev.menuEntries.length) {
+            savedMenuWeeks[prev.menuWeek] = { entries: prev.menuEntries, initialized: prev.hasInitializedPlan };
+          }
+          return { ...prev, savedMenuWeeks, menuWeek: week, menuEntries: target?.entries ?? [], hasInitializedPlan: target?.initialized ?? false };
+        });
+      },
+      copyPreviousWeek: async () => {
+        let copied: MenuEntry[] | undefined;
+        const saved = await persist((prev) => {
+          if (prev.menuWeek !== state.menuWeek) return prev;
+          const previous = prev.savedMenuWeeks[shiftMenuWeek(prev.menuWeek, -1)]?.entries ?? [];
+          const next = copyPreviousMenu(previous, prev.menuEntries, newInventoryId);
+          if (next === prev.menuEntries) return prev;
+          copied = next;
+          return { ...prev, menuEntries: next, hasInitializedPlan: true };
+        });
+        return saved.menuEntries === copied;
+      },
+      requestAutoFill: () => setState((prev) => prev.menuWeek === state.menuWeek ? { ...prev, hasInitializedPlan: false } : prev),
       saveMenuEntry: (draft: MenuEntryDraft) => {
         if (!isEntityId(draft.recipeId) || !isServingCount(draft.servings) ||
             !WEEK_DAYS.some(({ id }) => id === draft.day) || !MEAL_OPTIONS.some(({ id }) => id === draft.meal)) return;
         const id = draft.id ?? (globalThis.crypto?.randomUUID?.() ?? `meal-${Date.now()}-${Math.random().toString(36).slice(2)}`);
         setState((previous) => {
+          if (previous.menuWeek !== state.menuWeek) return previous;
           const existing = previous.menuEntries.find((entry) => entry.id === draft.id);
           if (draft.id && !existing) return previous;
+          const cart = userStorage.read(CART_STORAGE_KEY);
+          const cooked = cart.ok ? getCookedMenuBatches(readCart(cart.value).cookingHistory, previous.menuWeek, previous.legacyMenuWeek) : undefined;
+          if (existing && cooked?.get(existing.id)?.recipeId === existing.recipeId) return previous;
           const choices = draft.substitutions ?? (existing?.recipeId === draft.recipeId ? existing.substitutions : undefined) ??
             previous.recipeSubstitutions[draft.recipeId];
           const source = draft.leftoverOf ? previous.menuEntries.find((item) => item.id === draft.leftoverOf) : undefined;
@@ -243,7 +294,9 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
             if (!source || !canUseLeftover(source, draft)) return previous;
             const otherPortions = previous.menuEntries.reduce((sum, item) =>
               sum + (item.id !== draft.id && item.leftoverOf === source.id && canUseLeftover(source, item) ? item.servings : 0), 0);
-            if (!isServingCount(source.servings + otherPortions + draft.servings)) return previous;
+            const total = source.servings + otherPortions + draft.servings;
+            const prepared = cooked?.get(source.id);
+            if (!isServingCount(total) || (prepared?.recipeId === source.recipeId && total > prepared.servings)) return previous;
           }
           const menuEntries = updateMenuDraft(previous.menuEntries, {
             ...draft, pinned: existing?.pinned ?? draft.pinned, substitutions: restoreSubstitutionChoices(draft.recipeId, choices),
@@ -265,9 +318,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           return { ...previous, recipeSubstitutions: next };
         });
       },
-      resetPlanner: () => setState(restorePlanner({})),
+      resetPlanner: () => setState((prev) => ({ ...restorePlanner({}), menuWeek: prev.menuWeek,
+        legacyMenuWeek: prev.legacyMenuWeek, savedMenuWeeks: prev.savedMenuWeeks })),
     };
-  }, [persist]);
+  }, [persist, state.menuWeek]);
 
   const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances } = state;
   const recipeRestrictions = useMemo<RecipeRestrictions>(() => ({

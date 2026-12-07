@@ -30,6 +30,7 @@ import { PurchaseTransferDialog } from '@/src/components/shopping/PurchaseTransf
 import { CustomShoppingProductForm, CustomShoppingProductRow, shoppingCategories } from '@/src/components/shopping/CustomShoppingProducts';
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { getUnitPrice } from '@/src/lib/shoppingBasket';
+import { formatMenuWeek } from '@/src/lib/menuWeeks';
 import { cn } from '@/src/lib/utils';
 
 interface ShoppingListPageProps {
@@ -60,7 +61,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
     planUnavailable,
     menuConflictCount,
   } = useCart();
-  const { hasReachedSummary, setActiveStep, menuEntries } = usePlanner();
+  const { hasReachedSummary, setActiveStep, menuEntries, menuWeek } = usePlanner();
 
   const handleBackToSummary = () => {
     setActiveStep('summary');
@@ -123,7 +124,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
   const handleCopyShoppingList = async () => {
     if (itemCount === 0) return;
     const lines = [
-      `${t('Список покупок', 'Shopping list')} (${activeStore.name})`,
+      `${t('Список покупок', 'Shopping list')} (${activeStore.name}) · ${formatMenuWeek(menuWeek, language)}`,
       ...cartItems.map(({ product, quantity, lineTotalUah, checked, planned }) => {
         const p = localizeProduct(product, language);
         const need = planned
@@ -194,6 +195,7 @@ export function ShoppingListPage({ onNavigate }: ShoppingListPageProps) {
           <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl">
             {t('Список покупок', 'Shopping List')}
           </h1>
+          <p className="mt-1 text-sm font-medium tabular-nums text-[#487253] dark:text-[#9AC9A6]">{formatMenuWeek(menuWeek, language)}</p>
           <p className="mt-2 max-w-2xl text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
             {t(
               'Порівняйте вартість кошика в семи мережах і оберіть магазин для списку покупок.',
