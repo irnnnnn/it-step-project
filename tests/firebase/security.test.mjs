@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, test } from 'node:test';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { deleteApp } from 'firebase/app';
+import { connectAuthEmulator, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  collection, connectFirestoreEmulator, deleteDoc, disableNetwork, doc, enableNetwork, getDoc, getDocs,
+  limit, query, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch,
+} from 'firebase/firestore';
+import { getFirebaseServices } from '../../src/lib/firebase/client.ts';
+import { createUserRepository } from '../../src/lib/firebase/repository.ts';
+import { previewGuestImport } from '../../src/lib/firebase/guestImport.ts';
+
+const projectId = 'demo-smakota';
+const monday = '2026-12-07';
+const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+assert.match(firestoreHost ?? '', /^127\.0\.0\.1:\d+$/);
+assert.match(authHost ?? '', /^127\.0\.0\.1:\d+$/);
+assert.equal(process.env.GCLOUD_PROJECT, projectId);
+
+let env;
+const path = (db, uid, name, id) => doc(db, 'users', uid, name, id);
+const envelope = (data) => ({
+  schemaVersion: 1, revision: 1, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), deleted: false, data,
+});
+const settings = { language: 'uk', theme: 'light', shoppingView: 'overview' };
+const entry = { week: monday, entryId: 'dinner', recipeId: 'vegetable-ragout', day: 'mon', meal: 'dinner',
+  servings: 2, source: 'manual', pinned: false, leftoverOf: null, position: 0 };
+const user = (uid) => env.authenticatedContext(uid).firestore();
+const repository = (db, uid = 'alice') => createUserRepository(db, { currentUser: { uid } });
+const command = (sourceId, changes, kind = 'purchase') => ({ kind, sourceId, changes });
+const stock = (ingredientId, quantity, expectedRevision = null) => ({ ingredientId, expectedRevision, stock: { quantity, unit: 'g' } });
+const failure = (code) => (error) => error.code === code;
+
+before(async () => {
+  const [host, port] = firestoreHost.split(':');
+  env = await initializeTestEnvironment({ projectId, firestore: {
+    host, port: Number(port), rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
+  } });
+});
+beforeEach(async () => env.clearFirestore());
+after(async () => env?.cleanup());
+
+test('denies guests, other UIDs, undeclared collections, and user writes to system entitlements', async () => {
+  const alice = user('alice');
+  const bob = user('bob');
+  const guest = env.unauthenticatedContext().firestore();
+  await assertSucceeds(setDoc(path(alice, 'alice', 'settings', 'main'), envelope(settings)));
+  await assertSucceeds(getDoc(path(alice, 'alice', 'settings', 'main')));
+  await assertFails(getDoc(path(guest, 'alice', 'settings', 'main')));
+  await assertFails(getDoc(path(bob, 'alice', 'settings', 'main')));
+  await assertFails(updateDoc(path(bob, 'alice', 'settings', 'main'), { 'data.theme': 'dark' }));
+  await assertFails(setDoc(path(guest, 'guest', 'settings', 'main'), envelope(settings)));
+  await assertFails(setDoc(path(alice, 'bob', 'settings', 'main'), envelope(settings)));
+  await assertFails(getDocs(query(collection(bob, 'users/alice/settings'), limit(2))));
+  await assertFails(setDoc(path(alice, 'alice', 'unknown', 'main'), envelope(settings)));
+  await assertFails(setDoc(doc(alice, 'users/alice'), { role: 'admin' }));
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(path(context.firestore(), 'alice', 'system', 'entitlements'), { premium: false, role: 'member' });
+  });
+  await assertSucceeds(getDoc(path(alice, 'alice', 'system', 'entitlements')));
+  await assertFails(getDoc(path(bob, 'alice', 'system', 'entitlements')));
+  await assertFails(setDoc(path(alice, 'alice', 'system', 'entitlements'), { premium: true, role: 'admin' }));
+  await assertFails(getDoc(path(alice, 'alice', 'system', 'some-other-document')));
+  await assertFails(setDoc(path(alice, 'alice', 'profiles', 'main'), envelope({ displayName: 'A', role: 'admin' })));
+  await assertFails(setDoc(path(alice, 'alice', 'profiles', 'main'), envelope({ displayName: 'A', premium: true })));
+});
+
+test('rejects malformed fields, out-of-range servings, falsified metadata and physical deletion', async () => {
+  const db = user('alice');
+  const ref = path(db, 'alice', 'menuEntries', 'meal-monday');
+  await assertFails(setDoc(ref, envelope({ ...entry, servings: 0 })));
+  await assertFails(setDoc(ref, envelope({ ...entry, servings: 1001 })));
+  await assertFails(setDoc(ref, envelope({ ...entry, servings: 2.5 })));
+  await assertFails(setDoc(ref, envelope({ ...entry, servings: '2' })));
+  await assertFails(setDoc(ref, envelope({ ...entry, meal: 'other' })));
+  await assertFails(setDoc(ref, envelope({ ...entry, leftoverOf: entry.entryId })));
+  await assertFails(setDoc(ref, { ...envelope(entry), ownerId: 'bob' }));
+  await assertFails(setDoc(ref, { ...envelope(entry), revision: 2 }));
+  await assertFails(setDoc(ref, { ...envelope(entry), createdAt: Timestamp.fromMillis(0) }));
+  await assertSucceeds(setDoc(ref, envelope(entry)));
+  await assertFails(updateDoc(ref, { revision: 4, updatedAt: serverTimestamp(), 'data.servings': 5 }));
+  await assertFails(updateDoc(ref, { revision: 2, updatedAt: serverTimestamp(), schemaVersion: 2 }));
+  await assertFails(updateDoc(ref, { revision: 2, updatedAt: serverTimestamp(), createdAt: Timestamp.fromMillis(0) }));
+  await assertFails(deleteDoc(ref));
+  await assertSucceeds(updateDoc(ref, { revision: 2, updatedAt: serverTimestamp(), 'data.servings': 3 }));
+});
+
+test('bounds owner queries and supports revision conflicts, no-op saves and tombstones', async () => {
+  const db = user('alice');
+  const repo = repository(db);
+  assert.equal(await repo.save('menuEntries', 'meal-monday', entry, null), 1);
+  assert.equal(await repo.save('menuEntries', 'meal-monday', entry, 1), 1);
+  const outcomes = await Promise.allSettled([
+    repo.save('menuEntries', 'meal-monday', { ...entry, servings: 3 }, 1),
+    repo.save('menuEntries', 'meal-monday', { ...entry, servings: 4 }, 1),
+  ]);
+  assert.equal(outcomes.filter(({ status }) => status === 'fulfilled').length, 1);
+  assert.equal(outcomes.find(({ status }) => status === 'rejected').reason.code, 'conflict');
+  await repo.save('menuEntries', 'meal-tuesday', { ...entry, day: 'tue', entryId: 'dinner-tue' }, null);
+  const entries = collection(db, 'users/alice/menuEntries');
+  await assertFails(getDocs(entries));
+  await assertFails(getDocs(query(entries, limit(51))));
+  const first = await repo.list('menuEntries', { pageSize: 1, week: monday });
+  assert.equal(first.nextId, 'meal-monday');
+  const second = await repo.list('menuEntries', { afterId: first.nextId, week: monday });
+  assert.deepEqual(second.records.map(({ id }) => id), ['meal-tuesday']);
+  await repo.archive('menuEntries', 'meal-monday', 2);
+  assert.equal((await repo.get('menuEntries', 'meal-monday')).deleted, true);
+  await assert.rejects(repo.save('menuEntries', 'meal-monday', entry, null), failure('conflict'));
+  assert.deepEqual((await repo.list('menuEntries')).records.map(({ id }) => id), ['meal-tuesday']);
+  await assert.rejects(repository(db, 'bob').get('menuEntries', 'meal-tuesday'), failure('denied'));
+});
+
+test('applies a batch once, rejects stale mutations atomically and protects pantry fields and receipts', async () => {
+  const db = user('alice');
+  const repo = repository(db);
+  const ingredients = ['rice', 'potato', 'carrot', 'buckwheat', 'cucumber', 'garlic', 'tomato', 'onion'];
+  const request = command('checkout-1', ingredients.map((id) => stock(id, 500)));
+  const id = 'a'.repeat(64);
+  const pantry = path(db, 'alice', 'pantry', 'rice');
+  await assertFails(setDoc(pantry, envelope({ present: true, quantity: 500, unit: 'g', lastOperationId: id })));
+  await assertFails(setDoc(path(db, 'alice', 'inventoryOperations', id),
+    envelope({ kind: 'purchase', fingerprint: id, stockIds: ['rice'] })));
+  const invalidPair = writeBatch(db);
+  invalidPair.set(pantry, envelope({ present: true, quantity: 10_001, unit: 'kg', lastOperationId: id }));
+  invalidPair.set(path(db, 'alice', 'inventoryOperations', id), envelope({ kind: 'purchase', fingerprint: id, stockIds: ['rice'] }));
+  await assertFails(invalidPair.commit());
+  assert.equal((await getDoc(pantry)).exists(), false);
+  const applied = await repo.commitInventory(request);
+  assert.equal(applied.status, 'applied');
+  const retry = await repo.commitInventory({ ...request, changes: [...request.changes].reverse() });
+  assert.deepEqual(retry, { id: applied.id, status: 'already-applied' });
+  assert.equal((await repo.get('pantry', 'rice')).data.quantity, 500);
+  assert.equal((await repo.list('pantry')).records.length, ingredients.length);
+  await assert.rejects(repo.commitInventory(command('checkout-1', [stock('rice', 501)])), failure('operation-collision'));
+  await assert.rejects(repo.commitInventory(command('checkout-stale', [stock('rice', 800), stock('cucumber', 800, 1)])), failure('conflict'));
+  assert.equal((await repo.get('pantry', 'cucumber')).data.quantity, 500);
+  await assertFails(updateDoc(pantry, { revision: 2, updatedAt: serverTimestamp(), 'data.quantity': 1 }));
+  await assertFails(deleteDoc(path(db, 'alice', 'inventoryOperations', applied.id)));
+  await assertFails(getDoc(path(user('bob'), 'alice', 'pantry', 'rice')));
+  assert.equal((await repo.commitInventory(command('consume-1', [stock('rice', 250, 1)], 'cook'))).status, 'applied');
+  assert.equal((await repo.get('pantry', 'rice')).revision, 2);
+  await assert.rejects(repo.commitInventory(command('consume-overflow', [stock('rice', 10_000_001, 2)], 'cook')), failure('invalid-data'));
+  assert.equal((await repo.commitInventory(command('consume-rest', [{ ingredientId: 'rice', stock: null, expectedRevision: 2 }], 'cook'))).status, 'applied');
+  assert.equal((await repo.get('pantry', 'rice')).data.present, false);
+  assert.equal((await repo.list('pantry')).records.length, ingredients.length - 1);
+});
+
+test('validates a synthetic guest preview against the actual Firestore rules', async () => {
+  const wrap = (version, data) => JSON.stringify({ version, data });
+  const local = new Map([
+    ['smakota-lang', 'uk'],
+    ['smakota-theme', 'dark'],
+    ['smakota-planner', wrap(4, { menuWeek: monday, legacyMenuWeek: monday, hasInitializedPlan: true,
+      menuEntries: [{ id: 'local-entry', recipeId: 'vegetable-ragout', day: 'mon', meal: 'dinner', servings: 2 }],
+      recipeSubstitutions: { 'vegetable-ragout': { 5: 'canned-tomatoes' } }, excludedRecipeIds: ['lamingtons'] })],
+    ['smakota-cart', wrap(5, { pantryStock: { potato: { quantity: 250, unit: 'g' } }, selectedStoreId: 'atb',
+      entries: { rice: { quantity: 1, amount: { value: 500, unit: 'g' }, basis: '350/g' } },
+      customItems: [{ id: 'bag', name: 'Ягоди', quantity: 1, category: 'Заморожені продукти', checked: false }],
+      cookingHistory: [{ id: 'local-dish', recipeId: 'vegetable-ragout', cookedAt: '2026-12-07T11:00:00.000Z',
+        servings: 2, rating: 4, note: '', deductions: [{ pantryId: 'potato', stockUnit: 'g', value: 150, unit: 'g' }] }] })],
+    ['smakota-cookbook', wrap(1, { favoriteIds: ['vegetable-ragout'],
+      collections: [{ id: 'quick', name: 'Швидко', recipeIds: ['vegetable-ragout'] }],
+      notes: { 'vegetable-ragout': 'На вечерю' } })],
+  ]);
+  const repo = repository(user('alice'));
+  const preview = await previewGuestImport({ read: (key) => ({ ok: true, value: local.get(key) ?? null }) }, monday);
+  assert.deepEqual(preview.issues, []);
+  assert.equal(preview.records.length, 15);
+  await Promise.all(preview.records.map(({ collection, id, data }) => repo.save(collection, id, data, null)));
+  await repo.commitInventory(preview.inventory[0]);
+  assert.equal((await repo.get('plannerPreferences', 'main')).data.store, 'atb');
+  assert.equal((await repo.list('shoppingItems', { week: monday })).records.length, 1);
+  assert.equal((await repo.list('cookingDeductions')).records[0].data.amount, 150);
+});
+
+test('uses Auth and Firestore through the lazy client on emulators and returns an explicit offline failure', async () => {
+  const envVars = { VITE_FIREBASE_API_KEY: 'AIza' + 'x'.repeat(35), VITE_FIREBASE_PROJECT_ID: projectId,
+    VITE_FIREBASE_AUTH_DOMAIN: 'demo-smakota.firebaseapp.com', VITE_FIREBASE_APP_ID: '1:123456:web:aabbcc' };
+  const [one, two] = await Promise.all([getFirebaseServices(envVars), getFirebaseServices(envVars)]);
+  assert.equal(one.status, 'ready');
+  assert.equal(one.services.app, two.services.app);
+  const { app, auth, db } = one.services;
+  const [host, port] = firestoreHost.split(':');
+  connectFirestoreEmulator(db, host, Number(port));
+  connectAuthEmulator(auth, 'http://' + authHost, { disableWarnings: true });
+  try {
+    assert.throws(() => createUserRepository(db, auth), failure('signed-out'));
+    const credential = await createUserWithEmailAndPassword(auth, 'local-fixture@example.invalid', 'emulator-only-password');
+    const repo = createUserRepository(db, auth);
+    assert.equal(repo.uid, credential.user.uid);
+    await repo.save('settings', 'main', settings, null);
+    assert.deepEqual((await repo.get('settings', 'main')).data, settings);
+    await disableNetwork(db);
+    await assert.rejects(repo.get('settings', 'main'), failure('unavailable'));
+    assert.deepEqual((await repo.getCached('settings', 'main')).record.data, settings);
+    await enableNetwork(db);
+    assert.deepEqual((await repo.get('settings', 'main')).data, settings);
+    await signOut(auth);
+    await assert.rejects(repo.get('settings', 'main'), failure('signed-out'));
+  } finally {
+    await deleteApp(app);
+  }
+});

@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "demo-smakota",
+    "production": "smakota2026-9ab79"
+  }
+}

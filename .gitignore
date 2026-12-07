@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+.firebase/
+firebase-export*/
+*-service-account.json
+*firebase-adminsdk*.json
