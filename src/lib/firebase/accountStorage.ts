@@ -6,10 +6,22 @@ import { withStorageTransaction } from '@/src/lib/storageTransaction';
 const inventoryDraftVersion = 1;
 type AccountStorage = UserStorage & { transact<T>(key: string, action: () => T): Promise<T> };
 
+const accountPrefix = 'smakota-account:';
+
+export function accountStorageKey(uid: string, key: string) {
+  if (!isOwnUid(uid)) throw new TypeError('Account UID is required.');
+  return `${accountPrefix}${JSON.stringify([uid, key])}`;
+}
+
+export function isAccountStorageKey(key: string, uid?: string) {
+  return uid === undefined ? key.startsWith(accountPrefix)
+    : key.startsWith(`${accountPrefix}[${JSON.stringify(uid)},`);
+}
+
 export function createAccountStorage(uid: string, storage: UserStorage = userStorage,
   coordinate = withStorageTransaction): AccountStorage {
   if (!isOwnUid(uid)) throw new TypeError('Account UID is required.');
-  const scoped = (key: string) => `smakota-account:${JSON.stringify([uid, key])}`;
+  const scoped = (key: string) => accountStorageKey(uid, key);
   return {
     read: (key) => storage.read(scoped(key)),
     write: (key, value) => storage.write(scoped(key), value),

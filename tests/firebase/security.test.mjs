@@ -206,3 +206,47 @@ test('uses Auth and Firestore through the lazy client on emulators and returns a
     await deleteApp(app);
   }
 });
+
+test('loads the same basic profile across concurrent requests and account switches', async () => {
+  const { initializeApp } = await import('firebase/app');
+  const { getAuth } = await import('firebase/auth');
+  const { getFirestore, terminate } = await import('firebase/firestore');
+  const { createAuthActions, loadOrCreateProfile } = await import('../../src/lib/firebase/auth.ts');
+  const app = initializeApp({ projectId, apiKey: 'demo-local-auth' }, 'profile-test');
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  connectAuthEmulator(auth, `http://${authHost}`, { disableWarnings: true });
+  const [host, port] = firestoreHost.split(':');
+  connectFirestoreEmulator(db, host, Number(port));
+  const services = { app, auth, db };
+  const actions = createAuthActions(auth, 'http://localhost/account');
+
+  try {
+    const email = 'profile-test@example.test';
+    const password = 'EmulatedPass1!';
+    assert.equal((await actions.signUp('Olena', email, password)).sent, true);
+    const user = auth.currentUser;
+    const expected = { displayName: 'Olena' };
+    assert.deepEqual(await Promise.all([
+      loadOrCreateProfile(services, user),
+      loadOrCreateProfile(services, user),
+    ]), [expected, expected]);
+    assert.equal((await createUserRepository(db, auth).get('profiles', 'main')).revision, 1);
+    assert.equal(await actions.resend(user), 'cooldown');
+
+    await actions.signOut();
+    assert.equal(auth.currentUser, null);
+    await createUserWithEmailAndPassword(auth, 'profile-test-other@example.test', password);
+    await assert.rejects(loadOrCreateProfile(services, user), failure('signed-out'));
+    assert.deepEqual(await loadOrCreateProfile(services, auth.currentUser), { displayName: '' });
+
+    await actions.signOut();
+    await actions.signIn(email, password);
+    assert.equal(auth.currentUser.uid, user.uid);
+    assert.deepEqual(await loadOrCreateProfile(services, auth.currentUser), expected);
+    assert.equal((await createUserRepository(db, auth).get('profiles', 'main')).revision, 1);
+  } finally {
+    await terminate(db);
+    await deleteApp(app);
+  }
+});

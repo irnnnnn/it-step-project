@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookMarked, Menu, Moon, Sun, UtensilsCrossed } from 'lucide-react';
+import { BookMarked, ChefHat, Menu, Moon, Sun, UtensilsCrossed } from 'lucide-react';
 import { BRAND_NAME, NAV_ITEMS } from '@/src/data/home';
 import { BRAND_EN, NAV_EN } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
@@ -15,6 +15,7 @@ import {
   SheetTrigger,
 } from '@/src/components/ui/sheet';
 import { cn } from '@/src/lib/utils';
+import { AccountControl } from './AccountControl';
 
 interface HeaderProps {
   currentRoute: AppRoute;
@@ -46,7 +47,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA]/95 dark:bg-[#111612]/95 backdrop-blur-sm transition-colors duration-200">
-      <div className="mx-auto flex h-17 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6 xl:gap-8 xl:px-8">
+      <div className="mx-auto flex h-17 max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-6 xl:gap-5 xl:px-8">
         <a
           href="/"
           onClick={(e) => handleLinkClick(e, '/')}
@@ -90,7 +91,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {/* Language switch (UA / EN) */}
           <div
             role="group"
@@ -147,10 +148,13 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
             type="button"
             size="lg"
             onClick={() => onNavigate('/cook')}
-            className="cta-header-btn hidden md:inline-flex px-6 lg:px-4 xl:px-6 shadow-[0_8px_22px_-8px_rgba(86,131,98,0.52)] hover:shadow-[0_12px_28px_-8px_rgba(86,131,98,0.65)]"
+            className="cta-header-btn hidden md:inline-flex px-4 lg:px-3 xl:px-4 shadow-[0_8px_22px_-8px_rgba(86,131,98,0.52)] hover:shadow-[0_12px_28px_-8px_rgba(86,131,98,0.65)]"
           >
-            {t('Що приготувати?', 'What to cook?')}
+            <ChefHat aria-hidden="true" className="hidden size-5 lg:block xl:hidden" />
+            <span className="lg:sr-only xl:not-sr-only">{t('Що приготувати?', 'What to cook?')}</span>
           </Button>
+
+          <AccountControl currentRoute={currentRoute} onNavigate={onNavigate} />
 
           <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild>

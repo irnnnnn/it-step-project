@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import type { AppRoute } from '@/src/types/navigation';
+import { AuthProvider, useAuth } from '@/src/context/AuthContext';
+import { UserDataScope } from '@/src/context/UserDataScope';
 import { CartProvider } from '@/src/context/CartContext';
 import { PlannerProvider } from '@/src/context/PlannerContext';
 import { CookbookProvider } from '@/src/context/CookbookContext';
@@ -27,6 +29,10 @@ const CookbookPage = lazy(() =>
   import('@/src/pages/CookbookPage').then(({ CookbookPage }) => ({ default: CookbookPage }))
 );
 
+const AccountPage = lazy(() =>
+  import('@/src/pages/AccountPage').then(({ AccountPage }) => ({ default: AccountPage }))
+);
+
 function PageLoading() {
   const { t } = useSettings();
   return (
@@ -44,6 +50,7 @@ const VALID_ROUTES: AppRoute[] = [
   '/cookbook',
   '/menu',
   '/shopping-list',
+  '/account',
 ];
 
 function resolveRoute(pathname: string): AppRoute {
@@ -54,7 +61,9 @@ function resolveRoute(pathname: string): AppRoute {
   return '/';
 }
 
-export default function App() {
+function AppContent() {
+  const { status, user } = useAuth();
+  const { t } = useSettings();
   const [currentRoute, setCurrentRoute] = useState<AppRoute>(() =>
     resolveRoute(window.location.pathname)
   );
@@ -96,30 +105,48 @@ export default function App() {
         return <CookbookPage onNavigate={navigate} />;
       case '/menu':
         return <MenuPage onNavigate={navigate} />;
+      case '/account':
+        return <AccountPage onNavigate={navigate} />;
       case '/shopping-list':
         return <ShoppingListPage onNavigate={navigate} />;
     }
   };
 
+  if (status === 'checking') return (
+    <div className="min-h-screen bg-background text-foreground">
+      <p role="status" className="mx-auto max-w-[1200px] px-4 py-10 text-sm text-muted-foreground sm:px-6">
+        {t('Перевіряємо вхід…', 'Checking your session…')}
+      </p>
+    </div>
+  );
+
+  return (
+    <UserDataScope uid={user?.uid}>
+      <PlannerProvider>
+        <CartProvider>
+          <CookbookProvider>
+            <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
+              <Header currentRoute={currentRoute} onNavigate={navigate} />
+              <StorageNotice />
+
+              <main className="flex-1">
+                <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>
+              </main>
+
+              <Footer onNavigate={navigate} />
+            </div>
+          </CookbookProvider>
+        </CartProvider>
+      </PlannerProvider>
+    </UserDataScope>
+  );
+}
+
+export default function App() {
   return (
     <SettingsProvider>
       <MotionConfig reducedMotion="user">
-        <PlannerProvider>
-          <CartProvider>
-            <CookbookProvider>
-              <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
-                <Header currentRoute={currentRoute} onNavigate={navigate} />
-                <StorageNotice />
-
-                <main className="flex-1">
-                  <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>
-                </main>
-
-                <Footer onNavigate={navigate} />
-              </div>
-            </CookbookProvider>
-          </CartProvider>
-        </PlannerProvider>
+        <AuthProvider><AppContent /></AuthProvider>
       </MotionConfig>
     </SettingsProvider>
   );

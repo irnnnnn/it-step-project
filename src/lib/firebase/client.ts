@@ -35,9 +35,9 @@ export function resolveFirebaseConfig(env: WebEnvironment): FirebaseOptions | Ex
   };
 }
 
-let pending: { config: FirebaseOptions; result: Promise<FirebaseConnection> } | undefined;
+let pending: { config: FirebaseOptions; emulated: boolean; result: Promise<FirebaseConnection> } | undefined;
 
-async function initialize(config: FirebaseOptions): Promise<FirebaseConnection> {
+async function initialize(config: FirebaseOptions, emulated: boolean): Promise<FirebaseConnection> {
   try {
     const [appSdk, authSdk, firestoreSdk] = await Promise.all([
       import('firebase/app'), import('firebase/auth'), import('firebase/firestore'),
@@ -47,23 +47,31 @@ async function initialize(config: FirebaseOptions): Promise<FirebaseConnection> 
       return { status: 'guest', reason: 'invalid-config' };
     }
     const app = existing ?? appSdk.initializeApp(config, appName);
-    return { status: 'ready', services: { app, auth: authSdk.getAuth(app), db: firestoreSdk.getFirestore(app) } };
+    const auth = authSdk.getAuth(app);
+    const db = firestoreSdk.getFirestore(app);
+    if (emulated) {
+      authSdk.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      firestoreSdk.connectFirestoreEmulator(db, '127.0.0.1', 8088);
+    }
+    return { status: 'ready', services: { app, auth, db } };
   } catch {
     return { status: 'guest', reason: 'initialization-failed' };
   }
 }
 
-// Account flows call this explicitly. Guest routes do not load the SDK or subscribe to Firebase.
+// A build without valid public configuration stays in guest mode without loading Firebase.
 export function getFirebaseServices(env: WebEnvironment = import.meta.env ?? {}): Promise<FirebaseConnection> {
   const config = resolveFirebaseConfig(env);
   if ('status' in config) return Promise.resolve(config);
-  if (pending) return JSON.stringify(pending.config) === JSON.stringify(config) ? pending.result :
+  const emulated = env.VITE_FIREBASE_USE_EMULATORS === 'true' && config.projectId === 'demo-smakota' &&
+    typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  if (pending) return pending.emulated === emulated && JSON.stringify(pending.config) === JSON.stringify(config) ? pending.result :
     Promise.resolve({ status: 'guest', reason: 'invalid-config' });
 
-  const result = initialize(config).then((connection) => {
+  const result = initialize(config, emulated).then((connection) => {
     if (connection.status === 'guest') pending = undefined;
     return connection;
   });
-  pending = { config, result };
+  pending = { config, emulated, result };
   return result;
 }
