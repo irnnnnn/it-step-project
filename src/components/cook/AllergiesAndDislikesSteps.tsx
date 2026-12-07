@@ -54,16 +54,12 @@ interface AllergiesStepProps {
   selectedAllergens: AllergenId[];
   onToggleAllergen: (id: AllergenId) => void;
   onClearAllergens: () => void;
-  onBack: () => void;
-  onNext: () => void;
 }
 
-export function AllergiesStep({
+function AllergiesOptions({
   selectedAllergens,
   onToggleAllergen,
   onClearAllergens,
-  onBack,
-  onNext,
 }: AllergiesStepProps) {
   const { language, t } = useSettings();
   const localizedAllergens = MAJOR_ALLERGENS.map((a) =>
@@ -71,7 +67,7 @@ export function AllergiesStep({
   );
 
   return (
-    <div className="mt-10 space-y-10">
+    <div className="space-y-4">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h2 className="font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1] sm:text-3xl">
@@ -104,7 +100,7 @@ export function AllergiesStep({
               onClick={() => onToggleAllergen(allergen.id)}
               aria-pressed={isSelected}
               className={cn(
-                'relative flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all duration-200 active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
+                'relative flex items-start gap-2 rounded-2xl border p-2.5 sm:p-4 text-left transition-all duration-200 active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
                 isSelected
                   ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE] dark:bg-[#202A22]'
                   : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] hover:border-[#7DA988] dark:hover:border-[#639470] hover:bg-[#EDF4EE]/40 dark:hover:bg-[#202A22]/60'
@@ -140,34 +136,6 @@ export function AllergiesStep({
         })}
       </div>
 
-      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
-        <div className="text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
-          {selectedAllergens.length === 0
-            ? t(
-                'Алергенів не обрано — усі інгредієнти доступні.',
-                'No allergens selected — all ingredients are included.'
-              )
-            : `${t('Виключено алергенів:', 'Excluded allergens:')} ${
-                selectedAllergens.length
-              }`}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            className="bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/80 dark:hover:bg-[#181F1A]/80"
-            onClick={onBack}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{t('Назад', 'Back')}</span>
-          </Button>
-          <Button type="button" size="lg" onClick={onNext}>
-            <span>{t('Далі: Що не подобається', 'Next: Disliked foods')}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -176,16 +144,12 @@ interface DislikesStepProps {
   selectedDislikes: DislikedFoodId[];
   onToggleDislike: (id: DislikedFoodId) => void;
   onClearDislikes: () => void;
-  onBack: () => void;
-  onNext: () => void;
 }
 
-export function DislikesStep({
+function DislikesOptions({
   selectedDislikes,
   onToggleDislike,
   onClearDislikes,
-  onBack,
-  onNext,
 }: DislikesStepProps) {
   const { language, t } = useSettings();
   const localizedDislikes = COMMON_DISLIKES.map((d) =>
@@ -193,7 +157,7 @@ export function DislikesStep({
   );
 
   return (
-    <div className="mt-10 space-y-10">
+    <div className="space-y-4">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h2 className="font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1] sm:text-3xl">
@@ -257,33 +221,27 @@ export function DislikesStep({
         })}
       </div>
 
-      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
-        <div className="text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
-          {selectedDislikes.length === 0
-            ? t(
-                'Обмежень за смаком не обрано.',
-                'No taste exclusions selected.'
-              )
-            : `${t('Виключено продуктів:', 'Excluded foods:')} ${
-                selectedDislikes.length
-              }`}
-        </div>
+    </div>
+  );
+}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            className="bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/80 dark:hover:bg-[#181F1A]/80"
-            onClick={onBack}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{t('Назад', 'Back')}</span>
-          </Button>
-          <Button type="button" size="lg" onClick={onNext}>
-            <span>{t('Далі: Що вже є вдома', 'Next: Home pantry')}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
+export function FoodRestrictionsStep({ onBack, onNext, ...options }: AllergiesStepProps & DislikesStepProps & {
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const { t } = useSettings();
+  return (
+    <div className="mt-6 space-y-5">
+      <AllergiesOptions {...options} />
+      <details className="rounded-2xl border border-[#E3EAE4] p-3 dark:border-[#3A4B3E]">
+        <summary className="cursor-pointer rounded-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]">
+          {t('Небажані продукти', 'Disliked foods')} ({options.selectedDislikes.length})
+        </summary>
+        <div className="mt-4"><DislikesOptions {...options} /></div>
+      </details>
+      <div className="flex flex-wrap justify-between gap-2">
+        <Button type="button" variant="secondary" onClick={onBack}><ArrowLeft className="size-4" aria-hidden="true" />{t('Назад', 'Back')}</Button>
+        <Button type="button" onClick={onNext}>{t('Далі: Що вже є вдома', 'Next: Home pantry')}<ArrowRight className="size-4" aria-hidden="true" /></Button>
       </div>
     </div>
   );

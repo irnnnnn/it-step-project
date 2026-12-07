@@ -247,7 +247,7 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
         </Dialog>
       )}
       {menuDraft && scheduledRecipe && <MenuEntryDialog initial={menuDraft} recipes={[scheduledRecipe]} fixedRecipe weeklyBudget={weeklyBudget}
-        estimateChange={(recipe, servings) => withMenuConflicts(evaluateBudget([...scheduledSelections, { recipe, servings }]), rows.length - scheduledSelections.length)}
+        estimateChange={(recipe, servings) => withMenuConflicts(evaluateBudget([...scheduledSelections, { recipe, servings }]), rows.filter(({ conflict }) => conflict).length)}
         onClose={() => setMenuDraft(null)} onSave={(draft) => {
           if (!selectedStore) setSelectedStoreId(store.id);
           saveMenuEntry(draft);

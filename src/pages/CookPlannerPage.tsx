@@ -49,10 +49,7 @@ import { Button } from '@/src/components/ui/button';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { DietStep, RecipeVibeStep } from '@/src/components/cook/DietAndStyleSteps';
-import {
-  AllergiesStep,
-  DislikesStep,
-} from '@/src/components/cook/AllergiesAndDislikesSteps';
+import { FoodRestrictionsStep } from '@/src/components/cook/AllergiesAndDislikesSteps';
 import { HomePantryStep } from '@/src/components/cook/HomePantryStep';
 import { RestartPlannerButton } from '@/src/components/cook/RestartPlannerButton';
 import {
@@ -861,32 +858,21 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           )}
 
           {activeStep === 'allergies' && (
-            <AllergiesStep
+            <FoodRestrictionsStep
               selectedAllergens={selectedAllergens}
-              onToggleAllergen={(id) =>
-                toggleItem(selectedAllergens, setSelectedAllergens, id)
-              }
+              onToggleAllergen={(id) => toggleItem(selectedAllergens, setSelectedAllergens, id)}
               onClearAllergens={() => setSelectedAllergens([])}
-              onBack={() => goToStep('vibes')}
-              onNext={() => goToStep('dislikes')}
-            />
-          )}
-
-          {activeStep === 'dislikes' && (
-            <DislikesStep
               selectedDislikes={selectedDislikes}
-              onToggleDislike={(id) =>
-                toggleItem(selectedDislikes, setSelectedDislikes, id)
-              }
+              onToggleDislike={(id) => toggleItem(selectedDislikes, setSelectedDislikes, id)}
               onClearDislikes={() => setSelectedDislikes([])}
-              onBack={() => goToStep('allergies')}
+              onBack={() => goToStep('vibes')}
               onNext={() => goToStep('pantry')}
             />
           )}
 
           {activeStep === 'pantry' && (
             <HomePantryStep
-              onBack={() => goToStep('dislikes')}
+              onBack={() => goToStep('allergies')}
               onNext={(usePantry) => {
                 confirmPantryForPlan(usePantry);
                 window.scrollTo({ top: 0 });

@@ -23,7 +23,8 @@ import {
 import { asRecord, readIds, readInteger } from '@/src/lib/localStorage';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
-import { migrateFlatMenu, restoreMenuEntries, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { canUseLeftover, migrateFlatMenu, restoreMenuEntries, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { DEFAULT_MENU_PREFERENCES, MENU_MODES, MENU_DIFFICULTY, MENU_TIME_LIMITS, type MenuPreferences } from '@/src/lib/menuPreferences';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import { restoreRecipeSubstitutions, restoreSubstitutionChoices, substitutionsByRecipe, type SavedRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import type {
@@ -53,6 +54,8 @@ interface PlannerState {
   selectedDislikes: DislikedFoodId[];
   usePantryForPlan: boolean;
   weeklyBudget: number;
+  menuPreferences: MenuPreferences;
+  excludedRecipeIds: string[];
   menuEntries: MenuEntry[];
   hasInitializedPlan: boolean;
   recipeSubstitutions: SavedRecipeSubstitutions;
@@ -74,6 +77,9 @@ interface PlannerContextValue extends PlannerState {
   setSelectedAllergens: PlannerSetter<'selectedAllergens'>;
   setSelectedDislikes: PlannerSetter<'selectedDislikes'>;
   setWeeklyBudget: PlannerSetter<'weeklyBudget'>;
+  setMenuPreferences: PlannerSetter<'menuPreferences'>;
+  excludeMenuDish: (id: string) => void;
+  clearMenuExclusions: () => void;
   confirmPantryForPlan: (usePantry: boolean) => void;
   updateMenu: PlannerSetter<'menuEntries'>;
   saveMenuEntry: (draft: MenuEntryDraft) => void;
@@ -98,7 +104,7 @@ function restorePlanner(saved: Record<string, unknown>, version = PLANNER_STORAG
   };
   const selectedMeals = readIds(saved.selectedMeals, MEAL_OPTIONS, ['lunch', 'dinner']);
   const selectedDays = readIds(saved.selectedDays, WEEK_DAYS, ['mon', 'wed', 'fri']);
-  const activeStep = PLANNER_STEPS.find(({ id }) => id === saved.activeStep)?.id ?? 'supermarket';
+  const activeStep = saved.activeStep === 'dislikes' ? 'allergies' : PLANNER_STEPS.find(({ id }) => id === saved.activeStep)?.id ?? 'supermarket';
   const isLegacyPlan = saved.menuEntries === undefined;
   const entries = isLegacyPlan
     ? migrateFlatMenu(saved.plannedRecipeIds, selectedDays, selectedMeals, getPlannedServings(diners))
@@ -118,6 +124,7 @@ function restorePlanner(saved: Record<string, unknown>, version = PLANNER_STORAG
       selectedAppliances.length !== DEFAULT_APPLIANCES.length ||
       selectedAppliances.some((id) => !DEFAULT_APPLIANCES.includes(id));
 
+  const preferences = asRecord(saved.menuPreferences);
   return {
     activeStep,
     hasReachedSummary: saved.hasReachedSummary === true || activeStep === 'summary' || (isLegacyPlan && hasInitializedPlan),
@@ -132,6 +139,14 @@ function restorePlanner(saved: Record<string, unknown>, version = PLANNER_STORAG
     selectedDislikes: readIds(saved.selectedDislikes, COMMON_DISLIKES, []),
     usePantryForPlan: saved.usePantryForPlan !== false,
     weeklyBudget: readInteger(saved.weeklyBudget, BUDGET_MIN, BUDGET_MAX) ?? 3500,
+    menuPreferences: {
+      mode: MENU_MODES.find((mode) => mode === preferences.mode) ?? DEFAULT_MENU_PREFERENCES.mode,
+      useLeftovers: preferences.useLeftovers === true,
+      maxMinutes: MENU_TIME_LIMITS.find((minutes) => minutes === preferences.maxMinutes) ?? DEFAULT_MENU_PREFERENCES.maxMinutes,
+      maxDifficulty: (Object.keys(MENU_DIFFICULTY) as MenuPreferences['maxDifficulty'][])
+        .find((difficulty) => difficulty === preferences.maxDifficulty) ?? DEFAULT_MENU_PREFERENCES.maxDifficulty,
+    },
+    excludedRecipeIds: Array.isArray(saved.excludedRecipeIds) ? [...new Set(saved.excludedRecipeIds.filter(isEntityId))] : [],
     menuEntries,
     hasInitializedPlan,
     recipeSubstitutions,
@@ -203,6 +218,14 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setSelectedAllergens: setter('selectedAllergens'),
       setSelectedDislikes: setter('selectedDislikes'),
       setWeeklyBudget: setter('weeklyBudget'),
+      setMenuPreferences: setter('menuPreferences'),
+      excludeMenuDish: (id) => setState((prev) => {
+        const entry = prev.menuEntries.find((item) => item.id === id);
+        if (!entry) return prev;
+        return { ...prev, excludedRecipeIds: [...new Set([...prev.excludedRecipeIds, entry.recipeId])],
+          menuEntries: prev.menuEntries.filter((item) => item.id !== id), hasInitializedPlan: true };
+      }),
+      clearMenuExclusions: () => setState((prev) => ({ ...prev, excludedRecipeIds: [] })),
       confirmPantryForPlan: (usePantryForPlan: boolean) => setState((prev) => ({ ...prev, usePantryForPlan, activeStep: 'budget' })),
       updateMenu,
       requestAutoFill: () => setState((prev) => ({ ...prev, hasInitializedPlan: false })),
@@ -215,8 +238,16 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           if (draft.id && !existing) return previous;
           const choices = draft.substitutions ?? (existing?.recipeId === draft.recipeId ? existing.substitutions : undefined) ??
             previous.recipeSubstitutions[draft.recipeId];
-          const entry: MenuEntry = { ...draft, id, source: 'manual', substitutions: restoreSubstitutionChoices(draft.recipeId, choices) };
-          const menuEntries = existing ? previous.menuEntries.map((item) => item.id === id ? entry : item) : [...previous.menuEntries, entry];
+          const source = draft.leftoverOf ? previous.menuEntries.find((item) => item.id === draft.leftoverOf) : undefined;
+          if (draft.leftoverOf) {
+            if (!source || !canUseLeftover(source, draft)) return previous;
+            const otherPortions = previous.menuEntries.reduce((sum, item) =>
+              sum + (item.id !== draft.id && item.leftoverOf === source.id && canUseLeftover(source, item) ? item.servings : 0), 0);
+            if (!isServingCount(source.servings + otherPortions + draft.servings)) return previous;
+          }
+          const menuEntries = updateMenuDraft(previous.menuEntries, {
+            ...draft, pinned: existing?.pinned ?? draft.pinned, substitutions: restoreSubstitutionChoices(draft.recipeId, choices),
+          }, id);
           return { ...previous, menuEntries, hasInitializedPlan: true };
         });
       },

@@ -50,10 +50,11 @@ import { GroceryQuantities, GroceryReview } from '@/src/components/shopping/Groc
 import { PantryMatchBadge, RecipeShoppingEstimate } from '@/src/components/recipes/RecipeMatchDetails';
 import { MenuEntryDialog } from '@/src/components/menu/MenuEntryDialog';
 import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeButton';
+import { MenuPlanningControls } from '@/src/components/menu/MenuPlanningControls';
 import { MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
 import { MenuCoverageStatus } from '@/src/components/menu/MenuCoverageStatus';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
-import { assessMenuCoverage, fillEmptyMenuSlots, getResolvedMenuSelections, resolveMenuEntries, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { assessMenuCoverage, fillEmptyMenuSlots, regenerateMenu, getResolvedMenuSelections, resolveMenuEntries, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { roundUah } from '@/src/lib/retailMath';
 import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { compareRecipeMatches, createRecipeMatcher, getCompatibleRecipe } from '@/src/lib/recipeMatching';
@@ -100,10 +101,10 @@ export function BudgetStep({
         </h2>
         <p className="mt-2 text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
           {pantryCount === null
-            ? t('Оберіть бюджет від 1 500 до 15 000 грн. Для цього меню покупки розраховуються без домашніх запасів.',
-              'Choose a budget from 1,500 to 15,000 UAH. Shopping for this menu is calculated without using your pantry.')
-            : t('Оберіть комфортну суму від 1 500 до 15 000 грн — ми підберемо рецепти під ваші продукти та сформуємо точний список докупки за цінами супермаркету.',
-              'Choose a comfortable weekly budget from 1,500 to 15,000 UAH — we will match recipes to your pantry and build an exact store list.')}
+            ? t('Задайте суму до 15 000 грн. Для цього меню покупки розраховуються без домашніх запасів.',
+              'Set a budget up to 15,000 UAH. Shopping for this menu is calculated without pantry stock.')
+            : t('Задайте суму до 15 000 грн для покупок з урахуванням домашніх запасів і збережених цін мережі.',
+              'Set a budget up to 15,000 UAH for groceries based on pantry stock and saved store prices.')}
         </p>
       </div>
 
@@ -141,6 +142,12 @@ export function BudgetStep({
           <label htmlFor="weekly-budget-range" className="sr-only">
             {t('Бюджет на тиждень у гривнях', 'Weekly budget in UAH')}
           </label>
+          <label className="mb-3 flex flex-wrap items-center gap-2 text-sm font-medium">
+            {t('Точна сума, грн', 'Exact amount, UAH')}
+            <input type="number" min={BUDGET_MIN} max={BUDGET_MAX} inputMode="numeric" value={weeklyBudget}
+              className="h-10 w-28 rounded-lg border border-[#D2DDD4] px-2 dark:border-[#3A4B3E] dark:bg-[#202A22]"
+              onChange={(event) => onChangeBudget(Math.max(BUDGET_MIN, Math.min(BUDGET_MAX, Math.trunc(Number(event.target.value) || 0))))} />
+          </label>
           <input
             id="weekly-budget-range"
             type="range"
@@ -156,7 +163,7 @@ export function BudgetStep({
               {BUDGET_MIN.toLocaleString(locale)} {currency}
             </span>
             <span>
-              {(8250).toLocaleString(locale)} {currency}
+              {((BUDGET_MIN + BUDGET_MAX) / 2).toLocaleString(locale)} {currency}
             </span>
             <span>
               {BUDGET_MAX.toLocaleString(locale)} {currency}
@@ -194,6 +201,8 @@ export function BudgetStep({
         </div>
       </div>
 
+      <MenuPlanningControls />
+
       <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
         <div className="text-sm text-[#4A584D] dark:text-[#A9B8AC] tabular-nums">
           {language === 'uk'
@@ -215,9 +224,9 @@ export function BudgetStep({
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>{t('Назад', 'Back')}</span>
           </Button>
-          <Button type="button" size="lg" className="cta-header-btn" onClick={onCalculate}>
+          <Button type="button" size="lg" className="cta-header-btn h-auto min-h-11 max-w-full whitespace-normal py-2 text-left" onClick={onCalculate}>
             <span>{t('Підібрати рецепти і бюджет', 'Match recipes & budget')}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -303,6 +312,8 @@ export function SummaryStep({
     usePantryForPlan,
     recipeRestrictions,
     recipeSubstitutions,
+    menuPreferences,
+    excludedRecipeIds,
   } = usePlanner();
   const [recipeFilter, setRecipeFilter] = useState<RecipeFilterMode>('all');
   const [recipeSearch, setRecipeSearch] = useState('');
@@ -338,7 +349,8 @@ export function SummaryStep({
     [pantryStock, selectedStore, budgetBasket]);
   const autoOptions = useMemo(() => evaluateBudget ? ({
     slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries,
-  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries]);
+    preferences: menuPreferences, excludedRecipeIds, selectedVibes, children: diners.children,
+  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries, menuPreferences, excludedRecipeIds, selectedVibes, diners.children]);
   const coverage = useMemo(() => autoOptions && (hasInitializedPlan || conflictCount) ? assessMenuCoverage(menuEntries, autoOptions) : null,
     [autoOptions, hasInitializedPlan, menuEntries, conflictCount]);
   const selectionsForEdit = useMemo(() => editor ? getResolvedMenuSelections(resolvedEntries, editor.id) : [],
@@ -354,9 +366,11 @@ export function SummaryStep({
   const autoPickRecipesWithinBudget = useCallback((refreshAutomatic: boolean, allowIncompletePrices = false) => {
     if (activeStep !== 'summary' || !autoOptions || conflictCount) return;
     // Calculate outside the persistence lock and keep any concurrent menu edits.
-    const baseEntries = refreshAutomatic ? menuEntries.filter(({ source }) => source !== 'automatic') : menuEntries;
-    const next = fillEmptyMenuSlots(baseEntries, { ...autoOptions, allowIncompletePrices });
-    updateMenu((latest) => latest === menuEntries && next !== baseEntries ? next : latest);
+    const options = { ...autoOptions, allowIncompletePrices };
+    const next = refreshAutomatic && menuEntries.length
+      ? regenerateMenu(menuEntries, options)
+      : fillEmptyMenuSlots(menuEntries, options);
+    updateMenu((latest) => latest === menuEntries ? next : latest);
   }, [activeStep, autoOptions, conflictCount, menuEntries, updateMenu]);
 
   useEffect(() => {
@@ -520,8 +534,8 @@ export function SummaryStep({
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDFCFA] dark:bg-[#181F1A] p-4">
             <p className="text-xs leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
               {language === 'uk'
-                ? `Автопідбір заповнює вільні прийоми їжі за цінами доступних упаковок у ${localizedStore.name}. Позиції без підтвердженої ціни позначено окремо.`
-                : `Auto-fit fills open meal slots using available pack prices from ${localizedStore.name}. Items without a confirmed price are marked separately.`}
+                ? `Автопідбір складає домашнє меню за збереженими цінами «${localizedStore.name}». Для позицій без ціни можна створити чернетку.`
+                : `Auto-planning uses saved pack prices from ${localizedStore.name}. A draft can include unpriced items.`}
             </p>
             <div className="flex flex-wrap gap-2.5">
               <Button
@@ -553,6 +567,7 @@ export function SummaryStep({
               </Button>
             </div>
           </div>
+          <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">{t('Підбір допомагає спланувати домашні страви. Індивідуальний раціон підбирає дієтолог.', 'Use this plan for home cooking. A dietitian can help plan an individualized diet.')}</p>
           {hasEmptySlots && !conflictCount && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
             {t('У чернетці частину цін може бути не враховано. Відповідність бюджету потрібно перевірити після уточнення цін.',
               'A draft may have missing prices. Check the budget after confirming those prices.')}

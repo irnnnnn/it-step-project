@@ -1,5 +1,7 @@
 import { isEntityId, isServingCount } from '@/src/lib/domainValidation';
 import { applyRecipeSubstitutions, restoreSubstitutionChoices, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
+import { BATCH_COOKING_RECIPES } from '@/src/data/recipeThemes';
+import { DEFAULT_MENU_PREFERENCES, currentMenuMonth, fitsMenuPreferences, menuRecipePenalty, totalRecipeMinutes, type MenuPreferences } from '@/src/lib/menuPreferences';
 import { roundUah } from '@/src/lib/retailMath';
 import { MEAL_OPTIONS, WEEK_DAYS } from '@/src/data/planner';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
@@ -7,7 +9,7 @@ import type { RecipeSelection } from '@/src/lib/groceryRequirements';
 import { asRecord } from '@/src/lib/localStorage';
 import { withMenuConflicts, type MenuBudgetEvaluator, type MenuBudgetQuote } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe, type RecipeRestrictions } from '@/src/lib/recipeMatching';
-import type { MealTypeId, WeekDayId } from '@/src/types/supermarket';
+import type { MealTypeId, RecipeVibeId, WeekDayId } from '@/src/types/supermarket';
 
 export interface MealSlot {
   day: WeekDayId;
@@ -20,6 +22,8 @@ export interface MenuEntry extends MealSlot {
   servings: number;
   source?: 'automatic' | 'manual';
   substitutions?: RecipeSubstitutionChoices;
+  pinned?: true;
+  leftoverOf?: string;
 }
 
 export type MenuEntryDraft = Omit<MenuEntry, 'id' | 'source'> & { id?: string };
@@ -34,7 +38,7 @@ export function restoreMenuEntries(raw: unknown): MenuEntry[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   return raw.flatMap((item) => {
-    const { id, recipeId, day, meal, servings, source, substitutions } = asRecord(item);
+    const { id, recipeId, day, meal, servings, source, substitutions, pinned, leftoverOf } = asRecord(item);
     if (!isEntityId(id) || seen.has(id)) return [];
     // An invalid recipe reference stays visible as a conflict in its original slot.
     const safeRecipeId = isEntityId(recipeId) ? recipeId : '';
@@ -45,6 +49,9 @@ export function restoreMenuEntries(raw: unknown): MenuEntry[] {
     const origin = source === 'automatic' || source === 'manual' ? source : id.startsWith('auto-') ? 'automatic' : undefined;
     return [{
       id, recipeId: safeRecipeId, day: parsedDay, meal: parsedMeal, servings, ...(origin ? { source: origin } : {}),
+      ...(pinned === true ? { pinned: true } : {}),
+      // A corrupted reference must not turn a cooked portion into a new purchase.
+      ...(leftoverOf !== undefined ? { leftoverOf: isEntityId(leftoverOf) ? leftoverOf : '!missing-batch' } : {}),
       ...(substitutions !== undefined ? { substitutions: restoreSubstitutionChoices(safeRecipeId, substitutions) } : {}),
     }];
   });
@@ -66,7 +73,7 @@ export function resolveMenuEntries(
   resolveIngredients?: (recipe: PlannerRecipe, entry: MenuEntry) => PlannerRecipe,
 ) {
   const compatible = new Map<string, PlannerRecipe | null>();
-  return entries.map((entry) => {
+  const rows = entries.map((entry) => {
     const source = catalog.get(entry.recipeId);
     if (!source) return { entry, recipe: null, conflict: 'missing' as const };
     const key = resolveIngredients ? entry.id : JSON.stringify([entry.recipeId, Object.entries(entry.substitutions ?? {})]);
@@ -80,6 +87,19 @@ export function resolveMenuEntries(
     const recipe = compatible.get(key) ?? null;
     return { entry, recipe, conflict: recipe ? null : 'restrictions' as const };
   });
+  const byId = new Map(rows.map((row) => [row.entry.id, row]));
+  const batchServings = new Map<string, number>();
+  return rows.map((row) => {
+    const { entry } = row;
+    if (!entry.leftoverOf) return row;
+    const parent = byId.get(entry.leftoverOf);
+    const serves = (batchServings.get(entry.leftoverOf) ?? parent?.entry.servings ?? 0) + entry.servings;
+    if (!parent?.recipe || !canUseLeftover(parent.entry, entry) || !isServingCount(serves)) {
+      return { entry, recipe: null, conflict: 'leftover' as const };
+    }
+    batchServings.set(parent.entry.id, serves);
+    return { entry, recipe: parent.recipe, conflict: null };
+  });
 }
 
 export function getMenuRecipeSelections(
@@ -88,34 +108,73 @@ export function getMenuRecipeSelections(
   return getResolvedMenuSelections(resolveMenuEntries(...args));
 }
 
-export function getResolvedMenuSelections(rows: ReturnType<typeof resolveMenuEntries>, exceptId?: string): RecipeSelection[] {
-  return rows.flatMap(({ entry, recipe }) => recipe && entry.id !== exceptId ? [{ recipe, servings: entry.servings }] : []);
+type ResolvedRows = ReturnType<typeof resolveMenuEntries>;
+type CookSelection = RecipeSelection & { entryId: string };
+
+function getCookSelections(rows: ResolvedRows, exceptId?: string): CookSelection[] {
+  const cooks = new Map<string, CookSelection>();
+  for (const { entry, recipe } of rows) {
+    if (recipe && !entry.leftoverOf && entry.id !== exceptId) {
+      cooks.set(entry.id, { entryId: entry.id, recipe, servings: entry.servings });
+    }
+  }
+  for (const { entry, recipe } of rows) {
+    if (!recipe || !entry.leftoverOf || entry.id === exceptId) continue;
+    const source = cooks.get(entry.leftoverOf);
+    if (source) source.servings += entry.servings;
+  }
+  return [...cooks.values()];
+}
+
+export function getResolvedMenuSelections(rows: ResolvedRows, exceptId?: string): RecipeSelection[] {
+  return getCookSelections(rows, exceptId).map(({ recipe, servings }) => ({ recipe, servings }));
+}
+
+export function getBatchServings(rows: ResolvedRows, entry: MenuEntry) {
+  return rows.reduce((total, row) => total + (row.recipe && row.entry.leftoverOf === entry.id ? row.entry.servings : 0), entry.servings);
 }
 
 export function menuScheduleKey(entries: readonly Omit<MenuEntry, 'id'>[]): string {
-  return JSON.stringify(entries.map(({ day, meal, recipeId, servings, substitutions }) =>
-    JSON.stringify([day, meal, recipeId, servings, Object.entries(substitutions ?? {})])).sort());
+  return JSON.stringify(entries.map(({ day, meal, recipeId, servings, substitutions, leftoverOf }) =>
+    JSON.stringify([day, meal, recipeId, servings, Object.entries(substitutions ?? {}), leftoverOf])).sort());
 }
 
-interface AutoMenuOptions {
+export interface AutoMenuOptions {
   slots: readonly MealSlot[];
   recipes: readonly PlannerRecipe[];
   servings: number;
   evaluate: MenuBudgetEvaluator;
   weeklyBudget: number;
-  resolvedEntries?: ReturnType<typeof resolveMenuEntries>;
+  resolvedEntries?: ResolvedRows;
   allowIncompletePrices?: boolean;
+  preferences?: MenuPreferences;
+  selectedVibes?: readonly RecipeVibeId[];
+  children?: number;
+  excludedRecipeIds?: readonly string[];
+  month?: number;
+  reservedIds?: readonly string[];
+  avoidEntries?: readonly MenuEntry[];
 }
 
+const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
+
 export function getCompatibleMenuSelections(entries: readonly MenuEntry[], recipes: ReadonlyMap<string, PlannerRecipe>, exceptId?: string): RecipeSelection[] {
-  return entries.flatMap(({ id, recipeId, servings }) => {
-    const recipe = id === exceptId ? undefined : recipes.get(recipeId);
-    return recipe ? [{ recipe, servings }] : [];
-  });
+  return getResolvedMenuSelections(resolveMenuEntries(entries, recipes, unrestricted), exceptId);
 }
 
 const sameSlot = (a: MealSlot, b: MealSlot) => a.day === b.day && a.meal === b.meal;
 const dayOrder = new Map(WEEK_DAYS.map(({ id }, index) => [id, index]));
+
+export function canUseLeftover(source: MenuEntry, consumer: Pick<MenuEntry, 'recipeId' | 'day'>) {
+  const distance = (dayOrder.get(consumer.day) ?? -1) - (dayOrder.get(source.day) ?? -1);
+  return !source.leftoverOf && source.recipeId === consumer.recipeId && distance >= 1 && distance <= 2;
+}
+
+export function updateMenuDraft(entries: readonly MenuEntry[], draft: MenuEntryDraft, id: string): MenuEntry[] {
+  const entry: MenuEntry = { ...draft, id, source: 'manual' };
+  if (!draft.id) return [...entries, entry];
+  return entries.map((item) => item.id === draft.id ? entry : item);
+}
 
 export function getRecipeMenuDraft(recipe: PlannerRecipe, slots: MealSlot[], entries: MenuEntry[], servings: number): MenuEntryDraft {
   const matching = slots.filter(({ meal }) => recipe.meals.includes(meal));
@@ -124,192 +183,256 @@ export function getRecipeMenuDraft(recipe: PlannerRecipe, slots: MealSlot[], ent
   return { ...slot, recipeId: recipe.id, servings, substitutions: recipe.ingredientVariant?.applied ?? {} };
 }
 
-interface SearchPlan {
-  additions: Omit<MenuEntry, 'id'>[];
-  selections: RecipeSelection[];
-  quote: MenuBudgetQuote;
-  varietyPenalty: number;
+
+interface MealChoice {
+  dishes: readonly PlannerRecipe[];
+  penalty: number;
+  firstQuote: MenuBudgetQuote;
 }
 
-function comparePlans(a: SearchPlan, b: SearchPlan) {
-  const score = ({ quote, varietyPenalty }: SearchPlan) => quote.amountUah * 0.65 + quote.productsToBuy * 8 +
-    quote.unusedPackShares * 12 + quote.estimatedIngredients * 2 + varietyPenalty;
-  return b.additions.length - a.additions.length || a.quote.unresolved - b.quote.unresolved || score(a) - score(b);
+type QuoteItems = (selection: readonly RecipeSelection[]) => MenuBudgetQuote;
+
+function plannerRows(entries: readonly MenuEntry[], options: AutoMenuOptions) {
+  if (!options.resolvedEntries) {
+    return resolveMenuEntries(entries, new Map(options.recipes.map((recipe) => [recipe.id, recipe])), unrestricted);
+  }
+  const active = new Set(entries.map(({ id }) => id));
+  return options.resolvedEntries.filter(({ entry }) => active.has(entry.id));
 }
 
-function placementPenalty(
-  slot: MealSlot,
-  recipe: PlannerRecipe,
-  entries: readonly Omit<MenuEntry, 'id'>[],
-  recipes: ReadonlyMap<string, PlannerRecipe>,
-  rank: number,
-) {
-  let penalty = rank * 0.15;
-  for (const entry of entries) {
-    if (entry.day === slot.day && recipes.get(entry.recipeId)?.origin === recipe.origin) penalty += 8;
-    if (entry.recipeId !== recipe.id) continue;
-    penalty += 80;
-    if (entry.day === slot.day) penalty += 110;
-    if (entry.meal === slot.meal && Math.abs((dayOrder.get(entry.day) ?? 0) - (dayOrder.get(slot.day) ?? 0)) === 1) {
-      penalty += 35;
+const starches = new Set(['potato', 'rice', 'short_grain_rice', 'long_grain_rice', 'basmati_rice', 'pasta',
+  'buckwheat', 'barley', 'millet', 'bulgur', 'cornmeal', 'lentils', 'white_beans', 'chickpeas', 'bread', 'white_bread', 'lavash']);
+const mealsWithMain = new Set<MealTypeId>(['lunch', 'dinner']);
+const kcal = (recipe: PlannerRecipe) => recipe.nutrition?.kcal ?? 300;
+const protein = (recipe: PlannerRecipe) => recipe.nutrition?.proteinG ?? 0;
+
+function hasBuiltInSide(recipe: PlannerRecipe) {
+  return (recipe.nutrition?.carbsG ?? 0) >= 28 || recipe.ingredients.some(({ ingredientId, pantryId, amount }) => {
+    const id = ingredientId ?? pantryId;
+    return id && starches.has(id) && amount?.unit === 'g' && amount.value / recipe.baseServings >= (id === 'potato' ? 80 : 30);
+  });
+}
+
+export function canServeSolo(recipe: PlannerRecipe, meal: MealTypeId) {
+  if (!recipe.meals.includes(meal)) return false;
+  if (!mealsWithMain.has(meal)) return recipe.dishType !== 'side' && recipe.dishType !== 'sauce';
+  switch (recipe.dishType) {
+    case 'main': return kcal(recipe) >= 260 || (hasBuiltInSide(recipe) && kcal(recipe) >= 210);
+    case 'soup': return kcal(recipe) >= 230 || (kcal(recipe) >= 180 && protein(recipe) >= 12);
+    case 'salad': return kcal(recipe) >= 330 && protein(recipe) >= 14;
+    case undefined: return true;
+    default: return false;
+  }
+}
+
+function mealChoices(meal: MealTypeId, options: AutoMenuOptions, selections: readonly RecipeSelection[], evaluate: QuoteItems) {
+  const { preferences = DEFAULT_MENU_PREFERENCES, children = 0, selectedVibes = [], month = currentMenuMonth(), servings } = options;
+  const excluded = new Set(options.excludedRecipeIds);
+  const candidates = options.recipes.filter((recipe) =>
+    !excluded.has(recipe.id) && fitsMenuPreferences(recipe, preferences) && recipe.meals.includes(meal));
+  const score = new Map(candidates.map((recipe) => [recipe.id, menuRecipePenalty(recipe, month, children, selectedVibes)]));
+  const ranked = [...candidates].sort((a, b) => score.get(a.id)! - score.get(b.id)!);
+  const costly = (dishes: PlannerRecipe[]): MealChoice => ({
+    dishes, penalty: dishes.reduce((sum, dish) => sum + score.get(dish.id)!, 0) + (dishes.length - 1) * 5,
+    firstQuote: evaluate([...selections, ...dishes.map((recipe) => ({ recipe, servings }))]),
+  });
+  const choices = ranked.filter((recipe) => canServeSolo(recipe, meal)).map((recipe) => costly([recipe]));
+  if (!mealsWithMain.has(meal)) return choices;
+  const sides = ranked.filter((recipe) => ['side', 'salad'].includes(recipe.dishType) && kcal(recipe) >= 80)
+    .map((recipe) => costly([recipe]));
+  const byPrice = [...sides].sort((a, b) => a.firstQuote.unresolved - b.firstQuote.unresolved || a.firstQuote.amountUah - b.firstQuote.amountUah);
+  const complements = new Set([...sides.slice(0, 4), ...byPrice.slice(0, 4)].map(({ dishes }) => dishes[0]));
+  const pairingMains = ranked.filter((recipe) => (recipe.dishType === 'main' || recipe.dishType === 'soup') &&
+    !hasBuiltInSide(recipe) && kcal(recipe) >= 130 && kcal(recipe) < 335).slice(0, 14);
+  for (const main of pairingMains) {
+    for (const side of complements) {
+      if (kcal(main) + kcal(side) < 285 ||
+          (preferences.maxMinutes && totalRecipeMinutes(main) + totalRecipeMinutes(side) > preferences.maxMinutes)) continue;
+      choices.push(costly([main, side]));
     }
   }
-  return penalty;
+  return choices;
+}
+
+interface SearchPlan {
+  additions: MenuEntry[];
+  selections: CookSelection[];
+  quote: MenuBudgetQuote;
+  filled: number;
+  penalty: number;
+}
+
+function planComparator(mode: MenuPreferences['mode']) {
+  const weights = mode === 'economy' ? [1.15, 12, 14, 0.55] : mode === 'variety' ? [0.32, 4, 6, 1.8] : [0.65, 8, 12, 1];
+  const score = ({ quote, penalty }: SearchPlan) => {
+    return quote.amountUah * weights[0] + quote.productsToBuy * weights[1] + quote.unusedPackShares * weights[2] +
+      quote.estimatedIngredients * 2 + penalty * weights[3];
+  };
+  return (a: SearchPlan, b: SearchPlan) => b.filled - a.filled || a.quote.unresolved - b.quote.unresolved || score(a) - score(b);
+}
+
+function schedulePenalty(slot: MealSlot, recipe: PlannerRecipe, entries: readonly MenuEntry[], options: AutoMenuOptions, reuse = false) {
+  let amount = reuse ? -26 : 0;
+  if (options.avoidEntries?.some((entry) => sameSlot(entry, slot) && entry.recipeId === recipe.id)) amount += 175;
+  for (const entry of entries) {
+    if (entry.recipeId !== recipe.id || reuse) continue;
+    const distance = Math.abs((dayOrder.get(entry.day) ?? 0) - (dayOrder.get(slot.day) ?? 0));
+    amount += 80 + (distance === 0 ? 110 : distance === 1 && entry.meal === slot.meal ? 35 : 0);
+  }
+  return amount;
+}
+
+function quoteCache(calculate: QuoteItems): QuoteItems {
+  const recipeKeys = new WeakMap<RecipeSelection['recipe'], number>();
+  const quotes = new Map<string, MenuBudgetQuote>();
+  let nextId = 0;
+  return (items) => {
+    const signature = items.map(({ recipe, servings }) => {
+      let key = recipeKeys.get(recipe);
+      if (key === undefined) {
+        key = nextId++;
+        recipeKeys.set(recipe, key);
+      }
+      return `${key}:${servings}`;
+    }).sort().join('/');
+    let quote = quotes.get(signature);
+    if (!quote) {
+      quote = calculate(items);
+      quotes.set(signature, quote);
+    }
+    return quote;
+  };
 }
 
 export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOptions): MenuEntry[] {
-  const { slots, recipes, servings, evaluate: calculate, weeklyBudget, resolvedEntries, allowIncompletePrices } = options;
+  const { slots, servings, weeklyBudget, allowIncompletePrices, preferences = DEFAULT_MENU_PREFERENCES } = options;
   if (!isServingCount(servings)) return entries;
-  const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
-  const activeIds = new Set(entries.map(({ id }) => id));
-  const activeRows = resolvedEntries?.filter(({ entry }) => activeIds.has(entry.id));
-  if (activeRows?.some(({ conflict }) => conflict)) return entries;
-  const selections = activeRows ? getResolvedMenuSelections(activeRows) : getCompatibleMenuSelections(entries, byId);
-  if (selections.length !== entries.length) return entries;
-
-  // Basket cost is independent of placement. Retain separate schedules while sharing identical quotes.
-  const recipeKeys = new WeakMap<RecipeSelection['recipe'], number>();
-  const cache = new Map<string, MenuBudgetQuote>();
-  let nextRecipeKey = 0;
-  function evaluate(items: readonly RecipeSelection[]) {
-    const signature = items.map(({ recipe, servings }) => {
-      let id = recipeKeys.get(recipe);
-      if (id === undefined) {
-        id = nextRecipeKey++;
-        recipeKeys.set(recipe, id);
-      }
-      return `${id}:${servings}`;
-    }).sort().join('/');
-    let quote = cache.get(signature);
-    if (!quote) {
-      quote = calculate(items);
-      cache.set(signature, quote);
-    }
-    return quote;
-  }
+  const rows = plannerRows(entries, options);
+  if (rows.length !== entries.length || rows.some(({ conflict }) => conflict)) return entries;
+  const selections = getCookSelections(rows);
+  const evaluate = quoteCache(options.evaluate);
   const accepts = (quote: MenuBudgetQuote) => (allowIncompletePrices || quote.unresolved === 0) && quote.amountUah <= weeklyBudget;
   const quote = evaluate(selections);
   if (!accepts(quote)) return entries;
 
-  const offeredMeals = new Set(slots.map(({ meal }) => meal));
-  const firstQuotes = new Map<PlannerRecipe, MenuBudgetQuote>();
-  const affordable = recipes.filter((recipe) => {
-    if (!recipe.meals.some((meal) => offeredMeals.has(meal))) return false;
-    const first = evaluate([...selections, { recipe, servings }]);
-    firstQuotes.set(recipe, first);
-    return accepts(first);
-  });
-  const openSlots = slots.filter((slot) => !entries.some((entry) => sameSlot(entry, slot)))
-    .map((slot) => ({ slot, choices: affordable.filter((recipe) => recipe.meals.includes(slot.meal)) }))
-    .filter(({ choices }) => choices.length > 0)
-    .sort((a, b) => a.choices.length - b.choices.length);
-  let plans: SearchPlan[] = [{ additions: [], selections, quote, varietyPenalty: 0 }];
-
-  for (const { slot, choices } of openSlots) {
-    const proposals = [...plans];
-    for (const plan of plans) {
-      const currentEntries = [...entries, ...plan.additions];
-      for (const [rank, recipe] of choices.entries()) {
-        const combined = [...plan.selections, { recipe, servings }];
-        const quote = plan.additions.length === 0 ? firstQuotes.get(recipe)! : evaluate(combined);
-        if (!accepts(quote)) continue;
-        proposals.push({
-          additions: [...plan.additions, { ...slot, recipeId: recipe.id, servings, ...(recipe.ingredientVariant ? { substitutions: recipe.ingredientVariant.applied } : {}) }],
-          selections: combined, quote,
-          varietyPenalty: plan.varietyPenalty + placementPenalty(slot, recipe, currentEntries, byId, rank),
-        });
-      }
-    }
-    proposals.sort(comparePlans);
-    const ranked = new Map<string, SearchPlan>();
-    const filled = proposals[0].additions.length;
-    let cheapest = proposals[0];
-    let deferred: SearchPlan | undefined;
-    for (const proposal of proposals) {
-      if (ranked.size < 4) {
-        const key = menuScheduleKey(proposal.additions);
-        if (!ranked.has(key)) ranked.set(key, proposal);
-      }
-      if (proposal.additions.length < filled) {
-        deferred ??= proposal;
-      } else if (proposal.quote.unresolved < cheapest.quote.unresolved ||
-        (proposal.quote.unresolved === cheapest.quote.unresolved && proposal.quote.amountUah < cheapest.quote.amountUah)) {
-        cheapest = proposal;
-      }
-    }
-    plans = [...new Set([...ranked.values(), cheapest, ...(deferred ? [deferred] : [])])];
+  const excluded = new Set(options.excludedRecipeIds);
+  const openSlots = slots.filter((slot) => !entries.some((entry) => sameSlot(entry, slot)));
+  const byMeal = new Map<MealTypeId, MealChoice[]>();
+  for (const { meal } of openSlots) {
+    if (byMeal.has(meal)) continue;
+    const choices = mealChoices(meal, options, selections, evaluate).filter(({ firstQuote }) => accepts(firstQuote));
+    const byPrice = [...choices].sort((a, b) => a.firstQuote.unresolved - b.firstQuote.unresolved || a.firstQuote.amountUah - b.firstQuote.amountUah);
+    const byQuality = [...choices].sort((a, b) => a.penalty - b.penalty);
+    byMeal.set(meal, [...new Set([...byQuality.slice(0, 22), ...byPrice.slice(0, 14)])]);
   }
-
-  let best = plans.sort(comparePlans)[0];
-  // A final swap can diversify a complete plan without undoing the shared-pack savings that made it feasible.
-  for (let i = 0; i < best.additions.length; i++) {
-    const entry = best.additions[i];
-    const others = [...entries, ...best.additions.filter((_, index) => index !== i)];
-    if (!others.some(({ recipeId }) => recipeId === entry.recipeId)) continue;
-    const choices = openSlots.find(({ slot }) => sameSlot(slot, entry))?.choices ?? [];
-    const currentRank = choices.findIndex(({ id }) => id === entry.recipeId);
-    if (currentRank < 0) continue;
-    const penaltyWithoutCurrent = best.varietyPenalty - placementPenalty(entry, choices[currentRank], others, byId, currentRank);
-
-    for (const [rank, recipe] of choices.entries()) {
-      if (others.some(({ recipeId }) => recipeId === recipe.id)) continue;
-      const additions = best.additions.map((item, index) => index === i ? { ...entry, recipeId: recipe.id, substitutions: recipe.ingredientVariant?.applied ?? {} } : item);
-      const combined = best.selections.map((selection, index) => index === selections.length + i ? { recipe, servings } : selection);
-      const quote = evaluate(combined);
-      if (!accepts(quote)) continue;
-      const proposal = {
-        additions, selections: combined, quote,
-        varietyPenalty: penaltyWithoutCurrent + placementPenalty(entry, recipe, others, byId, rank),
-      };
-      if (comparePlans(proposal, best) < 0) best = proposal;
-    }
-  }
-  const additions = best.additions;
-  if (additions.length === 0) return entries;
-  const entryIds = new Set(entries.map(({ id }) => id));
+  const reserved = new Set([...entries.flatMap(({ id, leftoverOf }) => leftoverOf ? [id, leftoverOf] : [id]), ...(options.reservedIds ?? [])]);
   let nextId = 0;
-  const scheduled = slots.flatMap((slot) => {
-    const addition = additions.find((entry) => sameSlot(entry, slot));
-    if (!addition) return [];
-    while (entryIds.has(`auto-${nextId}`)) nextId++;
-    return [{ ...addition, id: `auto-${nextId++}`, source: 'automatic' as const }];
+  const newId = () => {
+    while (reserved.has(`auto-${nextId}`)) nextId++;
+    return `auto-${nextId++}`;
+  };
+  const ordered = preferences.useLeftovers ? openSlots : [...openSlots].sort((a, b) => byMeal.get(a.meal)!.length - byMeal.get(b.meal)!.length);
+  const compare = planComparator(preferences.mode);
+  let plans: SearchPlan[] = [{ additions: [], selections, quote, filled: 0, penalty: 0 }];
+  for (const slot of ordered) {
+    const choices = byMeal.get(slot.meal) ?? [];
+    if (!choices.length && !preferences.useLeftovers) continue;
+    const proposals = [...plans];
+    const ids = [newId(), newId()];
+    for (const plan of plans) {
+      const current = [...entries, ...plan.additions];
+      for (const choice of choices) {
+        const added = choice.dishes.map((recipe, index): MenuEntry => ({
+          ...slot, id: ids[index], recipeId: recipe.id, servings, source: 'automatic',
+          ...(recipe.ingredientVariant ? { substitutions: recipe.ingredientVariant.applied } : {}),
+        }));
+        const combined = [...plan.selections, ...choice.dishes.map((recipe, index) => ({ entryId: ids[index], recipe, servings }))];
+        const quote = plan.filled ? evaluate(combined) : choice.firstQuote;
+        if (!accepts(quote)) continue;
+        proposals.push({ additions: [...plan.additions, ...added], selections: combined, quote, filled: plan.filled + 1,
+          penalty: plan.penalty + choice.penalty + choice.dishes.reduce((sum, recipe) => sum + schedulePenalty(slot, recipe, current, options), 0) });
+      }
+      if (!preferences.useLeftovers) continue;
+      for (const source of current) {
+        if (!BATCH_COOKING_RECIPES.has(source.recipeId) || excluded.has(source.recipeId) || !canUseLeftover(source, { ...slot, recipeId: source.recipeId })) continue;
+        const cooking = plan.selections.find(({ entryId }) => entryId === source.id);
+        if (!cooking || !canServeSolo(cooking.recipe as PlannerRecipe, slot.meal) || !isServingCount(cooking.servings + servings)) continue;
+        const combined = plan.selections.map((item) => item === cooking ? { ...item, servings: item.servings + servings } : item);
+        const quote = evaluate(combined);
+        if (!accepts(quote)) continue;
+        const entry: MenuEntry = { ...slot, id: ids[0], recipeId: source.recipeId, servings, source: 'automatic', leftoverOf: source.id };
+        proposals.push({ additions: [...plan.additions, entry], selections: combined, quote, filled: plan.filled + 1,
+          penalty: plan.penalty + schedulePenalty(slot, cooking.recipe as PlannerRecipe, current, options, true) });
+      }
+    }
+    proposals.sort(compare);
+    const best = proposals[0];
+    const cheapest = proposals.filter(({ filled, quote }) => filled === best.filled && quote.unresolved === best.quote.unresolved)
+      .reduce((a, b) => a.quote.amountUah <= b.quote.amountUah ? a : b, best);
+    const deferred = proposals.find(({ filled }) => filled < best.filled);
+    plans = [...new Set([...proposals.slice(0, 4), cheapest, ...(deferred ? [deferred] : [])])];
+  }
+
+  const best = plans.sort(compare)[0];
+  if (!best.additions.length) return entries;
+  const scheduled = slots.flatMap((slot) => best.additions.filter((entry) => sameSlot(entry, slot)));
+  nextId = 0;
+  const ids = new Map(scheduled.map(({ id }) => [id, newId()]));
+  return [...entries, ...scheduled.map((entry) => ({
+    ...entry, id: ids.get(entry.id)!,
+    ...(entry.leftoverOf && { leftoverOf: ids.get(entry.leftoverOf) ?? entry.leftoverOf }),
+  }))];
+}
+
+export function regenerateMenu(entries: MenuEntry[], options: AutoMenuOptions, day?: WeekDayId) {
+  const retained = new Set(entries.filter((entry) => entry.pinned || (day ? entry.day !== day : entry.source !== 'automatic'))
+    .map(({ id }) => id));
+  for (const entry of entries) {
+    if (retained.has(entry.id) && entry.leftoverOf) retained.add(entry.leftoverOf);
+  }
+  const base = entries.filter(({ id }) => retained.has(id));
+  const removed = entries.filter(({ id }) => !retained.has(id));
+  const slots = day ? options.slots.filter((slot) => slot.day === day) : options.slots;
+  const next = fillEmptyMenuSlots(base, {
+    ...options, slots, avoidEntries: removed, reservedIds: entries.map(({ id }) => id),
+    preferences: day ? { ...options.preferences ?? DEFAULT_MENU_PREFERENCES, useLeftovers: false } : options.preferences,
   });
-  return [...entries, ...scheduled];
+  const filled = (plan: MenuEntry[]) => slots.filter((slot) => plan.some((entry) => sameSlot(entry, slot))).length;
+  if (next === base || filled(next) < filled(entries)) return entries;
+  if (menuScheduleKey(next) === menuScheduleKey(entries)) return entries;
+  return next;
 }
 
 export function assessMenuCoverage(entries: readonly MenuEntry[], options: AutoMenuOptions) {
-  const { slots, recipes, servings, weeklyBudget, evaluate, resolvedEntries } = options;
-  const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
-  const resolved = options.resolvedEntries;
-  const selections = resolved ? getResolvedMenuSelections(resolved) : getCompatibleMenuSelections(entries, byId);
-  const quote = withMenuConflicts(evaluate(selections), entries.length - selections.length);
-  const remaining = slots.filter((slot) => !entries.some((entry) => sameSlot(entry, slot) && byId.has(entry.recipeId)));
+  const { slots, weeklyBudget, evaluate } = options;
+  const resolved = plannerRows(entries, options);
+  const selections = getCookSelections(resolved);
+  const conflicts = resolved.filter(({ conflict }) => conflict).length;
+  const quote = withMenuConflicts(evaluate(selections), conflicts);
+  const remaining = slots.filter((slot) => !resolved.some(({ entry, recipe }) => recipe && sameSlot(entry, slot)));
   const counts = { restrictions: 0, pricing: 0, budget: 0, replace: 0, available: 0 };
   let suggestion: { slot: MealSlot; recipe: PlannerRecipe; quote: MenuBudgetQuote } | undefined;
   let closestOverBudgetUah: number | undefined;
-  const candidatesByMeal = new Map<MealTypeId, { recipe: PlannerRecipe; quote: MenuBudgetQuote }[]>();
+  const candidatesByMeal = new Map<MealTypeId, MealChoice[]>();
   for (const slot of remaining) {
     if (entries.some((entry) => sameSlot(entry, slot))) {
       counts.replace++;
       continue;
     }
-    if (!candidatesByMeal.has(slot.meal)) {
-      candidatesByMeal.set(slot.meal, recipes.filter((recipe) => recipe.meals.includes(slot.meal))
-        .map((recipe) => ({ recipe, quote: evaluate([...selections, { recipe, servings }]) })));
-    }
+    if (!candidatesByMeal.has(slot.meal)) candidatesByMeal.set(slot.meal, mealChoices(slot.meal, options, selections, evaluate));
     const candidates = candidatesByMeal.get(slot.meal) ?? [];
     if (!candidates.length) {
       counts.restrictions++;
       continue;
     }
-    const priced = candidates.filter(({ quote }) => !quote.unresolved).sort((a, b) => a.quote.amountUah - b.quote.amountUah);
+    const priced = candidates.filter(({ firstQuote }) => !firstQuote.unresolved).sort((a, b) => a.firstQuote.amountUah - b.firstQuote.amountUah);
     const cheapest = priced[0];
-    if (selections.length === entries.length && cheapest && cheapest.quote.amountUah <= weeklyBudget) {
+    if (!conflicts && cheapest && cheapest.firstQuote.amountUah <= weeklyBudget) {
       counts.available++;
-      suggestion ??= { slot, ...cheapest };
-    } else if (cheapest) {
+      if (cheapest.dishes.length === 1) suggestion ??= { slot, recipe: cheapest.dishes[0], quote: cheapest.firstQuote };
+    } else if (cheapest && cheapest.firstQuote.amountUah > weeklyBudget) {
       counts.budget++;
-      const excess = roundUah(cheapest.quote.amountUah - weeklyBudget);
+      const excess = roundUah(cheapest.firstQuote.amountUah - weeklyBudget);
       closestOverBudgetUah = Math.min(closestOverBudgetUah ?? excess, excess);
     } else {
       counts.pricing++;
