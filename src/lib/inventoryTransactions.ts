@@ -19,7 +19,7 @@ export type CookingDraft = {
 };
 export type CookedDish = CookingDraft & { deductions: StockDeduction[]; reversed: boolean };
 export type PurchaseCandidate = {
-  source: 'store' | 'custom'; id: string; token: string; title: string; titleEn: string;
+  source: 'store' | 'custom' | 'unpriced'; id: string; token: string; title: string; titleEn: string;
   pantryId?: string; amount?: BaseAmount;
   incompatibleForm?: true;
 };

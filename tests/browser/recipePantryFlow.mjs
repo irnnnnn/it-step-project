@@ -442,6 +442,52 @@ try {
     await expect.poll(async () => (await stored(page, 'cart')).data.pantryStock.pork_loin).toEqual(stock(720));
   }
   {
+    const {page,go} = await setup({width:320, theme:'dark', cart:cartSnapshot({}), planner:plannerSnapshot({
+      menuEntries:[{...dish, recipeId:'lamingtons'}], weeklyBudget:600, usePantryForPlan:false,
+    })});
+    await go('/shopping-list');
+    await expect(heading(page,'Вартість і бюджет')).toBeVisible();
+    await expect(page.getByText('Вартість інгредієнтів у рецептах',{exact:true})).toBeVisible();
+    await expect(page.getByText('У середньому за порцію страви',{exact:true})).toBeVisible();
+    await expect(page.getByText('Вартість додаткових продуктів',{exact:true})).toBeVisible();
+    await expect(page.getByText('Цілі упаковки у списку',{exact:true})).toBeVisible();
+    await expect(page.getByText('Найнижча оцінка повного кошика',{exact:true})).toHaveCount(0);
+    await button(page,'У магазині').click();
+    await expect(heading(page,'Порівняння кошиків')).toHaveCount(0);
+    await page.getByText('Додати власний товар',{exact:true}).click();
+    await page.getByRole('textbox',{name:'Назва товару'}).fill('Горошок для салату');
+    await page.getByRole('combobox',{name:'Категорія'}).selectOption('Заморожені продукти');
+    await button(page,'Додати власну позицію').click();
+    await expect(heading(page,'Заморожені продукти')).toBeVisible();
+    await button(page,'Збільшити кількість · Горошок для салату').tap();
+    await expect.poll(async () => (await stored(page, 'cart')).data.customItems[0].quantity).toBe(2);
+    const unknown = page.getByRole('checkbox',{name:'Екстракт ванілі',exact:true});
+    await expect(unknown).toBeVisible();
+    assert.ok((await unknown.boundingBox()).height >= 32);
+    await unknown.tap();
+    await expect(unknown).toBeChecked();
+    await page.reload();
+    await expect(button(page,'У магазині')).toHaveAttribute('aria-pressed','true');
+    await expect(unknown).toBeChecked();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+    await button(page,'Перенести в запаси (1)').click();
+    const transfer = page.getByRole('dialog',{name:'Перенести покупки в запаси'});
+    await expect(transfer.getByText('Горошок для салату',{exact:true})).toHaveCount(0);
+    await expect(button(transfer,'Підтвердити перенесення (0)')).toBeDisabled();
+    await transfer.getByRole('spinbutton',{name:'Придбано · Екстракт ванілі'}).fill('10');
+    await transfer.getByRole('combobox',{name:'Одиниця · Екстракт ванілі'}).selectOption('ml');
+    await button(transfer,'Підтвердити перенесення (1)').click();
+    await expect(transfer).toBeHidden();
+    await expect(unknown).toHaveCount(0);
+    await expect(button(page,'Перенести в запаси (1)')).toHaveCount(0);
+    const saved = (await stored(page,'cart')).data;
+    assert.deepEqual(saved.pantryStock.vanilla_extract,stock(10,'ml'));
+    assert.equal(saved.pantryStock.green_peas,undefined);
+    assert.equal(saved.customItems[0].checked,false);
+    assert.equal(saved.entries.vanilla_extract.fulfilled,true);
+    assert.equal(Object.keys(saved.unpricedPurchaseChecks).length,0);
+  }
+  {
     const {page,go} = await setup({
       cart:cartSnapshot({pantryStock:{}, entries:{chicken_fillet:{quantity:1,amount:{value:1000,unit:'g'}}}}),
     });

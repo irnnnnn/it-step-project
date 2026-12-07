@@ -21,7 +21,7 @@ export interface CartEntry {
 export interface CustomShoppingItem {
   id: string;
   name: string;
-  category: Exclude<ProductCategory, 'Усі'> | 'Інше';
+  category: Exclude<ProductCategory, 'Усі'> | 'Заморожені продукти' | 'Інше';
   quantity: number;
   checked: boolean;
   checkedId?: string;
@@ -36,7 +36,7 @@ export interface ShoppingListItemDetail {
   planned?: GroceryPurchase;
 }
 
-interface BasketNeed {
+export interface BasketNeed {
   key: string;
   pantryId: string;
   amount: RecipeAmount | null;
@@ -120,12 +120,13 @@ export function priceShoppingBasket(
   const products = getStoreOfferIndex(store);
   const priced = new Map<string, ShoppingListItemDetail>();
   const missing: BasketNeed[] = [];
+  const heldManual = new Map<string, BasketNeed>();
   const manualIds = new Set(needs.filter(({ need }) => !need).map(({ pantryId }) => pantryId));
   for (const item of needs) {
     const { pantryId } = item;
     const product = products.get(pantryId);
     const entry = entries[pantryId];
-    let { key, amount, need, packageCount } = item;
+    const { key, amount, need, packageCount } = item;
     if (need?.manualReview) {
       missing.push(item);
       continue;
@@ -140,15 +141,13 @@ export function priceShoppingBasket(
     if (need && (product?.package?.basis === 'prepared' || (amount && matchingPacks === null))) {
       // Preserve an explicit purchase independently when it cannot cover the recipe.
       missing.push(item);
-      if (!entry?.quantity || manualIds.has(pantryId)) continue;
-      key = `${pantryId}:manual`;
-      amount = entry.amount ?? null;
-      quantity = amount && pack ? requiredPackCount(amount, pack) : entry.quantity;
-      need = undefined;
+      if (entry?.quantity && !manualIds.has(pantryId)) {
+        heldManual.set(pantryId, { key: `${pantryId}:manual`, pantryId, amount: entry.amount ?? null, packageCount: entry.quantity });
+      }
+      continue;
     }
     if (!product || !pack || !isPackageCount(quantity, 1)) {
-      if (key === item.key) missing.push(item);
-      else missing.push({ key, pantryId, amount, packageCount: entry?.quantity });
+      missing.push(item);
       continue;
     }
     const plannedQuantity = need?.shortage && pack ? requiredPackCount(need.shortage, pack) : null;
@@ -159,6 +158,13 @@ export function priceShoppingBasket(
       product, quantity, requested: amount, lineTotalUah: packCostKopiykas(product.priceUah, quantity) / 100, planned,
       checked: isBasketLineChecked(entry, store.id, product, quantity),
     });
+  }
+  if (heldManual.size) {
+    const pricedIds = new Set([...priced.values()].map(({ product }) => product.pantryMatchId));
+    const standalone = [...heldManual.values()].filter(({ pantryId }) => !pricedIds.has(pantryId));
+    const manual = priceShoppingBasket(store, standalone, entries);
+    for (const [key, item] of manual.priced) priced.set(key, item);
+    missing.push(...manual.missing);
   }
   return { priced, missing };
 }
@@ -179,12 +185,17 @@ export function compareShoppingBaskets(
   entries: Readonly<Record<string, CartEntry>>,
 ) {
   const projections = stores.map((store) => ({ store, ...priceShoppingBasket(store, needs, entries) }));
-  const complete = projections.filter(({ missing }) => !missing.length);
+  const complete = projections.filter(({ missing }) => !missing.length && needs.length > 0);
   const commonKeys = new Set(needs.filter(({ key }) => projections.every(({ priced }) => priced.has(key))).map(({ key }) => key));
   const comparableCount = !needs.length ? 0 : complete.length >= 2 ? needs.length : commonKeys.size;
   const usingCommonSubset = complete.length < 2 && commonKeys.size > 0 && commonKeys.size < needs.length;
   const quotes = projections.map(({ store, priced, missing }) => {
     const items = [...priced.values()];
+    const checkedDates = items.flatMap(({ product }) => {
+      if (getOfferPriceStatus(product) !== 'verified') return [];
+      const date = product.price?.asOf ?? product.priceSource?.checkedOn;
+      return date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) ? [date] : [];
+    }).sort();
     const comparable = usingCommonSubset
       ? [...priced.entries()].filter(([key]) => commonKeys.has(key)).map(([, item]) => item)
       : missing.length ? [] : items;
@@ -193,11 +204,15 @@ export function compareShoppingBaskets(
       totalUah: sumShoppingPrices(items),
       missing: missing.length,
       pricedCount: items.length,
+      coveredCount: needs.filter(({ key }) => priced.has(key)).length,
       referenceCount: items.filter(({ product }) => getOfferPriceStatus(product) === 'estimate').length,
+      firstCheckedOn: checkedDates[0],
+      lastCheckedOn: checkedDates.at(-1),
+      complete: !missing.length && needs.length > 0,
       comparableUah: comparable.length > 0 ? sumShoppingPrices(comparable) : null,
     };
   });
   const totals = quotes.flatMap(({ comparableUah }) => comparableUah === null ? [] : [comparableUah]);
-  const cheapestUah = totals.length >= 2 ? Math.min(...totals) : null;
+  const cheapestUah = complete.length >= 2 && totals.length >= 2 ? Math.min(...totals) : null;
   return { quotes, comparableCount, requestedCount: needs.length, usingCommonSubset, cheapestUah };
 }
