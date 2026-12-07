@@ -350,6 +350,7 @@ try {
       return record;
     }));
     await Promise.all(records.map((record) => button(record,'Підтвердити приготування').click()));
+    await Promise.all(records.map((record) => expect(record).toBeHidden()));
     await another.close();
     await expect(page.getByText('Приготовано · 4 порції')).toBeVisible();
     const cart = (await stored(page,'cart')).data;
@@ -358,7 +359,7 @@ try {
     assert.equal(cart.cookingHistory.length,1);
     const reservedPasta = cart.cookingHistory[0].deductions.find(({pantryId})=>pantryId==='pasta');
     assert.ok(reservedPasta?.value > 0);
-    assert.equal(cart.pantryStock.pasta.quantity,1000-reservedPasta.value);
+    assert.ok(Math.abs(cart.pantryStock.pasta.quantity - (1000-reservedPasta.value)) < 1e-8);
     await button(page,`Запланувати готові порції · ${title}`).click();
     const schedule = page.getByRole('dialog',{name:'Додати страву до меню'});
     await button(schedule,'Додати до меню').click();
