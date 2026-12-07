@@ -41,8 +41,8 @@ export function MenuCoverageStatus({
         <>
           <ul className="list-disc space-y-1 pl-5">
             {counts.restrictions > 0 && <li>{t(
-              `Прийомів без сумісних рецептів — ${counts.restrictions}. Враховано тип харчування, алергени, небажані продукти й доступну техніку.`,
-              `For ${counts.restrictions} slots, there are no recipes that match your diet, allergens, disliked foods and appliances.`,
+              `Прийомів без сумісних рецептів — ${counts.restrictions}. Враховано тип харчування, алергени, небажані продукти, техніку, час і складність.`,
+              `For ${counts.restrictions} slots, there are no recipes that match your diet, allergens, disliked foods, appliances, time limit and difficulty.`,
             )}</li>}
             {counts.budget > 0 && <li>
               {t(`Прийомів, для яких доповнення перевищує бюджет — ${counts.budget}.`, `Adding to ${counts.budget} slots exceeds the current budget.`)}

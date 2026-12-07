@@ -20,7 +20,7 @@ export function ScheduleSubstitutedRecipe({ recipe, servings, onClose, onSave }:
   const existing = useMemo(() => getResolvedMenuSelections(rows), [rows]);
   return <MenuEntryDialog fixedRecipe recipes={[recipe]} weeklyBudget={weeklyBudget}
     initial={getRecipeMenuDraft(recipe, getMenuSlots(selectedDays, selectedMeals), menuEntries, servings)}
-    estimateChange={(chosen, quantity) => withMenuConflicts(evaluate([...existing, { recipe: chosen, servings: quantity }]), rows.length - existing.length)}
+    estimateChange={(chosen, quantity) => withMenuConflicts(evaluate([...existing, { recipe: chosen, servings: quantity }]), rows.filter(({ conflict }) => conflict).length)}
     onClose={onClose} onSave={(draft) => {
       if (!selectedStore) setSelectedStoreId(store.id);
       saveMenuEntry(draft);

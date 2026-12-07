@@ -83,7 +83,7 @@ test('keeps missing recipes and rejected substitutions visible as conflicts', ()
 });
 
 test('distinguishes price provenance and only accepts incomplete prices for an explicit draft', () => {
-  const recipe = { ...ragout, ingredients: [{ pantryId: 'rice', name: 'Рис', amount: { value: 100, unit: 'g' } }] };
+  const recipe = { ...ragout, nutrition: { ...ragout.nutrition, kcal: 320 }, ingredients: [{ pantryId: 'rice', name: 'Рис', amount: { value: 100, unit: 'g' } }] };
   const verified = { pantryMatchId: 'rice', unit: '250 g', priceUah: 50, price: { status: 'verified' } };
   const options = { slots: getMenuSlots(['mon'], ['dinner']), recipes: [recipe], servings: 2, weeklyBudget: 100 };
   const selection = [{ recipe, servings: 2 }];

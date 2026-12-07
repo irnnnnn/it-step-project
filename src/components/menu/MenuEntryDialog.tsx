@@ -20,12 +20,14 @@ interface MenuEntryDialogProps {
   recipes: readonly PlannerRecipe[];
   fixedRecipe?: boolean;
   weeklyBudget: number;
-  estimateChange: (recipe: PlannerRecipe, servings: number) => MenuBudgetQuote;
+  estimateChange: (recipe: PlannerRecipe, servings: number, draft: MenuEntryDraft) => MenuBudgetQuote;
+  isValidPlacement?: (draft: MenuEntryDraft) => boolean;
+  isSuggestedSwap?: (recipe: PlannerRecipe, meal: MealTypeId) => boolean;
   onSave: (draft: MenuEntryDraft) => void;
   onClose: () => void;
 }
 
-export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, estimateChange, onSave, onClose }: MenuEntryDialogProps) {
+export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, estimateChange, isValidPlacement, isSuggestedSwap, onSave, onClose }: MenuEntryDialogProps) {
   const { language, t } = useSettings();
   const [recipeId, setRecipeId] = useState(initial.recipeId);
   const [day, setDay] = useState<WeekDayId>(initial.day);
@@ -33,6 +35,7 @@ export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, e
   const [servings, setServings] = useState(String(initial.servings));
   const [search, setSearch] = useState('');
   const [confirmedChange, setConfirmedChange] = useState('');
+  const [useLeftover, setUseLeftover] = useState(Boolean(initial.leftoverOf));
   const query = search.trim().toLowerCase().replaceAll('’', "'");
   const days = WEEK_DAYS.map((item) => localizeWeekDay(item, language));
   const meals = MEAL_OPTIONS.map((item) => localizeMeal(item, language));
@@ -44,24 +47,32 @@ export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, e
   const chosenRecipe = recipes.find((recipe) => recipe.id === recipeId);
   const quantity = Number(servings);
   const validQuantity = isServingCount(quantity);
-  const quote = useMemo(() => chosenRecipe && validQuantity ? estimateChange(chosenRecipe, quantity) : undefined,
-    [chosenRecipe, validQuantity, quantity, estimateChange]);
+  const getDraft = (recipe: PlannerRecipe): MenuEntryDraft => ({
+    id: initial.id, recipeId: recipe.id, day, meal, servings: quantity,
+    pinned: initial.pinned, substitutions: recipe.ingredientVariant?.applied ?? {},
+    ...(useLeftover && recipe.id === initial.recipeId && initial.leftoverOf ? { leftoverOf: initial.leftoverOf } : {}),
+  });
+  const draft = chosenRecipe && validQuantity ? getDraft(chosenRecipe) : undefined;
+  const validPlacement = !draft || !isValidPlacement || isValidPlacement(draft);
+  const quote = useMemo(() => chosenRecipe && draft && validPlacement ? estimateChange(chosenRecipe, quantity, draft) : undefined,
+    [chosenRecipe, validQuantity, quantity, day, meal, useLeftover, estimateChange, validPlacement]);
   const alternatives = useMemo(() => {
     if (!initial.id || !validQuantity) return [];
-    return recipes.filter((recipe) => recipe.id !== initial.recipeId && recipe.meals.includes(meal))
-      .map((recipe) => ({ recipe, quote: estimateChange(recipe, quantity) }))
+    return recipes.filter((recipe) => recipe.id !== initial.recipeId && recipe.meals.includes(meal) &&
+      (!isSuggestedSwap || isSuggestedSwap(recipe, meal)))
+      .map((recipe) => ({ recipe, quote: estimateChange(recipe, quantity, getDraft(recipe)) }))
       .filter(({ quote }) => !quote.unresolved && !quote.conflicts && quote.amountUah <= weeklyBudget)
       .sort((a, b) => a.quote.amountUah - b.quote.amountUah).slice(0, 3);
-  }, [recipes, initial.id, initial.recipeId, meal, validQuantity, quantity, estimateChange, weeklyBudget]);
-  const changesCost = !initial.id || recipeId !== initial.recipeId || quantity !== initial.servings;
+  }, [recipes, initial.id, initial.recipeId, meal, day, validQuantity, quantity, estimateChange, weeklyBudget, isSuggestedSwap]);
+  const changesCost = !initial.id || recipeId !== initial.recipeId || quantity !== initial.servings ||
+    day !== initial.day || meal !== initial.meal || Boolean(draft?.leftoverOf) !== Boolean(initial.leftoverOf);
   const needsConfirmation = quote && changesCost && (quote.unresolved > 0 || Boolean(quote.conflicts) || quote.amountUah > weeklyBudget);
-  const changeKey = `${recipeId}/${quantity}/${quote?.amountUah}/${quote?.unresolved}/${quote?.conflicts}/${weeklyBudget}`;
-  const valid = Boolean(chosenRecipe && validQuantity && (!needsConfirmation || changeKey === confirmedChange));
+  const changeKey = `${recipeId}/${day}/${meal}/${useLeftover}/${quantity}/${quote?.amountUah}/${quote?.unresolved}/${quote?.conflicts}/${weeklyBudget}`;
+  const valid = Boolean(draft && validPlacement && (!needsConfirmation || changeKey === confirmedChange));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (valid) onSave({ id: initial.id, recipeId, day, meal, servings: quantity,
-      substitutions: chosenRecipe?.ingredientVariant?.applied ?? {} });
+    if (valid && draft) onSave(draft);
   }
 
   return (
@@ -116,6 +127,15 @@ export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, e
                 value={servings} onChange={(event) => setServings(event.target.value)} className={controlClass} />
             </label>
           </div>
+          {initial.leftoverOf && recipeId === initial.recipeId && <label className="flex cursor-pointer items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-[#568362]" checked={useLeftover}
+              onChange={(event) => setUseLeftover(event.target.checked)} />
+            {t('Використати готові порції з тієї самої партії', 'Use cooked servings from the same batch')}
+          </label>}
+          {!validPlacement && <p role="alert" className="text-sm text-[#8E4234] dark:text-[#F0A698]">
+            {t('Перевірте рецепт, день приготування та кількість порцій у пов’язаній партії. Готові порції можна запланувати на один із двох наступних днів.',
+              'Check the recipe, cooking day and serving count for the linked batch. Cooked servings can be scheduled on one of the next two days.')}
+          </p>}
           {alternatives.length > 0 && (
             <div className="space-y-2">
               <p className="text-sm font-semibold">{t('Заміни в межах бюджету', 'Swaps within budget')}</p>

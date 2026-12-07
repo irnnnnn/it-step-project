@@ -105,7 +105,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const menuRows = useMemo(() => catalog ? resolveMenuEntries(menuEntries, recipesById, recipeRestrictions) : [],
     [menuEntries, catalog, recipesById, recipeRestrictions]);
   const plan = useMemo(() => getResolvedMenuSelections(menuRows), [menuRows]);
-  const menuConflictCount = menuRows.length - plan.length;
+  const menuConflictCount = menuRows.filter(({ conflict }) => conflict).length;
 
   const getLatestGroceries = useCallback((current: CartState) => {
     const saved = readPlan();
