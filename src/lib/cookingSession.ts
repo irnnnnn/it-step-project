@@ -91,6 +91,7 @@ export function restoreCookingSession(value: unknown, steps: readonly RecipeStep
 }
 
 const COOKING_VERSIONS = [1];
+const unscoped = (key: string) => key;
 
 function readCookingSnapshot(recipe: DemoRecipe, key: string) {
   const read = userStorage.read(key);
@@ -107,12 +108,12 @@ function readCookingSnapshot(recipe: DemoRecipe, key: string) {
   return { raw, session, damaged };
 }
 
-export function loadCookingSession(recipe: DemoRecipe, menuEntryId?: string): CookingSession {
-  return readCookingSnapshot(recipe, storageKey(recipe, menuEntryId))?.session ?? createCookingSession();
+export function loadCookingSession(recipe: DemoRecipe, menuEntryId?: string, keyFor = unscoped): CookingSession {
+  return readCookingSnapshot(recipe, keyFor(storageKey(recipe, menuEntryId)))?.session ?? createCookingSession();
 }
 
-export function saveCookingSession(recipe: DemoRecipe, session: CookingSession, menuEntryId?: string): boolean {
-  const key = storageKey(recipe, menuEntryId);
+export function saveCookingSession(recipe: DemoRecipe, session: CookingSession, menuEntryId?: string, keyFor = unscoped): boolean {
+  const key = keyFor(storageKey(recipe, menuEntryId));
   const current = readCookingSnapshot(recipe, key);
   if (!current || (current.damaged && current.raw !== null && !preserveStorageSnapshot(`${key}:backup:v1`, current.raw))) return false;
   return writeStoredState(key, session);
@@ -128,9 +129,10 @@ export async function beginCookingAttempt(
     servingsEdited: boolean;
   },
   menuEntryId?: string,
+  keyFor = unscoped,
 ): Promise<CookingSession | null> {
   if (!isServingCount(servings)) return null;
-  const key = storageKey(recipe, menuEntryId);
+  const key = keyFor(storageKey(recipe, menuEntryId));
   try {
     return await withStorageTransaction(key, () => {
       const saved = readCookingSnapshot(recipe, key)?.session;
@@ -145,7 +147,7 @@ export async function beginCookingAttempt(
           servings: servingsEdited ? servings : saved.servings ?? servings,
           substitutions: saved.substitutions ?? choices,
         };
-      return saveCookingSession(recipe, next, menuEntryId) ? next : null;
+      return saveCookingSession(recipe, next, menuEntryId, keyFor) ? next : null;
     });
   } catch {
     reportStorageFailure(key, 'coordination');
@@ -165,9 +167,9 @@ function mergeChangedEntries<T>(saved: Record<string, T>, before: Record<string,
 }
 
 export async function persistCookingProgress(
-  recipe: DemoRecipe, before: CookingSession, session: CookingSession, menuEntryId?: string,
+  recipe: DemoRecipe, before: CookingSession, session: CookingSession, menuEntryId?: string, keyFor = unscoped,
 ) {
-  const key = storageKey(recipe, menuEntryId);
+  const key = keyFor(storageKey(recipe, menuEntryId));
   try {
     await withStorageTransaction(key, () => {
       const saved = readCookingSnapshot(recipe, key)?.session;
@@ -190,7 +192,7 @@ export async function persistCookingProgress(
       if (session.substitutions !== before.substitutions) {
         next.substitutions = mergeChangedEntries(saved.substitutions ?? {}, before.substitutions ?? {}, session.substitutions ?? {});
       }
-      saveCookingSession(recipe, next, menuEntryId);
+      saveCookingSession(recipe, next, menuEntryId, keyFor);
     });
   } catch {
     reportStorageFailure(key, 'coordination');

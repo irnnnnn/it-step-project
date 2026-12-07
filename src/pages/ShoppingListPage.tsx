@@ -20,6 +20,7 @@ import { formatBudgetMoney } from '@/src/components/menu/MenuBudgetStatus';
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { ingredientSearchNames, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
 import { formatMenuWeek } from '@/src/lib/menuWeeks';
+import { useUserDataScope } from '@/src/context/UserDataScope';
 import { readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
 import { pantryShoppingGroups, shoppingGroup, shoppingGroups } from '@/src/lib/shoppingCategories';
 import { cn } from '@/src/lib/utils';
@@ -37,7 +38,9 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
     unpricedPurchaseRows, toggleUnpricedPurchase, purchasedItems,
   } = useCart();
   const { hasReachedSummary, setActiveStep, menuEntries, menuWeek, weeklyBudget } = usePlanner();
-  const [inStore, setInStore] = useState(() => readLocalValue(VIEW_KEY) === 'store');
+  const { keyFor } = useUserDataScope();
+  const viewKey = keyFor(VIEW_KEY);
+  const [inStore, setInStore] = useState(() => readLocalValue(viewKey) === 'store');
   const [pendingOnly, setPendingOnly] = useState(false);
   const [copied, setCopied] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -63,7 +66,7 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
 
   function showMode(compact: boolean) {
     setInStore(compact);
-    writeLocalValue(VIEW_KEY, compact ? 'store' : 'overview');
+    writeLocalValue(viewKey, compact ? 'store' : 'overview');
     if (compact && !selectedStore) setSelectedStoreId(rawStore.id);
   }
 

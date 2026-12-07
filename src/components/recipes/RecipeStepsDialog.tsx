@@ -29,6 +29,7 @@ import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
 import { applyRecipeSubstitutions, getSubstitutionRules, substitutionsByRecipe, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
+import { useUserDataScope } from '@/src/context/UserDataScope';
 import { beginCookingAttempt, cookingAttemptId, createCookingSession, getStepTimerPresets, loadCookingSession, persistCookingProgress } from '@/src/lib/cookingSession';
 import type { CookedDish } from '@/src/lib/inventoryTransactions';
 import {
@@ -70,6 +71,7 @@ function RecipeDetails({
   onOpenChange,
 }: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
   const { language, t } = useSettings();
+  const { keyFor } = useUserDataScope();
   const { pantryStock, cookingHistory, selectedStore, preparedMenuBatches } = useCart();
   const { recipeRestrictions, recipeSubstitutions, menuEntries, menuWeek, legacyMenuWeek, setMenuSubstitutions, setRecipeSubstitution } = usePlanner();
   const source = inputRecipe.ingredientVariant?.source ?? inputRecipe;
@@ -79,7 +81,7 @@ function RecipeDetails({
   const menuCooked = cookedRecord?.recipeId === inputRecipe.id;
   const [substitutionIndex, setSubstitutionIndex] = useState<number | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [session, setSession] = useState(() => loadCookingSession(inputRecipe, sessionEntryId));
+  const [session, setSession] = useState(() => loadCookingSession(inputRecipe, sessionEntryId, keyFor));
   const [cooking, setCooking] = useState(false);
   const [starting, setStarting] = useState(false);
   const [transient, setTransient] = useState(false);
@@ -128,8 +130,8 @@ function RecipeDetails({
     const before = submittedSession.current;
     if (transient || session === before) return;
     submittedSession.current = session;
-    void persistCookingProgress(inputRecipe, before, session, sessionEntryId);
-  }, [inputRecipe, session, sessionEntryId, transient]);
+    void persistCookingProgress(inputRecipe, before, session, sessionEntryId, keyFor);
+  }, [inputRecipe, session, sessionEntryId, transient, keyFor]);
 
   function applySubstitution(ruleId: string | null, remember: boolean) {
     if (substitutionIndex === null || menuCooked) return;
@@ -167,7 +169,7 @@ function RecipeDetails({
       const choicesForAttempt = restart ? plannedChoices : session.substitutions ?? choices;
       const pending = await beginCookingAttempt(inputRecipe, current, {
         servings: quantity, substitutions: choicesForAttempt ?? {}, restart, servingsEdited,
-      }, sessionEntryId);
+      }, sessionEntryId, keyFor);
       if (!pending) {
         if (mode === 'cook') {
           setTransient(true);

@@ -16,7 +16,8 @@
     "firebase:rules:generate": "node --import tsx scripts/generate-firestore-rules.ts",
     "firebase:rules:check": "node --import tsx scripts/generate-firestore-rules.ts --check",
     "test:firebase": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx --test tests/firebase/*.test.mjs\"",
-    "test:firebase:guest": "node tests/browser/firebaseGuestFlow.mjs"
+    "test:firebase:guest": "node tests/browser/firebaseGuestFlow.mjs",
+    "test:firebase:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node tests/browser/firebaseAuthFlow.mjs\""
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

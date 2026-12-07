@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getStoredVersion, isCompatibleStoredState, parseStoredState, preserveStorageSnapshot, preservesSavedValues, reportStorageFailure, userStorage } from '@/src/lib/localStorage';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
 
+import { useUserDataScope } from './UserDataScope';
+
 interface StateSchema<T> {
   key: string;
   version: number;
@@ -9,7 +11,9 @@ interface StateSchema<T> {
   restore: (value: Record<string, unknown>, version?: number) => T;
 }
 
-export function useStoredUserState<T>({ key, version, versions, restore }: StateSchema<T>) {
+export function useStoredUserState<T>({ key: storageKey, version, versions, restore }: StateSchema<T>) {
+  const { keyFor } = useUserDataScope();
+  const key = keyFor(storageKey);
   const decode = useCallback((raw: string | null) => {
     if (!isCompatibleStoredState(raw, versions)) {
       reportStorageFailure(key, 'incompatible');
