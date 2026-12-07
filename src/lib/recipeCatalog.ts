@@ -1,4 +1,5 @@
 import { EMPTY_PANTRY_STARTERS, getRecipeCollection, type RecipeCollectionId } from '@/src/data/recipeCollections';
+import { BATCH_COOKING_RECIPES, type RecipeThemeId } from '@/src/data/recipeThemes';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { PlannerRecipe, RecipeDifficulty, RecipeDishType } from '@/src/data/plannerRecipes';
 import type { DietStyleId, SupermarketInfo } from '@/src/types/supermarket';
@@ -12,11 +13,12 @@ import {
   type RecipeRestrictions,
 } from '@/src/lib/recipeMatching';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
-import { getRecipeSearchFields, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
+import { getRecipeSearchIndex, prepareRecipeSearch, rankRecipeSearch } from '@/src/lib/recipeSearch';
 
 const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
 
 export interface RecipeCatalogFilters {
+  theme: RecipeThemeId | 'any';
   meal: PlannerRecipe['category'] | 'any';
   collection: RecipeCollectionId | 'any';
   diet: DietStyleId;
@@ -33,6 +35,7 @@ export interface RecipeCatalogFilters {
 }
 
 export const DEFAULT_RECIPE_FILTERS: RecipeCatalogFilters = {
+  theme: 'any',
   meal: 'any',
   collection: 'any',
   diet: 'no_limits',
@@ -70,12 +73,37 @@ export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Re
       collection: getRecipeCollection(recipe.id),
       price,
       totalMinutes: recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0),
-      searchFields: getRecipeSearchFields(recipe),
+      searchIndex: getRecipeSearchIndex(recipe),
     };
   });
 }
 
-type CatalogEntry = ReturnType<typeof buildRecipeCatalog>[number];
+export type CatalogEntry = ReturnType<typeof buildRecipeCatalog>[number];
+
+function isHomeCollection(collection: CatalogEntry['collection']) {
+  return collection === 'everyday' || collection === 'budget' || collection === 'traditional';
+}
+
+function matchesTheme(entry: CatalogEntry, theme: RecipeCatalogFilters['theme'], hasPantryMatches: boolean): boolean {
+  const { collection, recipe, totalMinutes, coverage, fullyCovered } = entry;
+  switch (theme) {
+    case 'any': return true;
+    case 'home': return isHomeCollection(collection);
+    case 'today': return totalMinutes <= 45 && recipe.difficulty === 'easy' && (isHomeCollection(collection) || fullyCovered);
+    case 'pantry': return !hasPantryMatches || coverage > 0 || fullyCovered;
+    case 'quick': return totalMinutes <= 30;
+    case 'budget': return collection === 'budget';
+    case 'batch': return BATCH_COOKING_RECIPES.has(recipe.id);
+    case 'ukrainian': return recipe.origin === 'UA' || collection === 'traditional';
+    case 'breakfast': return recipe.meals.includes('breakfast');
+    case 'main_meals': return recipe.meals.includes('lunch') || recipe.meals.includes('dinner');
+    case 'baking': return recipe.dishType === 'bread' || recipe.dishType === 'dessert';
+  }
+}
+
+export function hasMeasuredPantryMatches(catalog: readonly CatalogEntry[]) {
+  return catalog.some(({ coverage, fullyCovered }) => coverage > 0 || fullyCovered);
+}
 
 function everydayPriority(entry: CatalogEntry): number {
   const { collection, recipe, totalMinutes } = entry;
@@ -90,7 +118,14 @@ function compareCatalogMatches(a: CatalogEntry, b: CatalogEntry): number {
   if (a.pantryStatus === 'empty' && b.pantryStatus === 'empty') {
     return everydayPriority(a) - everydayPriority(b) || compareRecipeMatches(a, b);
   }
-  return compareRecipeMatches(a, b);
+  if (!a.coverage && !b.coverage) {
+    return everydayPriority(a) - everydayPriority(b) || compareRecipeMatches(a, b);
+  }
+  return Number(b.fullyCovered) - Number(a.fullyCovered) ||
+    Number(b.coverage > 0) - Number(a.coverage > 0) ||
+    a.missingIngredients - b.missingIngredients ||
+    compareRecipePurchaseCosts(a, b) ||
+    compareRecipeMatches(a, b);
 }
 
 function belowLimit(rawLimit: string, value: number): boolean {
@@ -119,6 +154,20 @@ const sorters: Record<RecipeCatalogSort, (a: CatalogEntry, b: CatalogEntry) => n
   time_desc: (a, b) => b.totalMinutes - a.totalMinutes,
 };
 
+const sortedCatalogs = new WeakMap<readonly CatalogEntry[], Map<RecipeCatalogSort, CatalogEntry[]>>();
+
+function orderCatalog(catalog: readonly CatalogEntry[], sort: RecipeCatalogSort) {
+  let bySort = sortedCatalogs.get(catalog);
+  if (!bySort) sortedCatalogs.set(catalog, bySort = new Map());
+  let entries = bySort.get(sort);
+  if (!entries) {
+    const compare = sorters[sort];
+    entries = [...catalog].sort(sort === 'pantry' ? compare : (a, b) => compare(a, b) || compareRecipeMatches(a, b));
+    bySort.set(sort, entries);
+  }
+  return entries;
+}
+
 export function getCatalogRestrictions(preferences: RecipeRestrictions, includePlannerSettings: boolean): RecipeRestrictions {
   return includePlannerSettings ? preferences : { ...unrestricted, selectedAllergens: preferences.selectedAllergens };
 }
@@ -130,13 +179,14 @@ export function filterRecipeCatalog(
   sort: RecipeCatalogSort,
   restrictions: RecipeRestrictions = unrestricted,
 ) {
-  const query = normalizeRecipeSearch(search);
+  const query = prepareRecipeSearch(search);
+  const hasPantryMatches = filters.theme === 'pantry' && hasMeasuredPantryMatches(catalog);
   let blockedByPreferences = false;
-
-  const entries = catalog.flatMap((entry) => {
-    const { recipe, collection, price, totalMinutes, missingIngredients, fullyCovered, searchFields } = entry;
+  const ranks: CatalogEntry[][] = [[], [], [], []];
+  for (const entry of orderCatalog(catalog, sort)) {
+    const { recipe, collection, price, totalMinutes, missingIngredients, fullyCovered } = entry;
     if (
-      (query && !searchFields.some((field) => field.includes(query))) ||
+      !matchesTheme(entry, filters.theme, hasPantryMatches) ||
       (filters.meal !== 'any' && recipe.category !== filters.meal) ||
       (filters.collection !== 'any' && collection !== filters.collection) ||
       !isCompatibleDiet(recipe, filters.diet) ||
@@ -149,17 +199,17 @@ export function filterRecipeCatalog(
       (filters.maxPrice !== '' && (price.unpriced > 0 || !belowLimit(filters.maxPrice, price.amountUah))) ||
       (filters.maxPurchaseCost !== '' && (entry.unpriced > 0 || !belowLimit(filters.maxPurchaseCost, entry.estimatedBuyUah))) ||
       (filters.pantryOnly && !fullyCovered)
-    ) return [];
+    ) continue;
 
+    const rank = rankRecipeSearch(entry.searchIndex, query);
+    if (rank === null) continue;
     const compatible = getCompatibleRecipe(recipe, restrictions, filters.appliance);
-    if (compatible) return [compatible === recipe ? entry : { ...entry, recipe: compatible }];
-    if (filters.appliance === 'any' || getCompatibleRecipe(recipe, unrestricted, filters.appliance)) {
+    if (compatible) {
+      ranks[sort === 'pantry' ? rank : 0].push(compatible === recipe ? entry : { ...entry, recipe: compatible });
+    } else if (filters.appliance === 'any' || getCompatibleRecipe(recipe, unrestricted, filters.appliance)) {
       blockedByPreferences = true;
     }
-    return [];
-  });
-
-  const compare = sorters[sort];
-  entries.sort(sort === 'pantry' ? compare : (a, b) => compare(a, b) || compareRecipeMatches(a, b));
+  }
+  const entries = ranks.flat();
   return { entries, blockedByPreferences: entries.length === 0 && blockedByPreferences };
 }

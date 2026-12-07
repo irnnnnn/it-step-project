@@ -4,6 +4,8 @@ import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights'
 import { ingredientSubstitutionRules } from '@/src/data/ingredientSubstitutionRules';
 import { HOME_PANTRY_CATEGORIES } from '@/src/data/planner';
 import { EMPTY_PANTRY_STARTERS, RECIPE_COLLECTION_MEMBERS } from '@/src/data/recipeCollections';
+import { BATCH_COOKING_RECIPES } from '@/src/data/recipeThemes';
+import recipePreviewIds from '@/src/data/recipePreviewIds.json';
 import { PLANNER_RECIPES, RAW_RECIPES } from '@/src/data/plannerRecipes';
 import { isRetailBrandId } from '@/src/data/retailBrands';
 import { getRecordedOffers, PRICE_SNAPSHOT, PRODUCT_REFERENCE_SEEDS } from '@/src/data/products';
@@ -64,6 +66,18 @@ for (const id of EMPTY_PANTRY_STARTERS) {
   if (!recipe || recipe.difficulty !== 'easy' || recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0) > 60 ||
       recipe.appliances.some((id) => id !== 'stove' && id !== 'oven')) {
     errors.push(`Empty-pantry recommendation must be suitable for everyday cooking: ${id}`);
+  }
+}
+for (const id of BATCH_COOKING_RECIPES) {
+  if (!recipes.has(id)) errors.push(`Unknown recipe in batch-cooking theme: ${id}`);
+}
+unique(recipePreviewIds, 'responsive recipe preview IDs');
+for (const id of recipePreviewIds) {
+  if (!recipes.has(id)) errors.push(`Unknown recipe for responsive preview: ${id}`);
+  for (const width of [384, 768]) {
+    if (!existsSync(new URL(`../public/assets/recipes/previews/${id}-${width}.webp`, import.meta.url))) {
+      errors.push(`Missing ${width}px recipe preview for ${id}`);
+    }
   }
 }
 for (const recipe of RAW_RECIPES) {

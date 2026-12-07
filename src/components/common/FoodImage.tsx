@@ -8,6 +8,9 @@ interface FoodImageProps {
   className?: string;
   aspectClassName?: string;
   loading?: 'eager' | 'lazy';
+  fetchPriority?: 'high' | 'auto';
+  srcSet?: string;
+  sizes?: string;
 }
 
 export function FoodImage({
@@ -16,6 +19,9 @@ export function FoodImage({
   className,
   aspectClassName = 'aspect-[4/3]',
   loading = 'lazy',
+  fetchPriority,
+  srcSet,
+  sizes,
 }: FoodImageProps) {
   const [failedSrc, setFailedSrc] = useState<string>();
 
@@ -50,6 +56,9 @@ export function FoodImage({
     >
       <img
         src={src}
+        srcSet={srcSet}
+        sizes={sizes}
+        fetchPriority={fetchPriority}
         alt={alt}
         referrerPolicy="no-referrer"
         loading={loading}

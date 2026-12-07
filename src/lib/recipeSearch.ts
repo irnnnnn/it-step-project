@@ -24,3 +24,44 @@ export function getRecipeSearchFields(recipe: DemoRecipe): readonly string[] {
   searchFields.set(recipe, fields);
   return fields;
 }
+
+const titleAliases: Readonly<Record<string, readonly string[]>> = {
+  'ukrainian-borscht': ['український борщ', 'український червоний борщ', 'ukrainian borsch', 'ukrainian borshch'],
+  'breakfast-syrnyky': ['сирники', 'сирники з кисломолочного сиру', 'syrniki', 'syrnyky', 'cottage cheese pancakes'],
+  'baked-raisin-syrnyky': ['запечені сирники', 'baked syrniki'],
+  'draniki': ['деруни', 'драники', 'картопляні млинці', 'deruny', 'potato pancakes'],
+  'nalysnyky-cottage-cheese': ['налисники з сиром', 'млинці з сиром', 'nalysnyky', 'cheese crepes'],
+  'porcupine-beef-meatballs': ['тефтелі їжачки', 'м’ясні кульки з рисом', 'porcupine meatballs'],
+  'apfelstrudel': ['штрудель з яблуками', 'apple strudel'],
+};
+
+const separateWords = (text: string) => text.replaceAll(/[^\p{L}\p{N}']+/gu, ' ').trim();
+const normalizeQueryText = (text: string) => separateWords(normalizeRecipeSearch(text));
+
+export function prepareRecipeSearch(text: string) {
+  const phrase = normalizeQueryText(text);
+  return { phrase, terms: phrase ? [...new Set(phrase.split(' '))] : [] };
+}
+
+const catalogSearchIndexes = new WeakMap<DemoRecipe, { titles: readonly string[]; text: string }>();
+
+export function getRecipeSearchIndex(recipe: DemoRecipe) {
+  let index = catalogSearchIndexes.get(recipe);
+  if (!index) {
+    const titles = [recipe.title, recipe.english.title, ...(titleAliases[recipe.id] ?? [])].map(normalizeQueryText);
+    const text = [...titles, ...getRecipeSearchFields(recipe).map(separateWords)].join('\n');
+    index = { titles, text };
+    catalogSearchIndexes.set(recipe, index);
+  }
+  return index;
+}
+
+export function rankRecipeSearch(
+  { titles, text }: ReturnType<typeof getRecipeSearchIndex>,
+  { phrase, terms }: ReturnType<typeof prepareRecipeSearch>,
+) {
+  if (!terms.length) return 0;
+  if (titles.includes(phrase)) return 1;
+  if (titles.some((title) => terms.every((term) => title.includes(term)))) return 2;
+  return terms.every((term) => text.includes(term)) ? 3 : null;
+}
