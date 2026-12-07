@@ -9,6 +9,7 @@ import { asRecord, parseStoredState, readIds, readInteger } from '@/src/lib/loca
 import { restorePantryData, type UnmatchedPantryStock } from '@/src/lib/pantryMigration';
 import { getCheckedOfferId, getPackAmount, type CartEntry, type CustomShoppingItem } from '@/src/lib/shoppingBasket';
 import type { SupermarketId } from '@/src/types/supermarket';
+import { isMenuWeek } from '@/src/lib/menuWeeks';
 
 export interface CartState {
   selectedStoreId: SupermarketId | null;
@@ -17,6 +18,7 @@ export interface CartState {
   recentPantryIds: string[];
   pantryAddCounts: Readonly<Record<string, number>>;
   entries: Record<string, CartEntry>;
+  weeklyEntries: Record<string, Record<string, CartEntry>>;
   customItems: CustomShoppingItem[];
   cookingHistory: CookedDish[];
 }
@@ -105,9 +107,32 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
     )),
     pantryAddCounts,
     entries: Object.fromEntries(entries),
+    weeklyEntries: Object.fromEntries(Object.entries(asRecord(saved.weeklyEntries)).flatMap(([week, entries]) =>
+      isMenuWeek(week) ? [[week, restoreCart({ selectedStoreId: saved.selectedStoreId, entries: asRecord(entries) }).entries]] : [])),
     customItems,
     cookingHistory: restoreCookingHistory(saved.cookingHistory),
   };
+}
+
+export function getWeekCartEntries(state: CartState, week: string, legacyWeek: string) {
+  if (week === legacyWeek) return state.entries;
+  const manual = Object.fromEntries(Object.entries(state.entries).filter(([, entry]) => !entry.basis && entry.quantity));
+  return { ...manual, ...state.weeklyEntries[week] };
+}
+
+export function setWeekCartEntry(state: CartState, week: string, legacyWeek: string, id: string, entry: CartEntry | undefined, planned: boolean): CartState {
+  const scoped = week !== legacyWeek && planned;
+  if (!scoped && week !== legacyWeek && (state.entries[id]?.basis || (state.entries[id] && !state.entries[id]?.quantity))) {
+    // Preserve the initial week's saved override when a manual item uses the same product in another week.
+    const entries = { ...state.weeklyEntries[week] };
+    if (entry) entries[id] = entry;
+    else delete entries[id];
+    return { ...state, weeklyEntries: { ...state.weeklyEntries, [week]: entries } };
+  }
+  const entries = { ...(scoped ? state.weeklyEntries[week] : state.entries) };
+  if (entry) entries[id] = entry;
+  else delete entries[id];
+  return scoped ? { ...state, weeklyEntries: { ...state.weeklyEntries, [week]: entries } } : { ...state, entries };
 }
 
 export function readCart(raw: string | null) {

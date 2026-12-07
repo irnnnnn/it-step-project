@@ -301,6 +301,7 @@ export function SummaryStep({
     plannedGroceries,
     planLoading,
     planUnavailable,
+    preparedMenuBatches,
   } = useCart();
 
   const {
@@ -343,18 +344,19 @@ export function SummaryStep({
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const compatibleRecipes = useMemo(() => matchedRecipes.map(({ recipe }) => recipe), [matchedRecipes]);
   const canonicalRecipes = useMemo(() => new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe])), []);
-  const resolvedEntries = useMemo(() => resolveMenuEntries(menuEntries, canonicalRecipes, recipeRestrictions), [menuEntries, canonicalRecipes, recipeRestrictions]);
+  const resolvedEntries = useMemo(() => resolveMenuEntries(menuEntries, canonicalRecipes, recipeRestrictions, undefined, preparedMenuBatches),
+    [menuEntries, canonicalRecipes, recipeRestrictions, preparedMenuBatches]);
   const conflictCount = resolvedEntries.filter(({ conflict }) => conflict).length;
   const evaluateBudget = useMemo(() => selectedStore ? createMenuBudgetEvaluator(pantryStock, selectedStore, budgetBasket) : null,
     [pantryStock, selectedStore, budgetBasket]);
   const autoOptions = useMemo(() => evaluateBudget ? ({
     slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries,
-    preferences: menuPreferences, excludedRecipeIds, selectedVibes, children: diners.children,
-  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries, menuPreferences, excludedRecipeIds, selectedVibes, diners.children]);
+    preferences: menuPreferences, excludedRecipeIds, selectedVibes, children: diners.children, preparedBatches: preparedMenuBatches,
+  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries, menuPreferences, excludedRecipeIds, selectedVibes, diners.children, preparedMenuBatches]);
   const coverage = useMemo(() => autoOptions && (hasInitializedPlan || conflictCount) ? assessMenuCoverage(menuEntries, autoOptions) : null,
     [autoOptions, hasInitializedPlan, menuEntries, conflictCount]);
-  const selectionsForEdit = useMemo(() => editor ? getResolvedMenuSelections(resolvedEntries, editor.id) : [],
-    [editor, resolvedEntries]);
+  const selectionsForEdit = useMemo(() => editor ? getResolvedMenuSelections(resolvedEntries, editor.id, preparedMenuBatches) : [],
+    [editor, resolvedEntries, preparedMenuBatches]);
   const menuCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const { recipeId } of menuEntries) counts.set(recipeId, (counts.get(recipeId) ?? 0) + 1);

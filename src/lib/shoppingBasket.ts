@@ -68,6 +68,7 @@ export function getBasketNeeds(
   pantry: Readonly<Record<string, PantryStock>>,
 ): BasketNeed[] {
   const used = new Set<string>();
+  const plannedIds = new Set(needs.map(({ pantryId }) => pantryId));
   const demand: BasketNeed[] = [];
   for (const need of needs) {
     const { pantryId, shortage, label } = need;
@@ -102,7 +103,7 @@ export function getBasketNeeds(
     demand.push({ key: `${pantryId}:${shortage?.unit ?? 'taste'}`, pantryId, amount, packageCount, need });
   }
   for (const [pantryId, entry] of Object.entries(entries)) {
-    if (used.has(pantryId) || !entry.quantity) continue;
+    if (used.has(pantryId) || !entry.quantity || (entry.basis && !plannedIds.has(pantryId))) continue;
     demand.push({
       key: `${pantryId}:manual`, pantryId, amount: entry.amount ?? null,
       packageCount: entry.amount ? undefined : entry.quantity,

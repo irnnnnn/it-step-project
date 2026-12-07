@@ -292,6 +292,94 @@ try {
     assert.ok(regenerated.some(({day, recipeId})=>day==='tue' && recipeId!==source.recipeId));
   }
   {
+    const menuWeek = '2026-12-07';
+    const {page,go} = await setup({width:1720, cart:cartSnapshot({pantryStock:{}}),
+      planner:plannerSnapshot({menuWeek, menuEntries:[dish], diners:{adults:2,children:1}})});
+    await go('/menu');
+    await expect(button(page,'Тиждень')).toHaveAttribute('aria-pressed','true');
+    await expect(page.getByRole('region',{name:'Неділя',exact:true})).toBeVisible();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),1720);
+    await button(page,'Список').click();
+    await expect(page.getByRole('region',{name:'Неділя',exact:true})).toHaveCount(0);
+    await expect(button(page,dishTitle)).toBeVisible();
+    await expect(page.getByText('За день на одну людину',{exact:true})).toBeVisible();
+    await button(page,`Змінити або перенести · ${dishTitle}`).click();
+    const edit = page.getByRole('dialog',{name:'Змінити страву в меню'});
+    await edit.getByRole('combobox',{name:'День'}).selectOption('tue');
+    await edit.getByRole('spinbutton',{name:'Кількість порцій'}).fill('3');
+    const confirm = edit.getByRole('checkbox',{name:/Погоджуюся/});
+    if (await confirm.isVisible()) await confirm.check();
+    await button(edit,'Зберегти зміни').click();
+    await expect(button(page.getByRole('region',{name:'Вівторок',exact:true}),dishTitle)).toBeVisible();
+    await button(page,`Видалити страву · ${dishTitle}`).click();
+    await expect(button(page,dishTitle)).toHaveCount(0);
+    await button(page,'Скасувати видалення').click();
+    await expect(button(page,dishTitle)).toBeVisible();
+    await button(page,'Наступний тиждень').click();
+    await expect(button(page,dishTitle)).toHaveCount(0);
+    await button(page,'Копіювати попередній тиждень').click();
+    await expect(button(page,dishTitle)).toBeVisible();
+    const saved = (await stored(page,'planner')).data;
+    assert.equal(saved.menuWeek,'2026-12-14');
+    assert.notEqual(saved.menuEntries[0].id,dish.id);
+    assert.equal(saved.menuEntries[0].servings,3);
+    assert.equal(saved.savedMenuWeeks[menuWeek].entries[0].id,dish.id);
+    await page.reload();
+    await expect(button(page,dishTitle)).toBeVisible();
+    await button(page,'Попередній тиждень').click();
+    await expect.poll(async () => (await stored(page,'planner')).data.menuEntries[0].id).toBe(dish.id);
+  }
+  {
+    const title = 'Макаронна запіканка з яловичиною й томатами';
+    const week = '2026-12-07';
+    const source = {...dish,id:'cooked-batch',recipeId:'tomato-beef-macaroni-bake',servings:2};
+    const {page,go,context} = await setup({width:320,theme:'dark',cart:cartSnapshot({pantryStock:{pasta:stock(1000)}}),
+      planner:plannerSnapshot({menuWeek:week,menuEntries:[source],selectedDays:['mon','tue']})});
+    await go('/menu');
+    await expect(button(page,'День')).toHaveAttribute('aria-pressed','true');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+    await go('/shopping-list');
+    await expect(page.getByText('Потрібно',{exact:true}).first()).toBeVisible();
+    await go('/menu');
+    const another = await context.newPage();
+    await another.goto(origin + '/menu');
+    const records = await Promise.all([page,another].map(async (tab) => {
+      await button(tab,`Позначити приготованим · ${title}`).click();
+      const record = tab.getByRole('dialog',{name:'Позначити приготованим'});
+      await record.getByRole('spinbutton',{name:'Фактична кількість порцій'}).fill('4');
+      return record;
+    }));
+    await Promise.all(records.map((record) => button(record,'Підтвердити приготування').click()));
+    await Promise.all(records.map((record) => expect(record).toBeHidden()));
+    await another.close();
+    await expect(page.getByText('Приготовано · 4 порції')).toBeVisible();
+    const cart = (await stored(page,'cart')).data;
+    assert.equal(cart.cookingHistory[0].menuEntryId,source.id);
+    assert.equal(cart.cookingHistory[0].menuWeek,week);
+    assert.equal(cart.cookingHistory.length,1);
+    const reservedPasta = cart.cookingHistory[0].deductions.find(({pantryId})=>pantryId==='pasta');
+    assert.ok(reservedPasta?.value > 0);
+    assert.ok(Math.abs(cart.pantryStock.pasta.quantity - (1000-reservedPasta.value)) < 1e-8);
+    await button(page,`Запланувати готові порції · ${title}`).click();
+    const schedule = page.getByRole('dialog',{name:'Додати страву до меню'});
+    await button(schedule,'Додати до меню').click();
+    await expect(page.getByText('Готові порції',{exact:true})).toBeVisible();
+    await go('/shopping-list');
+    await expect(heading(page,'Список покупок порожній')).toBeVisible();
+    await go('/menu');
+    await button(page,title).click();
+    await expect(page.getByText('Приготовано',{exact:true})).toBeVisible();
+    await expect(button(page,'Позначити приготованим')).toHaveCount(0);
+    await button(page,'Закрити вікно').click();
+    await button(page,'Наступний тиждень').click();
+    await button(page,'Копіювати попередній тиждень').click();
+    await expect(button(page,`Позначити приготованим · ${title}`)).toBeVisible();
+    await go('/shopping-list');
+    await expect(page.getByText('Потрібно',{exact:true}).first()).toBeVisible();
+    assert.deepEqual((await stored(page,'cart')).data.pantryStock,cart.pantryStock);
+    assert.equal((await stored(page,'cart')).data.cookingHistory.length,1);
+  }
+  {
     const {page,go} = await setup({width:320, planner:plannerSnapshot({activeStep:'dislikes', selectedDislikes:['onion']})});
     await go('/cook');
     await expect(heading(page,'Чи є харчові алергії?')).toBeVisible();
@@ -461,7 +549,7 @@ try {
     await go('/menu');
     await expect(page.getByText(/Підсумки неповні/)).toBeVisible();
     await expect(page.getByText('Рецепт відсутній у каталозі. Замініть або видаліть страву.')).toBeVisible();
-    await expect.poll(async ()=>(await stored(page,'planner')).version).toBe(3);
+    await expect.poll(async ()=>(await stored(page,'planner')).version).toBe(4);
     assert.equal(await page.evaluate(()=>localStorage.getItem('smakota-planner:backup:v2')),raw);
     const monday = button(page,ragoutTitle).first();
     await monday.click();
@@ -589,7 +677,7 @@ try {
     await editor.getByRole('spinbutton',{name:'Кількість порцій'}).fill('12');
     await button(editor,'Зберегти зміни').click();
     await expect.poll(async()=>(await stored(page,'planner')).data.menuEntries[0].servings).toBe(12);
-    await expect(page.getByText(/4[\s\u00a0]?140 ккал за всі порції/)).toBeVisible();
+    await expect(page.getByText(/^≈ 2[\s\u00a0]?070 ккал$/)).toBeVisible();
     await expect(page.getByText(/401,47 ₴/).first()).toBeVisible();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
     await go('/shopping-list');
@@ -643,7 +731,7 @@ try {
     await expect.poll(()=>readRagoutSession(stale)).toMatchObject({index:1,completed:['01','03'],servings:4});
   }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: empty pantry and all 300 recipes, theme navigation with empty stock, compact mobile filters, responsive photo, cookbook integration, English details and serving controls, pagination, three other inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, batch servings, pinned local regeneration, saved auto-plan settings, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, and concurrent edits, transfers and cooking deductions in three lock configurations, persisted cooking progress and substitutions, menu-to-basket arithmetic, three price statuses, measured transfer of a reference pack, and browser console diagnostics.');
+  console.log('Browser passed: mobile and desktop menu layouts, week switching, copying, moves, portions, removal and undo, cooked batches and shopping updates, empty pantry and all 300 recipes, theme navigation with empty stock, compact mobile filters, responsive photo, cookbook integration, English details and serving controls, pagination, inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, pinned local regeneration, saved auto-plan settings, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, concurrent edits, transfers and cooking deductions, cooking progress, menu-to-basket arithmetic, price statuses, measured transfer, and browser console diagnostics.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));
