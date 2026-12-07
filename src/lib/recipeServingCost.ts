@@ -5,6 +5,7 @@ import { scaleIngredientAmount } from '@/src/lib/recipePortions';
 import { getOfferPriceStatus, getProductPack, getStoreOfferIndex, roundUah } from '@/src/lib/retailMath';
 import type { DemoRecipe, RecipeAmount } from '@/src/types/navigation';
 import type { SupermarketInfo } from '@/src/types/supermarket';
+import type { RecipeSelection } from '@/src/lib/groceryRequirements';
 
 export interface RecipeServingCost {
   amountUah: number;
@@ -74,4 +75,17 @@ export function estimateRecipeIngredientCost(
 export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType<typeof getRecipePriceIndex>): RecipeServingCost {
   const cost = estimateRecipeIngredientCost(recipe, prices, 1);
   return { ...cost, amountUah: roundUah(cost.amountUah) };
+}
+
+export function estimateMenuIngredientCost(selections: readonly RecipeSelection[], prices: ReturnType<typeof getRecipePriceIndex>) {
+  let amountUah = 0;
+  let unpriced = 0;
+  let servings = 0;
+  for (const { recipe, servings: portions } of selections) {
+    const cost = estimateRecipeIngredientCost(recipe, prices, portions);
+    amountUah += cost.amountUah;
+    unpriced += cost.unpriced;
+    servings += portions;
+  }
+  return { amountUah: roundUah(amountUah), unpriced, servings, perServingUah: servings ? roundUah(amountUah / servings) : null };
 }

@@ -20,6 +20,8 @@ test('prices the same shortage at each store, rounded to its own packages', () =
   assert.equal(result.cheapestUah, 92);
   assert.equal(result.comparableCount, 1);
   assert.deepEqual(result.quotes.map(({ totalUah, referenceCount }) => [totalUah, referenceCount]), [[100, 0], [92, 1]]);
+  assert.equal(result.quotes[0].lastCheckedOn, '2026-12-01');
+  assert.equal(result.quotes[1].lastCheckedOn, undefined);
   const [priced] = priceShoppingBasket(b, needs, {}).priced.values();
   assert.equal(priced.quantity, 4);
   assert.deepEqual(priced.requested, amount(850));
@@ -68,6 +70,8 @@ test('ranks full baskets ahead of partial ones and falls back to identical subse
   assert.equal(partial.usingCommonSubset, true);
   assert.equal(partial.comparableCount, 1);
   assert.deepEqual(partial.quotes.map(({ comparableUah }) => comparableUah), [20, 1]);
+  assert.deepEqual(partial.quotes.map(({ complete, coveredCount }) => [complete, coveredCount]), [[true, 3], [false, 1]]);
+  assert.equal(partial.cheapestUah, null);
   assert.equal(compareShoppingBaskets([c, store('varus', [])], basket, {}).cheapestUah, null);
 });
 
@@ -102,6 +106,16 @@ test('counts quantity-only legacy basket entries once when the same ingredient i
   const basket = priceShoppingBasket(prices, needs, entries);
   assert.equal(basket.priced.size, 1);
   assert.equal([...basket.priced.values()][0].lineTotalUah, 50);
+});
+
+test('keeps the unpriceable requirement visible without adding its already-priced pack twice', () => {
+  const rice = store('atb', [offer('rice', '500 г', 25)]);
+  const entries = { rice: { quantity: 2, amount: amount(1000) } };
+  const needs = getBasketNeeds([need('rice', 630), need('rice', 50, 50, 'ml')], entries, {});
+  const basket = priceShoppingBasket(rice, needs, entries);
+  assert.equal(basket.priced.size, 1);
+  assert.equal([...basket.priced.values()][0].lineTotalUah, 50);
+  assert.deepEqual(basket.missing.map(({ key }) => key), ['rice:ml']);
 });
 
 test('binds a purchase mark to the original store and offer even with the same pack size', () => {

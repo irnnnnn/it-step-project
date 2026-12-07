@@ -19,6 +19,7 @@ export interface CartState {
   pantryAddCounts: Readonly<Record<string, number>>;
   entries: Record<string, CartEntry>;
   weeklyEntries: Record<string, Record<string, CartEntry>>;
+  unpricedPurchaseChecks: Readonly<Record<string, string>>;
   customItems: CustomShoppingItem[];
   cookingHistory: CookedDish[];
 }
@@ -87,7 +88,7 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
     const { id, name, category, quantity, checked, checkedId } = asRecord(raw);
     if (!isEntityId(id) || customIds.has(id) || typeof name !== 'string' || !name.trim() || !isPackageCount(quantity, 1)) return [];
     customIds.add(id);
-    const group = typeof category === 'string' && Object.hasOwn(PRODUCT_CATEGORY_EN, category)
+    const group = typeof category === 'string' && (Object.hasOwn(PRODUCT_CATEGORY_EN, category) || category === 'Заморожені продукти')
       ? category as CustomShoppingItem['category'] : 'Інше';
     return [{ id, name: name.trim(), category: group, quantity, checked: checked === true,
       checkedId: typeof checkedId === 'string' ? checkedId : undefined }];
@@ -109,6 +110,8 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
     entries: Object.fromEntries(entries),
     weeklyEntries: Object.fromEntries(Object.entries(asRecord(saved.weeklyEntries)).flatMap(([week, entries]) =>
       isMenuWeek(week) ? [[week, restoreCart({ selectedStoreId: saved.selectedStoreId, entries: asRecord(entries) }).entries]] : [])),
+    unpricedPurchaseChecks: Object.fromEntries(Object.entries(asRecord(saved.unpricedPurchaseChecks)).flatMap(([key, token]) =>
+      key.length <= 320 && isMenuWeek(key.split('/')[0]) && isEntityId(token) ? [[key, token] as const] : [])),
     customItems,
     cookingHistory: restoreCookingHistory(saved.cookingHistory),
   };

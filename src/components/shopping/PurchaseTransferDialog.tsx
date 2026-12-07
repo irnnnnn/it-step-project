@@ -53,8 +53,8 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
           <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">
             <div className="space-y-2 pr-12">
               <DialogTitle>{t('Перенести покупки в запаси', 'Transfer purchases to pantry')}</DialogTitle>
-              <DialogDescription>{t('Перевірте кількість придбаного. Для власних товарів оберіть інгредієнт, а для довідкових упаковок укажіть фактичну кількість.',
-                'Review the amounts. Match custom items to a pantry ingredient and enter the actual amount for reference packs.')}</DialogDescription>
+            <DialogDescription>{t('У списку лише позначені покупки. Перевірте кількість, а для товарів без підтвердженого фасування введіть фактичний обсяг. Власний товар прив’яжіть до інгредієнта.',
+                'Only checked purchases are listed. Check the amounts and enter the actual amount when the pack size is unconfirmed. Match custom items to a pantry ingredient.')}</DialogDescription>
             </div>
             {rows.length === 0 && <p role="status">{t('Немає покупок для перенесення.', 'There are no purchases to transfer.')}</p>}
             <ul className="divide-y divide-[#E3EAE4] rounded-2xl bg-[#EDF4EE]/60 px-3 dark:divide-[#3A4B3E] dark:bg-[#202A22]">
@@ -65,7 +65,7 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
                   <li key={key} className="space-y-2 py-3 text-sm">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="font-semibold">{name}</p>
-                      {item.amount && <p className="font-medium tabular-nums">{formatIngredientAmount(item.amount, language)}</p>}
+                      {item.amount && <p className="font-medium tabular-nums">{formatIngredientAmount(item.amount, language, 'measured')}</p>}
                     </div>
                     {item.incompatibleForm && <p className="text-xs text-[#8E4234] dark:text-[#F0A698]">
                       {t('Готовий продукт залишиться в покупках. Для нього немає сумісної позиції в запасах.',
