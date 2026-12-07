@@ -1,0 +1,169 @@
+import {
+  BUDGET_MAX, BUDGET_MIN, COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS,
+  MAX_DINERS_PER_GROUP, MEAL_OPTIONS, PLANNER_STEPS, RECIPE_VIBES, WEEK_DAYS,
+} from '@/src/data/planner';
+import { PANTRY_UNITS, isPantryQuantity } from '@/src/data/pantryStock';
+import { isBoundedInteger, isEntityId, MAX_BASE_QUANTITY, MAX_INGREDIENTS, MAX_PACKAGES, MAX_SERVINGS } from '@/src/lib/domainValidation';
+import { MENU_DIFFICULTY, MENU_MODES, MENU_TIME_LIMITS, type MenuPreferences } from '@/src/lib/menuPreferences';
+import { isMenuWeek } from '@/src/lib/menuWeeks';
+
+export const USER_SCHEMA_VERSION = 1;
+export const PAGE_LIMIT = 50;
+export const STOCK_BATCH_LIMIT = 8;
+
+interface Field<T> {
+  accepts(value: unknown): value is T;
+  rule(expression: string): string;
+}
+
+function field<T>(accepts: (value: unknown) => boolean, rule: (expression: string) => string): Field<T> {
+  return { accepts: (value): value is T => accepts(value), rule };
+}
+
+const boolean = field<boolean>((value) => typeof value === 'boolean', (x) => `${x} is bool`);
+const id = field<string>(isEntityId, (x) => `entityId(${x})`);
+const digest = field<string>((v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v), (x) => `digest(${x})`);
+const week = field<string>(isMenuWeek, (x) => `weekKey(${x})`);
+const isoPattern = '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$';
+const isoTime = field<string>((v) => typeof v === 'string' && new RegExp(isoPattern).test(v) && Number.isFinite(Date.parse(v)),
+  (x) => `${x} is string && ${x}.matches('${isoPattern}')`);
+
+function text(max: number, min = 0) {
+  return field<string>((v) => typeof v === 'string' && v.length >= min && v.length <= max,
+    (x) => `${x} is string && ${x}.size() >= ${min} && ${x}.size() <= ${max}`);
+}
+
+function integer(min: number, max: number) {
+  return field<number>((v) => isBoundedInteger(v, min, max), (x) => `${x} is int && ${x} >= ${min} && ${x} <= ${max}`);
+}
+
+const quantity = field<number>((v) => isPantryQuantity(v),
+  (x) => `${x} is number && ${x} > 0 && ${x} <= ${MAX_BASE_QUANTITY}`);
+
+function choice<const T extends string | number>(values: readonly T[]) {
+  return field<T>((v) => values.some((value) => value === v), (x) => `${x} in ${JSON.stringify(values)}`);
+}
+
+function choices<const T extends string>(values: readonly T[]) {
+  return field<T[]>((v) => Array.isArray(v) && new Set(v).size === v.length && v.every(choice(values).accepts),
+    (x) => `${x} is list && ${x}.size() <= ${values.length} && ${x}.toSet().size() == ${x}.size() && ${x}.hasOnly(${JSON.stringify(values)})`);
+}
+
+function nullable<T>(spec: Field<T>) {
+  return field<T | null>((v) => v === null || spec.accepts(v), (x) => `${x} == null || (${spec.rule(x)})`);
+}
+
+const stockIds = field<string[]>((v) => Array.isArray(v) && v.length >= 1 && v.length <= STOCK_BATCH_LIMIT &&
+  new Set(v).size === v.length && v.every(isEntityId), (x) => `${x} is list && ${x}.size() >= 1 && ${x}.size() <= ${STOCK_BATCH_LIMIT}
+    && ${x}.toSet().size() == ${x}.size()
+    && ${Array.from({ length: STOCK_BATCH_LIMIT }, (_, i) => `(${x}.size() <= ${i} || entityId(${x}[${i}]))`).join(' && ')}`);
+
+const ids = <T extends string>(options: readonly { id: T }[]) => options.map(({ id: value }) => value);
+const stores = ['atb', 'silpo', 'varus', 'fozzy', 'tavria', 'kopiyka', 'metro'] as const;
+const weekOrNull = nullable(week);
+const pantryUnit = choice(Object.keys(PANTRY_UNITS) as (keyof typeof PANTRY_UNITS)[]);
+const position = integer(0, 100000);
+const baseUnit = choice(['g', 'ml', 'piece']);
+const purchaseCategory = choice(['Овочі та зелень', 'Фрукти та ягоди', 'М’ясо, птиця та риба', 'Молочні продукти та яйця',
+  'Хліб та випічка', 'Бакалія та крупи', 'Олії, соуси та спеції', 'Заморожені продукти', 'Інше']);
+
+export const userFields = {
+  profiles: { displayName: text(120) },
+  settings: { language: choice(['uk', 'en']), theme: choice(['light', 'dark']), shoppingView: choice(['overview', 'store']) },
+  plannerPreferences: {
+    activeStep: choice(ids(PLANNER_STEPS)), summaryReached: boolean, activeWeek: week, legacyWeek: week,
+    adults: integer(0, MAX_DINERS_PER_GROUP), children: integer(0, MAX_DINERS_PER_GROUP),
+    meals: choices(ids(MEAL_OPTIONS)), days: choices(ids(WEEK_DAYS)), appliances: choices(ids(KITCHEN_APPLIANCES)),
+    hasSelectedAppliances: boolean, diet: choice(ids(DIET_STYLES)), vibes: choices(ids(RECIPE_VIBES)),
+    allergens: choices(ids(MAJOR_ALLERGENS)), disliked: choices(ids(COMMON_DISLIKES)), usePantry: boolean,
+    weeklyBudget: integer(BUDGET_MIN, BUDGET_MAX), store: nullable(choice(stores)),
+    mode: choice(MENU_MODES), useLeftovers: boolean, maxMinutes: choice(MENU_TIME_LIMITS),
+    maxDifficulty: choice(Object.keys(MENU_DIFFICULTY) as MenuPreferences['maxDifficulty'][]),
+  },
+  menuWeeks: { week, initialized: boolean },
+  menuEntries: { week, entryId: id, recipeId: id, day: choice(ids(WEEK_DAYS)), meal: choice(ids(MEAL_OPTIONS)),
+    servings: integer(1, MAX_SERVINGS), source: nullable(choice(['automatic', 'manual'])), pinned: boolean, leftoverOf: nullable(id), position },
+  pantry: { present: boolean, quantity: nullable(quantity), unit: nullable(pantryUnit), lastOperationId: digest },
+  shoppingLists: { week },
+  shoppingItems: {
+    week: weekOrNull, localId: text(320, 1), source: choice(['store', 'custom', 'unpriced']),
+    pantryId: nullable(id), name: nullable(text(400, 1)), category: nullable(purchaseCategory),
+    quantity: nullable(integer(0, MAX_PACKAGES)), amount: nullable(quantity), unit: nullable(baseUnit),
+    checked: boolean, checkedQuantity: nullable(integer(1, MAX_PACKAGES)), checkedUnit: nullable(text(80, 1)),
+    checkedOfferId: nullable(text(320, 1)), checkToken: nullable(text(320, 1)), basis: nullable(text(80, 1)), fulfilled: boolean,
+  },
+  favorites: { recipeId: id, position },
+  collections: { name: text(160, 1), position },
+  collectionRecipes: { collectionId: id, recipeId: id, position },
+  recipeNotes: { recipeId: id, text: text(12_000, 1) },
+  recipeExclusions: { recipeId: id },
+  cookingHistory: { localId: text(500, 1), recipeId: id, cookedAt: isoTime, servings: integer(1, MAX_SERVINGS),
+    rating: nullable(integer(1, 5)), note: text(12_000), reversed: boolean, week: weekOrNull, entryId: nullable(id) },
+  cookingDeductions: { historyId: digest, index: integer(0, MAX_INGREDIENTS - 1), ingredientId: id,
+    amount: quantity, unit: baseUnit, stockUnit: pantryUnit },
+  substitutions: { recipeId: id, ingredientIndex: integer(0, MAX_INGREDIENTS - 1), ruleId: id,
+    week: weekOrNull, entryId: nullable(id), historyId: nullable(digest) },
+  inventoryOperations: { kind: choice(['adjust', 'purchase', 'cook', 'undo-cook', 'import']), fingerprint: digest, stockIds },
+} as const;
+
+export type UserCollection = keyof typeof userFields;
+export type UserPayload<C extends UserCollection> = {
+  -readonly [K in keyof typeof userFields[C]]: typeof userFields[C][K] extends Field<infer V> ? V : never
+};
+export type EditableCollection = Exclude<UserCollection, 'pantry' | 'inventoryOperations'>;
+export type PagedCollection = Exclude<UserCollection, 'profiles' | 'settings' | 'plannerPreferences'>;
+export type UserRecord = { [C in UserCollection]: { collection: C; id: string; data: UserPayload<C> } }[UserCollection];
+
+export function isUserCollection(value: unknown): value is UserCollection {
+  return typeof value === 'string' && Object.hasOwn(userFields, value);
+}
+
+export function isOwnUid(uid: unknown): uid is string {
+  return typeof uid === 'string' && uid.length > 0 && uid.length <= 128 && !uid.includes('/') && uid !== '.' && uid !== '..';
+}
+
+export function isDocumentKey(collection: UserCollection, key: string): boolean {
+  if (!isUserCollection(collection)) return false;
+  if (collection === 'settings' || collection === 'profiles' || collection === 'plannerPreferences') return key === 'main';
+  if (collection === 'menuWeeks' || collection === 'shoppingLists') return isMenuWeek(key);
+  if (collection === 'cookingHistory' || collection === 'inventoryOperations') return digest.accepts(key);
+  return isEntityId(key);
+}
+
+export function isUserPayload<C extends UserCollection>(collection: C, value: unknown): value is UserPayload<C> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  const fields = Object.entries(userFields[collection]);
+  return Object.keys(data).length === fields.length && fields.every(([name, field]) =>
+    Object.hasOwn(data, name) && field.accepts(data[name]));
+}
+
+export function matchesUserDocument(record: UserRecord): boolean {
+  if (!isDocumentKey(record.collection, record.id) || !isUserPayload(record.collection, record.data)) return false;
+  switch (record.collection) {
+    case 'pantry': {
+      const { present, quantity, unit } = record.data;
+      return quantity === null ? unit === null : present && unit !== null && isPantryQuantity(quantity, unit);
+    }
+    case 'menuWeeks':
+    case 'shoppingLists': return record.data.week === record.id;
+    case 'favorites':
+    case 'recipeNotes':
+    case 'recipeExclusions': return record.data.recipeId === record.id;
+    case 'menuEntries': return record.data.leftoverOf !== record.data.entryId;
+    case 'shoppingItems': {
+      const { source, week: date, pantryId, name, amount, unit, quantity, checkToken } = record.data;
+      return (amount === null) === (unit === null) &&
+        (source === 'custom' ? date === null && pantryId === null && name !== null && quantity !== null && quantity > 0 :
+          pantryId !== null && name === null && (source === 'store' || (date !== null && checkToken !== null)));
+    }
+    case 'cookingHistory': return (record.data.week === null) === (record.data.entryId === null);
+    case 'cookingDeductions': {
+      const base = { g: 'g', kg: 'g', ml: 'ml', l: 'ml', pcs: 'piece' };
+      return base[record.data.stockUnit] === record.data.unit;
+    }
+    case 'substitutions': return (record.data.week === null) === (record.data.entryId === null) &&
+      (record.data.historyId === null || record.data.week === null);
+    default: return true;
+  }
+}
