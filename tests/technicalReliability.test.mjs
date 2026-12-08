@@ -1,3 +1,4 @@
+import { loadRecipeDetails } from '../src/data/loadRecipeDetails.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PLANNER_RECIPES } from '../src/data/plannerRecipes.ts';
@@ -12,7 +13,7 @@ import { restoreSubstitutionChoices } from '../src/lib/recipeSubstitutions.ts';
 import { readGroceryPackage, requiredPackCount } from '../src/lib/measurementUnits.ts';
 import { isStorePrice, MAX_SERVINGS } from '../src/lib/domainValidation.ts';
 
-const ragout = PLANNER_RECIPES.find(({ id }) => id === 'vegetable-ragout');
+const ragout = await loadRecipeDetails(PLANNER_RECIPES.find(({ id }) => id === 'vegetable-ragout'));
 const catalog = new Map([[ragout.id, ragout]]);
 const restrictions = { selectedDiet: 'no_limits', selectedDislikes: [], selectedAllergens: [] };
 const choices = { 5: 'canned-tomatoes' };

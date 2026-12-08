@@ -1,12 +1,14 @@
+import { loadRecipeDetails } from '../src/data/loadRecipeDetails.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PLANNER_RECIPES } from '../src/data/plannerRecipes.ts';
 import { createCookingSession, formatTimer, getStepTimerPresets, getTimerRemainingMs, restoreCookingSession } from '../src/lib/cookingSession.ts';
 
-const recipe = (id) => PLANNER_RECIPES.find((item) => item.id === id);
+const detailedRecipes = await Promise.all(PLANNER_RECIPES.map(loadRecipeDetails));
+const recipe = (id) => detailedRecipes.find((item) => item.id === id);
 
 test('uses timed steps from the catalog without changing the original bilingual instructions', () => {
-  for (const { steps, english } of PLANNER_RECIPES) {
+  for (const { steps, english } of detailedRecipes) {
     assert.ok(steps.length > 0);
     assert.deepEqual(english.steps.map(({ stepNumber }) => stepNumber), steps.map(({ stepNumber }) => stepNumber));
     for (const step of steps.filter(({ minutes }) => minutes > 0)) {

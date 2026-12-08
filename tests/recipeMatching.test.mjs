@@ -1,3 +1,4 @@
+import { loadRecipeDetails } from '../src/data/loadRecipeDetails.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PLANNER_RECIPES } from '../src/data/plannerRecipes.ts';
@@ -74,8 +75,8 @@ test('applies all strict restrictions independently and requires every appliance
   assert.equal(getCompatibleRecipe(findRecipe('patatas-bravas'), { ...kitchen, selectedDiet: 'vegetarian' }), null);
 });
 
-test('selects documented grill instructions in both languages and rejects incomplete alternatives', () => {
-  const source = findRecipe('souvlaki');
+test('selects documented grill instructions in both languages and rejects incomplete alternatives', async () => {
+  const source = await loadRecipeDetails(findRecipe('souvlaki'));
   const grill = { ...unrestricted, selectedAppliances: ['grill'] };
   const result = getCompatibleRecipe(source, grill);
   assert.match(result.steps[3].instruction, /над розжареним вугіллям/u);
@@ -90,8 +91,8 @@ test('selects documented grill instructions in both languages and rejects incomp
   }
 });
 
-test('scores all 300 catalog recipes and resolves every published alternative', () => {
-  assert.equal(PLANNER_RECIPES.length, 300);
+test('scores all 500 catalog recipes and resolves every published alternative', () => {
+  assert.equal(PLANNER_RECIPES.length, 500);
   for (const entry of PLANNER_RECIPES) {
     assert.equal(getCompatibleRecipe(entry, { ...unrestricted, selectedAppliances: entry.appliances }), entry);
     assert.equal(getRecipeMatch(entry, entry.baseServings, {}, null).percent, 0);

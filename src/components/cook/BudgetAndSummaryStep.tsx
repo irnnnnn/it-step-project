@@ -29,7 +29,7 @@ import {
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
-import type { DemoRecipe } from '@/src/types/navigation';
+import type { RecipeSummary } from '@/src/types/navigation';
 import type {
   AllergenId,
   DietStyleId,
@@ -246,7 +246,7 @@ interface SummaryStepProps {
   selectedAllergens: AllergenId[];
   selectedDislikes: DislikedFoodId[];
   weeklyBudget: number;
-  onSelectRecipe: (recipe: DemoRecipe) => void;
+  onSelectRecipe: (recipe: RecipeSummary) => void;
   onGoToStoreStep: () => void;
   onBackToBudget: () => void;
   onBackToPantry: () => void;

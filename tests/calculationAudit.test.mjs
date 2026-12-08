@@ -26,7 +26,7 @@ const preferences = { selectedAllergens: [], selectedDislikes: [], selectedDiet:
 const closeTo = (actual, expected) => assert.ok(Math.abs(actual - expected) <= Math.max(1e-9, Math.abs(expected) * 1e-12), `${actual} ≈ ${expected}`);
 
 test('checks proportional servings, ingredients and all four nutrition values for every published recipe', () => {
-  assert.equal(PLANNER_RECIPES.length, 300);
+  assert.equal(PLANNER_RECIPES.length, 500);
   for (const item of PLANNER_RECIPES) {
     for (const servings of [1, item.baseServings, 72]) {
       for (const { amount } of item.ingredients) {

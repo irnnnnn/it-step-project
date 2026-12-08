@@ -20,6 +20,16 @@
       "proteinG": 0.26
     }
   },
+  "bacon": {
+    "fdcId": 168277,
+    "food": "Pork, cured, bacon, unprepared",
+    "per100g": {
+      "proteinG": 13.66,
+      "fatG": 37.13,
+      "carbsG": 0.0,
+      "kcal": 393.0
+    }
+  },
   "baking_powder": {
     "fdcId": 172804,
     "food": "Leavening agents, baking powder, double-acting, straight phosphate",
@@ -50,6 +60,16 @@
       "proteinG": 9.91
     }
   },
+  "barley:c": {
+    "fdcId": 170285,
+    "food": "Barley, pearled, cooked",
+    "per100g": {
+      "kcal": 123.0,
+      "proteinG": 2.26,
+      "fatG": 0.44,
+      "carbsG": 28.22
+    }
+  },
   "basil": {
     "fdcId": 172232,
     "food": "Basil, fresh",
@@ -71,6 +91,16 @@
     },
     "gramsPerPiece": 0
   },
+  "bean_sprouts": {
+    "fdcId": 169957,
+    "food": "Mung beans, mature seeds, sprouted, raw",
+    "per100g": {
+      "carbsG": 5.94,
+      "kcal": 30.0,
+      "proteinG": 3.04,
+      "fatG": 0.18
+    }
+  },
   "beef": {
     "fdcId": 168660,
     "food": "Beef, chuck eye roast, boneless, America's Beef Roast, separable lean and fat, trimmed to 0\" fat, all grades, raw",
@@ -79,6 +109,16 @@
       "carbsG": 0.0,
       "kcal": 180.0,
       "proteinG": 19.18
+    }
+  },
+  "beef:c": {
+    "fdcId": 168667,
+    "food": "Beef, chuck, arm pot roast, separable lean and fat, trimmed to 1/8\" fat, all grades, cooked, braised",
+    "per100g": {
+      "proteinG": 30.12,
+      "fatG": 19.22,
+      "kcal": 302.0,
+      "carbsG": 0.0
     }
   },
   "beef_mince": {
@@ -91,6 +131,16 @@
       "kcal": 215.0
     }
   },
+  "beet_greens": {
+    "fdcId": 170375,
+    "food": "Beet greens, raw",
+    "per100g": {
+      "proteinG": 2.2,
+      "carbsG": 4.33,
+      "kcal": 22.0,
+      "fatG": 0.13
+    }
+  },
   "beetroot": {
     "fdcId": 169145,
     "food": "Beets, raw",
@@ -99,6 +149,16 @@
       "kcal": 43.0,
       "fatG": 0.17,
       "proteinG": 1.61
+    }
+  },
+  "beetroot:c": {
+    "fdcId": 169146,
+    "food": "Beets, cooked, boiled, drained",
+    "per100g": {
+      "proteinG": 1.68,
+      "fatG": 0.18,
+      "carbsG": 9.96,
+      "kcal": 44.0
     }
   },
   "black_pepper": {
@@ -111,6 +171,16 @@
       "proteinG": 10.39
     }
   },
+  "blackcurrants": {
+    "fdcId": 173963,
+    "food": "Currants, european black, raw",
+    "per100g": {
+      "proteinG": 1.4,
+      "fatG": 0.41,
+      "carbsG": 15.38,
+      "kcal": 63.0
+    }
+  },
   "breadcrumbs": {
     "fdcId": 174928,
     "food": "Bread, crumbs, dry, grated, plain",
@@ -119,6 +189,16 @@
       "proteinG": 13.35,
       "carbsG": 71.98,
       "kcal": 395.0
+    }
+  },
+  "broccoli": {
+    "fdcId": 170379,
+    "food": "Broccoli, raw",
+    "per100g": {
+      "carbsG": 6.64,
+      "kcal": 34.0,
+      "fatG": 0.37,
+      "proteinG": 2.82
     }
   },
   "brown_sugar": {
@@ -149,6 +229,16 @@
       "fatG": 2.71,
       "carbsG": 74.95,
       "kcal": 346.0
+    }
+  },
+  "buckwheat:c": {
+    "fdcId": 170686,
+    "food": "Buckwheat groats, roasted, cooked",
+    "per100g": {
+      "fatG": 0.62,
+      "carbsG": 19.94,
+      "kcal": 92.0,
+      "proteinG": 3.38
     }
   },
   "buckwheat_flour": {
@@ -201,6 +291,16 @@
       "proteinG": 4.33
     }
   },
+  "caraway": {
+    "fdcId": 170918,
+    "food": "Spices, caraway seed",
+    "per100g": {
+      "fatG": 14.59,
+      "carbsG": 49.9,
+      "kcal": 333.0,
+      "proteinG": 19.77
+    }
+  },
   "carrot": {
     "fdcId": 170393,
     "food": "Carrots, raw",
@@ -209,6 +309,16 @@
       "fatG": 0.24,
       "carbsG": 9.58,
       "kcal": 41.0
+    }
+  },
+  "carrot:c": {
+    "fdcId": 170394,
+    "food": "Carrots, cooked, boiled, drained, without salt",
+    "per100g": {
+      "fatG": 0.18,
+      "proteinG": 0.76,
+      "carbsG": 8.22,
+      "kcal": 35.0
     }
   },
   "cauliflower": {
@@ -251,6 +361,37 @@
       "carbsG": 0.0
     }
   },
+  "chicken_fillet:c": {
+    "fdcId": 171477,
+    "food": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+    "per100g": {
+      "fatG": 3.57,
+      "carbsG": 0.0,
+      "kcal": 165.0,
+      "proteinG": 31.02
+    }
+  },
+  "chicken_liver": {
+    "fdcId": 171060,
+    "food": "Chicken, liver, all classes, raw",
+    "per100g": {
+      "proteinG": 16.92,
+      "fatG": 4.83,
+      "carbsG": 0.73,
+      "kcal": 119.0
+    }
+  },
+  "chicken_thigh": {
+    "fdcId": 172373,
+    "food": "Chicken, broilers or fryers, drumstick, meat and skin, raw",
+    "per100g": {
+      "fatG": 9.2,
+      "kcal": 161.0,
+      "proteinG": 18.08,
+      "carbsG": 0.11
+    },
+    "edibleFraction": 0.7
+  },
   "chicken_thigh_fillet": {
     "fdcId": 172385,
     "food": "Chicken, broilers or fryers, thigh, meat and skin, raw",
@@ -269,6 +410,16 @@
       "kcal": 378.0,
       "proteinG": 20.47,
       "fatG": 6.04
+    }
+  },
+  "chickpeas:d": {
+    "fdcId": 173801,
+    "food": "Chickpeas (garbanzo beans, bengal gram), mature seeds, canned, drained, rinsed in tap water",
+    "per100g": {
+      "fatG": 2.47,
+      "carbsG": 22.87,
+      "kcal": 138.0,
+      "proteinG": 7.04
     }
   },
   "chilli": {
@@ -299,6 +450,16 @@
       "fatG": 1.24,
       "carbsG": 80.59,
       "kcal": 247.0
+    }
+  },
+  "cocoa": {
+    "fdcId": 169593,
+    "food": "Cocoa, dry powder, unsweetened",
+    "per100g": {
+      "carbsG": 57.9,
+      "kcal": 228.0,
+      "proteinG": 19.6,
+      "fatG": 13.7
     }
   },
   "cod": {
@@ -392,6 +553,26 @@
       "proteinG": 3.46
     }
   },
+  "dried_apples": {
+    "fdcId": 171691,
+    "food": "Apples, dried, sulfured, uncooked",
+    "per100g": {
+      "proteinG": 0.93,
+      "fatG": 0.32,
+      "carbsG": 65.89,
+      "kcal": 243.0
+    }
+  },
+  "dried_apricots": {
+    "fdcId": 173941,
+    "food": "Apricots, dried, sulfured, uncooked",
+    "per100g": {
+      "carbsG": 62.64,
+      "kcal": 241.0,
+      "fatG": 0.51,
+      "proteinG": 3.39
+    }
+  },
   "dry_yeast": {
     "fdcId": 175043,
     "food": "Leavening agents, yeast, baker's, active dry",
@@ -400,6 +581,26 @@
       "carbsG": 41.22,
       "kcal": 325.0,
       "proteinG": 40.44
+    }
+  },
+  "egg_whites": {
+    "fdcId": 172183,
+    "food": "Egg, white, raw, fresh",
+    "per100g": {
+      "proteinG": 10.9,
+      "fatG": 0.17,
+      "kcal": 52.0,
+      "carbsG": 0.73
+    }
+  },
+  "eggplant": {
+    "fdcId": 169228,
+    "food": "Eggplant, raw",
+    "per100g": {
+      "fatG": 0.18,
+      "carbsG": 5.88,
+      "kcal": 25.0,
+      "proteinG": 0.98
     }
   },
   "eggs": {
@@ -412,6 +613,26 @@
       "carbsG": 0.72
     },
     "gramsPerPiece": 50
+  },
+  "eggs:c": {
+    "fdcId": 173424,
+    "food": "Egg, whole, cooked, hard-boiled",
+    "per100g": {
+      "kcal": 155.0,
+      "proteinG": 12.58,
+      "fatG": 10.61,
+      "carbsG": 1.12
+    }
+  },
+  "feta": {
+    "fdcId": 173420,
+    "food": "Cheese, feta",
+    "per100g": {
+      "fatG": 21.49,
+      "carbsG": 3.88,
+      "kcal": 265.0,
+      "proteinG": 14.21
+    }
   },
   "flour": {
     "fdcId": 168894,
@@ -431,6 +652,26 @@
       "kcal": 149.0,
       "proteinG": 6.36,
       "fatG": 0.5
+    }
+  },
+  "gelatin": {
+    "fdcId": 169599,
+    "food": "Gelatins, dry powder, unsweetened",
+    "per100g": {
+      "proteinG": 85.6,
+      "fatG": 0.1,
+      "carbsG": 0.0,
+      "kcal": 335.0
+    }
+  },
+  "ginger_powder": {
+    "fdcId": 170926,
+    "food": "Spices, ginger, ground",
+    "per100g": {
+      "proteinG": 8.98,
+      "fatG": 4.24,
+      "carbsG": 71.62,
+      "kcal": 335.0
     }
   },
   "green_beans": {
@@ -503,6 +744,16 @@
       "kcal": 304.0
     }
   },
+  "horseradish": {
+    "fdcId": 173472,
+    "food": "Horseradish, prepared",
+    "per100g": {
+      "proteinG": 1.18,
+      "fatG": 0.69,
+      "carbsG": 11.29,
+      "kcal": 48.0
+    }
+  },
   "icing_sugar": {
     "fdcId": 169656,
     "food": "Sugars, powdered",
@@ -532,6 +783,16 @@
       "kcal": 337.0,
       "proteinG": 22.53,
       "fatG": 1.06
+    }
+  },
+  "kidney_beans:d": {
+    "fdcId": 175243,
+    "food": "Beans, kidney, red, mature seeds, canned, drained solids, rinsed in tap water",
+    "per100g": {
+      "proteinG": 8.12,
+      "fatG": 0.93,
+      "carbsG": 20.8,
+      "kcal": 121.0
     }
   },
   "lavash": {
@@ -689,6 +950,16 @@
       "proteinG": 1.1
     }
   },
+  "oranges": {
+    "fdcId": 169097,
+    "food": "Oranges, raw, all commercial varieties",
+    "per100g": {
+      "fatG": 0.12,
+      "carbsG": 11.75,
+      "kcal": 47.0,
+      "proteinG": 0.94
+    }
+  },
   "paprika": {
     "fdcId": 171329,
     "food": "Spices, paprika",
@@ -709,6 +980,16 @@
       "proteinG": 2.97
     }
   },
+  "parsnips": {
+    "fdcId": 170417,
+    "food": "Parsnips, raw",
+    "per100g": {
+      "carbsG": 17.99,
+      "kcal": 75.0,
+      "proteinG": 1.2,
+      "fatG": 0.3
+    }
+  },
   "pasta": {
     "fdcId": 169736,
     "food": "Pasta, dry, enriched",
@@ -717,6 +998,26 @@
       "kcal": 371.0,
       "fatG": 1.51,
       "proteinG": 13.04
+    }
+  },
+  "pasta:c": {
+    "fdcId": 169737,
+    "food": "Pasta, cooked, enriched, without added salt",
+    "per100g": {
+      "fatG": 0.93,
+      "proteinG": 5.8,
+      "carbsG": 30.86,
+      "kcal": 158.0
+    }
+  },
+  "pears": {
+    "fdcId": 167776,
+    "food": "Pears, raw, bartlett (Includes foods for USDA's Food Distribution Program)",
+    "per100g": {
+      "proteinG": 0.39,
+      "fatG": 0.16,
+      "carbsG": 15.01,
+      "kcal": 63.0
     }
   },
   "pepper": {
@@ -737,6 +1038,16 @@
       "carbsG": 2.41,
       "proteinG": 0.5,
       "kcal": 12.0
+    }
+  },
+  "plums": {
+    "fdcId": 169949,
+    "food": "Plums, raw",
+    "per100g": {
+      "carbsG": 11.42,
+      "kcal": 46.0,
+      "proteinG": 0.7,
+      "fatG": 0.28
     }
   },
   "poppy_seed": {
@@ -769,6 +1080,17 @@
       "kcal": 263.0
     }
   },
+  "pork_ribs": {
+    "fdcId": 167853,
+    "food": "Pork, fresh, spareribs, separable lean and fat, raw",
+    "per100g": {
+      "proteinG": 15.47,
+      "fatG": 23.4,
+      "kcal": 277.0,
+      "carbsG": 0.0
+    },
+    "edibleFraction": 0.59
+  },
   "pork_shoulder": {
     "fdcId": 167843,
     "food": "Pork, fresh, shoulder, whole, separable lean and fat, raw",
@@ -777,6 +1099,26 @@
       "carbsG": 0.0,
       "kcal": 236.0,
       "proteinG": 17.18
+    }
+  },
+  "pork_shoulder:c": {
+    "fdcId": 167844,
+    "food": "Pork, fresh, shoulder, whole, separable lean and fat, cooked, roasted",
+    "per100g": {
+      "proteinG": 23.28,
+      "fatG": 21.39,
+      "carbsG": 0.0,
+      "kcal": 292.0
+    }
+  },
+  "pork_tenderloin": {
+    "fdcId": 168312,
+    "food": "Pork, fresh, loin, tenderloin, separable lean and fat, raw",
+    "per100g": {
+      "proteinG": 20.65,
+      "fatG": 3.53,
+      "carbsG": 0.0,
+      "kcal": 120.0
     }
   },
   "potato": {
@@ -789,6 +1131,16 @@
       "carbsG": 17.49
     }
   },
+  "potato:c": {
+    "fdcId": 170440,
+    "food": "Potatoes, boiled, cooked without skin, flesh, without salt",
+    "per100g": {
+      "carbsG": 20.01,
+      "kcal": 86.0,
+      "fatG": 0.1,
+      "proteinG": 1.71
+    }
+  },
   "prunes": {
     "fdcId": 168162,
     "food": "Plums, dried (prunes), uncooked",
@@ -799,6 +1151,16 @@
       "fatG": 0.38
     }
   },
+  "puff_pastry": {
+    "fdcId": 172790,
+    "food": "Puff pastry, frozen, ready-to-bake",
+    "per100g": {
+      "fatG": 38.1,
+      "carbsG": 45.1,
+      "kcal": 551.0,
+      "proteinG": 7.3
+    }
+  },
   "pumpkin": {
     "fdcId": 168448,
     "food": "Pumpkin, raw",
@@ -807,6 +1169,16 @@
       "kcal": 26.0,
       "fatG": 0.1,
       "proteinG": 1.0
+    }
+  },
+  "pumpkin:c": {
+    "fdcId": 168449,
+    "food": "Pumpkin, cooked, boiled, drained, without salt",
+    "per100g": {
+      "carbsG": 4.9,
+      "kcal": 20.0,
+      "proteinG": 0.72,
+      "fatG": 0.07
     }
   },
   "radish": {
@@ -827,6 +1199,26 @@
       "fatG": 0.25,
       "carbsG": 79.32,
       "kcal": 299.0
+    }
+  },
+  "raspberries": {
+    "fdcId": 167755,
+    "food": "Raspberries, raw",
+    "per100g": {
+      "carbsG": 11.94,
+      "kcal": 52.0,
+      "fatG": 0.65,
+      "proteinG": 1.2
+    }
+  },
+  "red_cabbage": {
+    "fdcId": 169977,
+    "food": "Cabbage, red, raw",
+    "per100g": {
+      "carbsG": 7.37,
+      "kcal": 31.0,
+      "fatG": 0.16,
+      "proteinG": 1.43
     }
   },
   "red_lentils": {
@@ -859,6 +1251,26 @@
       "kcal": 365.0
     }
   },
+  "rice:c": {
+    "fdcId": 168878,
+    "food": "Rice, white, long-grain, regular, enriched, cooked",
+    "per100g": {
+      "proteinG": 2.69,
+      "fatG": 0.28,
+      "carbsG": 28.17,
+      "kcal": 130.0
+    }
+  },
+  "rosemary": {
+    "fdcId": 171333,
+    "food": "Spices, rosemary, dried",
+    "per100g": {
+      "proteinG": 4.88,
+      "fatG": 15.22,
+      "carbsG": 64.06,
+      "kcal": 331.0
+    }
+  },
   "rye_bread": {
     "fdcId": 172684,
     "food": "Bread, rye",
@@ -867,6 +1279,16 @@
       "proteinG": 8.5,
       "fatG": 3.3,
       "carbsG": 48.3
+    }
+  },
+  "rye_flour": {
+    "fdcId": 168885,
+    "food": "Rye flour, dark",
+    "per100g": {
+      "fatG": 2.22,
+      "proteinG": 15.91,
+      "carbsG": 68.63,
+      "kcal": 325.0
     }
   },
   "salmon": {
@@ -907,6 +1329,16 @@
       "fatG": 1.05,
       "carbsG": 72.83,
       "kcal": 360.0
+    }
+  },
+  "sesame": {
+    "fdcId": 170150,
+    "food": "Seeds, sesame seeds, whole, dried",
+    "per100g": {
+      "proteinG": 17.73,
+      "fatG": 49.67,
+      "carbsG": 23.45,
+      "kcal": 573.0
     }
   },
   "smoked_ribs": {
@@ -991,6 +1423,16 @@
       "carbsG": 99.98
     }
   },
+  "sunflower_kernels": {
+    "fdcId": 170562,
+    "food": "Seeds, sunflower seed kernels, dried",
+    "per100g": {
+      "proteinG": 20.78,
+      "fatG": 51.46,
+      "carbsG": 20.0,
+      "kcal": 584.0
+    }
+  },
   "thyme": {
     "fdcId": 173470,
     "food": "Thyme, fresh",
@@ -1041,6 +1483,26 @@
       "carbsG": 0.0
     }
   },
+  "tuna:d": {
+    "fdcId": 173709,
+    "food": "Fish, tuna, light, canned in water, drained solids (Includes foods for USDA's Food Distribution Program)",
+    "per100g": {
+      "fatG": 0.96,
+      "kcal": 86.0,
+      "proteinG": 19.44,
+      "carbsG": 0.0
+    }
+  },
+  "turmeric": {
+    "fdcId": 172231,
+    "food": "Spices, turmeric, ground",
+    "per100g": {
+      "fatG": 3.25,
+      "carbsG": 67.14,
+      "kcal": 312.0,
+      "proteinG": 9.68
+    }
+  },
   "vanilla_extract": {
     "fdcId": 173471,
     "food": "Vanilla extract",
@@ -1049,7 +1511,8 @@
       "carbsG": 12.65,
       "kcal": 288.0,
       "proteinG": 0.06
-    }
+    },
+    "gramsPerMl": 0.84
   },
   "vinegar": {
     "fdcId": 172237,
@@ -1093,6 +1556,16 @@
       "proteinG": 23.36
     }
   },
+  "white_beans:d": {
+    "fdcId": 175203,
+    "food": "Beans, white, mature seeds, cooked, boiled, without salt",
+    "per100g": {
+      "carbsG": 25.09,
+      "kcal": 139.0,
+      "proteinG": 9.73,
+      "fatG": 0.35
+    }
+  },
   "white_bread": {
     "fdcId": 174924,
     "food": "Bread, white, commercially prepared (includes soft bread crumbs)",
@@ -1101,6 +1574,16 @@
       "carbsG": 49.42,
       "kcal": 266.0,
       "proteinG": 8.85
+    }
+  },
+  "wholemeal_flour": {
+    "fdcId": 168893,
+    "food": "Wheat flour, whole-grain (Includes foods for USDA's Food Distribution Program)",
+    "per100g": {
+      "fatG": 2.5,
+      "carbsG": 71.97,
+      "kcal": 340.0,
+      "proteinG": 13.21
     }
   },
   "yogurt": {

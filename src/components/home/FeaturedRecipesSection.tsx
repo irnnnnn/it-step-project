@@ -3,7 +3,7 @@ import { DEMO_RECIPES } from '@/src/data/home';
 import { localizeRecipe } from '@/src/data/translations';
 import { useSettings } from '@/src/context/SettingsContext';
 import { usePlanner } from '@/src/context/PlannerContext';
-import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
+import type { AppRoute, RecipeSummary } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
 import { formatServings } from '@/src/lib/recipePortions';
@@ -11,7 +11,7 @@ import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 
 interface FeaturedRecipesSectionProps {
   onNavigate: (route: AppRoute) => void;
-  onSelectRecipe: (recipe: DemoRecipe) => void;
+  onSelectRecipe: (recipe: RecipeSummary) => void;
 }
 
 export function FeaturedRecipesSection({

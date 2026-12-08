@@ -1,6 +1,6 @@
 import type { AppLanguage } from '@/src/context/SettingsContext';
 import type {
-  DemoRecipe,
+  RecipeSummary,
   HowItWorksStep,
   NavItem,
 } from '@/src/types/navigation';
@@ -84,7 +84,7 @@ export const WASTE_BANNER_EN = {
   ctaLabel: 'Add your ingredients',
 };
 
-export const CATEGORY_EN: Record<DemoRecipe['category'], string> = {
+export const CATEGORY_EN: Record<RecipeSummary['category'], string> = {
   Сніданок: 'Breakfast',
   Обід: 'Lunch',
   Вечеря: 'Dinner',
@@ -392,7 +392,7 @@ export const PANTRY_ITEM_EN: Record<string, string> = {
   tomato_paste: 'Tomato paste',
 };
 
-export function localizeRecipe<T extends DemoRecipe>(recipe: T, language: AppLanguage): T {
+export function localizeRecipe<T extends RecipeSummary>(recipe: T, language: AppLanguage): T {
   if (language === 'uk') return recipe;
   const { ingredients, ...english } = recipe.english;
   return {

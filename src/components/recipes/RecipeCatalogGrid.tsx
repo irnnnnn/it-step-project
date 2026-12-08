@@ -9,14 +9,14 @@ import recipePreviewIds from '@/src/data/recipePreviewIds.json';
 import { localizeRecipe } from '@/src/data/translations';
 import type { CatalogEntry } from '@/src/lib/recipeCatalog';
 import { formatServings } from '@/src/lib/recipePortions';
-import type { DemoRecipe } from '@/src/types/navigation';
+import type { RecipeSummary } from '@/src/types/navigation';
 
 const previewIds = new Set(recipePreviewIds);
 
 export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visibleCount, onOpen }: {
   entries: readonly CatalogEntry[];
   visibleCount: number;
-  onOpen: (recipe: DemoRecipe) => void;
+  onOpen: (recipe: RecipeSummary) => void;
 }) {
   const { language, t } = useSettings();
   return (

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useAuth } from '@/src/context/AuthContext';
-import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
+import type { AppRoute, RecipeSummary } from '@/src/types/navigation';
 import { HeroSection } from '@/src/components/home/HeroSection';
 import { HowItWorksSection } from '@/src/components/home/HowItWorksSection';
 import { FeaturedRecipesSection } from '@/src/components/home/FeaturedRecipesSection';
@@ -15,7 +15,7 @@ interface HomePageProps {
 
 export function HomePage({ onNavigate }: HomePageProps) {
   const { user } = useAuth();
-  const [selectedRecipe, setSelectedRecipe] = useState<DemoRecipe | null>(null);
+  const [selectedRecipe, setSelectedRecipe] = useState<RecipeSummary | null>(null);
 
   return (
     <>

@@ -1,5 +1,5 @@
 import { getIngredient } from '@/src/data/ingredients';
-import type { DemoRecipe } from '@/src/types/navigation';
+import type { RecipeSummary } from '@/src/types/navigation';
 
 export function normalizeRecipeSearch(text: string): string {
   return text.toLowerCase().replaceAll(/[’ʼ`‘]/gu, "'")
@@ -11,9 +11,9 @@ export function ingredientSearchNames(id: string | undefined): readonly string[]
   return ingredient ? [ingredient.label, ingredient.labelEn, ...(ingredient.synonyms?.uk ?? []), ...(ingredient.synonyms?.en ?? [])] : [];
 }
 
-const searchFields = new WeakMap<DemoRecipe, readonly string[]>();
+const searchFields = new WeakMap<RecipeSummary, readonly string[]>();
 
-export function getRecipeSearchFields(recipe: DemoRecipe): readonly string[] {
+export function getRecipeSearchFields(recipe: RecipeSummary): readonly string[] {
   const cached = searchFields.get(recipe);
   if (cached) return cached;
   const fields = [
@@ -43,9 +43,9 @@ export function prepareRecipeSearch(text: string) {
   return { phrase, terms: phrase ? [...new Set(phrase.split(' '))] : [] };
 }
 
-const catalogSearchIndexes = new WeakMap<DemoRecipe, { titles: readonly string[]; text: string }>();
+const catalogSearchIndexes = new WeakMap<RecipeSummary, { titles: readonly string[]; text: string }>();
 
-export function getRecipeSearchIndex(recipe: DemoRecipe) {
+export function getRecipeSearchIndex(recipe: RecipeSummary) {
   let index = catalogSearchIndexes.get(recipe);
   if (!index) {
     const titles = [recipe.title, recipe.english.title, ...(titleAliases[recipe.id] ?? [])].map(normalizeQueryText);

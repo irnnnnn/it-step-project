@@ -1,8 +1,6 @@
-import { getIngredient } from '@/src/data/ingredients';
-import homeRecipes from '@/src/data/homeRecipes.json';
-import legacyRecipes from '@/src/data/legacyRecipes.json';
-import worldRecipes from '@/src/data/worldRecipes.json';
-import type { DemoRecipe } from '@/src/types/navigation';
+import { decodeRecipeIndex } from './decodeRecipeIndex';
+import recipeIndex from './recipeIndex.json';
+import type { DemoRecipe, RecipeSummary } from '@/src/types/navigation';
 import type {
   AllergenId,
   DietStyleId,
@@ -21,7 +19,7 @@ export interface RecipeAlternative {
 export type RecipeDifficulty = 'easy' | 'medium' | 'hard';
 export type RecipeDishType = 'starter' | 'soup' | 'salad' | 'main' | 'side' | 'dessert' | 'bread' | 'drink' | 'sauce';
 
-export interface PlannerRecipe extends DemoRecipe {
+export interface PlannerRecipe extends RecipeSummary {
   origin: string;
   difficulty: RecipeDifficulty;
   dishType: RecipeDishType;
@@ -33,18 +31,12 @@ export interface PlannerRecipe extends DemoRecipe {
   appliances: KitchenApplianceId[];
   alternatives?: RecipeAlternative[];
   pantryIds: string[];
+  detailBatch?: number;
+  stepNumbers?: string[];
 }
 
-export type CatalogRecipe = Omit<PlannerRecipe, 'ingredients' | 'pantryIds'> & {
+export type CatalogRecipe = Omit<PlannerRecipe, 'ingredients' | 'pantryIds'> & Pick<DemoRecipe, 'steps' | 'english'> & {
   ingredients: (Omit<DemoRecipe['ingredients'][number], 'pantryId' | 'ingredientId'> & { ingredientId: string })[];
 };
 
-export const RAW_RECIPES = [...legacyRecipes, ...worldRecipes, ...homeRecipes] as CatalogRecipe[];
-
-export const PLANNER_RECIPES: PlannerRecipe[] = RAW_RECIPES.map((recipe) => {
-  const ingredients = recipe.ingredients.map((ingredient) => ({
-    ...ingredient,
-    pantryId: getIngredient(ingredient.ingredientId)?.kind ? undefined : ingredient.ingredientId,
-  }));
-  return { ...recipe, ingredients, pantryIds: [...new Set(ingredients.flatMap(({ pantryId }) => pantryId ? [pantryId] : []))] };
-});
+export const PLANNER_RECIPES = decodeRecipeIndex(recipeIndex as Parameters<typeof decodeRecipeIndex>[0]);

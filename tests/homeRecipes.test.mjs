@@ -16,11 +16,11 @@ const readRecipeImage = ({ imageSrc }) => readFileSync(new URL(`../public${image
 test('adds 150 distinct bilingual recipes and local WebP photos to the original 150', () => {
   assert.equal(homeRecipes.length, 150);
   const ids = PLANNER_RECIPES.map(({ id }) => id);
-  assert.equal(ids.length, 300);
+  assert.equal(ids.length, 500);
   assert.equal(new Set(ids).size, ids.length);
   for (const getTitle of [(recipe) => recipe.title, (recipe) => recipe.english.title]) {
     const titles = PLANNER_RECIPES.map((recipe) => normalizeRecipeSearch(getTitle(recipe)));
-    assert.equal(new Set(titles).size, 300);
+    assert.equal(new Set(titles).size, 500);
   }
 
   const photos = new Set();

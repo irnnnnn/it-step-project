@@ -1,6 +1,6 @@
-import legacyRecipes from '@/src/data/legacyRecipes.json';
+import featuredRecipes from '@/src/data/featuredRecipeIndex.json';
 import type {
-  DemoRecipe,
+  RecipeSummary,
   HowItWorksStep,
   NavItem,
 } from '@/src/types/navigation';
@@ -59,11 +59,7 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   },
 ];
 
-const FEATURED_RECIPE_IDS = new Set(['ukrainian-borscht', 'vegetable-ragout', 'homemade-plov']);
-
-export const DEMO_RECIPES = (legacyRecipes as DemoRecipe[]).filter(
-  (recipe) => FEATURED_RECIPE_IDS.has(recipe.id)
-);
+export const DEMO_RECIPES = featuredRecipes as RecipeSummary[];
 
 export const WASTE_BANNER_CONTENT = {
   title: 'Менше відходів — більше смаку',

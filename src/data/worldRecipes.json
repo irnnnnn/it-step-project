@@ -3516,7 +3516,7 @@
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Замаринуйте яловичину в сої, часнику і ложці кунжутної олії на двадцять хвилин.",
+        "instruction": "Замаринуйте яловичину в соєвому соусі, подрібненому часнику й частині кунжутної олії на 20 хв. Підготуйте готовий рис і тримайте його гарячим до подачі.",
         "minutes": 20
       },
       {
@@ -3531,12 +3531,12 @@
       },
       {
         "stepNumber": "04",
-        "instruction": "Обсмажте яловичину на сильному вогні протягом двох хвилин. Окремо обсмажте яйця, залишивши жовтки рідкими.",
+        "instruction": "Швидко підсмажте яловичину на сильному вогні до 63 °C у центрі й дайте відпочити 3 хв. Окремо посмажте яйця до схопленого жовтка.",
         "minutes": 2
       },
       {
         "stepNumber": "05",
-        "instruction": "Розподіліть гарячий рис між мисками, розкладіть овочі та яловичину на частини, а зверху покладіть яйце та ложку гочуджан. Кожна особа виконує змішування."
+        "instruction": "Розкладіть гарячий рис по мисках, а зверху викладіть овочі, яловичину та яйця. Додайте кочуджан та посипте кунжутом. Перемішайте перед їжею."
       }
     ],
     "english": {
@@ -3587,7 +3587,7 @@
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Marinate the beef in soy, garlic and a spoon of sesame oil for twenty minutes.",
+          "instruction": "Marinate the beef in soy sauce, minced garlic and some sesame oil for 20 min. Have the cooked rice ready and keep it hot for serving.",
           "minutes": 20
         },
         {
@@ -3602,12 +3602,12 @@
         },
         {
           "stepNumber": "04",
-          "instruction": "Sear the beef over a high flame for two minutes. Fry the eggs separately, leaving the yolks runny.",
+          "instruction": "Sear the beef over high heat to 63 °C in the center and rest it for 3 min. Fry the eggs separately until the yolks set.",
           "minutes": 2
         },
         {
           "stepNumber": "05",
-          "instruction": "Divide the hot rice between bowls, arrange the vegetables and beef in sections, and top with an egg and a spoon of gochujang. Each person does the mixing."
+          "instruction": "Divide the hot rice among bowls and add vegetables, beef and eggs. Add gochujang and scatter with sesame seeds. Mix before eating."
         }
       ]
     },
@@ -7250,7 +7250,7 @@
         },
         {
           "stepNumber": "05",
-          "instruction": "Boil in batches in a wide pot of salted water. Two minutes after they float, lift them out and butter them at once.",
+          "instruction": "Boil in batches in a wide pot of salted water. Lift out two minutes after the dumplings float and toss with butter. Serve with sour cream if desired.",
           "minutes": 12
         }
       ]
@@ -10283,7 +10283,7 @@
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Dissolve the salt in the warm water and stir in the flour by hand. Add the butter and cheese.",
+          "instruction": "Dissolve the salt in warm water and mix in the precooked corn flour by hand. Add the butter and some of the cheese.",
           "minutes": 5
         },
         {
@@ -10308,7 +10308,7 @@
         },
         {
           "stepNumber": "06",
-          "instruction": "Split them hot lengthways, not all the way through, and stuff them: cheese, avocado, stewed meat or egg."
+          "instruction": "Split each warm arepa lengthwise, leaving one edge attached, and fill with the remaining fresh white cheese."
         }
       ]
     },
@@ -12914,12 +12914,17 @@
         "ingredientId": "salt",
         "name": "Сіль",
         "amount": null
+      },
+      {
+        "name": "Вода",
+        "amount": {"value": 1500, "unit": "ml"},
+        "ingredientId": "water"
       }
     ],
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Голову з кістками залити півтора літрами води, додати запашний перець і лавр і тушкувати двадцять п’ять хвилин, збиваючи шум. Процідіть.",
+        "instruction": "Залийте рибні кістки водою, додайте запашний перець і лавровий лист. Варіть на слабкому вогні 25 хв, знімаючи піну, і процідіть.",
         "minutes": 30
       },
       {
@@ -12934,12 +12939,12 @@
       },
       {
         "stepNumber": "04",
-        "instruction": "Додайте вершки і прогрійте, не доводячи до кипіння. Сезон.",
+        "instruction": "Додайте вершки, посоліть і прогрійте, не доводячи до бурхливого кипіння.",
         "minutes": 4
       },
       {
         "stepNumber": "05",
-        "instruction": "Помістіть шматочки лосося і потримайте їх на слабкому вогні рівно п’ять хвилин. Риба повинна залишитися цілими шматками.",
+        "instruction": "Додайте кубики лосося і варіть на слабкому вогні близько 5 хв, доки найтовстіший шматочок досягне 63 °C.",
         "minutes": 6
       },
       {
@@ -12986,12 +12991,15 @@
         },
         {
           "name": "Salt"
+        },
+        {
+          "name": "Water"
         }
       ],
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Cover the head and bones with a litre and a half of water, add the allspice and bay, and simmer twenty-five minutes, skimming. Strain it.",
+          "instruction": "Cover the fish bones with the measured water and add allspice and bay leaves. Simmer 25 min, skim and strain.",
           "minutes": 30
         },
         {
@@ -13006,12 +13014,12 @@
         },
         {
           "stepNumber": "04",
-          "instruction": "Add the cream and warm it without boiling. Season.",
+          "instruction": "Add cream and salt and heat without bringing to a rolling boil.",
           "minutes": 4
         },
         {
           "stepNumber": "05",
-          "instruction": "Slip in the pieces of salmon and hold them at a bare simmer for exactly five minutes. The fish should stay in whole pieces.",
+          "instruction": "Add the salmon cubes and simmer gently for about 5 min, until the thickest piece reaches 63 °C.",
           "minutes": 6
         },
         {
@@ -16934,7 +16942,8 @@
       {
         "ingredientId": "eggs",
         "name": "Яєчні білки",
-        "amount": {"value": 6, "unit": "piece"}
+        "amount": {"value": 6, "unit": "piece"},
+        "note": "Для безе потрібні лише білки"
       },
       {
         "ingredientId": "sugar",
@@ -16990,12 +16999,12 @@
       },
       {
         "stepNumber": "03",
-        "instruction": "Розітріть трохи між пальцями: якщо ви відчуєте цукрові крупинки, продовжуйте, інакше шкаралупа полине сиропом.",
+        "instruction": "Розітріть трохи безе між пальцями. Якщо відчуваються крупинки цукру, збивайте далі до їхнього розчинення.",
         "minutes": 3
       },
       {
         "stepNumber": "04",
-        "instruction": "Додайте кукурудзяне борошно, оцет і ваніль лопаткою, щонайбільше трьома рухами.",
+        "instruction": "Обережно вмішайте кукурудзяний крохмаль, оцет і ваніль лопаткою, зберігаючи об’єм безе.",
         "minutes": 3
       },
       {
@@ -17005,7 +17014,7 @@
       },
       {
         "stepNumber": "06",
-        "instruction": "Випікайте при 120 °C протягом дев’яноста хвилин, потім вимкніть духовку і залиште павлову всередині до повного охолодження.",
+        "instruction": "Випікайте при 120 °C 90 хв. Вимкніть духовку й залиште безе всередині до повного охолодження, орієнтовно на 2 години.",
         "minutes": 90
       },
       {
@@ -17020,7 +17029,8 @@
       "shortDescription": "A meringue with a crisp shell and a marshmallow centre, under whipped cream and kiwifruit.",
       "ingredients": [
         {
-          "name": "Egg whites"
+          "name": "Egg whites",
+          "note": "Use only the whites for the meringue"
         },
         {
           "name": "Caster sugar"
@@ -17060,12 +17070,12 @@
         },
         {
           "stepNumber": "03",
-          "instruction": "Rub some between your fingers: if you feel sugar grains, keep going, or the shell will weep syrup.",
+          "instruction": "Rub a little meringue between your fingers. If you can feel sugar grains, keep whisking until they dissolve.",
           "minutes": 3
         },
         {
           "stepNumber": "04",
-          "instruction": "Fold in the cornflour, vinegar and vanilla with a spatula, in three movements at most.",
+          "instruction": "Gently fold in the cornstarch, vinegar and vanilla with a spatula to keep the meringue airy.",
           "minutes": 3
         },
         {
@@ -17075,7 +17085,7 @@
         },
         {
           "stepNumber": "06",
-          "instruction": "Bake at 120 °C for ninety minutes, then turn the oven off and leave the pavlova inside until completely cold.",
+          "instruction": "Bake at 120 °C for 90 min. Switch off the oven and leave the meringue inside until fully cool, about 2 hours.",
           "minutes": 90
         },
         {
@@ -17107,7 +17117,8 @@
       "dairy",
       "eggs"
     ],
-    "dislikableIngredients": []
+    "dislikableIngredients": [],
+    "waitingTimeMinutes": 120
   },
   {
     "id": "hangi-style-chicken",
@@ -23003,7 +23014,8 @@
       {
         "ingredientId": "eggs",
         "name": "Яйця для кая",
-        "amount": {"value": 4, "unit": "piece"}
+        "amount": {"value": 4, "unit": "piece"},
+        "note": "Для кайї"
       },
       {
         "ingredientId": "coconut_milk",
@@ -23029,7 +23041,8 @@
       {
         "ingredientId": "eggs",
         "name": "Яйця для подачі",
-        "amount": {"value": 8, "unit": "piece"}
+        "amount": {"value": 8, "unit": "piece"},
+        "note": "Для подачі"
       },
       {
         "ingredientId": "dark_soy_sauce",
@@ -23050,7 +23063,7 @@
       },
       {
         "stepNumber": "02",
-        "instruction": "Збити яйця з цукром до повного розчинення і процідити суміш через дрібне сито.",
+        "instruction": "Збийте яйця для кайї з цукром до розчинення й процідіть суміш крізь дрібне сито.",
         "minutes": 8
       },
       {
@@ -23070,7 +23083,7 @@
       },
       {
         "stepNumber": "06",
-        "instruction": "Варіть яйця рівно шість хвилин і подавайте їх у мисці з соєвим соусом і білим перцем.",
+        "instruction": "Окремо зваріть яйця для подачі до бажаної готовності. Подайте в мисках із темним соєвим соусом і білим перцем.",
         "minutes": 6
       },
       {
@@ -23088,7 +23101,8 @@
           "name": "White bread"
         },
         {
-          "name": "Eggs for the kaya"
+          "name": "Eggs for the kaya",
+          "note": "For the kaya"
         },
         {
           "name": "Coconut milk"
@@ -23104,7 +23118,8 @@
           "note": "cold"
         },
         {
-          "name": "Eggs to serve"
+          "name": "Eggs to serve",
+          "note": "For serving"
         },
         {
           "name": "Dark soy sauce"
@@ -23121,7 +23136,7 @@
         },
         {
           "stepNumber": "02",
-          "instruction": "Whisk the eggs with the sugar until it dissolves and strain the mixture through a fine sieve.",
+          "instruction": "Whisk the eggs for the kaya with the sugar until dissolved and strain through a fine sieve.",
           "minutes": 8
         },
         {
@@ -23141,7 +23156,7 @@
         },
         {
           "stepNumber": "06",
-          "instruction": "Boil the eggs exactly six minutes and serve them in a bowl with soy sauce and white pepper.",
+          "instruction": "Separately boil the serving eggs to your preferred doneness. Serve in bowls with dark soy sauce and white pepper.",
           "minutes": 6
         },
         {

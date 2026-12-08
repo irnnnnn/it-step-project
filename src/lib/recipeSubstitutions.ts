@@ -5,7 +5,7 @@ import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
 import { asRecord } from '@/src/lib/localStorage';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
-import type { DemoRecipe, RecipeAmount, RecipeNutrition } from '@/src/types/navigation';
+import type { RecipeSummary, RecipeAmount, RecipeNutrition } from '@/src/types/navigation';
 
 export type RecipeSubstitutionChoices = Record<number, string>;
 export type SavedRecipeSubstitutions = Record<string, RecipeSubstitutionChoices>;
@@ -32,7 +32,7 @@ export function restoreRecipeSubstitutions(value: unknown): SavedRecipeSubstitut
   }));
 }
 
-export function getSubstitutionRules(recipe: DemoRecipe, index: number): readonly IngredientSubstitutionRule[] {
+export function getSubstitutionRules(recipe: RecipeSummary, index: number): readonly IngredientSubstitutionRule[] {
   const source = recipe.ingredientVariant?.source ?? recipe;
   const ingredient = source.ingredients[index];
   const amount = ingredient?.amount;
@@ -40,8 +40,8 @@ export function getSubstitutionRules(recipe: DemoRecipe, index: number): readonl
     (ingredient.ingredientId ?? ingredient.pantryId) === rule.from && rule.units.includes(amount.unit)) : [];
 }
 
-export function isSubstitutionCompatible(recipe: DemoRecipe, rule: IngredientSubstitutionRule, settings: RecipeRestrictions): boolean {
-  const source = (recipe.ingredientVariant?.source ?? recipe) as DemoRecipe & Partial<PlannerRecipe>;
+export function isSubstitutionCompatible(recipe: RecipeSummary, rule: IngredientSubstitutionRule, settings: RecipeRestrictions): boolean {
+  const source = (recipe.ingredientVariant?.source ?? recipe) as RecipeSummary & Partial<PlannerRecipe>;
   const { selectedAllergens, selectedDislikes, selectedDiet, accountDiet } = settings;
   // These recipes retain their original dietary classifications. A replacement cannot clear a whole-dish restriction.
   return !rule.allergens.some((allergen) => selectedAllergens.includes(allergen)) &&
@@ -58,7 +58,7 @@ export function getSubstituteAmount(amount: RecipeAmount, rule: IngredientSubsti
 
 const nutritionKeys = ['kcal', 'proteinG', 'fatG', 'carbsG'] as const;
 
-export function applyRecipeSubstitutions<T extends DemoRecipe>(recipe: T, choices: RecipeSubstitutionChoices | undefined, settings: RecipeRestrictions): T {
+export function applyRecipeSubstitutions<T extends RecipeSummary>(recipe: T, choices: RecipeSubstitutionChoices | undefined, settings: RecipeRestrictions): T {
   const source = (recipe.ingredientVariant?.source ?? recipe) as T;
   if (!choices || Object.keys(choices).length === 0) return source;
   const selected = Object.entries(choices).flatMap(([key, ruleId]) => {
@@ -93,8 +93,8 @@ export function applyRecipeSubstitutions<T extends DemoRecipe>(recipe: T, choice
     } else nutrition[key] = normalizeQuantity(nutrition[key]);
   }
 
-  function updateSteps(steps: DemoRecipe['steps'], language: 'uk' | 'en') {
-    return steps.map((step) => {
+  function updateSteps(steps: RecipeSummary['steps'], language: 'uk' | 'en') {
+    return steps?.map((step) => {
       let instruction = step.instruction;
       for (const { rule } of selected) {
         const patches = rule.patches?.[source.id] ?? rule.patches?.['*'];
