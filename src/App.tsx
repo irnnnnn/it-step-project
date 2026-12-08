@@ -13,7 +13,7 @@ import { Header } from '@/src/components/layout/Header';
 import { Footer } from '@/src/components/layout/Footer';
 import { StorageNotice } from '@/src/components/layout/StorageNotice';
 import { HomePage } from '@/src/pages/HomePage';
-import { ShoppingListPage } from '@/src/pages/ShoppingListPage';
+import { PageLoadBoundary, PageLoadFallback } from '@/src/components/common/PageLoadBoundary';
 
 const CookPlannerPage = lazy(() =>
   import('@/src/pages/CookPlannerPage').then(({ CookPlannerPage }) => ({ default: CookPlannerPage }))
@@ -35,14 +35,9 @@ const AccountPage = lazy(() =>
   import('@/src/pages/AccountPage').then(({ AccountPage }) => ({ default: AccountPage }))
 );
 
-function PageLoading() {
-  const { t } = useSettings();
-  return (
-    <p role="status" className="mx-auto max-w-[1200px] px-4 py-10 text-sm text-[#5C695F] dark:text-[#A9B8AC] sm:px-6">
-      {t('Завантаження…', 'Loading…')}
-    </p>
-  );
-}
+const ShoppingListPage = lazy(() =>
+  import('@/src/pages/ShoppingListPage').then(({ ShoppingListPage }) => ({ default: ShoppingListPage }))
+);
 
 const VALID_ROUTES: AppRoute[] = [
   '/',
@@ -134,7 +129,9 @@ function AppContent() {
                 {currentRoute !== '/account' && <GuestImportNotice open={() => navigate('/account')} />}
 
                 <main className="flex-1">
-                  <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>
+                  <PageLoadBoundary key={currentRoute}>
+                    <Suspense fallback={<PageLoadFallback />}>{renderMainContent()}</Suspense>
+                  </PageLoadBoundary>
                 </main>
 
                 <Footer onNavigate={navigate} />

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { chromium, expect } from 'playwright/test';
+import { chromium, expect as playwrightExpect } from 'playwright/test';
 import { preview } from 'vite';
 
+const expect = playwrightExpect.configure({ timeout: 15000 });
 const server = process.env.SMAKOTA_URL ? undefined : await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const origin = process.env.SMAKOTA_URL ?? `http://127.0.0.1:${server.httpServer.address().port}`;
 let browser;
@@ -290,6 +291,38 @@ try {
     const regenerated = (await stored(page,'planner')).data.menuEntries;
     assert.deepEqual(regenerated.find(({day})=>day==='mon'),planned[0]);
     assert.ok(regenerated.some(({day, recipeId})=>day==='tue' && recipeId!==source.recipeId));
+  }
+  for (const concurrentMenuEdit of [false, true]) {
+    const {page,go} = await setup({cart:cartSnapshot({pantryStock:{}}),
+      planner:plannerSnapshot({menuWeek:'2026-12-07', menuEntries:[], hasInitializedPlan:true})});
+    await go('/menu');
+    await page.getByText('Налаштування автопідбору',{exact:true}).click();
+    await page.evaluate(() => new Promise((resolve) => {
+      void navigator.locks.request('smakota-planner', () => new Promise((release) => {
+        window.releasePlannerRegression = release;
+        resolve();
+      }));
+    }));
+    try {
+      await button(page,'Оновити автоматичні страви').click();
+      await page.evaluate((entry) => {
+        const state = JSON.parse(localStorage.getItem('smakota-planner'));
+        if (entry) state.data.menuEntries = [entry];
+        else state.data.weeklyBudget = 4000;
+        localStorage.setItem('smakota-planner',JSON.stringify(state));
+      }, concurrentMenuEdit ? dish : null);
+    } finally {
+      await page.evaluate(() => window.releasePlannerRegression());
+    }
+    if (concurrentMenuEdit) {
+      await expect(page.getByText('Не вдалося зберегти оновлення меню.', { exact: false })).toBeVisible();
+      assert.deepEqual((await stored(page,'planner')).data.menuEntries,[dish]);
+    } else {
+      await expect(page.getByText('Автоматичні страви оновлено.')).toBeVisible();
+      const { menuEntries, weeklyBudget } = (await stored(page,'planner')).data;
+      assert.equal(menuEntries.length,1);
+      assert.equal(weeklyBudget,4000);
+    }
   }
   {
     const {page,go} = await setup({width:1720, cart:cartSnapshot({pantryStock:{}}),

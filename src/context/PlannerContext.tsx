@@ -13,7 +13,7 @@ import { accountRecipeRestrictions, applyAccountMenuDefaults } from '@/src/lib/a
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { useUserDataScope } from './UserDataScope';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
-import { canUseLeftover, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { canUseLeftover, restoreMenuEntries, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { copyPreviousMenu, isMenuWeek, shiftMenuWeek } from '@/src/lib/menuWeeks';
 import { getCookedMenuBatches, newInventoryId } from '@/src/lib/inventoryTransactions';
 import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
@@ -47,6 +47,7 @@ interface PlannerContextValue extends PlannerState {
   clearMenuExclusions: () => void;
   confirmPantryForPlan: (usePantry: boolean) => void;
   updateMenu: PlannerSetter<'menuEntries'>;
+  commitGeneratedMenu: (expected: MenuEntry[], generated: MenuEntry[]) => Promise<boolean>;
   selectMenuWeek: (week: string) => void;
   copyPreviousWeek: () => Promise<boolean>;
   saveMenuEntry: (draft: MenuEntryDraft) => void;
@@ -171,6 +172,15 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       clearMenuExclusions: () => setState((prev) => ({ ...prev, excludedRecipeIds: [] })),
       confirmPantryForPlan: (usePantryForPlan: boolean) => setState((prev) => ({ ...prev, usePantryForPlan, activeStep: 'budget' })),
       updateMenu,
+      commitGeneratedMenu: async (expected, generated) => {
+        const before = JSON.stringify(restoreMenuEntries(expected));
+        const saved = await persist((previous) => {
+          if (previous.menuWeek !== state.menuWeek ||
+              JSON.stringify(restoreMenuEntries(previous.menuEntries)) !== before) return previous;
+          return { ...previous, menuEntries: generated, hasInitializedPlan: true };
+        });
+        return saved.menuEntries === generated && saved.hasInitializedPlan;
+      },
       selectMenuWeek: (week) => {
         if (!isMenuWeek(week)) return;
         setState((prev) => {

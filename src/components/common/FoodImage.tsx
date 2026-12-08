@@ -23,7 +23,9 @@ export function FoodImage({
   srcSet,
   sizes,
 }: FoodImageProps) {
+  const [failedResponsiveSrc, setFailedResponsiveSrc] = useState<string>();
   const [failedSrc, setFailedSrc] = useState<string>();
+  const responsiveSrc = failedResponsiveSrc !== src ? srcSet : undefined;
 
   if (!src || failedSrc === src) {
     return (
@@ -56,14 +58,14 @@ export function FoodImage({
     >
       <img
         src={src}
-        srcSet={srcSet}
+        srcSet={responsiveSrc}
         sizes={sizes}
         fetchPriority={fetchPriority}
         alt={alt}
         referrerPolicy="no-referrer"
         loading={loading}
         decoding="async"
-        onError={() => setFailedSrc(src)}
+        onError={() => responsiveSrc ? setFailedResponsiveSrc(src) : setFailedSrc(src)}
         className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]"
       />
     </div>

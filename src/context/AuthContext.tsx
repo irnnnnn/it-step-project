@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { User } from 'firebase/auth';
-import { getFirebaseServices, type FirebaseServices } from '@/src/lib/firebase/client';
+import type { Auth, User } from 'firebase/auth';
+import { getFirebaseAuth, getFirebaseServices } from '@/src/lib/firebase/client';
 import type { AuthIssue } from '@/src/lib/firebase/auth';
 import { useSettings } from './SettingsContext';
 
@@ -42,7 +42,7 @@ const sessionFor = (user: User | null): AuthState => user
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { language } = useSettings();
   const [session, setSession] = useState<AuthState>({ status: 'checking', user: null });
-  const [runtime, setRuntime] = useState<{ services: FirebaseServices; sdk: AuthModule; actions: Actions }>();
+  const [runtime, setRuntime] = useState<{ auth: Auth; sdk: AuthModule; actions: Actions }>();
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [pending, setPending] = useState<Operation | null>(null);
   const [profile, setProfile] = useState<Profile>();
@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession({ status: 'unavailable', user: null });
     };
 
-    void getFirebaseServices().then(async (connection) => {
+    void getFirebaseAuth().then(async (connection) => {
       if (!active) return;
       if (connection.status !== 'ready') {
         unavailable();
@@ -72,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       const { services } = connection;
       const actions = sdk.createAuthActions(services.auth, new URL('/account', window.location.origin).href);
-      setRuntime({ services, sdk, actions });
+      setRuntime({ auth: services.auth, sdk, actions });
       unsubscribe = actions.observe((user) => {
         if (!active || user?.uid !== services.auth.currentUser?.uid) return;
         window.clearTimeout(timeout);
@@ -107,8 +107,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user || !runtime || pending || profileForUser?.status === 'ready') return;
     let active = true;
     setProfile({ uid: user.uid, status: 'loading' });
-    void runtime.sdk.loadOrCreateProfile(runtime.services, user).then((data) => {
-      if (active) setProfile({ uid: user.uid, status: 'ready', ...data });
+    void getFirebaseServices().then((connection) => {
+      if (connection.status !== 'ready' || !active) return undefined;
+      return runtime.sdk.loadOrCreateProfile(connection.services, user);
+    }).then((data) => {
+      if (active) setProfile(data ? { uid: user.uid, status: 'ready', ...data } : { uid: user.uid, status: 'error' });
     }, () => {
       if (active) setProfile({ uid: user.uid, status: 'error' });
     });
@@ -129,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function run(operation: Operation, work: (actions: Actions) => Promise<Feedback | null | void>, accountOnly = false) {
     if (!runtime || activeOperation.current) return;
-    const auth = runtime.services.auth;
+    const auth = runtime.auth;
     if (accountOnly && (!uid || auth.currentUser?.uid !== uid)) return;
     activeOperation.current = true;
     setFeedback(null);
@@ -157,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayName: profileForUser?.status === 'ready' && profileForUser.displayName
         ? profileForUser.displayName : user?.displayName ?? '',
       profileStatus: profileForUser?.status ?? 'loading',
-      canRedirect: runtime ? runtime.sdk.canRedirectGoogle(runtime.services.auth) : false,
+      canRedirect: runtime ? runtime.sdk.canRedirectGoogle(runtime.auth) : false,
       clearFeedback: () => setFeedback(null),
       signUp: (name, email, password) => run('signup', async (actions) => {
         const { issue, sent } = await actions.signUp(name, email, password);

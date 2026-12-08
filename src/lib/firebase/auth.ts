@@ -5,7 +5,6 @@ import {
 } from 'firebase/auth';
 import { createAccountStorage } from './accountStorage';
 import type { FirebaseServices } from './client';
-import { createUserRepository, UserDataError } from './repository';
 
 export type AuthIssue =
   | 'credentials' | 'invalid-email' | 'email-in-use' | 'weak-password' | 'network' | 'rate-limit'
@@ -137,6 +136,7 @@ export function createAuthActions(auth: Auth, returnUrl: string) {
 }
 
 export async function loadOrCreateProfile({ db, auth }: FirebaseServices, user: Pick<User, 'uid' | 'displayName'>) {
+  const { createUserRepository, UserDataError } = await import('./repository');
   if (auth.currentUser?.uid !== user.uid) throw new UserDataError('signed-out');
   const repository = createUserRepository(db, auth);
   const read = () => repository.get('profiles', 'main');
