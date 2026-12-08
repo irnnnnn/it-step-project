@@ -77,7 +77,8 @@ export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visi
                     : price.amountUah > 0
                       ? t(`Від ${servingPrice} ₴/порц. · Неповна оцінка`, `From ${servingPrice} UAH/serving · Partial estimate`)
                       : t('Вартість порції невідома', 'Serving cost unavailable')}
-                    {price.usesReference && price.amountUah > 0 && t(' · Довідково', ' · Reference')}</span>
+                    {price.amountUah > 0 && (price.usesReference ? t(' · Довідково', ' · Reference')
+                      : !price.unpriced && t(' · За перевіреними цінами', ' · Based on checked prices'))}</span>
                   {missingIngredients > 0 && <span>{(match.unknownQuantities > 0
                     ? t(`Бракує або треба уточнити — ${missingIngredients}`, `Missing or unconfirmed — ${missingIngredients}`)
                     : t(`Бракує продуктів — ${missingIngredients}`, `Missing ingredients — ${missingIngredients}`))}</span>}

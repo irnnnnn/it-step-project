@@ -109,7 +109,7 @@
 
 Логотипи взято з офіційних сайтів мереж або з їхніх матеріалів для преси. [АТБ](https://www.atbmarket.com/) · [Сільпо](https://silpo.ua/) · [VARUS](https://varus.ua/press-kit) · [FOZZY](https://fozzyshop.ua/) · [Таврія В](https://tavriav.org/home/) · [Копійка](https://kopiyka.ua/) · [METRO](https://www.metro.ua/).
 
-Ціни збережено у `src/data/odesaPrices.json` станом на 1 грудня 2026 року. Для окремих вагових товарів ціну за 100 г перераховано на зазначену в списку вагу. Після завершення акції її ціну замінює довідкова оцінка. [АТБ](https://www.atbmarket.com/odesa/catalog/289-ovochi) · [Сільпо](https://silpo.ua/offers/city/odesa) · [VARUS](https://varus.ua/odesa/ovochi-svizhi) · [FOZZY](https://gotoshop.ua/odessa/discounts/seriozni-zakupi-2026-11-27-2026-12-03/) · [Таврія В](https://zakaz.ua/uk/odesa/vegetables-zakaz/store_tavriav/) · [Копійка](https://kopiyka.ua/catalog/ovochi-ta-frukti) · [METRO](https://zakaz.ua/uk/odesa/vegetables-zakaz/store_metro/).
+Ціни збережено у `src/data/odesaPrices.json` із датою окремо для кожного спостереження. Останню звірку внесено 9 грудня 2026 року. Для окремих вагових товарів ціну за 100 г перераховано на зазначену в списку вагу. Після завершення акції її ціну замінює довідкова оцінка. [АТБ](https://www.atbmarket.com/odesa/catalog/289-ovochi) · [Сільпо](https://silpo.ua/offers/city/odesa) · [VARUS](https://varus.ua/odesa/ovochi-svizhi) · [FOZZY](https://gotoshop.ua/odessa/discounts/seriozni-zakupi-2026-11-27-2026-12-03/) · [Таврія В](https://zakaz.ua/uk/odesa/vegetables-zakaz/store_tavriav/) · [Копійка](https://kopiyka.ua/catalog/ovochi-ta-frukti) · [METRO](https://zakaz.ua/uk/odesa/vegetables-zakaz/store_metro/).
 
 ### Оновлення знімка цін
 
@@ -120,4 +120,12 @@ npm run prices:update -- /path/to/odesa-update.json --check
 npm run prices:update -- /path/to/odesa-update.json
 ```
 
-Імпорт змінює знімок і зберігає решту позицій разом із датами їхньої перевірки. Відхиляються записи зі старішою датою, ніж у наявної ціни того самого товару. Після імпорту опублікуйте збірку з оновленим знімком.
+Імпорт зберігає попередні дати для пропущених позицій, відхиляє застарілі записи та позначає аномальні одиниці й ціни для повторної звірки. Дозвіл на використання обмеженого джерела позначається в полі `permissionReference`. За потреби додайте параметр `--journal=/tmp/smakota-price-import.jsonl`.
+
+## Продукти, ціни й кошики
+
+- Каталог містить 501 продукт зі стабільними ідентифікаторами. Пошук у холодильнику враховує словоформи, синоніми та поширені помилки.
+- До одеського знімка внесено 12 спостережень із VARUS і «Копійки». Застарілі, довідкові й акційні ціни мають окрему обробку.
+- У деталях рецепта показано вартість інгредієнтів, порції, дефіциту й цілих упаковок. Для сумісних виміряних позицій із перевіреними цінами список покупок пропонує розподіл між магазинами з лімітом і витратами, які задає користувач.
+
+[Звіт про джерела, покриття цін і перевірки](PRODUCTS_AND_PRICES_REPORT.md)

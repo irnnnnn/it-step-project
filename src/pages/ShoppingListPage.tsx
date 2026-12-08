@@ -319,7 +319,8 @@ function QuickAddProduct({ store }: { store: SupermarketInfo }) {
           })}
         </select>
         <p className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-          <ProductPriceSource source={selected?.priceSource} brandId={selected?.retailProduct?.brandId} />
+          <ProductPriceSource source={selected?.priceSource} brandId={selected?.retailProduct?.brandId}
+            lastPrice={selected?.lastRecordedPrice} priceUah={selected?.priceUah} />
         </p>
       </> : <p role="status" className="text-xs">{t('Продуктів за цим запитом не знайдено.', 'No products match this search.')}</p>}
       <Button type="button" variant="secondary" className="w-full" disabled={!selected} onClick={() => {

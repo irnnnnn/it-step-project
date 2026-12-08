@@ -1,8 +1,10 @@
 import { Store, TrendingDown } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { PRICE_SNAPSHOT_CHECKED_ON } from '@/src/data/supermarkets';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
-import type { compareShoppingBaskets } from '@/src/lib/shoppingBasket';
+import { optimizeBasketAcrossStores, type compareShoppingBaskets } from '@/src/lib/shoppingBasket';
+import { localizeProduct } from '@/src/data/translations';
 import type { SupermarketId, SupermarketInfo } from '@/src/types/supermarket';
 import { cn } from '@/src/lib/utils';
 import { roundUah } from '@/src/lib/retailMath';
@@ -19,6 +21,15 @@ interface StoreBasketComparisonProps {
 
 export function StoreBasketComparison({ stores, selectedStore, comparison, customCount, loading, incompleteMenu = false, onSelect }: StoreBasketComparisonProps) {
   const { language, t } = useSettings();
+  const [split, setSplit] = useState(false);
+  const [maximumStores, setMaximumStores] = useState(2);
+  const [tripCost, setTripCost] = useState('');
+  const eligible = split && !loading && !incompleteMenu && !customCount;
+  const parsedTripCost = Number(tripCost.replace(',', '.'));
+  const splitResult = useMemo(() => eligible ? optimizeBasketAcrossStores(comparison, maximumStores, parsedTripCost) : null,
+    [comparison, eligible, maximumStores, parsedTripCost]);
+  const single = useMemo(() => splitResult ? optimizeBasketAcrossStores(comparison, 1, parsedTripCost) : null,
+    [comparison, parsedTripCost, splitResult]);
   const { quotes, requestedCount, comparableCount, cheapestUah, usingCommonSubset } = comparison;
   const dateFormat = new Intl.DateTimeFormat(language === 'uk' ? 'uk-UA' : 'en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
   const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
@@ -41,9 +52,53 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
         <p className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">{t(`Останнє оновлення цін — ${date}`, `Prices last updated on ${date}`)}</p>
       </div>
       <p className="mb-3 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-        {t('Збережені ціни для Одеси. Перевірені ціни взято з каталогів на вказані дати. Для інших позицій використано довідкові оцінки.',
-           'Saved prices for Odesa. Checked prices come from catalogs on the dates shown. Other items use reference estimates.')}
+        {t('Знімки цін для Одеси. Перевірені ціни взято з каталогів на вказані дати. Для інших позицій можуть бути довідкові оцінки.',
+           'Odesa price snapshots. Checked prices come from catalogs on the dates shown. Other items may have reference estimates.')}
       </p>
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('Режим порівняння', 'Comparison mode')}>
+        {[false, true].map((value) => <button key={String(value)} type="button" aria-pressed={split === value}
+          onClick={() => setSplit(value)} className={cn('min-h-11 rounded-xl border px-3 text-sm focus-visible:ring-2 focus-visible:ring-[#568362]',
+            split === value ? 'border-[#568362] bg-[#EDF4EE] dark:bg-[#26372A]' : 'border-[#E3EAE4] dark:border-[#3A4B3E]')}>
+          {value ? t('Кілька магазинів', 'Multiple stores') : t('Один магазин', 'One store')}
+        </button>)}
+      </div>
+      {split ? <div className="mb-4 space-y-3 rounded-2xl border border-[#E3EAE4] p-4 dark:border-[#3A4B3E]">
+        <div className="flex flex-wrap gap-3 text-sm">
+          <label className="grid gap-1">{t('Максимум магазинів', 'Maximum stores')}
+            <select value={maximumStores} onChange={(event) => setMaximumStores(Number(event.target.value))}
+              className="min-h-11 rounded-lg border border-[#D2DDD4] bg-transparent px-2 dark:border-[#3A4B3E] dark:bg-[#181F1A]">
+              {stores.map((_, index) => <option key={index + 1}>{index + 1}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1">{t('Дорога або доставка на магазин, ₴', 'Travel or delivery per store, UAH')}
+            <input inputMode="decimal" value={tripCost} onChange={(event) => setTripCost(event.target.value)} placeholder="0"
+              className="min-h-11 max-w-48 rounded-lg border border-[#D2DDD4] bg-transparent px-2 text-base dark:border-[#3A4B3E]" />
+          </label>
+        </div>
+        {splitResult ? <>
+          <p className="font-semibold">{t('Разом', 'Total')} · {money(splitResult.totalUah)} <span className="text-xs font-normal">
+            ({t('Продукти', 'Groceries')} {money(splitResult.packsUah)} · {t('Дорога або доставка', 'Travel or delivery')} {money(splitResult.tripUah)})
+          </span></p>
+          {single && single.totalUah > splitResult.totalUah && <p className="text-sm">{t('Економія порівняно з одним магазином', 'Savings versus one store')} · {money(roundUah(single.totalUah - splitResult.totalUah))}</p>}
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {[...splitResult.groups].map(([storeId, lines]) => <li key={storeId} className="min-w-0 rounded-lg bg-[#EDF4EE] p-3 text-sm dark:bg-[#202A22]">
+              <strong>{stores.find(({ id }) => id === storeId)?.name}</strong>
+              <ul className="mt-1 space-y-1">
+                {lines.map(({ product, quantity, lineTotalUah }, index) => {
+                  const localized = localizeProduct(product, language);
+                  return <li key={`${product.id}-${index}`} className="break-words">{localized.name} · {quantity} × {localized.unit} · {money(lineTotalUah)}</li>;
+                })}
+              </ul>
+            </li>)}
+          </ul>
+        </> : <p role="status" className="text-sm">
+          {!Number.isFinite(parsedTripCost) || parsedTripCost < 0
+            ? t('Введіть невід’ємну вартість дороги або доставки.', 'Enter a nonnegative travel or delivery cost.')
+            : !requestedCount ? t('Додайте продукти до списку покупок.', 'Add items to the shopping list.')
+            : t('Для розподілу потрібні виміряна кількість і перевірена ціна для кожної позиції в межах вибраної кількості магазинів.',
+                'Splitting requires a measured amount and a checked price for every item within the selected store limit.')}
+        </p>}
+      </div> : <>
       {incompleteMenu && <p className="mb-3 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
         {t('Порівняння часткове до уточнення меню.', 'The comparison is partial until you review your menu.')}
       </p>}
@@ -96,8 +151,8 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
                       {t(` · оцінено ${quote.coveredCount} з ${requestedCount}`, ` · ${quote.coveredCount} of ${requestedCount} priced`)}
                     </span>
                     {quote.pricedCount > 0 && <span className="text-[11px] leading-snug text-[#5C695F] dark:text-[#A9B8AC]">
-                      {t(`Перевірені — ${quote.pricedCount - quote.referenceCount} · довідкові — ${quote.referenceCount}`,
-                         `Checked — ${quote.pricedCount - quote.referenceCount} · reference — ${quote.referenceCount}`)}
+                      {t(`Перевірені — ${quote.verifiedCount}/${requestedCount} · довідкові — ${quote.referenceCount} · без ціни — ${quote.missing}`,
+                         `Checked — ${quote.verifiedCount}/${requestedCount} · reference — ${quote.referenceCount} · unpriced — ${quote.missing}`)}
                     </span>}
                     {checkedWindow && <span className="text-[11px] text-[#5C695F] dark:text-[#A9B8AC]">{t(`Перевірено ${checkedWindow}`, `Checked ${checkedWindow}`)}</span>}
                     {usingCommonSubset && quote.comparableUah !== null && <span className="text-[11px] text-[#5C695F] dark:text-[#A9B8AC]">
@@ -113,6 +168,7 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
           );
         })}
       </div>
+      </>}
     </section>
   );
 }

@@ -16,7 +16,7 @@ import { createGroceryCalculator } from '@/src/lib/groceryRequirements';
 import { createGroceryQuote } from '@/src/lib/menuBudget';
 import { compareShoppingBaskets, getBasketNeeds } from '@/src/lib/shoppingBasket';
 import { readGroceryPackage } from '@/src/lib/measurementUnits';
-import { validatePriceSnapshot } from '@/src/lib/priceSnapshot';
+import { getLocalPriceDate, getRecordedPriceStatus, validatePriceSnapshot } from '@/src/lib/priceSnapshot';
 import { normalizeRecipeSearch } from '@/src/lib/recipeSearch';
 import type { RecipeUnit } from '@/src/types/navigation';
 
@@ -36,7 +36,7 @@ const categoryIds = new Set<string>(HOME_PANTRY_CATEGORIES.map(({ id }) => id));
 unique(INGREDIENTS.map(({ id }) => id), 'ingredient IDs');
 unique(normalizedLabels(INGREDIENTS.map(({ label }) => label)), 'Ukrainian ingredient labels');
 unique(normalizedLabels(INGREDIENTS.map(({ labelEn }) => labelEn)), 'English ingredient labels');
-for (const { id, label, labelEn, category, kind, synonyms } of INGREDIENTS) {
+for (const { id, label, labelEn, category, kind, synonyms, measurementUnits, typicalPackages, nutritionPer100g } of INGREDIENTS) {
   if (!/^[a-z][a-z0-9_]*$/.test(id) || !label.trim() || !labelEn.trim() || !categoryIds.has(category) ||
     (kind !== undefined && kind !== 'household' && kind !== 'supply')) errors.push(`Invalid ingredient definition: ${id}`);
   for (const language of ['uk', 'en'] as const) {
@@ -44,6 +44,14 @@ for (const { id, label, labelEn, category, kind, synonyms } of INGREDIENTS) {
     if (aliases.some((alias) => !alias)) errors.push(`Empty ${language} synonym for ${id}`);
     unique(aliases, `${id} ${language} synonyms`);
   }
+  if (measurementUnits) {
+    unique(measurementUnits, `${id} measurement units`);
+    if (!measurementUnits.length || measurementUnits.some((unit) => !['g', 'ml', 'piece'].includes(unit))) errors.push(`Invalid measurement units: ${id}`);
+  }
+  if (typicalPackages?.some(({ value, unit }) => !positive(value) || (unit === 'piece' && !Number.isInteger(value)) ||
+    !measurementUnits?.some((supported) => supported === unit))) errors.push(`Invalid typical package: ${id}`);
+  if (nutritionPer100g && (!Number.isSafeInteger(nutritionPer100g.fdcId) ||
+    Object.values(nutritionPer100g).some((number) => !Number.isFinite(number) || number < 0))) errors.push(`Invalid nutrient reference: ${id}`);
 }
 for (const [alias, canonical] of Object.entries(LEGACY_INGREDIENT_IDS)) {
   if (getIngredient(alias) || !getIngredient(canonical) || getIngredient(canonical)?.kind) errors.push(`Invalid legacy alias: ${alias} → ${canonical}`);
@@ -151,7 +159,7 @@ for (const { ingredientId, unit, priceUah } of PRODUCT_REFERENCE_SEEDS) {
   if (!ingredient || ingredient.kind || !readGroceryPackage(unit) || !positive(priceUah)) errors.push(`Invalid reference estimate: ${ingredientId}`);
 }
 
-const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date());
+const today = getLocalPriceDate();
 try {
   validatePriceSnapshot(PRICE_SNAPSHOT, SUPERMARKETS, today);
 } catch (error) {
@@ -162,15 +170,20 @@ unique(SUPERMARKETS.map(({ id }) => id), 'supermarket IDs');
 let observed = 0;
 let expired = 0;
 let estimates = 0;
+const catalogCoverage: string[] = [];
+const purchasableCount = INGREDIENTS.filter(({ kind }) => !kind).length;
 for (const store of SUPERMARKETS) {
   unique(store.products.map(({ id }) => id), `${store.id} compatibility IDs`);
   unique(store.products.map(({ pantryMatchId }) => pantryMatchId), `${store.id} offer ingredient IDs`);
   const offers = getRecordedOffers(store.id);
   const ids = new Set(store.products.map(({ pantryMatchId }) => pantryMatchId));
+  let inactive = 0;
   for (const [ingredientId, { product, package: pack, price }] of offers) {
     observed++;
     if (price.status === 'verified' && price.validThrough && price.validThrough < today) expired++;
-    const active = price.status === 'verified' && price.asOf <= today && (!price.validThrough || price.validThrough >= today);
+    const status = getRecordedPriceStatus(price, today);
+    const active = status === 'verified' || status === 'promotion';
+    if (!active) inactive++;
     if ((active && !ids.has(ingredientId)) || product.ingredientId !== ingredientId || product.storeId !== store.id || product.identity !== 'catalog' ||
       pack.productId !== product.id || price.packageId !== pack.id || price.storeId !== store.id || price.status !== 'verified' ||
       price.region !== PRICE_REGION.id || !positive(price.amountUah) ||
@@ -196,6 +209,8 @@ for (const store of SUPERMARKETS) {
       }
     }
   }
+  const verified = store.products.filter(({ price }) => price?.status === 'verified').length;
+  catalogCoverage.push(`${store.id}: ${verified} verified, ${store.products.length - verified} reference, ${purchasableCount - store.products.length} missing, ${inactive} historical records inactive.`);
 }
 const auditStores = SUPERMARKETS.map((store) => ({
   store, quote: createGroceryQuote({}, store), completeBaskets: 0, onlyVerifiedPrices: 0, missingBasketLines: 0,
@@ -225,6 +240,7 @@ if (errors.length) {
   console.log(`Data audit passed. ${INGREDIENTS.length} ingredient identities, ${RAW_RECIPES.length} recipes, ${ingredientLines} ingredient lines.`);
   console.log(`${householdLines} household lines, ${supplyLines} supply line, ${cookedLines} cooked-basis lines, ${drainedLines} drained-basis lines.`);
   console.log(`${SUPERMARKETS.length} retailers, ${observed} sourced price records (${expired} expired promotions), ${estimates} active reference estimates.`);
+  for (const coverage of catalogCoverage) console.log(coverage);
   for (const { store, completeBaskets, onlyVerifiedPrices, missingBasketLines } of auditStores) {
     console.log(`${store.id}: ${completeBaskets}/${PLANNER_RECIPES.length} complete baskets (${onlyVerifiedPrices} with verified prices only), ${missingBasketLines} lines for review.`);
   }

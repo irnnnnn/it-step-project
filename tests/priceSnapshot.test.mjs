@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildPriceCatalog, getRecordedOffers } from '../src/data/products.ts';
 import { SUPERMARKETS } from '../src/data/supermarkets.ts';
-import { mergePriceSnapshots, validatePriceSnapshot } from '../src/lib/priceSnapshot.ts';
+import { getPriceImportReview, getRecordedPriceStatus, mergePriceSnapshots, validatePriceSnapshot } from '../src/lib/priceSnapshot.ts';
 
 const price = { name: 'Картопля', unit: '1 кг', priceUah: 20.15, url: 'https://www.atbmarket.com/odesa/catalog/289-ovochi' };
 const metroPrice = { ...price, url: 'https://zakaz.ua/uk/odesa/vegetables-zakaz/store_metro/' };
@@ -65,4 +65,46 @@ test('stores a verified brand on the retail product independently from the ingre
   assert.equal(reference.retailProduct.brandId, undefined);
   assert.equal(reference.price.status, 'estimate');
   assert.throws(() => validate({ checkedOn: '2026-12-02', stores: { atb: { potato: { ...price, brandId: 'made_up' } } } }), /Unknown brand/);
+});
+
+test('expires old observations and retains the dated record alongside the reference estimate', () => {
+  const observed = getRecordedOffers('atb').get('whipping_cream').price;
+  assert.equal(getRecordedPriceStatus(observed, '2026-12-19'), 'verified');
+  assert.equal(getRecordedPriceStatus(observed, '2026-12-20'), 'stale');
+  const fallback = buildPriceCatalog('atb', 1, {}, '2026-12-20').find(({ pantryMatchId }) => pantryMatchId === 'whipping_cream');
+  assert.equal(fallback.price.status, 'estimate');
+  assert.equal(fallback.lastRecordedPrice.asOf, observed.asOf);
+  assert.equal(fallback.price.asOf, null);
+});
+
+test('preserves promotion evidence and excludes promotions with unverified eligibility', () => {
+  const row = { ...price, validThrough: '2026-12-05', regularPriceUah: 25, promotionTerms: 'З карткою магазину' };
+  const input = { checkedOn: '2026-12-02', stores: { atb: { potato: row } } };
+  assert.equal(validate(input).stores.atb.potato.regularPriceUah, 25);
+  assert.throws(() => validate({ ...input, stores: { atb: { potato: { ...row, regularPriceUah: 10 } } } }), /regular price/);
+  assert.throws(() => validate({ ...input, stores: { atb: { potato: { ...row, currency: 'USD' } } } }), /currency/);
+  const record = { status: 'verified', asOf: '2026-12-02', validThrough: row.validThrough, promotion: { terms: row.promotionTerms } };
+  assert.equal(getRecordedPriceStatus(record, '2026-12-02'), 'conditional');
+  assert.equal(getRecordedPriceStatus(record, '2026-12-06'), 'expired');
+});
+
+test('requires review for an anomalous normalized price and leaves the existing observation intact', () => {
+  const existing = validate({ checkedOn: '2026-12-01', stores: { atb: { potato: price } } });
+  const checkedOn = '2026-12-02';
+  const row = { ...price, name: '  Картопля   фасована ', unit: '100 г' };
+  const pending = validate({ checkedOn, stores: { atb: { potato: row } } });
+  assert.deepEqual(getPriceImportReview(existing, pending), ['atb/potato']);
+  assert.equal(existing.stores.atb.potato.unit, '1 кг');
+  const confirmed = validate({ checkedOn, stores: { atb: { potato: { ...row, reviewNote: 'Verified the new pack' } } } });
+  assert.deepEqual(getPriceImportReview(existing, confirmed), []);
+  assert.equal(mergePriceSnapshots(existing, confirmed).stores.atb.potato.name, 'Картопля фасована');
+});
+
+test('requires permission for new restricted-source observations and preserves existing observations', () => {
+  const snapshot = { checkedOn: '2026-12-02', stores: { atb: { potato: price } } };
+  assert.equal(validate(snapshot).stores.atb.potato.priceUah, price.priceUah);
+  assert.throws(() => validatePriceSnapshot(snapshot, SUPERMARKETS, '2026-12-03', true), /source permission/);
+  snapshot.stores.atb.potato = { ...price, permissionReference: 'Internal reference to written permission' };
+  assert.equal(validatePriceSnapshot(snapshot, SUPERMARKETS, '2026-12-03', true).stores.atb.potato.permissionReference,
+    'Internal reference to written permission');
 });

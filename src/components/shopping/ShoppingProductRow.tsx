@@ -22,6 +22,7 @@ export function ShoppingProductRow({ item, storeId, compact }: { item: ShoppingL
   const { product, quantity, lineTotalUah, checked, planned, requested } = item;
   const localized = localizeProduct(product, language);
   const unitPrice = getUnitPrice(product);
+  const priceUnits = { kg: t('кг', 'kg'), l: t('л', 'L'), piece: t('шт.', 'pc') };
   const substitutes = plannedSubstitutes.get(product.pantryMatchId);
   const money = (value: number) => formatBudgetMoney(value, language);
   const buttonClass = cn(touchButton, compact ? 'size-11' : 'size-8');
@@ -36,7 +37,7 @@ export function ShoppingProductRow({ item, storeId, compact }: { item: ShoppingL
             </span>
             <span className="block text-xs text-[#5C695F] tabular-nums dark:text-[#A9B8AC]">
               {t('Упаковка', 'Pack')} {localized.unit} · {money(localized.priceUah)}
-              {unitPrice && ` · ${money(unitPrice.priceUah)}/${unitPrice.unit === 'kg' ? t('кг', 'kg') : t('л', 'L')}`}
+              {unitPrice && ` · ${money(unitPrice.priceUah)}/${priceUnits[unitPrice.unit]}`}
             </span>
           </span>
         </ShoppingCheckControl>
@@ -53,7 +54,8 @@ export function ShoppingProductRow({ item, storeId, compact }: { item: ShoppingL
           </p>
         )}
         <div className={cn('mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]', compact ? 'ml-11' : 'ml-9')}>
-          <ProductPriceSource source={product.priceSource} brandId={product.retailProduct?.brandId} />
+          <ProductPriceSource source={product.priceSource} brandId={product.retailProduct?.brandId}
+            lastPrice={product.lastRecordedPrice} priceUah={product.priceUah} />
           {!compact && <a href={STOREFRONTS[storeId].search(names.get(product.pantryMatchId) ?? product.name)}
             target="_blank" rel="noreferrer" className="underline underline-offset-2"
             aria-label={`${t('Знайти в магазині', 'Find in store')} · ${localized.name}`}>{t('Знайти в магазині', 'Find in store')}</a>}

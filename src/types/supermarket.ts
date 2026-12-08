@@ -1,4 +1,4 @@
-import type { RecordedPrice, RetailPackage, RetailProduct } from '@/src/data/retailTypes';
+import type { Promotion, RecordedPrice, RetailPackage, RetailProduct } from '@/src/data/retailTypes';
 
 export type SupermarketId =
   | 'atb'
@@ -28,7 +28,9 @@ export interface SupermarketProduct {
   priceUah: number;
   priceSource?: {
     checkedOn: string; url: string; offerName: string; validThrough?: string; region?: RecordedPrice['region'];
+    promotion?: Promotion; manufacturer?: string;
   };
+  lastRecordedPrice?: Extract<RecordedPrice, { status: 'verified' }>;
   retailProduct?: RetailProduct;
   package?: RetailPackage;
   price?: RecordedPrice;

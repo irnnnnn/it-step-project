@@ -81,11 +81,13 @@ export function estimateMenuIngredientCost(selections: readonly RecipeSelection[
   let amountUah = 0;
   let unpriced = 0;
   let servings = 0;
+  let usesReference = false;
   for (const { recipe, servings: portions } of selections) {
     const cost = estimateRecipeIngredientCost(recipe, prices, portions);
     amountUah += cost.amountUah;
     unpriced += cost.unpriced;
+    usesReference ||= cost.usesReference;
     servings += portions;
   }
-  return { amountUah: roundUah(amountUah), unpriced, servings, perServingUah: servings ? roundUah(amountUah / servings) : null };
+  return { amountUah: roundUah(amountUah), unpriced, servings, usesReference, perServingUah: servings ? roundUah(amountUah / servings) : null };
 }

@@ -3,6 +3,7 @@ import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { localizePantryItem } from '@/src/data/translations';
 import type { GroceryNeed, GroceryPurchase } from '@/src/lib/groceryRequirements';
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
+import { getPackRemainder } from '@/src/lib/shoppingBasket';
 
 const pantryItems = new Map(HOME_PANTRY_ITEMS.map((item) => [item.id, item]));
 
@@ -16,6 +17,7 @@ export function GroceryQuantities({
   const { language, t } = useSettings();
   const amount = (value: GroceryNeed['required']) => formatIngredientAmount(value, language, 'measured');
   const unknown = need.unknownStock ? t('Кількість у запасах потребує уточнення.', 'Your pantry quantity needs confirmation.') : null;
+  const remainder = purchase && need.shortage ? getPackRemainder(need.shortage, purchase.pack, purchase.quantity) : null;
 
   if (!need.required) return <p className="text-xs">{amount(null)} {unknown}</p>;
 
@@ -45,6 +47,10 @@ export function GroceryQuantities({
           </dd>
         </div>
       )}
+      {remainder && remainder.value > 0 && <div className="flex flex-wrap gap-x-1">
+        <dt>{t('Залишиться з покупки', 'Left from the purchase')}</dt>
+        <dd>{amount(remainder)}</dd>
+      </div>}
     </dl>
   );
 }

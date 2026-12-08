@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { INGREDIENTS } from '../src/data/ingredients.ts';
+import { readGroceryPackage } from '../src/lib/measurementUnits.ts';
 import { PRODUCT_REFERENCE_SEEDS } from '../src/data/products.ts';
 import { HOME_PANTRY_ITEMS } from '../src/data/planner.ts';
 import { localizePantryItem } from '../src/data/translations.ts';
@@ -44,4 +46,19 @@ test('shows recent and frequent items while covering the full catalog without du
   assert.equal(choices.length, new Set(choices).size);
   assert.deepEqual(new Set(choices), new Set(HOME_PANTRY_ITEMS.map(({ id }) => id)));
   assert.equal(rememberPantryItems(HOME_PANTRY_ITEMS.map(({ id }) => id)).length, 24);
+});
+
+test('keeps the expanded catalog collapsed by default and finds colloquialisms, inflections and typos', () => {
+  assert.equal(new Set(INGREDIENTS.map(({ id }) => id)).size, 501);
+  assert.equal(getPantryAddSuggestions([], {}).common.length, 24);
+  assert.ok(searchPantryItems('клубніка').some(({ id }) => id === 'strawberries'));
+  assert.ok(searchPantryItems('вівсяного напою').some(({ id }) => id === 'oat_drink'));
+  assert.ok(searchPantryItems('лохниа').some(({ id }) => id === 'blueberries'));
+  assert.ok(searchPantryItems('oat milk').some(({ id }) => id === 'oat_drink'));
+});
+
+test('retains compatible package units and milk allergens for lactose-free products', () => {
+  const milk = INGREDIENTS.find(({ id }) => id === 'lactose_free_milk');
+  assert.ok(milk.allergens.includes('dairy'));
+  assert.deepEqual(milk.typicalPackages[0], readGroceryPackage('1 л'));
 });

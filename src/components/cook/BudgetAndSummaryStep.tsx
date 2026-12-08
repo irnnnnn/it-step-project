@@ -995,7 +995,8 @@ export function SummaryStep({
                         </div>
                       )}
                       <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                        <ProductPriceSource source={product.priceSource} brandId={product.retailProduct?.brandId} />
+                        <ProductPriceSource source={product.priceSource} brandId={product.retailProduct?.brandId}
+                          lastPrice={product.lastRecordedPrice} priceUah={product.priceUah} />
                       </p>
                     </div>
 

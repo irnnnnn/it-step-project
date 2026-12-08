@@ -19,7 +19,7 @@ test('separates recipe usage, per-serving cost, shortage value and the cost of w
   const pantry = { rice: { quantity: 200, unit: 'g' } };
   const groceries = calculateGroceries([selection], pantry, store);
   assert.deepEqual(estimateMenuIngredientCost([selection], getRecipePriceIndex(store)),
-    { amountUah: 60, servings: 2, perServingUah: 30, unpriced: 0 });
+    { amountUah: 60, servings: 2, perServingUah: 30, unpriced: 0, usesReference: true });
   assert.deepEqual(estimateIngredientShortage(groceries.needs, store, pantry, {}), { amountUah: 40, unpriced: 0 });
   assert.equal(createGroceryQuote(pantry, store)(groceries).basketUah, 50);
   const empty = calculateGroceries([selection], {}, store);

@@ -862,8 +862,30 @@ try {
     await expect(stale.getByText(/^Крок 2 із /)).toBeVisible();
     await expect.poll(()=>readRagoutSession(stale)).toMatchObject({index:1,completed:['01','03'],servings:4});
   }
+  {
+    const {page,go} = await setup({width:320,language:'en',theme:'dark',cart:cartSnapshot({entries:{
+      potato:{quantity:1,amount:{value:1000,unit:'g'}}, cabbage:{quantity:1,amount:{value:1000,unit:'g'}},
+    }})});
+    await page.clock.setFixedTime(new Date('2026-12-09T10:00:00+02:00'));
+    await go('/shopping-list');
+    await button(page,'Multiple stores').click();
+    await expect(page.getByText('Savings versus one store', {exact:false})).toBeVisible();
+    await page.getByRole('textbox', {name:'Travel or delivery per store, UAH'}).fill('100');
+    await expect(page.getByText('Savings versus one store', {exact:false})).toHaveCount(0);
+    await page.getByRole('combobox', {name:'Maximum stores'}).selectOption('1');
+    await expect(page.getByText(/Groceries 28\.44\s+UAH · Travel or delivery 100\.00\s+UAH/)).toBeVisible();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+    await button(page,'One store').click();
+    await expect(page.getByRole('heading',{name:'Basket comparison'})).toBeVisible();
+    await go('/');
+    await page.getByRole('button',{name:/Open.*Ukrainian.*borsch/i}).first().click();
+    const details = page.getByRole('dialog');
+    await details.getByText(/Recipe and shopping costs/).click();
+    await expect(details.getByText('Ingredients used',{exact:true})).toBeVisible();
+    await expect(details.getByText('Whole packs to buy',{exact:true})).toBeVisible();
+  }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: mobile and desktop menu layouts, week switching, copying, moves, portions, removal and undo, cooked batches and shopping updates, empty pantry and all 500 recipes, theme navigation with empty stock, compact mobile filters, responsive photo, cookbook integration, English details and serving controls, pagination, inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, pinned local regeneration, saved auto-plan settings, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, concurrent edits, transfers and cooking deductions, cooking progress, menu-to-basket arithmetic, price statuses, measured transfer, and browser console diagnostics.');
+  console.log('Browser passed: mobile and desktop menu layouts, week switching, copying, moves, portions, removal and undo, cooked batches and shopping updates, empty pantry and all 500 recipes, theme navigation with empty stock, compact mobile filters, responsive photo, cookbook integration, English details and serving controls, pagination, inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, pinned local regeneration, saved auto-plan settings, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, concurrent edits, transfers and cooking deductions, cooking progress, menu-to-basket arithmetic, price statuses, checked split-basket savings and trip cost, recipe price breakdown, measured transfer, and browser console diagnostics.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));

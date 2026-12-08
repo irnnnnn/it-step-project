@@ -3,7 +3,7 @@ import { ChevronDown, Plus } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import { getIngredient } from '@/src/data/ingredients';
-import { isPantryUnit, PANTRY_UNITS, parsePantryQuantity, UNKNOWN_PANTRY_STOCK, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
+import { isPantryUnit, PANTRY_UNITS, pantryUnitOptions, parsePantryQuantity, UNKNOWN_PANTRY_STOCK, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
 import { localizePantryItem } from '@/src/data/translations';
 import { getPantryAddSuggestions, groupPantryItems, searchPantryItems } from '@/src/lib/pantryCatalog';
 import type { HomePantryItem } from '@/src/types/supermarket';
@@ -148,7 +148,8 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
                   {availableSelection.map((id) => {
                     const ingredient = getIngredient(id)!;
                     const label = localizePantryItem(ingredient, language).label;
-                    const draft = amounts[id] ?? { input: '', unit: 'g' };
+                    const units = pantryUnitOptions(ingredient.measurementUnits);
+                    const draft = amounts[id] ?? { input: '', unit: units[0] };
                     return (
                       <div key={id} className="flex flex-wrap items-center gap-2">
                         <span className="min-w-0 flex-1 break-words text-sm">{label}</span>
@@ -163,7 +164,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
                             if (isPantryUnit(unit)) setAmounts({ ...amounts, [id]: { ...draft, unit } });
                           }}
                           className="h-10 rounded-lg border border-[#D2DDD4] bg-[#FDFCFA] px-2 text-sm dark:border-[#3A4B3E] dark:bg-[#181F1A]">
-                          {Object.entries(PANTRY_UNITS).map(([unit, labels]) => <option key={unit} value={unit}>{labels[language]}</option>)}
+                          {units.map((unit) => <option key={unit} value={unit}>{PANTRY_UNITS[unit][language]}</option>)}
                         </select>
                       </div>
                     );

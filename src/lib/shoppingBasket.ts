@@ -1,7 +1,7 @@
 import { isPackageCount } from '@/src/lib/domainValidation';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { GroceryNeed, GroceryPurchase } from '@/src/lib/groceryRequirements';
-import { readGroceryPackage, requiredPackCount } from '@/src/lib/measurementUnits';
+import { quantityShortage, readGroceryPackage, requiredPackCount } from '@/src/lib/measurementUnits';
 import { getOfferPriceStatus, getProductPack, getStoreOfferIndex, multiplyPack, packCostKopiykas, toKopiykas } from '@/src/lib/retailMath';
 import { isPlainCookingWater } from '@/src/lib/recipeServingCost';
 import type { RecipeAmount } from '@/src/types/navigation';
@@ -171,12 +171,24 @@ export function priceShoppingBasket(
 
 export function getUnitPrice(product: SupermarketProduct) {
   const pack = getProductPack(product);
+  if (pack?.unit === 'piece') return { priceUah: product.priceUah / pack.value, unit: 'piece' } as const;
   if (pack?.unit !== 'g' && pack?.unit !== 'ml') return null;
   return { priceUah: product.priceUah * 1000 / pack.value, unit: pack.unit === 'g' ? 'kg' : 'l' } as const;
 }
 
 export function sumShoppingPrices(items: Iterable<ShoppingListItemDetail>) {
   return Array.from(items).reduce((sum, item) => sum + toKopiykas(item.lineTotalUah), 0) / 100;
+}
+
+export function getPackRemainder(amount: RecipeAmount, pack: RecipeAmount, quantity: number): RecipeAmount | null {
+  return amount.unit === pack.unit ? { unit: pack.unit, value: quantityShortage(pack.value * quantity, amount.value) } : null;
+}
+
+function getComparableScope(needs: readonly BasketNeed[], priced: ReadonlyMap<string, ShoppingListItemDetail>) {
+  return JSON.stringify(needs.map(({ key, amount, packageCount }) => {
+    const product = priced.get(key)?.product;
+    return product && [product.package?.basis ?? 'as_sold', amount && !packageCount ? null : getProductPack(product)];
+  }));
 }
 
 export function compareShoppingBaskets(
@@ -186,9 +198,19 @@ export function compareShoppingBaskets(
 ) {
   const projections = stores.map((store) => ({ store, ...priceShoppingBasket(store, needs, entries) }));
   const complete = projections.filter(({ missing }) => !missing.length && needs.length > 0);
-  const commonKeys = new Set(needs.filter(({ key }) => projections.every(({ priced }) => priced.has(key))).map(({ key }) => key));
-  const comparableCount = !needs.length ? 0 : complete.length >= 2 ? needs.length : commonKeys.size;
-  const usingCommonSubset = complete.length < 2 && commonKeys.size > 0 && commonKeys.size < needs.length;
+  const groups = new Map<string, typeof complete>();
+  for (const projection of complete) {
+    const scope = getComparableScope(needs, projection.priced);
+    const group = groups.get(scope) ?? [];
+    group.push(projection);
+    groups.set(scope, group);
+  }
+  const compatible = [...groups.values()].sort((a, b) => b.length - a.length)[0] ?? [];
+  const comparable = compatible.length >= 2 ? compatible : [];
+  const commonKeys = new Set(needs.filter((need) => projections.length > 0 && projections.every(({ priced }) =>
+    priced.has(need.key) && getComparableScope([need], priced) === getComparableScope([need], projections[0].priced))).map(({ key }) => key));
+  const comparableCount = comparable.length >= 2 ? needs.length : commonKeys.size;
+  const usingCommonSubset = comparable.length < 2 && commonKeys.size > 0 && commonKeys.size < needs.length;
   const quotes = projections.map(({ store, priced, missing }) => {
     const items = [...priced.values()];
     const checkedDates = items.flatMap(({ product }) => {
@@ -198,13 +220,15 @@ export function compareShoppingBaskets(
     }).sort();
     const comparable = usingCommonSubset
       ? [...priced.entries()].filter(([key]) => commonKeys.has(key)).map(([, item]) => item)
-      : missing.length ? [] : items;
+      : !compatible.some(({ store: candidate }) => candidate.id === store.id) ? [] : items;
+    const verifiedCount = needs.filter(({ key }) => getOfferPriceStatus(priced.get(key)?.product) === 'verified').length;
     return {
       storeId: store.id,
       totalUah: sumShoppingPrices(items),
       missing: missing.length,
       pricedCount: items.length,
       coveredCount: needs.filter(({ key }) => priced.has(key)).length,
+      verifiedCount,
       referenceCount: items.filter(({ product }) => getOfferPriceStatus(product) === 'estimate').length,
       firstCheckedOn: checkedDates[0],
       lastCheckedOn: checkedDates.at(-1),
@@ -213,6 +237,52 @@ export function compareShoppingBaskets(
     };
   });
   const totals = quotes.flatMap(({ comparableUah }) => comparableUah === null ? [] : [comparableUah]);
-  const cheapestUah = complete.length >= 2 && totals.length >= 2 ? Math.min(...totals) : null;
-  return { quotes, comparableCount, requestedCount: needs.length, usingCommonSubset, cheapestUah };
+  const cheapestUah = comparable.length >= 2 && totals.length >= 2 ? Math.min(...totals) : null;
+  return { quotes, comparableCount, requestedCount: needs.length, usingCommonSubset, cheapestUah, needs, projections };
+}
+
+export function optimizeBasketAcrossStores(
+  { projections, needs }: ReturnType<typeof compareShoppingBaskets>,
+  maximumStores: number,
+  tripCostUah: number,
+) {
+  if (!needs.length || needs.some(({ amount, packageCount }) => !amount || packageCount) ||
+    !Number.isSafeInteger(maximumStores) || maximumStores < 1 || !Number.isFinite(tripCostUah) || tripCostUah < 0 ||
+    !Number.isSafeInteger(toKopiykas(tripCostUah) * projections.length)) return null;
+  const options = projections.map(({ store, priced }) => ({
+    storeId: store.id,
+    lines: needs.map(({ key }) => {
+      const line = priced.get(key);
+      return line && line.product.package?.basis !== 'prepared' && getOfferPriceStatus(line.product) === 'verified' ? line : undefined;
+    }),
+  }));
+  if (needs.some((_, index) => options.every(({ lines }) => !lines[index]))) return null;
+
+  const fee = toKopiykas(tripCostUah);
+  const candidates = [];
+  for (let mask = 1; mask < (1 << options.length); mask++) {
+    const subset = options.filter((_, index) => mask & (1 << index));
+    if (subset.length > maximumStores) continue;
+    const groups = new Map<SupermarketId, ShoppingListItemDetail[]>();
+    let packs = 0;
+    let covered = 0;
+    for (let index = 0; index < needs.length; index++) {
+      const matching = subset.flatMap(({ storeId, lines }) => {
+        const line = lines[index];
+        return line ? [{ storeId, line }] : [];
+      }).sort((a, b) => a.line.lineTotalUah - b.line.lineTotalUah);
+      const choice = matching[0];
+      if (!choice) break;
+      const group = groups.get(choice.storeId) ?? [];
+      group.push(choice.line);
+      groups.set(choice.storeId, group);
+      packs += toKopiykas(choice.line.lineTotalUah);
+      covered++;
+    }
+    if (covered === needs.length) {
+      candidates.push({ totalUah: (packs + fee * groups.size) / 100, packsUah: packs / 100,
+        tripUah: fee * groups.size / 100, groups });
+    }
+  }
+  return candidates.sort((a, b) => a.totalUah - b.totalUah || a.groups.size - b.groups.size)[0] ?? null;
 }
