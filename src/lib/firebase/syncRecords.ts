@@ -1,7 +1,8 @@
 import { CART_STORAGE_KEY, CART_STORAGE_VERSION, restoreCart } from '@/src/lib/cartStorage';
-import { PLANNER_STORAGE_KEY, PLANNER_STORAGE_VERSION, restorePlanner } from '@/src/lib/plannerStorage';
-import { asRecord, type UserStorage } from '@/src/lib/localStorage';
-import { currentMenuWeek } from '@/src/lib/menuWeeks';
+import { PLANNER_READ_VERSIONS, PLANNER_STORAGE_KEY, PLANNER_STORAGE_VERSION, restorePlanner } from '@/src/lib/plannerStorage';
+import { asRecord, getStoredVersion, isCompatibleStoredState, parseStoredState, type UserStorage } from '@/src/lib/localStorage';
+import { INVALID_LEFTOVER_REFERENCE, type MenuUndo } from '@/src/lib/mealPlan';
+import { currentMenuWeek, isMenuWeek } from '@/src/lib/menuWeeks';
 import type { PantryStock } from '@/src/data/pantryStock';
 import { previewGuestImport } from './guestImport';
 import { stableDigest } from './operations';
@@ -75,10 +76,22 @@ export function sameRecord(a: SyncRecord | null, b: SyncRecord | null) {
   return sameValue(a, b);
 }
 
+export function isMenuUndo(record: SyncRecord, undo?: MenuUndo) {
+  return record.collection === 'menuEntries' && record.data.entryId === undo?.entryId && record.data.week === undo.week;
+}
+
+function differsOnlyByMenuPosition(a: SyncRecord, b: SyncRecord) {
+  if (a.collection !== 'menuEntries' || b.collection !== 'menuEntries' || a.id !== b.id) return false;
+  return sameValue({ ...a.data, position: b.data.position }, b.data);
+}
+
 export function rebaseRecord(change: RecordChange, cloud: SyncRecord | null, keepLocal = false) {
   const before = liveRecord(change.before);
   const after = liveRecord(change.after);
   if (sameRecord(after, cloud) || sameRecord(before, cloud)) return { next: after };
+  // Reindexing neighboring meals after a removal must neither block nor undo a concurrent deletion.
+  if (before && ((!after && cloud && differsOnlyByMenuPosition(before, cloud)) ||
+    (!cloud && after && differsOnlyByMenuPosition(before, after)))) return { next: null };
   // Independent edits to one document may merge. Inventory quantities require a fresh confirmation.
   if (!before || !after || !cloud || cloud.collection === 'pantry') {
     return keepLocal ? { next: after } : { conflict: true } as const;
@@ -92,6 +105,49 @@ export function rebaseRecord(change: RecordChange, cloud: SyncRecord | null, kee
     Reflect.set(next, key, desired);
   }
   return { next: { ...cloud, data: next } as SyncRecord };
+}
+
+// Older cloud projections stored a broken-link marker where Firestore had no batch link.
+export function repairCachedMenuLinks(snapshots: SnapshotMap, cloud: Readonly<Record<string, SyncRecord | null>>): SnapshotMap {
+  const raw = snapshots[PLANNER_STORAGE_KEY];
+  if (!raw?.includes(JSON.stringify(INVALID_LEFTOVER_REFERENCE)) ||
+      !isCompatibleStoredState(raw, PLANNER_READ_VERSIONS)) return snapshots;
+  const version = getStoredVersion(raw);
+  if (version === undefined) return snapshots;
+  const data = parseStoredState(raw, PLANNER_READ_VERSIONS);
+  const identity = (week: string, entryId: unknown, recipeId: unknown) => JSON.stringify([week, entryId, recipeId]);
+  const withoutBatch = new Set(Object.values(cloud).flatMap((record) => record?.collection === 'menuEntries' && record.data.leftoverOf === null
+    ? [identity(record.data.week, record.data.entryId, record.data.recipeId)] : []));
+  if (!withoutBatch.size) return snapshots;
+
+  const repair = (week: unknown, entries: unknown): unknown => {
+    if (!isMenuWeek(week) || !Array.isArray(entries)) return entries;
+    let changed = false;
+    const repaired = entries.map((rawEntry) => {
+      const entry = asRecord(rawEntry);
+      if (entry.leftoverOf !== INVALID_LEFTOVER_REFERENCE ||
+          !withoutBatch.has(identity(week, entry.id, entry.recipeId))) return rawEntry;
+      const { leftoverOf: _invalid, ...ordinaryMeal } = entry;
+      changed = true;
+      return ordinaryMeal;
+    });
+    return changed ? repaired : entries;
+  };
+
+  const menuEntries = repair(data.menuWeek, data.menuEntries);
+  const savedWeeks = asRecord(data.savedMenuWeeks);
+  const repairedWeeks = Object.entries(savedWeeks).flatMap(([week, value]) => {
+    const savedWeek = asRecord(value);
+    const entries = repair(week, savedWeek.entries);
+    return entries === savedWeek.entries ? [] : [[week, { ...savedWeek, entries }]];
+  });
+  if (menuEntries === data.menuEntries && !repairedWeeks.length) return snapshots;
+  return {
+    ...snapshots,
+    [PLANNER_STORAGE_KEY]: rawSnapshot({ ...data, menuEntries,
+      ...(repairedWeeks.length && { savedMenuWeeks: { ...savedWeeks, ...Object.fromEntries(repairedWeeks) } }),
+    }, version),
+  };
 }
 
 export function projectSnapshots(records: readonly SyncRecord[], previous: SnapshotMap): SnapshotMap {
@@ -185,9 +241,11 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
         .map(({ amount, ingredientId, unit, stockUnit }) => ({ value: amount, pantryId: ingredientId, unit, stockUnit })),
     }];
   }).sort((a, b) => b.cookedAt.localeCompare(a.cookedAt));
-  const menuEntries = records.flatMap((record) => record.collection === 'menuEntries' ? [record.data] : []).sort(byPosition);
-  for (const { week: date, entryId, position: _, ...entry } of menuEntries) {
-    week(date).entries.push({ ...entry, id: entryId, substitutions: substitutions.get(subsKey(date, entryId, null, null)) });
+  const menuEntries = records.flatMap((record) => record.collection === 'menuEntries' ? [record.data] : [])
+    .sort((a, b) => byPosition(a, b) || a.entryId.localeCompare(b.entryId));
+  for (const { week: date, entryId, position: _, leftoverOf, ...entry } of menuEntries) {
+    week(date).entries.push({ ...entry, id: entryId, ...(leftoverOf !== null && { leftoverOf }),
+      substitutions: substitutions.get(subsKey(date, entryId, null, null)) });
   }
   const recipeSubstitutions = Object.fromEntries(records.flatMap((record) => record.collection === 'substitutions' &&
       !record.data.week && !record.data.historyId

@@ -52,7 +52,11 @@ test('fills open selected slots within the combined budget and preserves existin
   const slots = getMenuSlots(['wed', 'mon', 'tue'], ['dinner', 'lunch']);
   const options = { slots, recipes: [riceRecipe], servings: 2, evaluate: createMenuBudgetEvaluator(pantry, store), weeklyBudget: 100 };
   const filled = fillEmptyMenuSlots([manual], options);
-  assert.deepEqual(filled, [manual, { ...entry('auto-1', 'wed', 2), source: 'automatic' }]);
+  assert.equal(filled[0], manual);
+  const [added] = filled.slice(1);
+  assert.match(added.id, /^auto-/);
+  assert.deepEqual(filled.slice(1), [{ ...entry(added.id, 'wed', 2), source: 'automatic' }]);
+  assert.notEqual(fillEmptyMenuSlots([manual], options)[1].id, added.id);
   assert.equal(fillEmptyMenuSlots(filled, options), filled);
 });
 

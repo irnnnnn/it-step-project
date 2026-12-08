@@ -292,6 +292,35 @@ try {
     assert.ok(regenerated.some(({day, recipeId})=>day==='tue' && recipeId!==source.recipeId));
   }
   {
+    const {page,go} = await setup({width:1720, cart:cartSnapshot({pantryStock:{}}),
+      planner:plannerSnapshot({menuWeek:'2026-12-07', menuEntries:[], hasInitializedPlan:true})});
+    await go('/menu');
+    await button(page,'Додати страву · Понеділок · Обід').click();
+    const add = page.getByRole('dialog',{name:'Додати страву до меню'});
+    await add.getByRole('combobox',{name:'Рецепт',exact:true}).selectOption('roasted-chicken-potatoes');
+    const confirmation = add.getByRole('checkbox',{name:/Погоджуюся/});
+    if (await confirmation.isVisible()) await confirmation.check();
+    await button(add,'Додати до меню').click();
+    await expect(button(page,dishTitle)).toBeVisible();
+    await page.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key === 'smakota-planner') throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        return original.call(this, key, value);
+      };
+    });
+    await button(page,`Видалити страву · ${dishTitle}`).click();
+    await expect(page.getByText('Не вдалося зберегти видалення в цьому меню.')).toBeVisible();
+    await expect(page.getByText('Страву видалено.')).toHaveCount(0);
+    await expect(button(page,dishTitle)).toBeVisible();
+    await page.reload();
+    await button(page,`Видалити страву · ${dishTitle}`).click();
+    await expect(page.getByText('Страву видалено.')).toBeVisible();
+    await page.reload();
+    await expect(button(page,dishTitle)).toHaveCount(0);
+    assert.equal((await stored(page,'planner')).data.menuEntries.length,0);
+  }
+  {
     const menuWeek = '2026-12-07';
     const {page,go} = await setup({width:1720, cart:cartSnapshot({pantryStock:{}}),
       planner:plannerSnapshot({menuWeek, menuEntries:[dish], diners:{adults:2,children:1}})});
