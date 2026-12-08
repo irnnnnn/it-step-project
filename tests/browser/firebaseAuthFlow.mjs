@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { chromium, expect } from 'playwright/test';
+import { chromium, expect, webkit } from 'playwright/test';
 import { build, preview } from 'vite';
 import { deleteApp, initializeApp } from 'firebase/app';
-import { applyActionCode, confirmPasswordReset, connectAuthEmulator, getAuth } from 'firebase/auth';
+import { applyActionCode, confirmPasswordReset, connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut as signOutSdk } from 'firebase/auth';
+
+import { checkProfileMenu } from './profileMenuFlow.mjs';
 
 const projectId = 'demo-smakota';
 const authOrigin = 'http://127.0.0.1:9099';
@@ -235,6 +237,7 @@ try {
   }
 
   await firstDevice.goto(origin + '/pantry');
+  await expect(firstDevice.getByText('У цьому браузері є гостьові дані.')).toHaveCount(0);
   await secondDevice.goto(origin + '/pantry');
   await expect(secondDevice.getByText('325 г', { exact: true })).toBeVisible();
   await button(firstDevice, 'Дати · Картопля').click();
@@ -251,7 +254,13 @@ try {
   await independent.setOffline(false);
   await account(firstDevice);
   await expect(firstDevice.getByText('Потрібно вирішити конфлікт')).toBeVisible({ timeout: 20000 });
-  await button(firstDevice, 'Використати хмарну версію').click();
+  await expect(firstDevice.getByRole('heading', { name: 'Картопля', exact: true })).toBeVisible();
+  await expect(firstDevice.getByText('500 г', { exact: true })).toBeVisible();
+  await expect(firstDevice.getByText('700 г', { exact: true })).toBeVisible();
+  await button(firstDevice, 'Вирішити пізніше').click();
+  await expect(button(firstDevice, 'Зберегти хмарну версію')).toHaveCount(0);
+  await button(firstDevice, 'Переглянути конфлікт').click();
+  await button(firstDevice, 'Зберегти хмарну версію').click();
   await expect(firstDevice.getByText('Усі зміни збережено')).toBeVisible({ timeout: 15000 });
   await firstDevice.goto(origin + '/pantry');
   await expect(firstDevice.getByText('700 г', { exact: true })).toBeVisible();
@@ -270,6 +279,12 @@ try {
     });
     localStorage.setItem('smakota-cart', JSON.stringify(guest));
   });
+  await firstDevice.reload();
+  await expect(firstDevice.getByText('У цьому браузері є гостьові дані.')).toBeVisible({ timeout: 15000 });
+  await button(firstDevice, 'Продовжити без перенесення').click();
+  await expect(firstDevice.getByText('У цьому браузері є гостьові дані.')).toHaveCount(0);
+  await firstDevice.reload();
+  await expect(firstDevice.getByText('У цьому браузері є гостьові дані.')).toHaveCount(0);
   await account(firstDevice);
   await button(firstDevice, 'Переглянути гостьові дані').click();
   await expect(firstDevice.getByText(/Пов’язаних записів пропущено: 2/)).toBeVisible({ timeout: 15000 });
@@ -486,6 +501,22 @@ try {
   await emptyPantry(offlinePage);
   await offline.close();
 
+  const longAddress = `${'profile-menu.'.repeat(4)}browser@a-long-grocery-domain-for-testing.example.test`;
+  await createUserWithEmailAndPassword(actionAuth, longAddress, password);
+  await signOutSdk(actionAuth);
+  await checkProfileMenu(browser, origin, { email: longAddress, password });
+  if (process.env.SMAKOTA_TEST_WEBKIT === '1') {
+    const webkitBrowser = await webkit.launch();
+    try {
+      const webkitAddress = longAddress.replace('browser@', 'webkit@');
+      await createUserWithEmailAndPassword(actionAuth, webkitAddress, password);
+      await signOutSdk(actionAuth);
+      await checkProfileMenu(webkitBrowser, origin, { email: webkitAddress, password }, true);
+      console.log('WebKit iPhone emulation: 320, 375, 390, 393, 430, 768 and 1440px in both themes.');
+    } finally {
+      await webkitBrowser.close();
+    }
+  }
   assert.deepEqual(errors, []);
 
   console.log('Production browser flow passed: configuration, auth, guest mode, UID isolation, cross-device sync, import, offline queue, conflicts, simultaneous transfers, menu totals, online/offline deletion and undo, account personalization, theme, translations, and JSON export.');

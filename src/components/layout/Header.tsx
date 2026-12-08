@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookMarked, ChefHat, Menu, Moon, Sun, UtensilsCrossed } from 'lucide-react';
 import { BRAND_NAME, NAV_ITEMS } from '@/src/data/home';
 import { BRAND_EN, NAV_EN } from '@/src/data/translations';
@@ -23,7 +23,8 @@ interface HeaderProps {
 }
 
 export function Header({ currentRoute, onNavigate }: HeaderProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<'profile' | 'navigation' | null>(null);
+  useEffect(() => { setOpenMenu(null); }, [currentRoute]);
   const { totalItemsCount } = useCart();
   const { language, setLanguage, theme, toggleTheme, t } = useSettings();
 
@@ -42,7 +43,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
   ) => {
     event.preventDefault();
     onNavigate(href);
-    setMobileMenuOpen(false);
+    setOpenMenu(null);
   };
 
   return (
@@ -154,9 +155,11 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
             <span className="lg:sr-only xl:not-sr-only">{t('Що приготувати?', 'What to cook?')}</span>
           </Button>
 
-          <AccountControl currentRoute={currentRoute} onNavigate={onNavigate} />
+          <AccountControl currentRoute={currentRoute} onNavigate={onNavigate} open={openMenu === 'profile'}
+            setOpen={(open) => setOpenMenu((current) => open ? 'profile' : current === 'profile' ? null : current)} />
 
-          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <Sheet open={openMenu === 'navigation'} onOpenChange={(open) =>
+            setOpenMenu((current) => open ? 'navigation' : current === 'navigation' ? null : current)}>
             <SheetTrigger asChild>
               <button
                 type="button"
@@ -248,7 +251,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
                   className="cta-header-btn w-full shadow-[0_10px_24px_-8px_rgba(86,131,98,0.45)]"
                   onClick={() => {
                     onNavigate('/cook');
-                    setMobileMenuOpen(false);
+                    setOpenMenu(null);
                   }}
                 >
                   {t('Що приготувати?', 'What to cook?')}

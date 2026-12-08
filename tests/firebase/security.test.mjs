@@ -411,3 +411,89 @@ test('personal data uses owner-only singleton documents and retains the legacy s
   await assertFails(setDoc(path(user('bob'), 'bob', 'nutritionGoals', 'main'), envelope({ ...goals, kcal: -1 })));
   await assertFails(setDoc(path(user('bob'), 'bob', 'appPreferences', 'main'), envelope({ ...app, extra: true })));
 });
+
+test('merges first account preference writes from independent devices without a manual conflict', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const defaults = { systemTheme: false, recommendations: true, avatar: 'provider' };
+  const preference = (data) => ({ collection: 'appPreferences', id: 'main', data: { ...defaults, ...data } });
+  await Promise.all([
+    first.applySync([{ before: null, after: preference({ systemTheme: true }) }], { operationId: 'theme-first', kind: 'adjust' }),
+    second.applySync([{ before: null, after: preference({ recommendations: false }) }], { operationId: 'recommendations-first', kind: 'adjust' }),
+  ]);
+  const saved = await first.get('appPreferences', 'main');
+  assert.deepEqual(saved.data, preference({ systemTheme: true, recommendations: false }).data);
+  assert.equal(saved.revision, 2);
+});
+
+test('returns separate record conflicts and applies choices only to the disputed fields', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const profile = (displayName) => ({ collection: 'profiles', id: 'main', data: { displayName } });
+  const display = (data) => ({ collection: 'settings', id: 'main', data: { ...settings, ...data } });
+  const budget = (data) => ({ collection: 'shoppingPreferences', id: 'main', data: {
+    budget: 3500, store: null, mode: null, priorities: [], ...data,
+  } });
+  const defaults = [profile('Original'), display({}), budget({})];
+  const remote = [profile('Cloud name'), display({ language: 'en' }), budget({ budget: 3100, mode: 'variety' })];
+  const local = [profile('Device name'), display({ theme: 'dark' }), budget({ budget: 2800, store: 'silpo' })];
+  const changes = (before, after) => after.map((row, index) => ({ before: before[index] ?? null, after: row }));
+  const apply = (repo, changes, operationId, resolutions) => repo.applySync(changes, { operationId, kind: 'adjust', resolutions });
+  await apply(first, changes([], defaults), 'create');
+  await apply(second, changes(defaults, remote), 'remote');
+  const resolutions = {};
+  await assert.rejects(apply(first, changes(defaults, local), 'local'), (error) => {
+    assert.equal(error.code, 'conflict');
+    assert.deepEqual(error.records.map(({ key, fields }) => [key, fields]),
+      [['profiles/main', ['displayName']], ['shoppingPreferences/main', ['budget']]]);
+    for (const { key, cloud, fields, updatedAt } of error.records) {
+      assert.ok(Number.isFinite(Date.parse(updatedAt)));
+      resolutions[key] = { choice: key.startsWith('profiles') ? 'local' : 'cloud', cloud, fields };
+    }
+    return true;
+  });
+  await apply(first, changes(defaults, local), 'local', { 'profiles/main': resolutions['profiles/main'] }).then(
+    () => assert.fail('The remaining budget conflict must be reviewed'), (error) => assert.equal(error.records[0].key, 'shoppingPreferences/main'));
+  await apply(first, changes(defaults, local), 'local', resolutions);
+  assert.equal((await first.get('profiles', 'main')).data.displayName, 'Device name');
+  assert.deepEqual((await first.get('settings', 'main')).data, display({ language: 'en', theme: 'dark' }).data);
+  assert.deepEqual((await first.get('shoppingPreferences', 'main')).data, budget({ budget: 3100, mode: 'variety', store: 'silpo' }).data);
+});
+
+test('recognizes its own inventory receipt after another device edits the same product and ignores unrelated revisions', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const update = (quantity) => ({ collection: 'pantry', id: 'potato', data: {
+    present: true, quantity, unit: 'g', lastOperationId: '0'.repeat(64),
+  } });
+  const add = { kind: 'adjust', operationId: 'stock-begin' };
+  await first.applySync([{ before: null, after: update(500) }], add);
+  const signal = await first.readSignal();
+  await second.applySync([{ before: null, after: { collection: 'profiles', id: 'main', data: { displayName: 'New name' } } }],
+    { kind: 'adjust', operationId: 'profile' });
+  const take = [{ before: update(500), after: update(300) }];
+  const options = { operationId: 'scoped-cook', kind: 'cook', strictVersions: { cookingHistory: signal.versions.cookingHistory } };
+  await first.applySync(take, options);
+  await second.applySync([{ before: update(300), after: update(650) }], { kind: 'adjust', operationId: 'new-stock' });
+  await first.applySync(take, options);
+  assert.equal((await first.get('pantry', 'potato')).data.quantity, 650);
+  assert.equal((await first.list('inventoryOperations')).records.length, 3);
+});
+
+test('a stale edit or creation cannot restore deleted pantry stock, while intentional re-add can', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const saved = { collection: 'pantry', id: 'potato', data: {
+    present: true, unit: 'g', quantity: 400, lastOperationId: '0'.repeat(64),
+  } };
+  const changed = { ...saved, data: { ...saved.data, quantity: 650 } };
+  await first.applySync([{ before: null, after: saved }], { operationId: 'stock-in', kind: 'adjust' });
+  await first.applySync([{ before: saved, after: null }], { operationId: 'stock-out', kind: 'adjust' });
+  const archived = await second.get('pantry', 'potato');
+  const conflict = (error) => error.code === 'conflict' && error.records[0].canKeepLocal === false;
+  await assert.rejects(second.applySync([{ before: saved, after: changed }], { operationId: 'stale-edit', kind: 'adjust' }), conflict);
+  await assert.rejects(second.applySync([{ before: null, after: changed }], { operationId: 'stale-add', kind: 'adjust' }), conflict);
+  await second.applySync([{ before: null, after: changed }], { operationId: 'intentional-add', kind: 'adjust',
+    stockRestores: { potato: archived.revision } });
+  assert.equal((await first.get('pantry', 'potato')).data.quantity, 650);
+});

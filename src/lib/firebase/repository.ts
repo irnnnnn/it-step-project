@@ -7,19 +7,23 @@ import { asRecord } from '@/src/lib/localStorage';
 import { isBoundedInteger } from '@/src/lib/domainValidation';
 import { PERSONAL_COLLECTIONS } from '@/src/lib/accountOptions';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
-import { isInventoryCommand, prepareInventoryCommand, type InventoryCommand } from './operations';
+import { isInventoryCommand, prepareInventoryCommand, stableDigest, type InventoryCommand } from './operations';
 import type { MenuUndo } from '@/src/lib/mealPlan';
-import { isMenuUndo, liveRecord, rebaseRecord, recordKey, sameRecord, type RecordChange, type SyncRecord } from './syncRecords';
+import { isMenuUndo, liveRecord, rebaseRecord, recordKey, sameRecord, sameStoredRecord, type RecordChange, type RecordResolution, type SyncRecord, type SyncRecordConflict } from './syncRecords';
 import { ATOMIC_STOCK_LIMIT, PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, SIGNAL_COLLECTIONS, isSingletonCollection, signalCollection, type SignalCollection, type SyncCollection, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
   type EditableCollection, type PagedCollection, type UserCollection, type UserPayload, type UserRecord } from './userSchema';
 
-export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'unavailable' | 'denied' | 'unknown';
+export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'review-required' | 'retryable' | 'unavailable' | 'denied' | 'unknown';
 
 export class UserDataError extends Error {
   constructor(readonly code: UserDataFailure) {
     super(`User data operation: ${code}`);
     this.name = 'UserDataError';
   }
+}
+
+export class SyncConflictError extends UserDataError {
+  constructor(readonly records: SyncRecordConflict[]) { super('conflict'); }
 }
 
 interface UserDocument<C extends UserCollection> {
@@ -62,7 +66,7 @@ async function perform<T>(operation: () => Promise<T>): Promise<T> {
     if (error instanceof UserDataError) throw error;
     const code = asRecord(error).code;
     if (code === 'permission-denied' || code === 'unauthenticated') throw new UserDataError('denied');
-    if (code === 'aborted') throw new UserDataError('conflict');
+    if (code === 'aborted') throw new UserDataError('retryable');
     if (code === 'unavailable' || code === 'deadline-exceeded' || code === 'resource-exhausted' ||
         code === 'cancelled') throw new UserDataError('unavailable');
     throw new UserDataError('unknown');
@@ -128,21 +132,23 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
         guard();
         const singleton = isSingletonCollection(name);
         const snapshots = singleton ? [await getDocFromServer(reference(name, 'main'))] :
-          (await getDocsFromServer(query(records(name), ...(since ? [where('updatedAt', '>', stamp(since))] : []),
+          (await getDocsFromServer(query(records(name), ...(since ? [where('updatedAt', '>=', stamp(since))] : []),
             orderBy('updatedAt'), orderBy(documentId()), ...(after ? [startAfter(stamp(after.time), after.id)] : []), limit(PAGE_LIMIT)))).docs;
         guard();
         const docs = snapshots.flatMap((snapshot) => { const doc = decode(name, snapshot); return doc ? [doc] : []; });
         const last = docs.at(-1);
         return {
-          documents: PERSONAL_COLLECTIONS.some((collection) => collection === name) && !docs.length ? [{ key: recordKey({ collection: name, id: 'main' }), record: null }]
-            : docs.map((d) => ({ key: recordKey({ collection: name, id: d.id }),
+          documents: PERSONAL_COLLECTIONS.some((collection) => collection === name) && !docs.length ? [{ key: recordKey({ collection: name, id: 'main' }), record: null, revision: null }]
+            : docs.map((d) => ({ key: recordKey({ collection: name, id: d.id }), revision: d.revision,
             record: d.deleted ? null : liveRecord({ collection: name, id: d.id, data: d.data } as SyncRecord) })),
           next: !singleton && last && docs.length === PAGE_LIMIT ? { id: last.id, time: cursor(last.updatedAt) } : undefined,
         };
       });
     },
     applySync(changes: readonly RecordChange[], options: {
-      operationId: string; kind: InventoryCommand['kind']; strictRevision?: number; keepLocal?: boolean; importing?: boolean; menuUndo?: MenuUndo;
+      operationId: string; kind: InventoryCommand['kind']; strictRevision?: number; strictVersions?: Partial<SyncSignal['versions']>;
+      importing?: boolean; menuUndo?: MenuUndo; resolutions?: Record<string, RecordResolution>;
+      stockRestores?: Record<string, number>; keepLocal?: boolean;
     }) {
       return perform(async () => {
         guard();
@@ -156,49 +162,76 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
           }
           ids.add(recordKey(record));
         }
+
+        // Receipt IDs follow the original command, including when part of it is already visible.
+        const stockChanges = changes.filter(({ before, after }) => (after ?? before)?.collection === 'pantry');
+        if (stockChanges.length > ATOMIC_STOCK_LIMIT) throw new UserDataError('invalid-data');
+        const receipts = await Promise.all(Array.from({ length: Math.ceil(stockChanges.length / STOCK_BATCH_LIMIT) }, async (_, batch) => {
+          const group = stockChanges.slice(batch * STOCK_BATCH_LIMIT, (batch + 1) * STOCK_BATCH_LIMIT);
+          const sourceId = `${options.operationId}:${batch}`;
+          const id = await stableDigest(JSON.stringify([options.kind, sourceId]));
+          const fingerprint = await stableDigest(JSON.stringify(group.map(({ before, after }) => {
+            const row = after ?? before!;
+            const quantity = (record: SyncRecord | null) => record?.collection === 'pantry'
+              ? [record.data.quantity, record.data.unit] : null;
+            return [row.id, quantity(before), quantity(after)];
+          }).sort(([a], [b]) => String(a).localeCompare(String(b)))));
+          return { id, fingerprint, group, ref: reference('inventoryOperations', id) };
+        }));
+
         return transact(async (tx) => {
           guard();
           const signal = decode('syncSignals', await tx.get(syncRef));
+          const verified = await Promise.all(receipts.map(async (receipt) => ({
+            ...receipt, existing: decode('inventoryOperations', await tx.get(receipt.ref)),
+          })));
+          if (verified.length && verified.every(({ existing, fingerprint }) => existing?.data.kind === options.kind &&
+              existing.data.fingerprint === fingerprint)) return;
           const candidates = await Promise.all(changes.map(async (change) => {
             const descriptor = (change.after ?? change.before)!;
+            const key = recordKey(descriptor);
             const ref = reference(descriptor.collection, descriptor.id);
             const document = decode(descriptor.collection, await tx.get(ref));
             const cloud = document && !document.deleted
               ? liveRecord({ collection: descriptor.collection, id: descriptor.id, data: document.data } as SyncRecord) : null;
-            if (options.importing && document && !sameRecord(change.after, cloud)) throw new UserDataError('conflict');
-            if (document?.deleted && descriptor.collection === 'menuEntries' && !change.before &&
-                !isMenuUndo(descriptor, options.menuUndo) && !options.keepLocal) throw new UserDataError('conflict');
-            const result = rebaseRecord(change, cloud, options.keepLocal);
-            if ('conflict' in result) throw new UserDataError('conflict');
-            return { ref, document, descriptor, cloud, next: result.next };
+            const blockedRestore = Boolean(document && !cloud && change.after && (
+              (descriptor.collection === 'menuEntries' && !isMenuUndo(descriptor, options.menuUndo)) ||
+              (descriptor.collection === 'pantry' && (change.before || options.stockRestores?.[descriptor.id] !== document.revision))
+            ));
+            const resolution = options.resolutions?.[key];
+            const optedCloud = resolution?.choice === 'cloud' && !resolution.cloud && resolution.fields.includes('$record');
+            const conflict = (fields: string[]): SyncRecordConflict => ({ ...change, key, cloud, fields,
+              ...(document && { updatedAt: document.updatedAt.toDate().toISOString() }), canKeepLocal: !blockedRestore });
+            const write = (next: SyncRecord | null) => ({ ref, document, descriptor, cloud, next });
+            if (options.importing && document && !sameRecord(change.after, cloud)) return { conflict: conflict(['$record']) };
+            if (blockedRestore) {
+              if (optedCloud || (descriptor.collection === 'menuEntries' && change.before && 'next' in rebaseRecord(change, cloud))) {
+                return { write: write(null) };
+              }
+              return { conflict: conflict(['$record']) };
+            }
+            const result = rebaseRecord(change, cloud, options.keepLocal, resolution);
+            return 'conflict' in result ? { conflict: conflict(result.fields) } : { write: write(result.next) };
           }));
-          const pending = candidates.filter(({ next, cloud }) => !sameRecord(next, cloud));
+          const conflicts = candidates.flatMap(({ conflict }) => conflict ? [conflict] : []);
+          if (conflicts.length) throw new SyncConflictError(conflicts);
+          const pending = candidates.flatMap(({ write }) => write && !sameStoredRecord(write.next, write.cloud) ? [write] : []);
           if (!pending.length) return;
 
-          if (options.strictRevision !== undefined && (signal?.revision ?? 0) !== options.strictRevision) {
-            throw new UserDataError('conflict');
-          }
+          if (options.strictRevision !== undefined && (signal?.revision ?? 0) !== options.strictRevision) throw new UserDataError('conflict');
+          if (Object.entries(options.strictVersions ?? {}).some(([name, expected]) =>
+            (signal?.data.versions[name as SignalCollection] ?? 0) !== expected)) throw new UserDataError('review-required');
 
-          const stock = pending.filter(({ descriptor }) => descriptor.collection === 'pantry');
-          if (stock.length > ATOMIC_STOCK_LIMIT) throw new UserDataError('invalid-data');
-          const receipts = new Map<string, Awaited<ReturnType<typeof prepareInventoryCommand>>>();
           const stockReceipts = new Map<string, string>();
-          for (let start = 0; start < stock.length; start += STOCK_BATCH_LIMIT) {
-            const prepared = await prepareInventoryCommand({
-              kind: options.kind,
-              sourceId: `${options.operationId}:${start / STOCK_BATCH_LIMIT}`,
-              changes: stock.slice(start, start + STOCK_BATCH_LIMIT).map(({ descriptor, document, next }) => ({
-                ingredientId: descriptor.id,
-                expectedRevision: document?.revision ?? null,
-                stock: next?.collection === 'pantry' ? { quantity: next.data.quantity, unit: next.data.unit } as import('@/src/data/pantryStock').PantryStock : null,
-              })),
-            });
-            const receipt = decode('inventoryOperations', await tx.get(reference('inventoryOperations', prepared.id)));
-            if (receipt) throw new UserDataError('operation-collision');
-            receipts.set(prepared.id, prepared);
-            for (const { ingredientId } of prepared.changes) stockReceipts.set(ingredientId, prepared.id);
+          for (const { id, existing, group, fingerprint, ref } of verified) {
+            const affected = group.map(({ before, after }) => (after ?? before)!.id);
+            const stockIds = pending.filter(({ descriptor }) => descriptor.collection === 'pantry' && affected.includes(descriptor.id))
+              .map(({ descriptor }) => descriptor.id);
+            if (!stockIds.length) continue;
+            if (existing) throw new UserDataError('operation-collision');
+            stockIds.forEach((ingredient) => stockReceipts.set(ingredient, id));
+            tx.set(ref, envelope<'inventoryOperations'>({ kind: options.kind, fingerprint, stockIds }, null));
           }
-
           guard();
           const versions = { ...(signal?.data.versions ?? emptyVersions()) };
           for (const { ref, document, descriptor, next } of pending) {
@@ -209,9 +242,6 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
               tx.set(ref, envelope(next?.data ?? document!.data, document, next === null));
             }
           }
-          for (const prepared of receipts.values()) tx.set(reference('inventoryOperations', prepared.id),
-            envelope<'inventoryOperations'>({ kind: prepared.kind, fingerprint: prepared.fingerprint,
-              stockIds: prepared.changes.map(({ ingredientId }) => ingredientId) }, null));
           for (const name of new Set(pending.map(({ descriptor }) => signalCollection(descriptor.collection)))) versions[name]++;
           tx.set(syncRef, envelope<'syncSignals'>({ versions }, signal));
         });

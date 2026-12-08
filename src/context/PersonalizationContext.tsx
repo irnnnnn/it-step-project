@@ -1,21 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { useStoredUserState } from './useStoredUserState';
+import { ACCOUNT_DEFAULTS as defaults } from '@/src/lib/accountDefaults';
 import { PERSONAL_KEYS, RECENT_RECIPE_LIMIT } from '@/src/lib/accountOptions';
 import { isUserPayload, type UserPayload } from '@/src/lib/firebase/userSchema';
 
 type PersonalDocument = keyof typeof PERSONAL_KEYS;
 type Update<C extends PersonalDocument> = (patch: Partial<UserPayload<C>>) => Promise<boolean>;
 
-const defaults: { [C in PersonalDocument]: UserPayload<C> } = {
-  profiles: { displayName: '' },
-  foodPreferences: { favorites: [], avoidedIngredients: [], cuisines: [], disliked: [], allergens: [], diet: null, appliances: null, maxMinutes: null, maxDifficulty: null },
-  nutritionGoals: { goal: null, kcal: null, proteinG: null, fatG: null, carbsG: null },
-  householdDefaults: { adults: null, children: null, servings: null, mealsPerDay: null, meals: [], cookDays: null, useLeftovers: null },
-  shoppingPreferences: { budget: null, store: null, priorities: [], mode: null },
-  appPreferences: { systemTheme: false, recommendations: true, avatar: 'provider' },
-  recipeActivity: { viewed: [] },
-};
 const versions = [1];
 
 function usePersonalDocument<C extends PersonalDocument>(collection: C) {

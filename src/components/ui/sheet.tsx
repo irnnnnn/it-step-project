@@ -41,7 +41,7 @@ const SheetContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed z-50 flex flex-col gap-6 bg-[#FDFCFA] dark:bg-[#181F1A] text-[#222B24] dark:text-[#F1F5F1] p-6 border-[#E3EAE4] dark:border-[#2A372D] transition-transform duration-200 ease-out focus:outline-none',
+          'fixed z-50 flex flex-col gap-6 overflow-y-auto overscroll-contain bg-[#FDFCFA] dark:bg-[#181F1A] text-[#222B24] dark:text-[#F1F5F1] p-6 border-[#E3EAE4] dark:border-[#2A372D] transition-transform duration-200 ease-out focus:outline-none',
           side === 'right' &&
             'inset-y-0 right-0 h-full w-4/5 max-w-xs border-l',
           side === 'left' &&
