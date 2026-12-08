@@ -164,6 +164,9 @@ try {
     await expect(button(details, 'Start cooking')).toBeVisible();
     await expect(details.getByText('Prep 8 min · Cook 14 min')).toBeVisible();
     await expect(details.getByText(/Cook the oats in 330 ml/)).toBeVisible();
+    await button(details, 'Increase servings').click();
+    await button(details, 'Increase servings').click();
+    await expect(details.getByText(/Cook the oats in 660 mL/)).toBeVisible();
     assert.equal(requested.length, 1, 'Opening one recipe loads only its instruction batch');
   }
   for (const [hasStock,hasList] of [[false,true],[true,false],[true,true]]) {

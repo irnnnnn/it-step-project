@@ -110,7 +110,7 @@
       },
       {
         "stepNumber": "03",
-        "instruction": "Розкладіть кашу в дві миски. Викладіть яйця шумівкою і посипте натертим сиром."
+        "instruction": "Розкладіть кашу в порційні миски. Викладіть яйця шумівкою і посипте натертим сиром."
       }
     ],
     "english": {
@@ -152,7 +152,7 @@
         },
         {
           "stepNumber": "03",
-          "instruction": "Divide the oats between two bowls. Lift the eggs out with a slotted spoon and finish with grated cheese."
+          "instruction": "Divide the oats among serving bowls. Lift the eggs out with a slotted spoon and finish with grated cheese."
         }
       ]
     },
