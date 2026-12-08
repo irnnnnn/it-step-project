@@ -1,3 +1,4 @@
+import expansionRecipeGroups from './expansionRecipeGroups.json';
 import homeRecipeGroups from '@/src/data/homeRecipeGroups.json';
 
 export const RECIPE_COLLECTIONS = [
@@ -18,6 +19,7 @@ export const RECIPE_COLLECTION_MEMBERS: Readonly<Record<RecipeCollectionId, read
     'pasta-creamy-chicken', 'cottage-cheese-apple-bake', 'beef-goulash-puree', 'banana-berry-smoothie',
     'meatball-soup', 'keto-pork-zucchini', 'adobo', 'frikadeller',
     ...homeRecipeGroups.everyday,
+    ...expansionRecipeGroups.everyday,
   ],
   budget: [
     'oatmeal-banana-berries', 'potato-bacon-skillet', 'vegan-buckwheat-veggies', 'zucchini-fritters',
@@ -27,11 +29,13 @@ export const RECIPE_COLLECTION_MEMBERS: Readonly<Record<RecipeCollectionId, read
     'draniki', 'chakalaka', 'tavce-gravce', 'colcannon',
     'rolex-uganda', 'baleadas',
     ...homeRecipeGroups.budget,
+    ...expansionRecipeGroups.budget,
   ],
   traditional: [
     'ukrainian-borscht', 'breakfast-syrnyky', 'banosh-brynza', 'green-borscht-sorrel',
     'buckwheat-mushroom-holubtsi', 'varenyky-z-vyshnyamy',
     ...homeRecipeGroups.traditional,
+    ...expansionRecipeGroups.traditional,
   ],
   international: [
     'tomato-basil-pasta', 'shakshuka-skillet', 'greek-fresh-salad', 'spaghetti-carbonara',
@@ -64,6 +68,7 @@ export const RECIPE_COLLECTION_MEMBERS: Readonly<Record<RecipeCollectionId, read
     'muhammara', 'chorreadas', 'kaya-toast', 'rice-and-peas',
     'bigos', 'hoppers', 'causa-limena',
     ...homeRecipeGroups.occasion,
+    ...expansionRecipeGroups.occasion,
   ],
 };
 

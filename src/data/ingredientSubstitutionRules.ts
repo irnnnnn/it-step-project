@@ -96,7 +96,9 @@ export const ingredientSubstitutionRules: readonly IngredientSubstitutionRule[] 
   {
     id: 'refined-sunflower-oil', from: 'olive_oil', to: 'oil', units: ['tsp', 'tbsp', 'ml'],
     recipeIds: ['herb-chicken-veggies', 'baked-hake-lemon', 'shakshuka-skillet', 'tomato-basil-pasta', 'ratatouille',
-      'tortilla-espanola', 'bacalhau-a-bras', 'moros-y-cristianos', 'spanakopita', 'gemista', 'arroz-con-pollo-cubano'], ratio: 1,
+      'tortilla-espanola', 'bacalhau-a-bras', 'moros-y-cristianos', 'spanakopita', 'gemista', 'arroz-con-pollo-cubano', 'grilled-beef-lemon-parsley', 'salmon-chickpea-cucumber-salad',
+      'three-bean-and-red-onion-salad', 'warm-carrot-bean-mustard-salad', 'tomato-basil-sheet-focaccia',
+      'carrot-walnut-olive-oil-loaf', 'roast-beet-carrot-leftover-toast'], ratio: 1,
     name: { uk: 'Рафінована соняшникова олія', en: 'Refined sunflower oil' },
     instructions: { uk: 'Відміряйте стільки ж рафінованої олії й використайте її на тих самих етапах.',
       en: 'Measure the same volume of refined oil and use it in the same steps.' },

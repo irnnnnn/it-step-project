@@ -1,13 +1,13 @@
 import { getIngredient } from '@/src/data/ingredients';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage, requiredPackCount } from '@/src/lib/measurementUnits';
 import type { PantryStock } from '@/src/data/pantryStock';
-import type { DemoRecipe, RecipeAmount, RecipeUnit } from '@/src/types/navigation';
+import type { RecipeSummary, RecipeAmount, RecipeUnit } from '@/src/types/navigation';
 import type { DinersState, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
 import { getProductPack, getStoreOfferIndex, packCostKopiykas } from '@/src/lib/retailMath';
 import { scaleIngredientAmount } from '@/src/lib/recipePortions';
 
 export interface RecipeSelection {
-  recipe: DemoRecipe;
+  recipe: RecipeSummary;
   servings: number;
 }
 

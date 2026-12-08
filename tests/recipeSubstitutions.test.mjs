@@ -1,3 +1,4 @@
+import { loadRecipeDetails } from '../src/data/loadRecipeDetails.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PLANNER_RECIPES } from '../src/data/plannerRecipes.ts';
@@ -10,7 +11,8 @@ import { estimateRecipeServingCost, getRecipePriceIndex } from '../src/lib/recip
 import { applyRecipeSubstitutions, getSubstitutionRules, getSubstituteStock, isSubstitutionCompatible,
   restoreRecipeSubstitutions } from '../src/lib/recipeSubstitutions.ts';
 
-const catalog = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe]));
+const detailedRecipes = await Promise.all(PLANNER_RECIPES.map(loadRecipeDetails));
+const catalog = new Map(detailedRecipes.map((recipe) => [recipe.id, recipe]));
 const allowed = { selectedDiet: 'no_limits', selectedDislikes: [], selectedAllergens: [] };
 
 test('every curated replacement resolves to an existing recipe, measured ingredient, and pantry product', () => {

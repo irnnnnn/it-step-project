@@ -3,7 +3,7 @@ import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights'
 import { normalizeRecipeAmount } from '@/src/lib/measurementUnits';
 import { scaleIngredientAmount } from '@/src/lib/recipePortions';
 import { getOfferPriceStatus, getProductPack, getStoreOfferIndex, roundUah } from '@/src/lib/retailMath';
-import type { DemoRecipe, RecipeAmount } from '@/src/types/navigation';
+import type { RecipeSummary, RecipeAmount } from '@/src/types/navigation';
 import type { SupermarketInfo } from '@/src/types/supermarket';
 import type { RecipeSelection } from '@/src/lib/groceryRequirements';
 
@@ -41,7 +41,7 @@ export function isPlainCookingWater(name: string) {
 
 // Leave the cost of quantities used unrounded until the serving or menu total is displayed.
 export function estimateRecipeIngredientCost(
-  recipe: DemoRecipe, prices: ReturnType<typeof getRecipePriceIndex>, servings: number,
+  recipe: RecipeSummary, prices: ReturnType<typeof getRecipePriceIndex>, servings: number,
 ): RecipeServingCost {
   let amountUah = 0;
   let unpriced = 0;
@@ -72,7 +72,7 @@ export function estimateRecipeIngredientCost(
   return { amountUah, unpriced, usesReference };
 }
 
-export function estimateRecipeServingCost(recipe: DemoRecipe, prices: ReturnType<typeof getRecipePriceIndex>): RecipeServingCost {
+export function estimateRecipeServingCost(recipe: RecipeSummary, prices: ReturnType<typeof getRecipePriceIndex>): RecipeServingCost {
   const cost = estimateRecipeIngredientCost(recipe, prices, 1);
   return { ...cost, amountUah: roundUah(cost.amountUah) };
 }

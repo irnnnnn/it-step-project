@@ -9,6 +9,7 @@ const server = await preview({
 const url = `http://127.0.0.1:${server.httpServer.address().port}/recipes`;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
 const runs = [];
+const count = Number(process.env.SMAKOTA_RECIPE_COUNT ?? 500);
 const median = (key) => runs.map((run) => run[key]).sort((a, b) => a - b)[Math.floor(runs.length / 2)];
 
 async function measure(action) {
@@ -25,7 +26,7 @@ try {
     await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
     const page = await context.newPage();
     const firstCard = page.getByRole('article').first();
-    const allRecipes = page.getByText('Показано 24 із 300 рецептів', { exact: true });
+    const allRecipes = page.getByText(`Показано 24 із ${count} рецептів`, { exact: true });
     const firstImageMs = await measure(async () => {
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await expect(allRecipes).toBeVisible();
@@ -66,7 +67,12 @@ try {
       return performance.getEntriesByName(image.currentSrc).at(-1)?.encodedBodySize ?? 0;
     });
     assert.ok(borschtImageBytes > 0, 'Expected a decoded local borscht image');
-    runs.push({ firstImageMs, searchMs, sortMs, filterMs, borschtImageBytes, ...initial });
+    const detailsMs = await measure(async () => {
+      await borschtImage.click();
+      const details = page.getByRole('dialog', { name: 'Український домашній борщ', exact: true });
+      await expect(details.getByRole('button', { name: 'Почати готувати' })).toBeVisible();
+    });
+    runs.push({ firstImageMs, searchMs, sortMs, filterMs, detailsMs, borschtImageBytes, ...initial });
     await context.close();
   }
   console.log(JSON.stringify(Object.fromEntries(Object.keys(runs[0]).map((key) => [key, Math.round(median(key))])), null, 2));

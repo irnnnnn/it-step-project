@@ -18,7 +18,7 @@ try {
     await route.abort('internetdisconnected');
   });
   await page.goto(origin + '/recipes');
-  await expect(page.getByText('Показано 24 із 300 рецептів')).toBeVisible();
+  await expect(page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
   await page.goto(origin + '/pantry');
   await expect(page.getByRole('heading', { name: 'У холодильнику поки порожньо' })).toBeVisible();
   await page.goto(origin + '/shopping-list');

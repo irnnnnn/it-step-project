@@ -106,7 +106,7 @@ function RecipeDetails({
   const recipe = useMemo(() => {
     const variant = applyRecipeSubstitutions(source, choices, recipeRestrictions);
     if (inputRecipe.methodLabel && 'meals' in variant) {
-      return getCompatibleRecipe(variant as PlannerRecipe, recipeRestrictions) ?? variant;
+      return getCompatibleRecipe(variant as PlannerRecipe & DemoRecipe, recipeRestrictions) ?? variant;
     }
     return variant;
   }, [source, choices, recipeRestrictions, inputRecipe.methodLabel]);
@@ -316,6 +316,19 @@ function RecipeDetails({
                 </span>
               </div>
 
+              {localized.preparationTimeMinutes !== undefined && (
+                <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                  {t('Підготовка', 'Prep')} {localized.preparationTimeMinutes} {t('хв', 'min')} ·
+                  {' '}{t('Приготування', 'Cook')} {localized.cookingTimeMinutes - localized.preparationTimeMinutes} {t('хв', 'min')}
+                </p>
+              )}
+              {localized.useLeftovers && (
+                <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                  {t('Використовуйте готові продукти, які вчасно охолодили й зберігали в холодильнику.',
+                    'Use cooked ingredients that were cooled promptly and kept refrigerated.')}
+                </p>
+              )}
+
               {localized.waitingTimeMinutes && (
                 <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                   + {new Intl.NumberFormat(language, {
@@ -358,7 +371,9 @@ function RecipeDetails({
               </div>
 
               <table className="mt-4 w-full border-t border-[#E3EAE4] dark:border-[#2A372D] text-xs tabular-nums sm:text-sm">
-                <caption className="sr-only">{t('Орієнтовна поживна цінність', 'Estimated nutrition')}</caption>
+                <caption className="caption-bottom pt-2 text-left text-xs font-normal text-[var(--text-secondary)]">
+                  {t('Орієнтовна поживна цінність', 'Estimated nutrition')}
+                </caption>
                 <thead className="text-[#5C695F] dark:text-[#A9B8AC]">
                   <tr>
                     <td />

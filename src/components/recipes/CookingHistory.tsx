@@ -6,10 +6,10 @@ import { Button } from '@/src/components/ui/button';
 import { CookingRating } from '@/src/components/recipes/CookingRating';
 import { formatServings } from '@/src/lib/recipePortions';
 import type { CookedDish } from '@/src/lib/inventoryTransactions';
-import type { DemoRecipe } from '@/src/types/navigation';
+import type { RecipeSummary } from '@/src/types/navigation';
 
 export function CookingHistory({ catalog, onOpenRecipe }: {
-  catalog: ReadonlyMap<string, DemoRecipe>;
+  catalog: ReadonlyMap<string, RecipeSummary>;
   onOpenRecipe: (id: string) => void;
 }) {
   const { language, t } = useSettings();

@@ -7,13 +7,13 @@ import { DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
 import { CookingRating } from '@/src/components/recipes/CookingRating';
 import { formatIngredientAmount, isValidServingCount, scaleIngredientAmount } from '@/src/lib/recipePortions';
 import { convertInventoryQuantity, isInventoryQuantity, previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
-import type { DemoRecipe } from '@/src/types/navigation';
+import type { RecipeSummary } from '@/src/types/navigation';
 
 const fieldClass = 'min-h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
 const pantryUnits = Object.keys(PANTRY_UNITS) as (keyof typeof PANTRY_UNITS)[];
 
 export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntryId, menuWeek, onSave, onCancel }: {
-  recipe: DemoRecipe;
+  recipe: RecipeSummary;
   attemptId: string;
   initialServings: number;
   menuEntryId?: string;

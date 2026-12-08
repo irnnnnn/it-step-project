@@ -2731,5 +2731,277 @@
         "liquid vanilla extract"
       ]
     }
+  },
+  {
+    "id": "beet_greens",
+    "label": "Бурякове бадилля",
+    "labelEn": "Beet greens",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "листя буряка"
+      ],
+      "en": [
+        "beet leaves"
+      ]
+    }
+  },
+  {
+    "id": "blackcurrants",
+    "label": "Чорна смородина",
+    "labelEn": "Blackcurrants",
+    "category": "fruits",
+    "synonyms": {
+      "uk": [
+        "чорні порічки"
+      ],
+      "en": [
+        "black currants"
+      ]
+    }
+  },
+  {
+    "id": "broccoli",
+    "label": "Броколі",
+    "labelEn": "Broccoli",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "стебла броколі"
+      ],
+      "en": [
+        "broccoli stems"
+      ]
+    }
+  },
+  {
+    "id": "chicken_liver",
+    "label": "Куряча печінка",
+    "labelEn": "Chicken liver",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "печінка куряча"
+      ],
+      "en": [
+        "chicken livers"
+      ]
+    }
+  },
+  {
+    "id": "dried_apples",
+    "label": "Сушені яблука",
+    "labelEn": "Dried apples",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "яблучна сушка"
+      ],
+      "en": [
+        "dehydrated apples"
+      ]
+    }
+  },
+  {
+    "id": "dried_apricots",
+    "label": "Курага",
+    "labelEn": "Dried apricots",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "сушені абрикоси"
+      ],
+      "en": [
+        "dry apricots"
+      ]
+    }
+  },
+  {
+    "id": "egg_whites",
+    "label": "Яєчні білки",
+    "labelEn": "Egg whites",
+    "category": "dairy",
+    "allergens": [
+      "eggs"
+    ],
+    "synonyms": {
+      "uk": [
+        "білок яйця"
+      ],
+      "en": [
+        "egg white"
+      ]
+    }
+  },
+  {
+    "id": "gelatin",
+    "label": "Желатин",
+    "labelEn": "Gelatin",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "желатин порошковий"
+      ],
+      "en": [
+        "gelatine"
+      ]
+    }
+  },
+  {
+    "id": "ginger_powder",
+    "label": "Імбир мелений",
+    "labelEn": "Ground ginger",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "сухий імбир"
+      ],
+      "en": [
+        "ginger powder"
+      ]
+    }
+  },
+  {
+    "id": "oranges",
+    "label": "Апельсини",
+    "labelEn": "Oranges",
+    "category": "fruits",
+    "synonyms": {
+      "uk": [
+        "апельсин"
+      ],
+      "en": [
+        "orange"
+      ]
+    }
+  },
+  {
+    "id": "parsnips",
+    "label": "Пастернак",
+    "labelEn": "Parsnips",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "корінь пастернаку"
+      ],
+      "en": [
+        "parsnip"
+      ]
+    }
+  },
+  {
+    "id": "pears",
+    "label": "Груші",
+    "labelEn": "Pears",
+    "category": "fruits",
+    "synonyms": {
+      "uk": [
+        "груша"
+      ],
+      "en": [
+        "pear"
+      ]
+    }
+  },
+  {
+    "id": "plums",
+    "label": "Сливи",
+    "labelEn": "Plums",
+    "category": "fruits",
+    "synonyms": {
+      "uk": [
+        "слива"
+      ],
+      "en": [
+        "plum"
+      ]
+    }
+  },
+  {
+    "id": "pork_tenderloin",
+    "label": "Свиняча вирізка",
+    "labelEn": "Pork tenderloin",
+    "category": "meat",
+    "synonyms": {
+      "uk": [
+        "філе свинини"
+      ],
+      "en": [
+        "pork filet"
+      ]
+    }
+  },
+  {
+    "id": "raspberries",
+    "label": "Малина",
+    "labelEn": "Raspberries",
+    "category": "fruits",
+    "synonyms": {
+      "uk": [
+        "ягоди малини"
+      ],
+      "en": [
+        "raspberry"
+      ]
+    }
+  },
+  {
+    "id": "red_cabbage",
+    "label": "Червонокачанна капуста",
+    "labelEn": "Red cabbage",
+    "category": "vegetables",
+    "synonyms": {
+      "uk": [
+        "червона капуста"
+      ],
+      "en": [
+        "purple cabbage"
+      ]
+    }
+  },
+  {
+    "id": "rosemary",
+    "label": "Розмарин сушений",
+    "labelEn": "Dried rosemary",
+    "category": "seasonings",
+    "synonyms": {
+      "uk": [
+        "розмарин"
+      ],
+      "en": [
+        "rosemary"
+      ]
+    }
+  },
+  {
+    "id": "rye_flour",
+    "label": "Житнє борошно",
+    "labelEn": "Rye flour",
+    "category": "pantry",
+    "allergens": [
+      "gluten"
+    ],
+    "synonyms": {
+      "uk": [
+        "борошно житнє"
+      ],
+      "en": [
+        "dark rye flour"
+      ]
+    }
+  },
+  {
+    "id": "sunflower_kernels",
+    "label": "Очищене насіння соняшнику",
+    "labelEn": "Sunflower kernels",
+    "category": "pantry",
+    "synonyms": {
+      "uk": [
+        "соняшникове насіння"
+      ],
+      "en": [
+        "hulled sunflower seeds"
+      ]
+    }
   }
 ]

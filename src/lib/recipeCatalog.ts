@@ -96,6 +96,7 @@ function matchesTheme(entry: CatalogEntry, theme: RecipeCatalogFilters['theme'],
     case 'pantry': return !hasPantryMatches || coverage > 0 || fullyCovered;
     case 'quick': return totalMinutes <= 30;
     case 'budget': return collection === 'budget';
+    case 'leftovers': return recipe.useLeftovers === true;
     case 'batch': return BATCH_COOKING_RECIPES.has(recipe.id);
     case 'ukrainian': return recipe.origin === 'UA' || collection === 'traditional';
     case 'breakfast': return recipe.meals.includes('breakfast');

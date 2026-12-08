@@ -39,7 +39,7 @@ import {
   type PlannerStepId,
 } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
-import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
+import type { AppRoute, RecipeSummary } from '@/src/types/navigation';
 import type {
   DinersState,
   MealTypeId,
@@ -114,7 +114,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     planningPantryStock,
   } = useCart();
 
-  const [activeRecipe, setActiveRecipe] = useState<DemoRecipe | null>(null);
+  const [activeRecipe, setActiveRecipe] = useState<RecipeSummary | null>(null);
 
   const currentStepIndex = PLANNER_STEPS.findIndex(
     (step) => step.id === activeStep

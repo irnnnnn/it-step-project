@@ -3,12 +3,12 @@ import { motion } from 'motion/react';
 import { DEMO_RECIPES, HOW_IT_WORKS_STEPS } from '@/src/data/home';
 import { HOW_IT_WORKS_EN } from '@/src/data/translations';
 import { useSettings } from '@/src/context/SettingsContext';
-import type { AppRoute, DemoRecipe, HowItWorksStep } from '@/src/types/navigation';
+import type { AppRoute, RecipeSummary, HowItWorksStep } from '@/src/types/navigation';
 import { ScrollReveal } from '@/src/components/common/ScrollReveal';
 
 interface HowItWorksSectionProps {
   onNavigate: (route: AppRoute) => void;
-  onSelectRecipe: (recipe: DemoRecipe) => void;
+  onSelectRecipe: (recipe: RecipeSummary) => void;
 }
 
 function StepIcon({ name }: { name: HowItWorksStep['iconName'] }) {

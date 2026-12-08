@@ -55,26 +55,38 @@ interface RecipeContent {
   title: string;
   imageAlt: string;
   shortDescription: string;
-  steps: RecipeStep[];
+  steps?: RecipeStep[];
 }
 
-export interface DemoRecipe extends RecipeContent {
+export interface RecipeSummary extends RecipeContent {
   id: string;
   category: 'Сніданок' | 'Обід' | 'Вечеря' | 'Перекус';
   imageSrc: string;
   aspectClassName: string;
   columnClassName: string;
   cookingTimeMinutes: number;
+  preparationTimeMinutes?: number;
+  useLeftovers?: true;
   waitingTimeMinutes?: number;
   baseServings: number;
   ingredients: RecipeIngredient[];
   nutrition: RecipeNutrition;
   english: RecipeContent & { ingredients: RecipeIngredientText[] };
   methodLabel?: { uk: string; en: string };
-  ingredientVariant?: { source: DemoRecipe; applied: Record<number, string>; nutrition: 'estimated' | 'partial' };
+  ingredientVariant?: { source: RecipeSummary; applied: Record<number, string>; nutrition: 'estimated' | 'partial' };
   credits?: {
     recipe?: boolean;
     generatedImage?: boolean;
     photo?: { url: string; author: string; license: string; licenseUrl: string };
+  };
+}
+
+export interface DemoRecipe extends RecipeSummary {
+  steps: RecipeStep[];
+  english: RecipeSummary['english'] & { steps: RecipeStep[] };
+  ingredientVariant?: {
+    source: DemoRecipe;
+    applied: Record<number, string>;
+    nutrition: 'estimated' | 'partial';
   };
 }

@@ -20,11 +20,11 @@ export function isCompatibleDiet(recipe: PlannerRecipe, diet: DietStyleId): bool
   return diet === 'no_limits' || recipe.diets.includes(diet);
 }
 
-export function getCompatibleRecipe(
-  recipe: PlannerRecipe,
+export function getCompatibleRecipe<T extends PlannerRecipe>(
+  recipe: T,
   restrictions: RecipeRestrictions,
   applianceFilter: RecipeApplianceFilter = 'any',
-): PlannerRecipe | null {
+): T | null {
   const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances } = restrictions;
   if (
     recipe.allergens.some((id) => selectedAllergens.includes(id)) ||
@@ -47,7 +47,7 @@ export function getCompatibleRecipe(
   );
   if (!alternative) return null;
 
-  const updateSteps = (steps: RecipeStep[], language: 'uk' | 'en') => steps.map((step) => {
+  const updateSteps = (steps: RecipeStep[] | undefined, language: 'uk' | 'en') => steps?.map((step) => {
     const replacement = alternative.steps.find(({ stepNumber }) => stepNumber === step.stepNumber);
     return replacement ? { ...step, instruction: replacement[language] } : step;
   });
@@ -66,8 +66,8 @@ function hasLocalizedInstructions(recipe: PlannerRecipe, method: RecipeAlternati
     stepIds.size > 0 && stepIds.size === method.steps.length &&
     method.steps.every(({ stepNumber, uk, en }) =>
       uk.trim() && en.trim() &&
-      recipe.steps.some((step) => step.stepNumber === stepNumber) &&
-      recipe.english.steps.some((step) => step.stepNumber === stepNumber)
+      (recipe.steps ? recipe.steps.some((step) => step.stepNumber === stepNumber) &&
+        recipe.english.steps?.some((step) => step.stepNumber === stepNumber) : recipe.stepNumbers?.includes(stepNumber))
     );
 }
 

@@ -8,7 +8,7 @@ import { accountRecipeRestrictions } from '@/src/lib/accountPlanning';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
-import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
+import type { AppRoute, RecipeSummary } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
 import { RecipeCatalogFilterPanel, RecipeSortSelect, RecipeThemeList } from '@/src/components/recipes/RecipeCatalogFilters';
 import { RecipeCatalogGrid } from '@/src/components/recipes/RecipeCatalogGrid';
@@ -44,7 +44,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const deferredSearch = useDeferredValue(searchQuery);
   const [usePlannerSettings, setUsePlannerSettings] = useState(false);
   const [visibleCount, setVisibleCount] = useState(RECIPE_PAGE_SIZE);
-  const [activeRecipe, setActiveRecipe] = useState<DemoRecipe | null>(null);
+  const [activeRecipe, setActiveRecipe] = useState<RecipeSummary | null>(null);
 
   const updateFilter = <Key extends keyof RecipeCatalogFilters>(key: Key, value: RecipeCatalogFilters[Key]) => {
     setFilters((previous) => ({ ...previous, [key]: value }));

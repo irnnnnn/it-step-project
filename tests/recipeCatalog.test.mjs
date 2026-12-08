@@ -1,3 +1,4 @@
+import { loadRecipeDetails } from '../src/data/loadRecipeDetails.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EMPTY_PANTRY_STARTERS, RECIPE_COLLECTIONS, RECIPE_COLLECTION_MEMBERS, getRecipeCollection } from '../src/data/recipeCollections.ts';
@@ -16,7 +17,7 @@ const apply = (filters = {}, query = '', sort = 'pantry', restrictions = unrestr
   filterRecipeCatalog(entries, { ...DEFAULT_RECIPE_FILTERS, ...filters }, query, sort, restrictions);
 
 test('catalog metadata and labels cover every recipe without repurposing meal categories', () => {
-  assert.equal(catalog.length, 300);
+  assert.equal(catalog.length, 500);
   for (const { recipe } of catalog) {
     assert.ok(recipe.origin && Object.hasOwn(RECIPE_DIFFICULTIES, recipe.difficulty));
     assert.ok(Object.hasOwn(RECIPE_DISH_TYPES, recipe.dishType));
@@ -116,14 +117,14 @@ test('counts missing pantry products once and uses measured full coverage for th
 
 test('shows every recipe with an empty pantry and ranks simple home dishes consistently across input order', () => {
   const results = apply().entries;
-  assert.equal(results.length, 300);
+  assert.equal(results.length, 500);
   assert.deepEqual(results.map(({ recipe }) => recipe.id),
     apply({}, '', 'pantry', unrestricted, [...catalog].reverse()).entries.map(({ recipe }) => recipe.id));
   assert.equal(results[0].recipe.difficulty, 'easy');
   assert.ok(results[0].recipe.vibes.includes('home_classic'));
   assert.ok(results.every(({ pantryStatus }) => pantryStatus === 'empty'));
   assert.equal(apply({ pantryOnly: true }).entries.length, 0);
-  assert.equal(apply().entries.length, 300);
+  assert.equal(apply().entries.length, 500);
 });
 
 test('filters and sorts complete purchase quotes separately from per-serving prices', () => {
@@ -178,14 +179,14 @@ test('uses everyday collections only for the automatic order when the pantry is 
   assert.equal(apply({}, '', 'pantry', unrestricted, stocked).entries[0].recipe.id, 'miso-soup');
 });
 
-test('uses the audited appliance, timing and poultry instructions in both languages', () => {
+test('uses the audited appliance, timing and poultry instructions in both languages', async () => {
   assert.deepEqual(item('tarator').recipe.appliances, []);
   assert.equal(item('tarator').totalMinutes, 80);
   assert.deepEqual(item('belgian-waffles').recipe.appliances, ['waffle_iron']);
   assert.equal(item('causa-limena').totalMinutes, 195);
   assert.equal(item('skyr-with-berries').recipe.waitingTimeMinutes, 1080);
   for (const id of ['buckwheat-meatballs', 'meatball-soup']) {
-    const { recipe } = item(id);
+    const recipe = await loadRecipeDetails(item(id).recipe);
     for (const localized of [recipe, recipe.english]) {
       assert.ok(localized.steps.some(({ instruction }) => instruction.includes('74 °C')));
       assert.ok(localized.steps.every(({ instruction }) => !instruction.includes('71 °C')));
@@ -195,7 +196,7 @@ test('uses the audited appliance, timing and poultry instructions in both langua
 
 test('supports all daily themes without removing the editorial collections', () => {
   const select = (theme, entries = catalog) => apply({ theme }, '', 'pantry', unrestricted, entries).entries;
-  assert.equal(select('any').length, 300);
+  assert.equal(select('any').length, 500);
   for (const { id } of RECIPE_THEMES) assert.ok(select(id).length > 0, id);
   assert.ok(select('home').every(({ collection }) => ['everyday', 'budget', 'traditional'].includes(collection)));
   assert.ok(select('today').every(({ recipe, totalMinutes }) => totalMinutes <= 45 && recipe.difficulty === 'easy'));
@@ -233,7 +234,7 @@ test('prioritizes complete pantry matches and fewer missing products while keepi
   const entries = buildRecipeCatalog(PLANNER_RECIPES, pantry, store);
   const full = apply({}, '', 'pantry', unrestricted, entries).entries;
   const available = apply({ theme: 'pantry' }, '', 'pantry', unrestricted, entries).entries;
-  assert.equal(full.length, 300);
+  assert.equal(full.length, 500);
   assert.ok(full[0].fullyCovered);
   assert.ok(available.length < full.length);
   assert.ok(available.every(({ coverage, fullyCovered }) => coverage > 0 || fullyCovered));
@@ -241,5 +242,5 @@ test('prioritizes complete pantry matches and fewer missing products while keepi
   assert.ok(partial.length > 1);
   assert.ok(partial.every(({ missingIngredients }, index) => !index || missingIngredients >= partial[index - 1].missingIngredients));
   const unmeasured = buildRecipeCatalog(PLANNER_RECIPES, { milk: { quantity: null, unit: null } }, store);
-  assert.equal(apply({ theme: 'pantry' }, '', 'pantry', unrestricted, unmeasured).entries.length, 300);
+  assert.equal(apply({ theme: 'pantry' }, '', 'pantry', unrestricted, unmeasured).entries.length, 500);
 });

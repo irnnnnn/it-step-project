@@ -9,7 +9,7 @@ import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
 import { HOME_PANTRY_ITEMS, MEAL_OPTIONS } from '@/src/data/planner';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeMeal } from '@/src/data/translations';
-import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
+import type { AppRoute, RecipeSummary } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { Button } from '@/src/components/ui/button';
 import { accountRecipeRestrictions } from '@/src/lib/accountPlanning';
@@ -25,7 +25,7 @@ const todayInKyiv = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '
 
 export function PersonalHome({ onNavigate, onSelectRecipe }: {
   onNavigate: (route: AppRoute) => void;
-  onSelectRecipe: (recipe: DemoRecipe) => void;
+  onSelectRecipe: (recipe: RecipeSummary) => void;
 }) {
   const name = useAccountName();
   const { language, t } = useSettings();
@@ -79,7 +79,7 @@ export function PersonalHome({ onNavigate, onSelectRecipe }: {
   const budget = weeklyBudget - quote.amountUah;
   const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const card = 'rounded-2xl border border-border bg-card p-4';
-  const recipeTitle = (recipe: DemoRecipe) => language === 'uk' ? recipe.title : recipe.english.title;
+  const recipeTitle = (recipe: RecipeSummary) => language === 'uk' ? recipe.title : recipe.english.title;
   const lists = [
     { title: t('Нещодавно переглянуті', 'Recently viewed'), recipes: compatibleRecipes(recent), route: '/recipes' },
     { title: t('Обрані рецепти', 'Saved recipes'), recipes: compatibleRecipes(cookbook.favoriteIds), route: '/cookbook' },
