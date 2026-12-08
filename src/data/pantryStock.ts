@@ -8,6 +8,11 @@ export const PANTRY_UNITS = {
 } as const;
 
 export type PantryUnit = keyof typeof PANTRY_UNITS;
+const supportedStockUnits = { g: ['g', 'kg'], ml: ['ml', 'l'], piece: ['pcs'] } as const;
+
+export function pantryUnitOptions(units?: readonly (keyof typeof supportedStockUnits)[]): PantryUnit[] {
+  return units ? units.flatMap((unit): readonly PantryUnit[] => supportedStockUnits[unit]) : Object.keys(PANTRY_UNITS) as PantryUnit[];
+}
 export type PantryStock =
   | { quantity: number; unit: PantryUnit }
   | { quantity: null; unit: null };

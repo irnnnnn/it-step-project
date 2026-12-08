@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareShoppingBaskets, getBasketNeeds, getCheckedOfferId, getPackAmount, getPurchaseBasis, getUnitPrice, priceShoppingBasket } from '../src/lib/shoppingBasket.ts';
+import { compareShoppingBaskets, getBasketNeeds, getCheckedOfferId, getPackAmount, getPackRemainder, getPurchaseBasis, getUnitPrice, optimizeBasketAcrossStores, priceShoppingBasket } from '../src/lib/shoppingBasket.ts';
 
 const amount = (value, unit = 'g') => ({ value, unit });
 const need = (pantryId, required, short = required, unit = 'g') => ({
@@ -75,10 +75,39 @@ test('ranks full baskets ahead of partial ones and falls back to identical subse
   assert.equal(compareShoppingBaskets([c, store('varus', [])], basket, {}).cheapestUah, null);
 });
 
-test('labels unit prices only for packs with a measured weight or volume', () => {
+test('labels unit prices for weight, volume and piece counts', () => {
   assert.deepEqual(getUnitPrice(offer('rice', '750 г', 45)), { priceUah: 60, unit: 'kg' });
   assert.deepEqual(getUnitPrice(offer('milk', '0,5 л', 30)), { priceUah: 60, unit: 'l' });
-  assert.equal(getUnitPrice(offer('eggs', '10 шт.', 70)), null);
+  assert.deepEqual(getUnitPrice(offer('eggs', '10 шт.', 70)), { priceUah: 7, unit: 'piece' });
+});
+
+test('refuses to rank pack-count-only carts with different effective quantities', () => {
+  const entries = { rice: { quantity: 2 } };
+  const basket = getBasketNeeds([], entries, {});
+  const a = store('atb', [offer('rice', '1 кг', 100, true)]);
+  const b = store('metro', [offer('rice', '250 г', 23, true)]);
+  assert.equal(compareShoppingBaskets([a, b], basket, entries).cheapestUah, null);
+});
+
+test('optimizes fully checked lines with a store limit and user-entered travel costs', () => {
+  const needs = getBasketNeeds([need('rice', 1000), need('eggs', 5, 5, 'piece')], {}, {});
+  const a = store('atb', [offer('rice', '1 кг', 50, true), offer('eggs', '10 шт.', 100, true)]);
+  const b = store('metro', [offer('rice', '400 г', 30, true), offer('eggs', '5 шт.', 50, true)]);
+  const cheapEstimate = store('varus', [offer('rice', '1 кг', 2), offer('eggs', '5 шт.', 2)]);
+  const comparison = compareShoppingBaskets([a, b, cheapEstimate], needs, {});
+  const split = optimizeBasketAcrossStores(comparison, 2, 5);
+  assert.equal(split.totalUah, 110);
+  assert.deepEqual([...split.groups.keys()], ['atb', 'metro']);
+  assert.equal(optimizeBasketAcrossStores(comparison, 1, 5).totalUah, 145);
+  assert.equal(optimizeBasketAcrossStores(comparison, 2, 45).groups.size, 1);
+  assert.equal(optimizeBasketAcrossStores(comparison, 2, -1), null);
+  assert.equal(optimizeBasketAcrossStores(compareShoppingBaskets([cheapEstimate], needs, {}), 2, 0), null);
+});
+
+test('calculates leftover quantity in the matching pack family only', () => {
+  assert.deepEqual(getPackRemainder(amount(200), amount(1000), 1), amount(800));
+  assert.deepEqual(getPackRemainder(amount(600), amount(250), 3), amount(150));
+  assert.equal(getPackRemainder(amount(200, 'ml'), amount(1000), 1), null);
 });
 
 test('keeps unquantified ingredients visible unless stocked or explicitly added', () => {

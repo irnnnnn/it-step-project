@@ -3,7 +3,7 @@ import priceSnapshot from '@/src/data/odesaPrices.json';
 import seeds from '@/src/data/productReferenceSeeds.json';
 import { PRICE_REGION, type RecordedPrice, type RetailPackage, type RetailProduct } from '@/src/data/retailTypes';
 import { readGroceryPackage } from '@/src/lib/measurementUnits';
-import { getVerifiedPriceSource, type PriceSnapshot } from '@/src/lib/priceSnapshot';
+import { getLocalPriceDate, getRecordedPriceStatus, getVerifiedPriceSource, type PriceSnapshot } from '@/src/lib/priceSnapshot';
 import type { HomePantryItem, ProductCategory, SupermarketId, SupermarketProduct } from '@/src/types/supermarket';
 
 export const PRODUCT_REFERENCE_SEEDS = seeds;
@@ -34,19 +34,15 @@ export function getRecordedOffers(storeId: SupermarketId): Map<string, PriceEntr
     // Use the listing title and source because category pages can list multiple distinct items.
     const id = `${storeId}/catalog/${ingredientId}/${encodeURIComponent(row.name)}`;
     const product: RetailProduct = { id, ingredientId, storeId, name: row.name, identity: 'catalog',
-      ...(row.brandId ? { brandId: row.brandId } : {}) };
+      ...(row.brandId ? { brandId: row.brandId } : {}), ...(row.manufacturer ? { manufacturer: row.manufacturer } : {}) };
     const pack = makePackage(id, row.unit, row.basis ?? 'as_sold');
     const price: RecordedPrice = {
-      packageId: pack.id, storeId, region: PRICE_REGION.id, amountUah: row.priceUah,
+      packageId: pack.id, storeId, region: PRICE_SNAPSHOT.region ?? PRICE_REGION.id, amountUah: row.priceUah, currency: 'UAH',
       status: 'verified', asOf: row.checkedOn ?? PRICE_SNAPSHOT.checkedOn, validThrough: row.validThrough, source,
+      ...(row.validThrough && { promotion: { validThrough: row.validThrough, regularPriceUah: row.regularPriceUah, terms: row.promotionTerms } }),
     };
     return [[ingredientId, { product, package: pack, price }]];
   }));
-}
-
-function isActiveOffer(offer: PriceEntry, today: string) {
-  const { price } = offer;
-  return price.status === 'verified' && price.asOf <= today && (!price.validThrough || price.validThrough >= today);
 }
 
 function projectPriceEntry(legacySlot: string, entry: PriceEntry): SupermarketProduct {
@@ -60,6 +56,7 @@ function projectPriceEntry(legacySlot: string, entry: PriceEntry): SupermarketPr
     pantryMatchId: ingredient.id,
     ...(price.status === 'verified' && { priceSource: {
       checkedOn: price.asOf, region: price.region, url: price.source.url, offerName: product.name, validThrough: price.validThrough,
+      promotion: price.promotion, manufacturer: product.manufacturer,
     } }),
   };
 }
@@ -68,9 +65,13 @@ export function buildPriceCatalog(
   storeId: SupermarketId,
   coefficient: number,
   overrides: Partial<Record<string, number>> = {},
-  today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date()),
+  today = getLocalPriceDate(),
 ): SupermarketProduct[] {
-  const active = new Map([...getRecordedOffers(storeId)].filter(([, offer]) => isActiveOffer(offer, today)));
+  const offers = getRecordedOffers(storeId);
+  const active = new Map([...offers].filter(([, { price }]) => {
+    const status = getRecordedPriceStatus(price, today);
+    return status === 'verified' || status === 'promotion';
+  }));
   const referenced = PRODUCT_REFERENCE_SEEDS.map(({ ingredientId, legacySlot, unit, priceUah }) => {
     const recorded = active.get(ingredientId);
     if (recorded) {
@@ -86,11 +87,13 @@ export function buildPriceCatalog(
     const localCoefficient = overrides[ingredientId] === undefined ? coefficient : 1;
     const basePriceUah = overrides[ingredientId] ?? priceUah;
     const price: RecordedPrice = {
-      packageId: pack.id, storeId, region: PRICE_REGION.id, status: 'estimate',
+      packageId: pack.id, storeId, region: PRICE_REGION.id, status: 'estimate', currency: 'UAH',
       amountUah: Math.round(basePriceUah * localCoefficient * 10) / 10, asOf: null,
       source: { kind: 'reference_model', basePriceUah, coefficient: localCoefficient },
     };
-    return projectPriceEntry(legacySlot, { product, package: pack, price });
+    const previous = offers.get(ingredientId)?.price;
+    return { ...projectPriceEntry(legacySlot, { product, package: pack, price }),
+      ...(previous?.status === 'verified' && { lastRecordedPrice: previous }) };
   });
   return [...referenced, ...[...active].map(([ingredientId, offer]) => projectPriceEntry(ingredientId, offer))];
 }

@@ -28,7 +28,7 @@ import { IngredientSubstitutionDialog } from '@/src/components/recipes/Ingredien
 import { ScheduleSubstitutedRecipe } from '@/src/components/menu/ScheduleSubstitutedRecipe';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
-import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
+import { RecipePriceBreakdown } from '@/src/components/recipes/RecipePriceBreakdown';
 import { applyRecipeSubstitutions, getSubstitutionRules, substitutionsByRecipe, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { beginCookingAttempt, cookingAttemptId, createCookingSession, getStepTimerPresets, loadCookingSession, persistCookingProgress } from '@/src/lib/cookingSession';
@@ -117,7 +117,6 @@ function RecipeDetails({
   const totalNutrition = calculateRecipeNutritionTotal(localized.nutrition, servings);
   const scheduledRecipe = !menuEntryId && recipe.ingredientVariant && 'meals' in recipe
     ? getCompatibleRecipe(recipe as PlannerRecipe, recipeRestrictions) : null;
-  const estimate = recipe.ingredientVariant ? estimateRecipeServingCost(recipe, getRecipePriceIndex(selectedStore ?? SUPERMARKETS[0])) : null;
   const nutritionRows = [
     { key: 'kcal', label: t('Калорії', 'Calories'), unit: t('ккал', 'kcal') },
     { key: 'proteinG', label: t('Білки', 'Protein'), unit: t('г', 'g') },
@@ -421,9 +420,8 @@ function RecipeDetails({
               {!substitutionsByRecipe.has(recipe.id) && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                 {t('Для цього рецепта поки немає перевірених замін.', 'There are currently no verified substitutions for this recipe.')}
               </p>}
-              {estimate && <div className="mt-3 space-y-2 text-sm">
-                <p>{t('Орієнтовна вартість порції', 'Estimated cost per serving')} · {estimate.unpriced && !estimate.amountUah ? t('Потрібно уточнити', 'Estimate incomplete')
-                  : `${estimate.unpriced ? t('від', 'from') : '≈'} ${estimate.amountUah.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('₴', 'UAH')}`}{estimate.usesReference && estimate.amountUah > 0 && t(' · Довідкові дані', ' · Reference data')}</p>
+              <RecipePriceBreakdown recipe={recipe} servings={servings} stock={pantryStock} store={selectedStore ?? SUPERMARKETS[0]} />
+              {recipe.ingredientVariant && <div className="mt-3 space-y-2 text-sm">
                 {entry && !useAttempt && <p role="status" className="text-xs text-[#487253] dark:text-[#9AC9A6]">{t('Список покупок враховує заміни.', 'Your shopping list includes these substitutions.')}</p>}
                 {scheduledRecipe && <Button type="button" variant="outline" size="sm" onClick={() => setScheduleOpen(true)}>
                   {t('Додати до меню', 'Add to menu')}
