@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getStoredVersion, isCompatibleStoredState, parseStoredState, preserveStorageSnapshot, preservesSavedValues, reportStorageFailure, userStorage } from '@/src/lib/localStorage';
+import { getStoredVersion, isCompatibleStoredState, parseStoredState, preserveStorageSnapshot, preservesSavedValues, reportStorageFailure } from '@/src/lib/localStorage';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
 
+import type { CriticalKind } from '@/src/lib/firebase/cloudSync';
 import { useUserDataScope } from './UserDataScope';
 
 interface StateSchema<T> {
@@ -12,7 +13,7 @@ interface StateSchema<T> {
 }
 
 export function useStoredUserState<T>({ key: storageKey, version, versions, restore }: StateSchema<T>) {
-  const { keyFor } = useUserDataScope();
+  const { keyFor, storage, cloud } = useUserDataScope();
   const key = keyFor(storageKey);
   const decode = useCallback((raw: string | null) => {
     if (!isCompatibleStoredState(raw, versions)) {
@@ -26,7 +27,7 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
     return data;
   }, [key, versions, version, restore]);
   const [snapshot, setSnapshot] = useState(() => {
-    const read = userStorage.read(key);
+    const read = storage.read(key);
     const raw = read.ok ? read.value : null;
     return { raw, data: decode(raw) };
   });
@@ -37,10 +38,12 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
     setSnapshot(next);
   }, []);
 
-  const update = useCallback(async (apply: (current: T) => T, migrate = false): Promise<T> => {
+  const update = useCallback(async (apply: (current: T) => T, migrate = false, kind?: CriticalKind): Promise<T> => {
     try {
-      return await withStorageTransaction(key, () => {
-        const read = userStorage.read(key);
+      if (cloud && kind) await cloud.flushBeforeCritical();
+      let critical: { id: string; data: T } | undefined;
+      const result = await withStorageTransaction(key, () => {
+        const read = storage.read(key);
         if (!read.ok) return latest.current.data;
         const raw = read.value;
         const current = raw === latest.current.raw ? latest.current.data : decode(raw);
@@ -61,36 +64,45 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
           }
         }
         const value = JSON.stringify({ version, data });
-        if (value !== raw && !userStorage.write(key, value)) {
+        if (cloud && kind && value !== raw) {
+          const id = cloud.stageCritical(storageKey, value, kind);
+          if (id) critical = { id, data };
+          return current;
+        }
+        if (value !== raw && !storage.write(key, value)) {
           publish({ raw, data: current });
           return current;
         }
         publish({ raw: value, data });
         return data;
       });
+      if (critical && cloud && await cloud.waitForOperation(critical.id)) return critical.data;
+      return result;
     } catch {
       reportStorageFailure(key, 'coordination');
       return latest.current.data;
     }
-  }, [key, version, versions, decode, publish]);
+  }, [key, version, versions, decode, publish, storage, storageKey, cloud]);
 
   useEffect(() => {
-    const sync = (event: StorageEvent) => {
-      if (event.key !== key && event.key !== null) return;
-      const read = userStorage.read(key);
+    const refresh = () => {
+      const read = storage.read(key);
       if (read.ok && read.value !== latest.current.raw) publish({ raw: read.value, data: decode(read.value) });
     };
+    const sync = (event: StorageEvent) => { if (event.key === key || event.key === null) refresh(); };
+    const unsubscribe = cloud?.subscribeStorage(refresh);
     window.addEventListener('storage', sync);
+    refresh();
     if (getStoredVersion(latest.current.raw) !== undefined && isCompatibleStoredState(latest.current.raw, versions) &&
         getStoredVersion(latest.current.raw) !== version) void update((current) => current, true);
-    return () => window.removeEventListener('storage', sync);
-  }, [key, version, versions, update, decode, publish]);
+    return () => { window.removeEventListener('storage', sync); unsubscribe?.(); };
+  }, [key, version, versions, update, decode, publish, storage, cloud]);
 
   const readLatest = useCallback(() => {
-    const read = userStorage.read(key);
+    const read = storage.read(key);
     if (!read.ok || !isCompatibleStoredState(read.value, versions)) return null;
     return read.value === latest.current.raw ? latest.current.data : decode(read.value);
-  }, [key, versions, decode]);
+  }, [key, versions, decode, storage]);
 
   return [snapshot.data, update, readLatest] as const;
 }

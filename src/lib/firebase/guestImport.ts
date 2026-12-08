@@ -21,7 +21,7 @@ export interface GuestImportPreview {
 }
 
 // The future account flow supplies the reviewed Monday for snapshots that predate weekly menus.
-export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, legacyWeek: string): Promise<GuestImportPreview> {
+export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, legacyWeek: string, progressKeys: readonly string[] = []): Promise<GuestImportPreview> {
   if (!isMenuWeek(legacyWeek)) throw new TypeError('Expected the Monday of the guest plan.');
   const records: UserRecord[] = [];
   const inventory: InventoryCommand[] = [];
@@ -81,6 +81,10 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
   for (const [ingredientId, stock] of Object.entries(cart.pantryStock)) {
     inventory.push({ kind: 'import', sourceId: `guest-pantry:${ingredientId}`,
       changes: [{ ingredientId, stock, expectedRevision: null }] });
+  }
+
+  for (const [id, { stock, ...details }] of Object.entries(cart.pantryDetails)) {
+    add({ collection: 'pantryDetails', id, data: { ...details, ...stock } });
   }
 
   async function addSubstitutions(recipeId: string, choices: RecipeSubstitutionChoices | undefined,
@@ -174,6 +178,13 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
     add({ collection: 'collections', id: group.id, data: { name: group.name, position } });
     for (const [index, recipeId] of group.recipeIds.entries()) add({ collection: 'collectionRecipes', id: await compositeId(group.id, recipeId),
       data: { collectionId: group.id, recipeId, position: index } });
+  }
+  for (const key of progressKeys) {
+    if (!key.startsWith('smakota-cooking:') || key.includes(':backup:')) continue;
+    const raw = read(key);
+    if (raw === null) continue;
+    if (!isCompatibleStoredState(raw, [1])) issues.push({ source: key, reason: 'incompatible-version' });
+    else add({ collection: 'cookingProgress', id: await stableDigest(JSON.stringify(key)), data: { localKey: key, session: raw } });
   }
   return { records, inventory, issues };
 }

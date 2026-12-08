@@ -1,19 +1,20 @@
 import type { Auth } from 'firebase/auth';
 import {
-  Timestamp, collection, doc, documentId, getDocFromCache, getDocFromServer, getDocsFromServer, limit, orderBy, query,
+  Timestamp, collection, doc, documentId, getDocFromCache, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query,
   runTransaction, serverTimestamp, startAfter, where, type DocumentSnapshot, type Firestore, type Transaction,
 } from 'firebase/firestore';
 import { asRecord } from '@/src/lib/localStorage';
 import { isBoundedInteger } from '@/src/lib/domainValidation';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 import { isInventoryCommand, prepareInventoryCommand, type InventoryCommand } from './operations';
-import { PAGE_LIMIT, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
+import { liveRecord, rebaseRecord, recordKey, sameRecord, type RecordChange, type SyncRecord } from './syncRecords';
+import { ATOMIC_STOCK_LIMIT, PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, type SyncCollection, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
   type EditableCollection, type PagedCollection, type UserCollection, type UserPayload, type UserRecord } from './userSchema';
 
-type Failure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'unavailable' | 'denied' | 'unknown';
+export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'unavailable' | 'denied' | 'unknown';
 
 export class UserDataError extends Error {
-  constructor(readonly code: Failure) {
+  constructor(readonly code: UserDataFailure) {
     super(`User data operation: ${code}`);
     this.name = 'UserDataError';
   }
@@ -97,8 +98,120 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
     }
   }
 
+  const syncRef = reference('syncSignals', 'main');
+
   return {
     uid,
+    observeSync(onChange: (signal: SyncSignal | null) => void, failed: (offline: boolean) => void) {
+      guard();
+      return onSnapshot(syncRef, { includeMetadataChanges: true }, (snapshot) => {
+        if (auth.currentUser?.uid !== uid) return;
+        if (snapshot.metadata.fromCache) { failed(true); return; }
+        try {
+          const doc = decode('syncSignals', snapshot);
+          onChange(doc ? { revision: doc.revision, versions: doc.data.versions, time: cursor(doc.updatedAt) } : null);
+        } catch { failed(false); }
+      }, () => { if (auth.currentUser?.uid === uid) failed(false); });
+    },
+    readSignal() {
+      return perform(async () => {
+        guard();
+        const doc = decode('syncSignals', await getDocFromServer(syncRef));
+        guard();
+        return doc ? { revision: doc.revision, versions: doc.data.versions, time: cursor(doc.updatedAt) } : null;
+      });
+    },
+    readSyncChanges(name: SyncCollection, since?: SyncCursor, after?: { time: SyncCursor; id: string }) {
+      return perform(async () => {
+        guard();
+        const singleton = name === 'settings' || name === 'plannerPreferences';
+        const snapshots = singleton ? [await getDocFromServer(reference(name, 'main'))] :
+          (await getDocsFromServer(query(records(name), ...(since ? [where('updatedAt', '>', stamp(since))] : []),
+            orderBy('updatedAt'), orderBy(documentId()), ...(after ? [startAfter(stamp(after.time), after.id)] : []), limit(PAGE_LIMIT)))).docs;
+        guard();
+        const docs = snapshots.flatMap((snapshot) => { const doc = decode(name, snapshot); return doc ? [doc] : []; });
+        const last = docs.at(-1);
+        return {
+          documents: docs.map((d) => ({ key: recordKey({ collection: name, id: d.id }),
+            record: d.deleted ? null : liveRecord({ collection: name, id: d.id, data: d.data } as SyncRecord) })),
+          next: !singleton && last && docs.length === PAGE_LIMIT ? { id: last.id, time: cursor(last.updatedAt) } : undefined,
+        };
+      });
+    },
+    applySync(changes: readonly RecordChange[], options: {
+      operationId: string; kind: InventoryCommand['kind']; strictRevision?: number; keepLocal?: boolean; importing?: boolean;
+    }) {
+      return perform(async () => {
+        guard();
+        if (!changes.length) return;
+        const ids = new Set<string>();
+        for (const { before, after } of changes) {
+          const record = after ?? before;
+          if (!record || !SYNC_COLLECTIONS.includes(record.collection) || ids.has(recordKey(record)) ||
+              [before, after].some((side) => side && (recordKey(side) !== recordKey(record) || !matchesUserDocument(side)))) {
+            throw new UserDataError('invalid-data');
+          }
+          ids.add(recordKey(record));
+        }
+        return transact(async (tx) => {
+          guard();
+          const signal = decode('syncSignals', await tx.get(syncRef));
+          const candidates = await Promise.all(changes.map(async (change) => {
+            const descriptor = (change.after ?? change.before)!;
+            const ref = reference(descriptor.collection, descriptor.id);
+            const document = decode(descriptor.collection, await tx.get(ref));
+            const cloud = document && !document.deleted
+              ? liveRecord({ collection: descriptor.collection, id: descriptor.id, data: document.data } as SyncRecord) : null;
+            if (options.importing && document && !sameRecord(change.after, cloud)) throw new UserDataError('conflict');
+            const result = rebaseRecord(change, cloud, options.keepLocal);
+            if ('conflict' in result) throw new UserDataError('conflict');
+            return { ref, document, descriptor, cloud, next: result.next };
+          }));
+          const pending = candidates.filter(({ next, cloud }) => !sameRecord(next, cloud));
+          if (!pending.length) return;
+
+          if (options.strictRevision !== undefined && (signal?.revision ?? 0) !== options.strictRevision) {
+            throw new UserDataError('conflict');
+          }
+
+          const stock = pending.filter(({ descriptor }) => descriptor.collection === 'pantry');
+          if (stock.length > ATOMIC_STOCK_LIMIT) throw new UserDataError('invalid-data');
+          const receipts = new Map<string, Awaited<ReturnType<typeof prepareInventoryCommand>>>();
+          const stockReceipts = new Map<string, string>();
+          for (let start = 0; start < stock.length; start += STOCK_BATCH_LIMIT) {
+            const prepared = await prepareInventoryCommand({
+              kind: options.kind,
+              sourceId: `${options.operationId}:${start / STOCK_BATCH_LIMIT}`,
+              changes: stock.slice(start, start + STOCK_BATCH_LIMIT).map(({ descriptor, document, next }) => ({
+                ingredientId: descriptor.id,
+                expectedRevision: document?.revision ?? null,
+                stock: next?.collection === 'pantry' ? { quantity: next.data.quantity, unit: next.data.unit } as import('@/src/data/pantryStock').PantryStock : null,
+              })),
+            });
+            const receipt = decode('inventoryOperations', await tx.get(reference('inventoryOperations', prepared.id)));
+            if (receipt) throw new UserDataError('operation-collision');
+            receipts.set(prepared.id, prepared);
+            for (const { ingredientId } of prepared.changes) stockReceipts.set(ingredientId, prepared.id);
+          }
+
+          guard();
+          const versions = { ...(signal?.data.versions ?? emptyVersions()) };
+          for (const { ref, document, descriptor, next } of pending) {
+            if (descriptor.collection === 'pantry') {
+              const data = next?.collection === 'pantry' ? next.data : { present: false, quantity: null, unit: null };
+              tx.set(ref, envelope({ ...data, lastOperationId: stockReceipts.get(descriptor.id)! }, document));
+            } else {
+              tx.set(ref, envelope(next?.data ?? document!.data, document, next === null));
+            }
+          }
+          for (const prepared of receipts.values()) tx.set(reference('inventoryOperations', prepared.id),
+            envelope<'inventoryOperations'>({ kind: prepared.kind, fingerprint: prepared.fingerprint,
+              stockIds: prepared.changes.map(({ ingredientId }) => ingredientId) }, null));
+          for (const name of new Set(pending.map(({ descriptor }) => descriptor.collection))) versions[name]++;
+          tx.set(syncRef, envelope<'syncSignals'>({ versions }, signal));
+        });
+      });
+    },
     get<C extends UserCollection>(name: C, id: string) {
       return perform(async () => {
         guard();
@@ -201,4 +314,12 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
       });
     },
   };
+}
+
+export type SyncCursor = { seconds: number; nanoseconds: number };
+export interface SyncSignal { revision: number; versions: Record<SyncCollection, number>; time: SyncCursor }
+const cursor = ({ seconds, nanoseconds }: Timestamp): SyncCursor => ({ seconds, nanoseconds });
+const stamp = ({ seconds, nanoseconds }: SyncCursor) => new Timestamp(seconds, nanoseconds);
+function emptyVersions() {
+  return Object.fromEntries(SYNC_COLLECTIONS.map((name) => [name, 0])) as Record<SyncCollection, number>;
 }

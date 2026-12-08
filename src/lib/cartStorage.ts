@@ -9,11 +9,13 @@ import { asRecord, parseStoredState, readIds, readInteger } from '@/src/lib/loca
 import { restorePantryData, type UnmatchedPantryStock } from '@/src/lib/pantryMigration';
 import { getCheckedOfferId, getPackAmount, type CartEntry, type CustomShoppingItem } from '@/src/lib/shoppingBasket';
 import type { SupermarketId } from '@/src/types/supermarket';
+import { restorePantryDetails, type PantryProductDetails } from '@/src/lib/pantryDetails';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 
 export interface CartState {
   selectedStoreId: SupermarketId | null;
   pantryStock: Record<string, PantryStock>;
+  pantryDetails: Record<string, PantryProductDetails>;
   unmatchedPantryStock: UnmatchedPantryStock[];
   recentPantryIds: string[];
   pantryAddCounts: Readonly<Record<string, number>>;
@@ -107,6 +109,7 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
       HOME_PANTRY_ITEMS, [],
     )),
     pantryAddCounts,
+    pantryDetails: restorePantryDetails(saved.pantryDetails),
     entries: Object.fromEntries(entries),
     weeklyEntries: Object.fromEntries(Object.entries(asRecord(saved.weeklyEntries)).flatMap(([week, entries]) =>
       isMenuWeek(week) ? [[week, restoreCart({ selectedStoreId: saved.selectedStoreId, entries: asRecord(entries) }).entries]] : [])),

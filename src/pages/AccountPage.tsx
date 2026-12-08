@@ -1,10 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, Eye, EyeOff, ShieldCheck, UserRound } from 'lucide-react';
+import { AccountSyncPanel } from '@/src/components/account/AccountSyncPanel';
 import { Button } from '@/src/components/ui/button';
 import { useAuth } from '@/src/context/AuthContext';
 import { useSettings } from '@/src/context/SettingsContext';
-import { userStorage } from '@/src/lib/localStorage';
-import { currentMenuWeek } from '@/src/lib/menuWeeks';
 import type { AppRoute } from '@/src/types/navigation';
 
 type Mode = 'login' | 'signup' | 'reset';
@@ -174,40 +173,6 @@ function VerificationPanel() {
   </section>;
 }
 
-function GuestPreview() {
-  const { t } = useSettings();
-  const [result, setResult] = useState<{ records: number; inventory: number; issues: number }>();
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  async function preview() {
-    setPending(true);
-    setFailed(false);
-    try {
-      const { previewGuestImport } = await import('@/src/lib/firebase/guestImport');
-      const { records, inventory, issues } = await previewGuestImport(userStorage, currentMenuWeek());
-      setResult({ records: records.length, inventory: inventory.length, issues: issues.length });
-    } catch {
-      setResult(undefined);
-      setFailed(true);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return <section className="space-y-3 border-t border-border pt-4">
-    <h2 className="font-serif text-xl font-semibold">{t('Гостьові дані на цьому пристрої', 'Guest data on this device')}</h2>
-    <p className="text-sm text-muted-foreground">{t('Перевір, які локальні дані можна буде перенести під час майбутньої синхронізації.', 'Review the local data available to transfer when synchronization is introduced.')}</p>
-    <Button variant="outline" className="min-h-11" type="button" disabled={pending} onClick={() => void preview()}>
-      {t('Перевірити гостьові дані', 'Review guest data')}
-    </Button>
-    {result && <p role="status" className="text-sm">
-      {t(`Записи: ${result.records}. Групи запасів: ${result.inventory}. Потребують перевірки: ${result.issues}.`,
-        `Records: ${result.records}. Inventory batches: ${result.inventory}. Issues to review: ${result.issues}.`)}
-    </p>}
-    {failed && <p role="status" className="text-sm">{t('Не вдалося перевірити гостьові дані.', 'Guest data could not be reviewed.')}</p>}
-  </section>;
-}
-
 function Profile() {
   const { user, displayName, status, profileStatus, retryProfile, pending, signOut } = useAuth();
   const { t } = useSettings();
@@ -228,7 +193,7 @@ function Profile() {
       <p role="status" className="text-sm text-muted-foreground">{t('Не вдалося завантажити профіль. Можна спробувати ще раз.', 'Could not load the profile. You can try again.')}</p>
       <Button type="button" variant="outline" onClick={retryProfile}>{t('Повторити', 'Retry')}</Button>
     </div>}
-    <GuestPreview />
+    <AccountSyncPanel />
     <Button variant="outline" className="min-h-11" type="button" disabled={pending !== null} onClick={() => void signOut()}>
       {t('Вийти', 'Sign out')}
     </Button>

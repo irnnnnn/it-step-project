@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, Copy, ListChecks, PackageCheck, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeProduct, localizeStore } from '@/src/data/translations';
@@ -21,7 +21,6 @@ import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { ingredientSearchNames, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
 import { formatMenuWeek } from '@/src/lib/menuWeeks';
 import { useUserDataScope } from '@/src/context/UserDataScope';
-import { readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
 import { pantryShoppingGroups, shoppingGroup, shoppingGroups } from '@/src/lib/shoppingCategories';
 import { cn } from '@/src/lib/utils';
 import type { AppRoute } from '@/src/types/navigation';
@@ -38,9 +37,20 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
     unpricedPurchaseRows, toggleUnpricedPurchase, purchasedItems,
   } = useCart();
   const { hasReachedSummary, setActiveStep, menuEntries, menuWeek, weeklyBudget } = usePlanner();
-  const { keyFor } = useUserDataScope();
+  const { keyFor, storage, cloud } = useUserDataScope();
   const viewKey = keyFor(VIEW_KEY);
-  const [inStore, setInStore] = useState(() => readLocalValue(viewKey) === 'store');
+  const readView = () => {
+    const value = storage.read(viewKey);
+    return value.ok && value.value === 'store';
+  };
+  const [inStore, setInStore] = useState(readView);
+  useEffect(() => {
+    const update = () => {
+      const value = storage.read(viewKey);
+      setInStore(value.ok && value.value === 'store');
+    };
+    return cloud?.subscribeStorage(update);
+  }, [cloud, storage, viewKey]);
   const [pendingOnly, setPendingOnly] = useState(false);
   const [copied, setCopied] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -66,7 +76,8 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
 
   function showMode(compact: boolean) {
     setInStore(compact);
-    writeLocalValue(viewKey, compact ? 'store' : 'overview');
+    if (cloud) void cloud.setValue(VIEW_KEY, compact ? 'store' : 'overview').catch(() => {});
+    else storage.write(viewKey, compact ? 'store' : 'overview');
     if (compact && !selectedStore) setSelectedStoreId(rawStore.id);
   }
 

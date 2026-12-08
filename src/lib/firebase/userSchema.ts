@@ -5,11 +5,19 @@ import {
 import { PANTRY_UNITS, isPantryQuantity } from '@/src/data/pantryStock';
 import { isBoundedInteger, isEntityId, MAX_BASE_QUANTITY, MAX_INGREDIENTS, MAX_PACKAGES, MAX_SERVINGS } from '@/src/lib/domainValidation';
 import { MENU_DIFFICULTY, MENU_MODES, MENU_TIME_LIMITS, type MenuPreferences } from '@/src/lib/menuPreferences';
+import { isPantryDate } from '@/src/lib/pantryDetails';
+import { isCompatibleStoredState } from '@/src/lib/localStorage';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 
 export const USER_SCHEMA_VERSION = 1;
 export const PAGE_LIMIT = 50;
 export const STOCK_BATCH_LIMIT = 8;
+export const ATOMIC_STOCK_LIMIT = STOCK_BATCH_LIMIT * 2;
+
+export const SYNC_COLLECTIONS = ['settings', 'plannerPreferences', 'menuWeeks', 'menuEntries', 'pantry', 'pantryDetails',
+  'shoppingLists', 'shoppingItems', 'favorites', 'collections', 'collectionRecipes', 'recipeNotes', 'recipeExclusions',
+  'cookingHistory', 'cookingDeductions', 'substitutions', 'cookingProgress'] as const;
+export type SyncCollection = typeof SYNC_COLLECTIONS[number];
 
 interface Field<T> {
   accepts(value: unknown): value is T;
@@ -25,6 +33,8 @@ const id = field<string>(isEntityId, (x) => `entityId(${x})`);
 const digest = field<string>((v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v), (x) => `digest(${x})`);
 const week = field<string>(isMenuWeek, (x) => `weekKey(${x})`);
 const isoPattern = '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$';
+const pantryDate = field<string>(isPantryDate, (x) =>
+  `${x} is string && ${x}.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')`);
 const isoTime = field<string>((v) => typeof v === 'string' && new RegExp(isoPattern).test(v) && Number.isFinite(Date.parse(v)),
   (x) => `${x} is string && ${x}.matches('${isoPattern}')`);
 
@@ -68,6 +78,18 @@ const purchaseCategory = choice(['Овочі та зелень', 'Фрукти �
   'Хліб та випічка', 'Бакалія та крупи', 'Олії, соуси та спеції', 'Заморожені продукти', 'Інше']);
 
 export const userFields = {
+  syncSignals: {
+    versions: field<Record<SyncCollection, number>>((value) => {
+      if (!value || typeof value !== 'object') return false;
+      const versions = value as Record<string, unknown>;
+      return Object.keys(versions).length === SYNC_COLLECTIONS.length &&
+        SYNC_COLLECTIONS.every((key) => integer(0, 2147483647).accepts(versions[key]));
+    }, (x) => [
+      `${x} is map`, `exact(${x}, ${JSON.stringify(SYNC_COLLECTIONS)})`,
+      ...SYNC_COLLECTIONS.map((key) => integer(0, 2147483647).rule(`${x}.${key}`)),
+    ].join(' && ')),
+  },
+  cookingProgress: { localKey: text(750, 17), session: text(64000, 2) },
   profiles: { displayName: text(120) },
   settings: { language: choice(['uk', 'en']), theme: choice(['light', 'dark']), shoppingView: choice(['overview', 'store']) },
   plannerPreferences: {
@@ -84,6 +106,8 @@ export const userFields = {
   menuEntries: { week, entryId: id, recipeId: id, day: choice(ids(WEEK_DAYS)), meal: choice(ids(MEAL_OPTIONS)),
     servings: integer(1, MAX_SERVINGS), source: nullable(choice(['automatic', 'manual'])), pinned: boolean, leftoverOf: nullable(id), position },
   pantry: { present: boolean, quantity: nullable(quantity), unit: nullable(pantryUnit), lastOperationId: digest },
+  pantryDetails: { ingredientId: nullable(id), name: nullable(text(160, 1)), quantity: nullable(quantity),
+    unit: nullable(pantryUnit), expiresOn: nullable(pantryDate), openedOn: nullable(pantryDate) },
   shoppingLists: { week },
   shoppingItems: {
     week: weekOrNull, localId: text(320, 1), source: choice(['store', 'custom', 'unpriced']),
@@ -111,7 +135,7 @@ export type UserPayload<C extends UserCollection> = {
   -readonly [K in keyof typeof userFields[C]]: typeof userFields[C][K] extends Field<infer V> ? V : never
 };
 export type EditableCollection = Exclude<UserCollection, 'pantry' | 'inventoryOperations'>;
-export type PagedCollection = Exclude<UserCollection, 'profiles' | 'settings' | 'plannerPreferences'>;
+export type PagedCollection = Exclude<UserCollection, 'profiles' | 'settings' | 'plannerPreferences' | 'syncSignals'>;
 export type UserRecord = { [C in UserCollection]: { collection: C; id: string; data: UserPayload<C> } }[UserCollection];
 
 export function isUserCollection(value: unknown): value is UserCollection {
@@ -124,7 +148,7 @@ export function isOwnUid(uid: unknown): uid is string {
 
 export function isDocumentKey(collection: UserCollection, key: string): boolean {
   if (!isUserCollection(collection)) return false;
-  if (collection === 'settings' || collection === 'profiles' || collection === 'plannerPreferences') return key === 'main';
+  if (collection === 'settings' || collection === 'profiles' || collection === 'plannerPreferences' || collection === 'syncSignals') return key === 'main';
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return isMenuWeek(key);
   if (collection === 'cookingHistory' || collection === 'inventoryOperations') return digest.accepts(key);
   return isEntityId(key);
@@ -141,6 +165,13 @@ export function isUserPayload<C extends UserCollection>(collection: C, value: un
 export function matchesUserDocument(record: UserRecord): boolean {
   if (!isDocumentKey(record.collection, record.id) || !isUserPayload(record.collection, record.data)) return false;
   switch (record.collection) {
+    case 'cookingProgress': return record.data.localKey.startsWith('smakota-cooking:') &&
+      !record.data.localKey.includes(':backup:') && isCompatibleStoredState(record.data.session, [1]);
+    case 'pantryDetails': {
+      const { ingredientId, name, quantity, unit } = record.data;
+      return (ingredientId === null ? name !== null : ingredientId === record.id && name === null && quantity === null) &&
+        (quantity === null ? unit === null : unit !== null && isPantryQuantity(quantity, unit));
+    }
     case 'pantry': {
       const { present, quantity, unit } = record.data;
       return quantity === null ? unit === null : present && unit !== null && isPantryQuantity(quantity, unit);

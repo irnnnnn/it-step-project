@@ -1,9 +1,10 @@
 import { useId } from 'react';
-import { Apple, Carrot, ChevronDown, Croissant, Fish, Leaf, Milk, Pencil, Trash2, Wheat } from 'lucide-react';
+import { Apple, CalendarDays, Carrot, ChevronDown, Croissant, Fish, Leaf, Milk, Pencil, Trash2, Wheat } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
 import { useSettings } from '@/src/context/SettingsContext';
 import { formatPantryQuantity, PANTRY_UNITS, type PantryStock } from '@/src/data/pantryStock';
 import type { groupPantryItems } from '@/src/lib/pantryCatalog';
+import type { PantryProductDetails } from '@/src/lib/pantryDetails';
 import { cn } from '@/src/lib/utils';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 
@@ -17,10 +18,12 @@ interface PantryStockGroupsProps {
   onToggleCategory: (category: HomePantryCategoryId) => void;
   onEdit: (id: string, trigger: HTMLButtonElement) => void;
   onRemove: (id: string) => void;
+  details?: Readonly<Record<string, PantryProductDetails>>;
+  onDates?: (id: string, trigger: HTMLButtonElement) => void;
 }
 
 export function PantryStockGroups({
-  groups, pantryStock, collapsed, compact = false, onToggleCategory, onEdit, onRemove,
+  groups, pantryStock, collapsed, compact = false, onToggleCategory, onEdit, onRemove, details, onDates,
 }: PantryStockGroupsProps) {
   const { language, t } = useSettings();
   const listId = useId();
@@ -47,6 +50,7 @@ export function PantryStockGroups({
               className="divide-y divide-[#E3EAE4] border-t border-[#E3EAE4] px-3 dark:divide-[#2A372D] dark:border-[#2A372D] sm:px-4">
               {open && items.map((item) => {
                 const stock = pantryStock[item.id];
+                const info = details?.[item.id];
                 const edit = t(`Редагувати · ${item.label}`, `Edit · ${item.label}`);
                 const removeLabel = t(`Видалити · ${item.label}`, `Remove · ${item.label}`);
                 return (
@@ -58,7 +62,13 @@ export function PantryStockGroups({
                         {stock.quantity === null ? (compact ? t('Уточнити кількість', 'Confirm quantity') : t('Кількість не вказано', 'Quantity not specified'))
                           : `${formatPantryQuantity(stock.quantity, language)} ${PANTRY_UNITS[stock.unit][language]}`}
                       </p>
+                      {info?.expiresOn && <p className="text-xs text-muted-foreground">{t('До', 'Expires')} {info.expiresOn}</p>}
+                      {info?.openedOn && <p className="text-xs text-muted-foreground">{t('Відкрито', 'Opened')} {info.openedOn}</p>}
                     </div>
+                    {onDates && <Button type="button" variant="ghost" size="icon" aria-haspopup="dialog"
+                      aria-label={t(`Дати · ${item.label}`, `Dates · ${item.label}`)} onClick={(event) => onDates(item.id, event.currentTarget)}>
+                      <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+                    </Button>}
                     <Button type="button" variant="ghost" size="icon" aria-label={edit} title={edit} aria-haspopup="dialog"
                       onClick={(event) => onEdit(item.id, event.currentTarget)}>
                       <Pencil className="size-4 text-[#487253] dark:text-[#9AC9A6]" aria-hidden="true" />
