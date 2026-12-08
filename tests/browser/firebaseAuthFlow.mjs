@@ -291,6 +291,80 @@ try {
     { timeout: 18000 }).toBe(900);
   await expect.poll(async () => (await cloudSnapshot(secondDevice, 'smakota-cart'))?.pantryStock.potato.quantity,
     { timeout: 18000 }).toBe(900);
+  // The imported menu has a Firestore null for the ordinary meal's batch link.
+  const ragout = 'Рагу з овочів у томатному соусі';
+  const chickenPotatoes = 'Запечена картопля з курячим філе та часником';
+  const menuCard = (view, title) => button(view, title);
+  const deleteDish = (view, title) => button(view, `Видалити страву · ${title}`);
+  const menuSummary = (view, label) => view.getByText(label, { exact: true }).locator('..').locator('dd').first();
+
+  // Simulate this account having already cached the bad projection in an earlier client.
+  await firstDevice.evaluate(() => {
+    const cacheKey = Object.keys(localStorage).find((item) => item.endsWith('"cloud-sync:v1"]'));
+    const cache = JSON.parse(localStorage.getItem(cacheKey));
+    const plan = JSON.parse(cache.snapshots['smakota-planner']);
+    plan.data.menuEntries.find(({ id }) => id === 'lunch').leftoverOf = '!missing-batch';
+    cache.snapshots['smakota-planner'] = JSON.stringify(plan);
+    localStorage.setItem(cacheKey, JSON.stringify(cache));
+  });
+  for (const device of [firstDevice, secondDevice]) {
+    await device.goto(origin + '/menu');
+    await expect(menuCard(device, ragout)).toBeVisible({ timeout: 15000 });
+    await expect(device.getByText('Перевірте партію та кількість готових порцій.')).toHaveCount(0);
+    await expect(menuSummary(device, 'Порції страв за тиждень')).toContainText('3');
+    await expect(menuSummary(device, 'Вартість інгредієнтів')).toContainText('₴');
+    await expect(menuSummary(device, 'За день на одну людину')).toContainText('ккал');
+    await expect(device.getByText(/Б [0-9].*Ж [0-9].*В [0-9]/)).toBeVisible();
+    await expect(menuSummary(device, 'Залишок бюджету')).toContainText('₴');
+    await expect(device.getByText('Необхідні продукти на тиждень')).toBeVisible();
+  }
+
+  await deleteDish(firstDevice, ragout).click();
+  await expect(firstDevice.getByText('Страву видалено.')).toBeVisible();
+  await expect(menuCard(firstDevice, ragout)).toHaveCount(0);
+  await expect(menuCard(secondDevice, ragout)).toHaveCount(0, { timeout: 15000 });
+  await secondDevice.reload();
+  await expect(heading(secondDevice, 'Моє меню')).toBeVisible();
+  await expect(menuCard(secondDevice, ragout)).toHaveCount(0);
+
+  await button(firstDevice, 'Скасувати видалення').click();
+  await expect(menuCard(secondDevice, ragout)).toHaveCount(1, { timeout: 15000 });
+  const restoredMenu = await cloudSnapshot(secondDevice, 'smakota-planner');
+  assert.deepEqual(restoredMenu.menuEntries.map(({ id, recipeId, servings }) => [id, recipeId, servings]),
+    [['lunch', 'vegetable-ragout', 3]]);
+
+  await button(firstDevice, 'Додати страву · Вівторок · Обід').click();
+  const addMeal = firstDevice.getByRole('dialog', { name: 'Додати страву до меню' });
+  await addMeal.getByRole('combobox', { name: 'Рецепт', exact: true }).selectOption('roasted-chicken-potatoes');
+  await addMeal.getByRole('spinbutton', { name: 'Кількість порцій' }).fill('4');
+  const confirmAdd = addMeal.getByRole('checkbox', { name: /Погоджуюся/ });
+  if (await confirmAdd.isVisible()) await confirmAdd.check();
+  await button(addMeal, 'Додати до меню').click();
+  await expect(menuCard(secondDevice, chickenPotatoes)).toBeVisible({ timeout: 15000 });
+
+  // The offline delete also reindexes the remaining dish, which is edited by a second device.
+  await independent.setOffline(true);
+  await deleteDish(firstDevice, ragout).click();
+  await expect(menuCard(firstDevice, ragout)).toHaveCount(0);
+  await expect(menuCard(secondDevice, ragout)).toBeVisible();
+  await button(secondDevice, `Змінити або перенести · ${chickenPotatoes}`).click();
+  const editMeal = secondDevice.getByRole('dialog', { name: 'Змінити страву в меню' });
+  await editMeal.getByRole('spinbutton', { name: 'Кількість порцій' }).fill('5');
+  const confirmEdit = editMeal.getByRole('checkbox', { name: /Погоджуюся/ });
+  if (await confirmEdit.isVisible()) await confirmEdit.check();
+  await button(editMeal, 'Зберегти зміни').click();
+  await expect(menuSummary(secondDevice, 'Порції страв за тиждень')).toContainText('8');
+  await account(secondDevice);
+  await expect(secondDevice.getByText('Усі зміни збережено')).toBeVisible({ timeout: 15000 });
+  await secondDevice.goto(origin + '/menu');
+  await independent.setOffline(false);
+  await firstDevice.reload();
+  await expect(menuCard(firstDevice, chickenPotatoes)).toBeVisible({ timeout: 15000 });
+  await expect(menuCard(firstDevice, ragout)).toHaveCount(0);
+  await expect(menuCard(secondDevice, ragout)).toHaveCount(0, { timeout: 15000 });
+  await expect(menuSummary(firstDevice, 'Порції страв за тиждень')).toContainText('5');
+  assert.deepEqual((await cloudSnapshot(secondDevice, 'smakota-planner')).menuEntries.map(({ recipeId, servings }) => [recipeId, servings]),
+    [['roasted-chicken-potatoes', 5]]);
   await independent.close();
   await traveler.close();
 
@@ -337,7 +411,7 @@ try {
 
   assert.deepEqual(errors, []);
 
-  console.log('Production browser flow passed: configuration, auth, guest mode, UID isolation, cross-device sync, import, offline queue, conflicts and simultaneous transfers.');
+  console.log('Production browser flow passed: configuration, auth, guest mode, UID isolation, cross-device sync, import, offline queue, conflicts, simultaneous transfers, menu totals, online/offline deletion and undo.');
 } finally {
   await browser?.close();
   await deleteApp(app);

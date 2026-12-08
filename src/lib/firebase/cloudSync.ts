@@ -4,10 +4,12 @@ import type { FirebaseServices } from './client';
 import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument } from './userSchema';
 import { userStorage, type UserStorage } from '@/src/lib/localStorage';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
+import { PLANNER_STORAGE_KEY } from '@/src/lib/plannerStorage';
+import type { MenuUndo } from '@/src/lib/mealPlan';
 import { currentMenuWeek } from '@/src/lib/menuWeeks';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
 import { previewGuestImport } from './guestImport';
-import { isCookingKey, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, sameRecord,
+import { isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord,
   snapshotChanges, SYNC_KEYS, type RecordChange, type SnapshotMap, type SyncRecord } from './syncRecords';
 
 export type SyncStatus = 'saved' | 'syncing' | 'offline' | 'pending' | 'error' | 'conflict';
@@ -20,6 +22,7 @@ type Operation = {
   week: string;
   critical?: { kind: CriticalKind; revision: number };
   keepLocal?: boolean;
+  menuUndo?: MenuUndo;
   claimed?: boolean;
 };
 type Cache = {
@@ -69,8 +72,10 @@ function decodeCache(raw: string | null, storage: UserStorage): Cache {
   } catch { throw new Error('Account sync cache could not be read'); }
 }
 
-function operationChanges(operation: Operation) {
-  return snapshotChanges(operation.before, operation.after, operation.week, operation.key);
+function operationChanges(operation: Operation, cloud: Cache['cloud']) {
+  const before = repairCachedMenuLinks(operation.before, cloud);
+  const after = repairCachedMenuLinks(operation.after, cloud);
+  return snapshotChanges(before, after, operation.week, operation.key);
 }
 
 function grouped<T>(items: readonly T[], size: number) {
@@ -104,7 +109,7 @@ export class CloudSync {
         if (!isSyncedKey(key)) return this.legacy.read(key);
         try {
           const { cache } = this.read();
-          const local = cache.snapshots[key];
+          const local = (key === PLANNER_STORAGE_KEY ? repairCachedMenuLinks(cache.snapshots, cache.cloud) : cache.snapshots)[key];
           if (local !== undefined) return { ok: true, value: local };
           return cache.synced ? { ok: true, value: null } : this.legacy.read(key);
         } catch { return { ok: false }; }
@@ -150,7 +155,7 @@ export class CloudSync {
     };
   };
 
-  private stage(key: string, value: string, kind?: CriticalKind) {
+  private stage(key: string, value: string, kind?: CriticalKind, menuUndo?: MenuUndo) {
     const { cache } = this.read();
     if (this.closed || (kind && (!navigator.onLine || !cache.synced || cache.operations.length || this.status === 'offline'))) return null;
     const relevantKeys = isCookingKey(key) ? [key] : key === 'smakota-cart' || key === 'smakota-planner'
@@ -162,9 +167,11 @@ export class CloudSync {
     }));
     if (before[key] === value) return 'unchanged';
     const last = cache.operations.at(-1);
-    const combine = !kind && !last?.critical && !last?.claimed && last?.key === key;
+    const combine = !kind && !menuUndo && !last?.critical && !last?.menuUndo && !last?.claimed && last?.key === key &&
+      (key !== PLANNER_STORAGE_KEY || relevantKeys.every((name) => last.after[name] === before[name]));
     const operation: Operation = { id: combine ? last.id : newInventoryId(), key,
       before: combine ? last.before : before, after: { ...before, [key]: value }, week: combine ? last.week : currentMenuWeek(),
+      ...(menuUndo && { menuUndo }),
       ...(kind && { critical: { kind, revision: cache.signal?.revision ?? 0 } }) };
     const snapshots = kind ? cache.snapshots : { ...cache.snapshots, [key]: value };
     const operations = combine ? [...cache.operations.slice(0, -1), operation] : [...cache.operations, operation];
@@ -177,6 +184,10 @@ export class CloudSync {
   // Call from the same storage transaction that validated the local inventory action.
   stageCritical(key: string, value: string, kind: CriticalKind) {
     return this.stage(key, value, kind);
+  }
+
+  stageMenuUndo(value: string, menuUndo: MenuUndo) {
+    return this.stage(PLANNER_STORAGE_KEY, value, undefined, menuUndo);
   }
 
   async setValue(key: string, value: string) {
@@ -278,12 +289,17 @@ export class CloudSync {
       for (const operation of operations) {
         if (operation.critical) continue;
         try {
-          for (const change of await operationChanges(operation)) {
-            const id = recordKey((change.after ?? change.before)!);
+          for (const change of await operationChanges(operation, cloud)) {
+            const record = (change.after ?? change.before)!;
+            const id = recordKey(record);
             // Keep unsent edits visible with the pending/conflict indicator.
             const current = overlay[id] ?? null;
+            if (record.collection === 'menuEntries' && overlay[id] === null && !change.before &&
+                !isMenuUndo(record, operation.menuUndo) && !operation.keepLocal) continue;
             const rebased = rebaseRecord(withoutDefaultExpectation(change, current), current);
-            overlay[id] = 'next' in rebased ? rebased.next ?? null : change.after;
+            if ('next' in rebased) overlay[id] = rebased.next ?? null;
+            // A pending edit may conflict with a remote deletion, but cannot make that meal active again.
+            else if (current || change.before?.collection !== 'menuEntries') overlay[id] = change.after;
           }
         } catch {
           // An unrepresentable local change stays in its original durable operation.
@@ -293,7 +309,10 @@ export class CloudSync {
       const snapshots = projectSnapshots(rows, cache.snapshots);
       for (const operation of operations) {
         if (!operation.critical && cache.failure?.operationId === operation.id && cache.failure.status === 'error') {
-          snapshots[operation.key] = operation.after[operation.key];
+          // Keep the failed draft in the queue without hiding a menu archive behind its stale snapshot.
+          if (operation.key === PLANNER_STORAGE_KEY &&
+              Object.entries(cloud).some(([key, record]) => record === null && key.startsWith('menuEntries/'))) continue;
+          snapshots[operation.key] = repairCachedMenuLinks(operation.after, cloud)[operation.key];
         }
       }
       const saved = await withStorageTransaction(this.cacheKey, () => {
@@ -330,7 +349,7 @@ export class CloudSync {
         if (current.failure) { this.setStatus(current.failure.status); return; }
         if (!active) { this.setStatus(this.serverOffline ? 'offline' : 'saved'); return; }
         this.setStatus('syncing');
-        const changes = (await operationChanges(active)).map((change) =>
+        const changes = (await operationChanges(active, current.cloud)).map((change) =>
           withoutDefaultExpectation(change, current.cloud[recordKey((change.after ?? change.before)!)] ?? null));
         const items = changes.filter(({ before, after }) => (after ?? before)?.collection === 'pantry');
         const other = changes.filter((change) => !items.includes(change));
@@ -341,7 +360,8 @@ export class CloudSync {
         } else {
           const parts = [...grouped(items, STOCK_BATCH_LIMIT), ...grouped(other, 150)];
           for (const [index, part] of parts.entries()) {
-            await this.repo.applySync(part, { operationId: `${active.id}:${index}`, kind: 'adjust', keepLocal: active.keepLocal });
+            await this.repo.applySync(part, { operationId: `${active.id}:${index}`, kind: 'adjust',
+              keepLocal: active.keepLocal, menuUndo: active.menuUndo });
           }
         }
         await this.reconcile(await this.repo.readSignal(), active.id, Boolean(active.critical));

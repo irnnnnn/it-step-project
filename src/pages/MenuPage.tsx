@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Plus, RotateCcw, ShoppingBag, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
-import { usePlanner } from '@/src/context/PlannerContext';
+import { usePlanner, type RemovedMenuDish } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import { BATCH_COOKING_RECIPES } from '@/src/data/recipeThemes';
 import { MEAL_OPTIONS, WEEK_DAYS } from '@/src/data/planner';
@@ -44,7 +44,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const { language, t } = useSettings();
   const { menuEntries, menuWeek, savedMenuWeeks, selectMenuWeek, copyPreviousWeek, updateMenu, saveMenuEntry,
     recipeRestrictions, recipeSubstitutions, selectedDays, selectedMeals, selectedVibes, diners, weeklyBudget,
-    menuPreferences, excludedRecipeIds, excludeMenuDish } = usePlanner();
+    menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, basketMissing, customItems, plannedGroceries, planLoading, planUnavailable,
     planningPantryStock, budgetBasket, preparedMenuBatches } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
@@ -55,7 +55,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const [notice, setNotice] = useState('');
   const [editor, setEditor] = useState<MenuEntryDraft | null>(null);
   const [openDish, setOpenDish] = useState<DishDialog | null>(null);
-  const [removed, setRemoved] = useState<{ week: string; entry: MenuEntry }[]>([]);
+  const [removed, setRemoved] = useState<RemovedMenuDish[]>([]);
 
   useEffect(() => {
     setEditor(null);
@@ -147,25 +147,28 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
       recipeRestrictions, undefined, preparedMenuBatches);
   }
 
-  function removeDish(entry: MenuEntry, exclude: boolean) {
-    if (menuEntries.some(({ leftoverOf }) => leftoverOf === entry.id)) {
+  async function removeDish(entry: MenuEntry, exclude: boolean) {
+    const result = await removeMenuDish(entry.id, exclude);
+    if (result.status === 'has-dependents') {
       setNotice(t('Спочатку відв’яжіть або видаліть готові порції цієї партії в інших днях.',
         'Unlink or remove the cooked servings of this batch on other days first.'));
-      return;
+    } else if (result.status === 'removed') {
+      if (!exclude) setRemoved((items) => [...items, result.dish]);
+      setNotice('');
+    } else {
+      setNotice(t('Не вдалося зберегти видалення в цьому меню.', 'Could not save the removal in this menu.'));
     }
-    if (exclude) excludeMenuDish(entry.id);
-    else {
-      updateMenu((entries) => entries.filter(({ id }) => id !== entry.id));
-      setRemoved((entries) => [...entries, { week: menuWeek, entry }]);
-    }
-    setNotice('');
   }
 
   const undoItem = removed.filter(({ week }) => week === menuWeek).at(-1);
-  function undoRemove() {
+  async function undoRemove() {
     if (!undoItem) return;
-    updateMenu((entries) => entries.some(({ id }) => id === undoItem.entry.id) ? entries : [...entries, undoItem.entry]);
-    setRemoved((items) => items.filter((item) => item !== undoItem));
+    if (await undoMenuRemoval(undoItem)) {
+      setRemoved((items) => items.filter((item) => item !== undoItem));
+      setNotice('');
+    } else {
+      setNotice(t('Не вдалося відновити страву. Спробуйте ще раз.', 'Could not restore the dish. Try again.'));
+    }
   }
 
   function generate(day?: WeekDayId) {

@@ -1,3 +1,4 @@
+import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { isEntityId, isServingCount } from '@/src/lib/domainValidation';
 import { applyRecipeSubstitutions, restoreSubstitutionChoices, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import { BATCH_COOKING_RECIPES } from '@/src/data/recipeThemes';
@@ -26,6 +27,9 @@ export interface MenuEntry extends MealSlot {
   leftoverOf?: string;
 }
 
+export const INVALID_LEFTOVER_REFERENCE = '!missing-batch';
+
+export type MenuUndo = { week: string; entryId: string };
 export type MenuEntryDraft = Omit<MenuEntry, 'id' | 'source'> & { id?: string };
 type ResolvedRow = { entry: MenuEntry; recipe: PlannerRecipe | null; conflict: 'missing' | 'restrictions' | 'leftover' | null };
 
@@ -52,7 +56,8 @@ export function restoreMenuEntries(raw: unknown): MenuEntry[] {
       id, recipeId: safeRecipeId, day: parsedDay, meal: parsedMeal, servings, ...(origin ? { source: origin } : {}),
       ...(pinned === true ? { pinned: true } : {}),
       // A corrupted reference must not turn a cooked portion into a new purchase.
-      ...(leftoverOf !== undefined ? { leftoverOf: isEntityId(leftoverOf) ? leftoverOf : '!missing-batch' } : {}),
+      ...(leftoverOf !== undefined && leftoverOf !== null
+        ? { leftoverOf: isEntityId(leftoverOf) ? leftoverOf : INVALID_LEFTOVER_REFERENCE } : {}),
       ...(substitutions !== undefined ? { substitutions: restoreSubstitutionChoices(safeRecipeId, substitutions) } : {}),
     }];
   });
@@ -388,8 +393,8 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
   const best = plans.sort(compare)[0];
   if (!best.additions.length) return entries;
   const scheduled = slots.flatMap((slot) => best.additions.filter((entry) => sameSlot(entry, slot)));
-  nextId = 0;
-  const ids = new Map(scheduled.map(({ id }) => [id, newId()]));
+  // Temporary solver IDs can repeat between runs. Persisted meals must be distinct across devices and deletions.
+  const ids = new Map(scheduled.map(({ id }) => [id, `auto-${newInventoryId()}`]));
   return [...entries, ...scheduled.map((entry) => ({
     ...entry, id: ids.get(entry.id)!,
     ...(entry.leftoverOf && { leftoverOf: ids.get(entry.leftoverOf) ?? entry.leftoverOf }),

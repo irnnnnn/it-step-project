@@ -334,3 +334,54 @@ test('commits a wide inventory change in one transaction using bounded receipts'
   assert.equal((await alice.list('inventoryOperations')).records.length, Math.ceil(ATOMIC_STOCK_LIMIT / 8));
   assert.equal((await alice.readSignal()).revision, 1);
 });
+
+test('archives synced menu meals across devices and restores the same document only on explicit undo', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const dish = { collection: 'menuEntries', id: 'meal-first', data: entry };
+  const neighbor = { collection: 'menuEntries', id: 'meal-second',
+    data: { ...entry, entryId: 'lunch', day: 'tue', position: 1 } };
+  await first.applySync([{ before: null, after: dish }, { before: null, after: neighbor }],
+    { operationId: 'menu-create', kind: 'adjust' });
+  const beforeDeletion = await second.readSignal();
+
+  // A second client changes portions while the first, with an older snapshot, removes a neighboring meal.
+  await second.applySync([{ before: neighbor, after: { ...neighbor, data: { ...neighbor.data, servings: 4 } } }],
+    { operationId: 'menu-portions', kind: 'adjust' });
+  const shifted = { ...neighbor, data: { ...neighbor.data, position: 0 } };
+  await first.applySync([{ before: dish, after: null }, { before: neighbor, after: shifted }],
+    { operationId: 'menu-delete', kind: 'adjust' });
+  const delta = (await second.readSyncChanges('menuEntries', beforeDeletion.time)).documents;
+  assert.equal(delta.find(({ key }) => key === 'menuEntries/meal-first').record, null);
+  assert.equal((await second.get('menuEntries', neighbor.id)).data.servings, 4);
+  const tombstone = await second.get('menuEntries', dish.id);
+  assert.equal(tombstone.deleted, true);
+  assert.equal(tombstone.revision, 2);
+  await assert.rejects(second.applySync([{ before: null, after: dish }], { operationId: 'stale-create', kind: 'adjust' }),
+    failure('conflict'));
+  await assert.rejects(second.applySync([{ before: dish, after: { ...dish, data: { ...dish.data, servings: 5 } } }],
+    { operationId: 'stale-update', kind: 'adjust' }), failure('conflict'));
+  assert.equal((await first.get('menuEntries', dish.id)).deleted, true);
+
+  const restore = [{ before: null, after: dish }];
+  const undo = { operationId: 'undo-menu-delete', kind: 'adjust', menuUndo: { week: monday, entryId: entry.entryId } };
+  await first.applySync(restore, undo);
+  await second.applySync(restore, undo);
+  const published = await second.list('menuEntries');
+  assert.equal(published.records.length, 2);
+  assert.equal(published.records.find(({ id }) => id === dish.id).revision, 3);
+});
+
+test('overlapping position changes do not block concurrent deletions of different menu meals', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const dish = { collection: 'menuEntries', id: 'dish-1', data: entry };
+  const neighbor = { collection: 'menuEntries', id: 'dish-2', data: { ...entry, entryId: 'neighbor', position: 1 } };
+  const third = { collection: 'menuEntries', id: 'dish-3', data: { ...entry, entryId: 'third', position: 2 } };
+  const move = (before, position) => ({ before, after: { ...before, data: { ...before.data, position } } });
+  const opts = (operationId) => ({ operationId, kind: 'adjust' });
+  await first.applySync([dish, neighbor, third].map((after) => ({ before: null, after })), opts('three-meals'));
+  await second.applySync([{ before: neighbor, after: null }, move(third, 1)], opts('delete-neighbor'));
+  await first.applySync([{ before: dish, after: null }, move(neighbor, 0), move(third, 1)], opts('delete-dish'));
+  assert.deepEqual((await second.list('menuEntries')).records.map(({ id }) => id), [third.id]);
+});

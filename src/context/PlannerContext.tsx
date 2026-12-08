@@ -37,7 +37,8 @@ interface PlannerContextValue extends PlannerState {
   setSelectedDislikes: PlannerSetter<'selectedDislikes'>;
   setWeeklyBudget: PlannerSetter<'weeklyBudget'>;
   setMenuPreferences: PlannerSetter<'menuPreferences'>;
-  excludeMenuDish: (id: string) => void;
+  removeMenuDish: (id: string, exclude: boolean) => Promise<MenuRemovalResult>;
+  undoMenuRemoval: (removed: RemovedMenuDish) => Promise<boolean>;
   clearMenuExclusions: () => void;
   confirmPantryForPlan: (usePantry: boolean) => void;
   updateMenu: PlannerSetter<'menuEntries'>;
@@ -49,6 +50,9 @@ interface PlannerContextValue extends PlannerState {
   requestAutoFill: () => void;
   resetPlanner: () => void;
 }
+
+export type RemovedMenuDish = { week: string; entry: MenuEntry; index: number };
+type MenuRemovalResult = { status: 'removed'; dish: RemovedMenuDish } | { status: 'has-dependents' | 'failed' };
 
 const PlannerContext = createContext<PlannerContextValue | null>(null);
 const schema = {
@@ -120,13 +124,34 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       setSelectedDislikes: setter('selectedDislikes'),
       setWeeklyBudget: setter('weeklyBudget'),
       setMenuPreferences: setter('menuPreferences'),
-      excludeMenuDish: (id) => setState((prev) => {
-        if (prev.menuWeek !== state.menuWeek) return prev;
-        const entry = prev.menuEntries.find((item) => item.id === id);
-        if (!entry) return prev;
-        return { ...prev, excludedRecipeIds: [...new Set([...prev.excludedRecipeIds, entry.recipeId])],
-          menuEntries: prev.menuEntries.filter((item) => item.id !== id), hasInitializedPlan: true };
-      }),
+      removeMenuDish: async (id, exclude) => {
+        let removed: RemovedMenuDish | undefined;
+        let remaining: MenuEntry[] | undefined;
+        let hasDependents = false;
+        const saved = await persist((prev) => {
+          if (prev.menuWeek !== state.menuWeek) return prev;
+          const index = prev.menuEntries.findIndex((entry) => entry.id === id);
+          if (index < 0) return prev;
+          hasDependents = prev.menuEntries.some(({ leftoverOf }) => leftoverOf === id);
+          if (hasDependents) return prev;
+          const entry = prev.menuEntries[index];
+          removed = { week: prev.menuWeek, entry, index };
+          remaining = prev.menuEntries.filter((entry) => entry.id !== id);
+          return { ...prev, menuEntries: remaining, hasInitializedPlan: true,
+            excludedRecipeIds: exclude ? [...new Set([...prev.excludedRecipeIds, entry.recipeId])] : prev.excludedRecipeIds };
+        });
+        if (removed && saved.menuEntries === remaining) return { status: 'removed', dish: removed };
+        return { status: hasDependents ? 'has-dependents' : 'failed' };
+      },
+      undoMenuRemoval: async ({ week, entry, index }) => {
+        const saved = await persist((prev) => {
+          if (prev.menuWeek !== week || prev.menuEntries.some(({ id }) => id === entry.id)) return prev;
+          const menuEntries = [...prev.menuEntries];
+          menuEntries.splice(index, 0, entry);
+          return { ...prev, menuEntries, hasInitializedPlan: true };
+        }, false, undefined, { week, entryId: entry.id });
+        return saved.menuWeek === week && saved.menuEntries.some(({ id }) => id === entry.id);
+      },
       clearMenuExclusions: () => setState((prev) => ({ ...prev, excludedRecipeIds: [] })),
       confirmPantryForPlan: (usePantryForPlan: boolean) => setState((prev) => ({ ...prev, usePantryForPlan, activeStep: 'budget' })),
       updateMenu,

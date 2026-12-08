@@ -7,7 +7,8 @@ import { asRecord } from '@/src/lib/localStorage';
 import { isBoundedInteger } from '@/src/lib/domainValidation';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 import { isInventoryCommand, prepareInventoryCommand, type InventoryCommand } from './operations';
-import { liveRecord, rebaseRecord, recordKey, sameRecord, type RecordChange, type SyncRecord } from './syncRecords';
+import type { MenuUndo } from '@/src/lib/mealPlan';
+import { isMenuUndo, liveRecord, rebaseRecord, recordKey, sameRecord, type RecordChange, type SyncRecord } from './syncRecords';
 import { ATOMIC_STOCK_LIMIT, PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, type SyncCollection, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
   type EditableCollection, type PagedCollection, type UserCollection, type UserPayload, type UserRecord } from './userSchema';
 
@@ -139,7 +140,7 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
       });
     },
     applySync(changes: readonly RecordChange[], options: {
-      operationId: string; kind: InventoryCommand['kind']; strictRevision?: number; keepLocal?: boolean; importing?: boolean;
+      operationId: string; kind: InventoryCommand['kind']; strictRevision?: number; keepLocal?: boolean; importing?: boolean; menuUndo?: MenuUndo;
     }) {
       return perform(async () => {
         guard();
@@ -163,6 +164,8 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
             const cloud = document && !document.deleted
               ? liveRecord({ collection: descriptor.collection, id: descriptor.id, data: document.data } as SyncRecord) : null;
             if (options.importing && document && !sameRecord(change.after, cloud)) throw new UserDataError('conflict');
+            if (document?.deleted && descriptor.collection === 'menuEntries' && !change.before &&
+                !isMenuUndo(descriptor, options.menuUndo) && !options.keepLocal) throw new UserDataError('conflict');
             const result = rebaseRecord(change, cloud, options.keepLocal);
             if ('conflict' in result) throw new UserDataError('conflict');
             return { ref, document, descriptor, cloud, next: result.next };

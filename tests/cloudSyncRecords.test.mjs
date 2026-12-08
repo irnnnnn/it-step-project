@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { encodeRecords, projectSnapshots, rawSnapshot, rebaseRecord, snapshotChanges } from '../src/lib/firebase/syncRecords.ts';
+import { encodeRecords, projectSnapshots, rawSnapshot, rebaseRecord, recordKey, repairCachedMenuLinks, snapshotChanges } from '../src/lib/firebase/syncRecords.ts';
 
 const week = '2026-12-07';
 
 test('round trips a populated cart, weekly menu, cookbook, history and progress through typed sync records', async () => {
-  const menuEntry = { id: 'entry-1', recipeId: 'vegetable-ragout', day: 'mon', meal: 'dinner', servings: 3, source: 'manual' };
+  const menuEntry = { id: 'entry-1', recipeId: 'vegetable-ragout', day: 'mon', meal: 'dinner', servings: 3, source: 'manual', pinned: true, substitutions: { 5: 'canned-tomatoes' } };
   const cart = {
     selectedStoreId: 'silpo',
     pantryStock: { potato: { quantity: 500, unit: 'g' }, milk: { quantity: null, unit: null } },
@@ -37,7 +37,7 @@ test('round trips a populated cart, weekly menu, cookbook, history and progress 
   assert.equal(nextCart.entries.potato.checkedId, 'check-2');
   assert.equal(nextCart.customItems[0].checkedId, 'check-1');
   assert.equal(nextCart.selectedStoreId, 'silpo');
-  assert.equal(JSON.parse(projected['smakota-planner']).data.menuEntries[0].servings, 3);
+  assert.deepEqual(JSON.parse(projected['smakota-planner']).data.menuEntries, [menuEntry]);
   assert.equal(JSON.parse(projected['smakota-cookbook']).data.notes['vegetable-ragout'], 'A note');
   assert.equal(projected[progressKey], snapshots[progressKey]);
   assert.equal(projected['smakota-theme'], 'dark');
@@ -54,4 +54,109 @@ test('keeps independent remote settings when retaining local edits and flags ove
   const stock = (quantity) => ({ ...pantry, data: { ...pantry.data, quantity } });
   assert.equal(rebaseRecord({ before: pantry, after: stock(250) }, stock(480)).conflict, true);
   assert.equal(rebaseRecord({ before: pantry, after: stock(250) }, stock(480), true).next.data.quantity, 250);
+});
+
+const plannerKey = 'smakota-planner';
+const scheduledDish = { id: 'scheduled-ragout', recipeId: 'vegetable-ragout', day: 'mon', meal: 'dinner', servings: 3, source: 'manual' };
+const menuSnapshot = (entries) => ({
+  [plannerKey]: rawSnapshot({ menuWeek: week, legacyMenuWeek: week, hasInitializedPlan: true, menuEntries: entries }, 4),
+});
+
+test('ordinary synced meals resolve as cook selections, preserving servings and real batch conflicts', async () => {
+  const { resolveMenuEntries, getResolvedMenuSelections, getBatchServings } = await import('../src/lib/mealPlan.ts');
+  const { PLANNER_RECIPES } = await import('../src/data/plannerRecipes.ts');
+  const { calculateGroceries } = await import('../src/lib/groceryRequirements.ts');
+  const { summarizeMenuNutrition } = await import('../src/lib/menuNutrition.ts');
+  const linked = { ...scheduledDish, id: 'linked', day: 'tue', servings: 2, leftoverOf: scheduledDish.id };
+  const orphan = { ...linked, id: 'orphan', leftoverOf: 'missing-batch' };
+  const { records } = await encodeRecords(menuSnapshot([scheduledDish, linked, orphan]), week);
+  assert.equal(records.find((item) => item.collection === 'menuEntries' && item.data.entryId === scheduledDish.id).data.leftoverOf, null);
+  const { menuEntries } = JSON.parse(projectSnapshots(records, {})[plannerKey]).data;
+  const rows = resolveMenuEntries(menuEntries, new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe])),
+    { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' });
+  assert.deepEqual(rows.map(({ conflict }) => conflict), [null, null, 'leftover']);
+  assert.equal(getBatchServings(rows, menuEntries[0]), 5);
+  const selections = getResolvedMenuSelections(rows);
+  assert.equal(selections[0].servings, 5);
+  assert.ok(calculateGroceries(selections, {}).needs.length > 0);
+  const { SUPERMARKETS } = await import('../src/data/supermarkets.ts');
+  const { createMenuBudgetEvaluator } = await import('../src/lib/menuBudget.ts');
+  const { estimateRecipeIngredientCost, getRecipePriceIndex } = await import('../src/lib/recipeServingCost.ts');
+  const store = SUPERMARKETS[0];
+  const recipe = rows[0].recipe;
+  const cost = estimateRecipeIngredientCost(recipe, getRecipePriceIndex(store), 5);
+  assert.equal(cost.unpriced, 0);
+  assert.ok(cost.amountUah > 0);
+  const budget = createMenuBudgetEvaluator({}, store)(selections);
+  assert.ok(['verified', 'reference'].includes(budget.status) && budget.amountUah > 0 && budget.amountUah < 3500);
+  const summary = summarizeMenuNutrition(rows.slice(0, 2), 1);
+  assert.equal(summary.complete, true);
+  assert.ok(Math.abs(summary.dailyPerPerson.kcal - recipe.nutrition.kcal * 5 / 2) <= 1);
+  assert.ok(summary.dailyPerPerson.proteinG > 0 && summary.dailyPerPerson.fatG > 0 && summary.dailyPerPerson.carbsG > 0);
+  const prepared = new Map([[scheduledDish.id, { recipeId: scheduledDish.recipeId, servings: 4 }]]);
+  assert.equal(resolveMenuEntries(menuEntries.slice(0, 2), new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe])),
+    { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' }, undefined, prepared)[1].conflict, 'leftover');
+});
+
+test('deleting a meal loaded from Firestore produces an archive and undo targets the same document', async () => {
+  const { records } = await encodeRecords(menuSnapshot([scheduledDish]), week);
+  const projected = projectSnapshots(records, {});
+  const entryRecord = records.find(({ collection }) => collection === 'menuEntries');
+  const removed = menuSnapshot([]);
+  const deletes = await snapshotChanges(projected, removed, week, plannerKey);
+  assert.deepEqual(deletes.filter(({ before }) => before?.collection === 'menuEntries'),
+    [{ before: entryRecord, after: null }]);
+  const restores = await snapshotChanges(removed, projected, week, plannerKey);
+  assert.deepEqual(restores.filter(({ after }) => after?.collection === 'menuEntries'),
+    [{ before: null, after: entryRecord }]);
+});
+
+test('repairs cached cloud aliases and already queued removals without erasing genuinely broken or linked meals', async () => {
+  const linked = { ...scheduledDish, id: 'linked', day: 'tue', servings: 2, leftoverOf: scheduledDish.id };
+  const { records } = await encodeRecords(menuSnapshot([scheduledDish, linked]), week);
+  const cloud = Object.fromEntries(records.map((record) => [recordKey(record), record]));
+  const affected = { ...scheduledDish, leftoverOf: '!missing-batch' };
+  const wrongRecipe = { ...affected, recipeId: 'roasted-chicken-potatoes' };
+  const genuinelyBroken = { ...affected, id: 'legacy-unknown-batch' };
+  const unaffectedWeek = '2026-12-14';
+
+  const oldCache = {
+    [plannerKey]: rawSnapshot({
+      menuWeek: week, legacyMenuWeek: week, hasInitializedPlan: true, menuEntries: [affected, linked, genuinelyBroken],
+      savedMenuWeeks: { [unaffectedWeek]: { entries: [affected], initialized: true } },
+    }, 4),
+  };
+  const clean = repairCachedMenuLinks(oldCache, cloud);
+  assert.deepEqual(JSON.parse(clean[plannerKey]).data.menuEntries, [scheduledDish, linked, genuinelyBroken]);
+  assert.deepEqual(JSON.parse(clean[plannerKey]).data.savedMenuWeeks[unaffectedWeek].entries, [affected]);
+  const wrongRecipeCache = menuSnapshot([wrongRecipe]);
+  assert.equal(repairCachedMenuLinks(wrongRecipeCache, cloud), wrongRecipeCache);
+  assert.equal(repairCachedMenuLinks(oldCache, {}), oldCache);
+
+  const savedWeek = {
+    [plannerKey]: rawSnapshot({ menuWeek: unaffectedWeek, legacyMenuWeek: week, menuEntries: [],
+      savedMenuWeeks: { [week]: { entries: [affected, linked], initialized: true } } }, 4),
+  };
+  assert.deepEqual(JSON.parse(repairCachedMenuLinks(savedWeek, cloud)[plannerKey]).data.savedMenuWeeks[week].entries,
+    [scheduledDish, linked]);
+
+  const poisonedBefore = menuSnapshot([affected]);
+  const queuedAfter = menuSnapshot([]);
+  const queuedChanges = await snapshotChanges(repairCachedMenuLinks(poisonedBefore, cloud), queuedAfter, week, plannerKey);
+  assert.deepEqual(queuedChanges.filter(({ before }) => before?.collection === 'menuEntries'), [{
+    before: records.find(({ collection, data }) => collection === 'menuEntries' && data.entryId === scheduledDish.id),
+    after: null,
+  }]);
+});
+
+test('legacy planner snapshots accept nullable batch links without losing prior portions or substitutions', async () => {
+  const { restorePlanner } = await import('../src/lib/plannerStorage.ts');
+  const stale = { ...scheduledDish, leftoverOf: null, pinned: true, substitutions: {} };
+  const saved = restorePlanner({ menuWeek: week, menuEntries: [stale], plannedRecipeIds: ['omelet'] }, 3, week);
+  assert.deepEqual(saved.menuEntries, [{ ...scheduledDish, pinned: true, substitutions: {} }]);
+  const { records, issues } = await encodeRecords({
+    [plannerKey]: rawSnapshot({ menuWeek: week, menuEntries: [stale] }, 3),
+  }, week);
+  assert.equal(issues.some(({ reason }) => reason === 'unsupported-record'), false);
+  assert.equal(records.find(({ collection }) => collection === 'menuEntries').data.leftoverOf, null);
 });

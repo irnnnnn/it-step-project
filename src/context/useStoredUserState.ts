@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getStoredVersion, isCompatibleStoredState, parseStoredState, preserveStorageSnapshot, preservesSavedValues, reportStorageFailure } from '@/src/lib/localStorage';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
 
+import type { MenuUndo } from '@/src/lib/mealPlan';
 import type { CriticalKind } from '@/src/lib/firebase/cloudSync';
 import { useUserDataScope } from './UserDataScope';
 
@@ -38,7 +39,7 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
     setSnapshot(next);
   }, []);
 
-  const update = useCallback(async (apply: (current: T) => T, migrate = false, kind?: CriticalKind): Promise<T> => {
+  const update = useCallback(async (apply: (current: T) => T, migrate = false, kind?: CriticalKind, menuUndo?: MenuUndo): Promise<T> => {
     try {
       if (cloud && kind) await cloud.flushBeforeCritical();
       let critical: { id: string; data: T } | undefined;
@@ -69,7 +70,7 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
           if (id) critical = { id, data };
           return current;
         }
-        if (value !== raw && !storage.write(key, value)) {
+        if (value !== raw && !(cloud && menuUndo ? cloud.stageMenuUndo(value, menuUndo) : storage.write(key, value))) {
           publish({ raw, data: current });
           return current;
         }
