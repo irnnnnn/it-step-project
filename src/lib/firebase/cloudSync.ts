@@ -92,6 +92,7 @@ export class CloudSync {
   private busy?: Promise<void>;
   private timer?: ReturnType<typeof setTimeout>;
   private observedSignal?: SyncSignal | null;
+  private serverOffline = false;
 
   constructor(readonly uid: string, services: FirebaseServices) {
     if (services.auth.currentUser?.uid !== uid) throw new UserDataError('signed-out');
@@ -215,7 +216,12 @@ export class CloudSync {
     window.addEventListener('storage', otherTab);
     window.addEventListener('online', wake);
     window.addEventListener('offline', wake);
-    const stopListening = this.repo.observeSync((signal) => { this.observedSignal = signal; wake(); }, (offline) => {
+    const stopListening = this.repo.observeSync((signal) => {
+      this.serverOffline = false;
+      this.observedSignal = signal;
+      wake();
+    }, (offline) => {
+      this.serverOffline = offline;
       this.setStatus(offline ? 'offline' : 'error');
       if (offline) this.schedule();
     });
@@ -322,7 +328,7 @@ export class CloudSync {
         });
         active = current.operations[0];
         if (current.failure) { this.setStatus(current.failure.status); return; }
-        if (!active) { this.setStatus('saved'); return; }
+        if (!active) { this.setStatus(this.serverOffline ? 'offline' : 'saved'); return; }
         this.setStatus('syncing');
         const changes = (await operationChanges(active)).map((change) =>
           withoutDefaultExpectation(change, current.cloud[recordKey((change.after ?? change.before)!)] ?? null));
@@ -426,8 +432,15 @@ export class CloudSync {
       else if (sameRecord(cache.cloud[key], record)) review.unchanged++;
       else review.conflicts.push({ local: record, cloud: cache.cloud[key] });
     }
-    // Keep related menu plans, cooking records and cookbook collections together where a parent differs.
+    // A date belongs to its original stock, and an imported deduction could otherwise be undone against unrelated stock.
     const groups = new Set(review.conflicts.map(({ local }) => importGroup(local)).filter(Boolean));
+    const incomingStock = new Map(stocks.map((record) => [record.id, record]));
+    if (review.records.some((record) => {
+      if (record.collection !== 'cookingDeductions') return false;
+      const id = record.data.ingredientId;
+      const existing = cache.cloud[`pantry/${id}`] ?? null;
+      return existing !== null && !sameRecord(existing, incomingStock.get(id) ?? null);
+    })) groups.add('history');
     const compatible = review.records.filter((record) => !groups.has(importGroup(record)));
     review.skippedRelated = review.records.length - compatible.length;
     review.records = compatible;
@@ -449,9 +462,11 @@ export class CloudSync {
 
 function importGroup(record: SyncRecord) {
   switch (record.collection) {
-    case 'menuEntries': case 'menuWeeks': case 'plannerPreferences': case 'substitutions': case 'recipeExclusions':
-    case 'cookingHistory': case 'cookingDeductions':
-      return 'planner-and-history';
+    case 'menuEntries': case 'menuWeeks': case 'plannerPreferences': case 'recipeExclusions': return 'menu';
+    case 'cookingHistory': case 'cookingDeductions': return 'history';
+    case 'substitutions': return record.data.historyId ? 'history' : 'menu';
+    case 'pantry': return `stock/${record.id}`;
+    case 'pantryDetails': return record.data.ingredientId ? `stock/${record.data.ingredientId}` : '';
     case 'collections': return `collection/${record.id}`;
     case 'collectionRecipes': return `collection/${record.data.collectionId}`;
     case 'shoppingLists': case 'shoppingItems': return 'shopping';

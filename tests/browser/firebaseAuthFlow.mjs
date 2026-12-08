@@ -262,6 +262,19 @@ try {
   await expect(firstDevice.getByText('800 г', { exact: true })).toBeVisible({ timeout: 15000 });
   await secondDevice.goto(origin + '/pantry');
   await expect(secondDevice.getByText('800 г', { exact: true })).toBeVisible({ timeout: 15000 });
+  await firstDevice.evaluate(() => {
+    const guest = JSON.parse(localStorage.getItem('smakota-cart'));
+    guest.data.cookingHistory.push({
+      id: 'additional-local-history', recipeId: 'vegetable-ragout', servings: 2, cookedAt: '2026-12-06T11:00:00.000Z',
+      note: '', reversed: false, deductions: [{ pantryId: 'potato', value: 100, unit: 'g', stockUnit: 'g' }],
+    });
+    localStorage.setItem('smakota-cart', JSON.stringify(guest));
+  });
+  await account(firstDevice);
+  await button(firstDevice, 'Переглянути гостьові дані').click();
+  await expect(firstDevice.getByText(/Пов’язаних записів пропущено: 2/)).toBeVisible({ timeout: 15000 });
+  await expect(button(firstDevice, 'Перенести дані до акаунту')).toBeDisabled();
+
   for (const device of [firstDevice, secondDevice]) {
     await device.goto(origin + '/shopping-list');
     await button(device, 'Перенести в запаси').click();
@@ -270,8 +283,10 @@ try {
     await dialog.getByRole('spinbutton', { name: 'Придбано · Чай з дому' }).fill('100');
     await dialog.getByRole('combobox', { name: 'Одиниця · Чай з дому' }).selectOption('g');
   }
-  await Promise.all([firstDevice, secondDevice].map((device) =>
-    button(device.getByRole('dialog', { name: 'Перенести покупки в запаси' }), 'Підтвердити перенесення (1)').click()));
+  const transfers = [firstDevice, secondDevice].map((device) =>
+    device.getByRole('dialog', { name: 'Перенести покупки в запаси' }));
+  await Promise.all(transfers.map((dialog) => expect(button(dialog, 'Підтвердити перенесення (1)')).toBeEnabled()));
+  await Promise.all(transfers.map((dialog) => dialog.locator('form').evaluate((form) => form.requestSubmit())));
   await expect.poll(async () => (await cloudSnapshot(firstDevice, 'smakota-cart'))?.pantryStock.potato.quantity,
     { timeout: 18000 }).toBe(900);
   await expect.poll(async () => (await cloudSnapshot(secondDevice, 'smakota-cart'))?.pantryStock.potato.quantity,
