@@ -188,3 +188,28 @@ test('concurrent offline recipe views keep entries from both devices and dedupli
     activity('remote', 'local', 'original'));
   assert.deepEqual(merged.next.data.viewed, ['newer', 'local', 'remote', 'original']);
 });
+
+test('merges independent first edits against absent account preferences and compares equivalent stock', () => {
+  const defaults = { systemTheme: false, recommendations: true, avatar: 'provider' };
+  const app = (data) => ({ collection: 'appPreferences', id: 'main', data: { ...defaults, ...data } });
+  const result = rebaseRecord({ before: null, after: app({ recommendations: false }) }, app({ systemTheme: true }));
+  assert.deepEqual(result.next, app({ recommendations: false, systemTheme: true }));
+  const stock = (quantity, unit, lastOperationId) => ({ collection: 'pantry', id: 'potato', data: {
+    present: true, quantity, unit, lastOperationId,
+  } });
+  assert.deepEqual(rebaseRecord({ before: stock(500, 'g', 'prior'), after: stock(1000, 'g', 'local') },
+    stock(1, 'kg', 'remote')), { next: stock(1, 'kg', 'remote') });
+});
+
+test('resolving overlapping fields preserves independent changes and rejects a stale decision', () => {
+  const preferences = (budget, store, mode) => ({ collection: 'shoppingPreferences', id: 'main',
+    data: { budget, store, mode, priorities: [] } });
+  const change = { before: preferences(3500, 'atb', 'balanced'), after: preferences(2600, 'silpo', 'balanced') };
+  const remote = preferences(3100, 'atb', 'variety');
+  const conflict = rebaseRecord(change, remote);
+  assert.deepEqual(conflict.fields, ['budget']);
+  const resolution = { choice: 'cloud', cloud: remote, fields: conflict.fields };
+  assert.deepEqual(rebaseRecord(change, remote, false, resolution).next, preferences(3100, 'silpo', 'variety'));
+  assert.deepEqual(rebaseRecord(change, preferences(3100, 'atb', 'economy'), false, resolution).next, preferences(3100, 'silpo', 'economy'));
+  assert.deepEqual(rebaseRecord(change, preferences(3200, 'atb', 'economy'), false, resolution).fields, ['budget']);
+});

@@ -1,28 +1,41 @@
 import { accountStorageKey, accountStorageLocalKey, createAccountStorage } from './accountStorage';
-import { createUserRepository, UserDataError, type SyncSignal } from './repository';
+import { createUserRepository, SyncConflictError, UserDataError, type SyncSignal } from './repository';
 import type { FirebaseServices } from './client';
 import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, signalCollection } from './userSchema';
 import { userStorage, type UserStorage } from '@/src/lib/localStorage';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
+import { CART_STORAGE_KEY } from '@/src/lib/cartStorage';
 import { PLANNER_STORAGE_KEY } from '@/src/lib/plannerStorage';
 import type { MenuUndo } from '@/src/lib/mealPlan';
 import { currentMenuWeek } from '@/src/lib/menuWeeks';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
 import { PERSONAL_COLLECTIONS } from '@/src/lib/accountOptions';
+import { stableDigest } from './operations';
 import { previewGuestImport } from './guestImport';
-import { isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord,
-  snapshotChanges, SETTINGS_KEYS, SYNC_KEYS, type RecordChange, type SnapshotMap, type SyncRecord } from './syncRecords';
+import { encodeRecords, isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord,
+  snapshotChanges, storedReader, SETTINGS_KEYS, SYNC_KEYS, COOKBOOK_KEY, type RecordChange, type RecordResolution, type SnapshotMap, type SyncRecord, type SyncRecordConflict } from './syncRecords';
 
-export type SyncStatus = 'saved' | 'syncing' | 'offline' | 'pending' | 'error' | 'conflict';
+export type SyncStatus = 'saved' | 'syncing' | 'offline' | 'pending' | 'error' | 'conflict' | 'review';
 export type CriticalKind = 'cook' | 'undo-cook' | 'purchase';
+const criticalDependencies = {
+  cook: ['menuEntries', 'substitutions', 'cookingHistory'],
+  'undo-cook': [],
+  purchase: ['shoppingItems', 'plannerPreferences', 'menuEntries', 'substitutions'],
+} as const;
+type Revisions = Partial<SyncSignal['versions']>;
+type Failure = { operationId: string; status: 'error' | 'conflict' | 'review'; records?: SyncRecordConflict[];
+  stagedAt?: string; reviewRequired?: boolean };
 type Operation = {
   id: string;
   key: string;
   before: SnapshotMap;
   after: SnapshotMap;
   week: string;
-  critical?: { kind: CriticalKind; revision: number };
-  keepLocal?: boolean;
+  critical?: { kind: CriticalKind; revision: number; versions?: Revisions };
+  stagedAt?: string;
+  resolutions?: Record<string, RecordResolution>;
+  stockRestores?: Record<string, number>;
+  sentParts?: number;
   menuUndo?: MenuUndo;
   claimed?: boolean;
 };
@@ -31,10 +44,11 @@ type Cache = {
   synced: boolean;
   signal: SyncSignal | null;
   cloud: Record<string, SyncRecord | null>;
+  stockRevisions?: Record<string, number>;
   snapshots: SnapshotMap;
   operations: Operation[];
   acknowledged?: string[];
-  failure?: { operationId: string; status: 'error' | 'conflict' };
+  failure?: Failure;
 };
 export type ImportReview = Awaited<ReturnType<CloudSync['reviewImport']>>;
 type EditableImport = {
@@ -43,6 +57,7 @@ type EditableImport = {
   unchanged: number;
   issues: number;
   skippedRelated: number;
+  guestFingerprints?: string[];
 };
 export type ImportSource = 'guest' | 'previous';
 
@@ -96,9 +111,12 @@ export class CloudSync {
   private listeners = new Set<() => void>();
   private closed = false;
   private busy?: Promise<void>;
+  private wakeDuringRun = false;
   private timer?: ReturnType<typeof setTimeout>;
   private observedSignal?: SyncSignal | null;
   private serverOffline = false;
+  private guestNotice = false;
+  private guestRequest = 0;
 
   constructor(readonly uid: string, services: FirebaseServices) {
     if (services.auth.currentUser?.uid !== uid) throw new UserDataError('signed-out');
@@ -170,10 +188,14 @@ export class CloudSync {
     const last = cache.operations.at(-1);
     const combine = !kind && !menuUndo && !last?.critical && !last?.menuUndo && !last?.claimed && last?.key === key &&
       (key !== PLANNER_STORAGE_KEY || relevantKeys.every((name) => last.after[name] === before[name]));
+    const stockRestores = key === CART_STORAGE_KEY ? { ...((combine && last?.stockRestores) || {}),
+      ...Object.fromEntries(Object.entries(cache.stockRevisions ?? {}).filter(([id]) => cache.cloud[`pantry/${id}`] === null)) } : undefined;
     const operation: Operation = { id: combine ? last.id : newInventoryId(), key,
       before: combine ? last.before : before, after: { ...before, [key]: value }, week: combine ? last.week : currentMenuWeek(),
-      ...(menuUndo && { menuUndo }),
-      ...(kind && { critical: { kind, revision: cache.signal?.revision ?? 0 } }) };
+      stagedAt: new Date().toISOString(), ...(stockRestores && { stockRestores }), ...(menuUndo && { menuUndo }),
+      ...(kind && { critical: { kind, revision: cache.signal?.revision ?? 0, versions: Object.fromEntries(
+        criticalDependencies[kind].map((name) => [name, cache.signal?.versions[name] ?? 0]),
+      ) } }) };
     const snapshots = kind ? cache.snapshots : { ...cache.snapshots, [key]: value };
     const operations = combine ? [...cache.operations.slice(0, -1), operation] : [...cache.operations, operation];
     if (!this.save({ ...cache, snapshots, operations })) return null;
@@ -234,7 +256,11 @@ export class CloudSync {
 
   start() {
     const wake = () => this.schedule();
-    const otherTab = (event: StorageEvent) => { if (event.key === this.cacheKey) wake(); };
+    const otherTab = (event: StorageEvent) => {
+      if (event.key === this.cacheKey) wake();
+      if (event.key === null || (event.key && (guestKeys.includes(event.key) || isCookingKey(event.key) ||
+          event.key === accountStorageKey(this.uid, guestReviewKey)))) void this.refreshGuestNotice();
+    };
     window.addEventListener('storage', otherTab);
     window.addEventListener('online', wake);
     window.addEventListener('offline', wake);
@@ -248,8 +274,9 @@ export class CloudSync {
       if (offline) this.schedule();
     });
     this.schedule(0);
+    void this.refreshGuestNotice();
     const fallback = window.setInterval(() => {
-      if (this.status !== 'saved' && this.status !== 'conflict') this.schedule(0);
+      if (!['saved', 'conflict', 'review'].includes(this.status)) this.schedule(0);
     }, 15000);
     return () => {
       this.closed = true;
@@ -267,12 +294,21 @@ export class CloudSync {
     if (this.closed || this.timer) return;
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      void this.run();
+      if (this.busy) this.wakeDuringRun = true;
+      else void this.run();
     }, delay);
   }
 
   private run() {
-    this.busy ??= this.process().finally(() => { this.busy = undefined; });
+    const process = () => this.process();
+    this.busy ??= (navigator.locks ? navigator.locks.request(`${this.cacheKey}:sync-worker`, { ifAvailable: true },
+      (lock) => lock ? process() : undefined).catch(process) : process()).finally(() => {
+      this.busy = undefined;
+      if (this.wakeDuringRun) {
+        this.wakeDuringRun = false;
+        this.schedule();
+      }
+    });
     return this.busy;
   }
 
@@ -282,6 +318,7 @@ export class CloudSync {
       const olderSignal = cache.signal && (!nextSignal || cache.signal.revision > nextSignal.revision);
       const signal = olderSignal ? cache.signal : nextSignal;
       const changed = SYNC_COLLECTIONS.filter((name) => !cache.synced ||
+        (name === 'pantry' && !cache.stockRevisions) ||
         (isSingletonCollection(name) && PERSONAL_COLLECTIONS.some((collection) => collection === name) &&
           !Object.hasOwn(cache.cloud, `${name}/main`)) ||
         (signal?.versions[signalCollection(name)] ?? 0) !== (cache.signal?.versions[signalCollection(name)] ?? 0));
@@ -289,12 +326,17 @@ export class CloudSync {
       if (!changed.length && operations.length === cache.operations.length) return;
 
       const cloud = { ...cache.cloud };
+      const stockRevisions = { ...cache.stockRevisions };
       // Paginate each collection; older cooking history is already in the UID cache on subsequent opens.
       await Promise.all(changed.map(async (name) => {
         let after: { time: NonNullable<SyncSignal>['time']; id: string } | undefined;
         do {
-          const page = await this.repo.readSyncChanges(name, cache.signal?.time, after);
-          for (const { key, record } of page.documents) cloud[key] = record;
+          const since = name === 'pantry' && !cache.stockRevisions ? undefined : cache.signal?.time;
+          const page = await this.repo.readSyncChanges(name, since, after);
+          for (const { key, record, revision } of page.documents) {
+            cloud[key] = record;
+            if (name === 'pantry' && revision !== null) stockRevisions[key.slice('pantry/'.length)] = revision;
+          }
           after = page.next;
         } while (after && !this.closed);
       }));
@@ -307,12 +349,11 @@ export class CloudSync {
             const id = recordKey(record);
             // Keep unsent edits visible with the pending/conflict indicator.
             const current = overlay[id] ?? null;
-            if (record.collection === 'menuEntries' && overlay[id] === null && !change.before &&
-                !isMenuUndo(record, operation.menuUndo) && !operation.keepLocal) continue;
-            const rebased = rebaseRecord(withoutDefaultExpectation(change, current), current);
-            if ('next' in rebased) overlay[id] = rebased.next ?? null;
-            // A pending edit may conflict with a remote deletion, but cannot make that meal active again.
-            else if (current || change.before?.collection !== 'menuEntries') overlay[id] = change.after;
+            const archived = cloud[id] === null && current === null;
+            if (archived && ((record.collection === 'menuEntries' && !isMenuUndo(record, operation.menuUndo)) ||
+              (record.collection === 'pantry' && (change.before || operation.stockRestores?.[record.id] !== stockRevisions[record.id])))) continue;
+            const rebased = rebaseRecord(withoutDefaultExpectation(change, current), current, false, operation.resolutions?.[id]);
+            overlay[id] = 'next' in rebased ? rebased.next : change.after;
           }
         } catch {
           // An unrepresentable local change stays in its original durable operation.
@@ -331,7 +372,7 @@ export class CloudSync {
       const saved = await withStorageTransaction(this.cacheKey, () => {
         if (this.closed) return true;
         if (this.read().raw !== raw) return false;
-        if (!this.save({ ...cache, synced: true, signal, cloud, snapshots, operations,
+        if (!this.save({ ...cache, synced: true, signal, cloud, stockRevisions, snapshots, operations,
           ...(confirmed && completed && { acknowledged: [...(cache.acknowledged ?? []).slice(-23), completed] }),
           ...(completed === cache.failure?.operationId && { failure: undefined }) })) throw new Error('Cloud cache write failed');
         return true;
@@ -353,8 +394,12 @@ export class CloudSync {
         const current = await withStorageTransaction(this.cacheKey, () => {
           const { cache } = this.read();
           const [first, ...remaining] = cache.operations;
-          if (this.closed || cache.failure || !first || first.claimed) return cache;
-          const locked = { ...cache, operations: [{ ...first, claimed: true }, ...remaining] };
+          if (this.closed || !first) return cache;
+          // Reclassify conflicts saved by older versions using record-level comparisons.
+          const legacyConflict = cache.failure?.status === 'conflict' && !cache.failure.records && !cache.failure.reviewRequired;
+          if (cache.failure && !legacyConflict) return cache;
+          if (first.claimed && !legacyConflict) return cache;
+          const locked = { ...cache, ...(legacyConflict && { failure: undefined }), operations: [{ ...first, claimed: true }, ...remaining] };
           if (!this.save(locked)) throw new Error('Unable to save queued change');
           return locked;
         });
@@ -368,13 +413,17 @@ export class CloudSync {
         const other = changes.filter((change) => !items.includes(change));
         if (active.critical && (items.length > ATOMIC_STOCK_LIMIT || changes.length > 400)) throw new UserDataError('invalid-data');
         if (active.critical) {
-          await this.repo.applySync(changes, { operationId: active.id, kind: active.critical.kind,
-            strictRevision: active.critical.revision });
+          if (!active.sentParts) {
+            await this.repo.applySync(changes, { operationId: active.id, kind: active.critical.kind,
+              stockRestores: active.stockRestores, strictVersions: active.critical.versions, strictRevision: active.critical.versions ? undefined : active.critical.revision });
+            await this.markSent(active.id, 1);
+          }
         } else {
           const parts = [...grouped(items, STOCK_BATCH_LIMIT), ...grouped(other, 150)];
-          for (const [index, part] of parts.entries()) {
-            await this.repo.applySync(part, { operationId: `${active.id}:${index}`, kind: 'adjust',
-              keepLocal: active.keepLocal, menuUndo: active.menuUndo });
+          for (let index = active.sentParts ?? 0; index < parts.length; index++) {
+            await this.repo.applySync(parts[index], { operationId: `${active.id}:${index}`, kind: 'adjust',
+              resolutions: active.resolutions, menuUndo: active.menuUndo, stockRestores: active.stockRestores });
+            await this.markSent(active.id, index + 1);
           }
         }
         await this.reconcile(await this.repo.readSignal(), active.id, Boolean(active.critical));
@@ -385,51 +434,105 @@ export class CloudSync {
         this.setStatus('offline');
         return;
       }
-      const status = error instanceof UserDataError && ['conflict', 'operation-collision'].includes(error.code) ? 'conflict' : 'error';
+      if (error instanceof UserDataError && error.code === 'retryable') {
+        this.setStatus('pending');
+        this.schedule(1000);
+        return;
+      }
+      const records = error instanceof SyncConflictError ? error.records : undefined;
+      const reviewRequired = Boolean(active?.critical && error instanceof UserDataError && ['conflict', 'review-required'].includes(error.code));
+      const status = reviewRequired ? 'review' : records?.length ? 'conflict' : 'error';
       if (active) {
         const operationId = active.id;
         await withStorageTransaction(this.cacheKey, () => {
           const { cache } = this.read();
-          if (cache.operations[0]?.id === operationId) this.save({ ...cache, failure: { operationId, status } });
+          if (cache.operations[0]?.id === operationId) this.save({ ...cache, failure: { operationId, status, records,
+            stagedAt: active?.stagedAt, reviewRequired } });
         }).catch(() => {});
       }
       this.setStatus(status);
     }
   }
 
-  failureIsCritical() {
-    try { const { cache } = this.read(); return Boolean(cache.operations[0]?.critical); } catch { return false; }
-  }
-
-  async resolve(action: 'retry' | 'cloud' | 'local') {
-    let discard: string | undefined;
+  private async markSent(id: string, count: number) {
     await withStorageTransaction(this.cacheKey, () => {
       const { cache } = this.read();
       const [first, ...rest] = cache.operations;
-      if (!cache.failure || !first) return;
-      if (action === 'local' && first.critical) return;
-      if (action === 'cloud') { discard = first.id; return; }
-      this.save({ ...cache, failure: undefined, operations: [{ ...first, ...(action === 'local' && { id: newInventoryId() }), keepLocal: action === 'local' }, ...rest] });
+      if (first?.id !== id || (first.sentParts ?? 0) >= count) return;
+      if (!this.save({ ...cache, operations: [{ ...first, sentParts: count }, ...rest] })) throw new Error('Could not confirm queued change');
     });
-    if (discard) {
-      const latest = await this.repo.readSignal();
-      await this.reconcile(latest, discard);
-    }
+  }
+
+  getFailure = () => {
+    try {
+      const { cache } = this.read();
+      return cache.failure ? JSON.stringify({ ...cache.failure, critical: Boolean(cache.operations[0]?.critical) }) : '';
+    } catch { return ''; }
+  };
+
+  async resolveRecord(operationId: string, key: string, choice: RecordResolution['choice']) {
+    await withStorageTransaction(this.cacheKey, () => {
+      const { cache } = this.read();
+      const [first, ...rest] = cache.operations;
+      const conflict = cache.failure?.records?.find((record) => record.key === key);
+      if (!first || first.id !== operationId || first.critical || !conflict || (choice === 'local' && !conflict.canKeepLocal)) return;
+      const resolutions = { ...first.resolutions, [key]: { choice, cloud: conflict.cloud, fields: conflict.fields } };
+      if (!this.save({ ...cache, failure: undefined, operations: [{ ...first, resolutions }, ...rest] })) {
+        throw new Error('Could not save the conflict decision');
+      }
+    });
     this.schedule(0);
   }
 
-  isGuestImportDismissed() {
-    const value = this.legacy.read('guest-import-dismissed');
-    return value.ok && value.value === 'yes';
+  async resolve(action: 'retry' | 'discard-critical') {
+    let discard: string | undefined;
+    await withStorageTransaction(this.cacheKey, () => {
+      const { cache } = this.read();
+      const [first] = cache.operations;
+      if (!cache.failure || !first) return;
+      if (action === 'discard-critical') {
+        if (first.critical) discard = first.id;
+        return;
+      }
+      if (!this.save({ ...cache, failure: undefined })) throw new Error('Could not retry the queued change');
+    });
+    if (discard) await this.reconcile(await this.repo.readSignal(), discard);
+    this.schedule(0);
   }
 
-  dismissGuestImport() {
-    this.legacy.write('guest-import-dismissed', 'yes');
-    this.listeners.forEach((listener) => listener());
+  getGuestNotice = () => this.guestNotice;
+
+  private async refreshGuestNotice() {
+    const request = ++this.guestRequest;
+    try {
+      const fingerprints = await guestFingerprints();
+      if (request !== this.guestRequest || this.closed) return;
+      const reviewed = this.legacy.read(guestReviewKey);
+      if (!reviewed.ok) return;
+      if (reviewed.value === 'yes' && this.legacy.write(guestReviewKey, JSON.stringify(fingerprints))) {
+        this.guestNotice = false;
+      } else {
+        const seen = readFingerprints(reviewed.value);
+        this.guestNotice = fingerprints.some((key) => !seen.includes(key));
+      }
+      this.listeners.forEach((listener) => listener());
+    } catch { /* An unavailable browser store leaves guest data intact. */ }
+  }
+
+  async dismissGuestImport(fingerprints?: readonly string[]) {
+    const reviewed = fingerprints ?? await guestFingerprints();
+    await this.legacy.transact(guestReviewKey, () => {
+      if (this.closed) return;
+      const previous = this.legacy.read(guestReviewKey);
+      if (!previous.ok || !this.legacy.write(guestReviewKey, JSON.stringify([...new Set([
+        ...readFingerprints(previous.value), ...reviewed,
+      ])]))) throw new Error('Could not save the guest data review');
+    });
+    await this.refreshGuestNotice();
   }
 
   getImportPrompt() {
-    const guest = SYNC_KEYS.slice(0, 3).some((key) => {
+    const guest = guestKeys.some((key) => {
       const item = userStorage.read(key);
       return item.ok && item.value !== null;
     }) || enumerateStorageKeys().some(isCookingKey);
@@ -451,14 +554,18 @@ export class CloudSync {
 
   async reviewImport(source: ImportSource): Promise<EditableImport> {
     const { storage, progress } = this.importReader(source);
-    const { records, inventory, issues } = await previewGuestImport(storage, currentMenuWeek(), progress);
+    // Use the same snapshot for the import and its acknowledgment.
+    const snapshot = source === 'guest' ? guestSnapshots() : null;
+    const fingerprints = snapshot ? await guestFingerprints(snapshot) : undefined;
+    const { records, inventory, issues } = await previewGuestImport(snapshot ? storedReader(snapshot) : storage,
+      currentMenuWeek(), snapshot ? Object.keys(snapshot).filter(isCookingKey) : progress);
     const stocks = inventory.flatMap(({ changes }) => changes.map(({ ingredientId, stock }) => ({
       collection: 'pantry' as const, id: ingredientId,
       data: { present: true, quantity: stock?.quantity ?? null, unit: stock?.unit ?? null, lastOperationId: '0'.repeat(64) },
     })));
     await this.reconcile(await this.repo.readSignal());
     const { cache } = this.read();
-    const review: EditableImport = { records: [], conflicts: [], unchanged: 0, issues: issues.length, skippedRelated: 0 };
+    const review: EditableImport = { records: [], conflicts: [], unchanged: 0, issues: issues.length, skippedRelated: 0, guestFingerprints: fingerprints };
     for (const record of [...records as SyncRecord[], ...stocks]) {
       const key = recordKey(record);
       const knownMissingPersonal = PERSONAL_COLLECTIONS.some((collection) => collection === record.collection) &&
@@ -492,7 +599,36 @@ export class CloudSync {
         { operationId: newInventoryId(), kind: 'import', importing: true });
     }
     await this.reconcile(await this.repo.readSignal());
+    if (review.guestFingerprints) await this.dismissGuestImport(review.guestFingerprints);
   }
+}
+
+const guestReviewKey = 'guest-import-dismissed';
+const guestKeys: readonly string[] = [CART_STORAGE_KEY, PLANNER_STORAGE_KEY, COOKBOOK_KEY, ...SETTINGS_KEYS];
+
+function guestSnapshots(): SnapshotMap {
+  return Object.fromEntries([...guestKeys, ...enumerateStorageKeys().filter(isCookingKey)].flatMap((key) => {
+    const result = userStorage.read(key);
+    return result.ok && result.value !== null ? [[key, result.value]] : [];
+  }));
+}
+
+function readFingerprints(raw: string | null): string[] {
+  try {
+    const values: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(values) ? values.filter((item): item is string => typeof item === 'string') : [];
+  } catch { return []; }
+}
+
+async function guestFingerprints(snapshot = guestSnapshots()): Promise<string[]> {
+  // The fallback date here identifies legacy, undated records only for deduplication.
+  const { records, issues } = await encodeRecords(snapshot, '2000-01-03', Object.keys(snapshot).filter(isCookingKey));
+  return Promise.all([
+    ...records.map((record) => stableDigest(JSON.stringify([recordKey(record),
+      Object.entries(record.data).filter(([field]) => field !== 'position' && field !== 'lastOperationId').sort(([a], [b]) => a.localeCompare(b)),
+    ]))),
+    ...issues.map(({ source, reason }) => stableDigest(JSON.stringify([source, reason, snapshot[source] ?? null]))),
+  ]);
 }
 
 function importGroup(record: SyncRecord) {

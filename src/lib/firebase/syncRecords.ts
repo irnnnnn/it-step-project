@@ -3,6 +3,8 @@ import { PLANNER_READ_VERSIONS, PLANNER_STORAGE_KEY, PLANNER_STORAGE_VERSION, re
 import { asRecord, getStoredVersion, isCompatibleStoredState, parseStoredState, type UserStorage } from '@/src/lib/localStorage';
 import { INVALID_LEFTOVER_REFERENCE, type MenuUndo } from '@/src/lib/mealPlan';
 import { currentMenuWeek, isMenuWeek } from '@/src/lib/menuWeeks';
+import { ACCOUNT_DEFAULTS } from '@/src/lib/accountDefaults';
+import { inventoryAmount } from '@/src/lib/inventoryTransactions';
 import { PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT } from '@/src/lib/accountOptions';
 import type { PantryStock } from '@/src/data/pantryStock';
 import { previewGuestImport } from './guestImport';
@@ -61,7 +63,7 @@ export async function snapshotChanges(before: SnapshotMap, after: SnapshotMap, w
   return [...new Set([...baseline.keys(), ...desired.keys()])].flatMap((id): RecordChange[] => {
     const a = baseline.get(id) ?? null;
     const b = desired.get(id) ?? null;
-    return sameValue(a, b) ? [] : [{ before: a, after: b }];
+    return sameStoredRecord(a, b) ? [] : [{ before: a, after: b }];
   });
 }
 
@@ -72,46 +74,110 @@ export function liveRecord(record: SyncRecord | null): SyncRecord | null {
   return record?.collection === 'pantry' && !record.data.present ? null : record;
 }
 
-export function sameRecord(a: SyncRecord | null, b: SyncRecord | null) {
+export function sameStoredRecord(a: SyncRecord | null, b: SyncRecord | null) {
   if (a?.collection === 'pantry' && b?.collection === 'pantry') return a.id === b.id && sameValue(stock(a.data), stock(b.data));
   return sameValue(a, b);
+}
+
+const unorderedFields = new Set(['favorites', 'avoidedIngredients', 'cuisines', 'disliked', 'allergens', 'appliances']);
+
+function sameField(key: string, left: unknown, right: unknown) {
+  if (unorderedFields.has(key) && Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((value) => right.includes(value));
+  }
+  return sameValue(left, right);
+}
+
+export function sameRecord(a: SyncRecord | null, b: SyncRecord | null) {
+  if (!a || !b || a.collection !== b.collection || a.id !== b.id) return a === b;
+  if (a.collection === 'pantry' && b.collection === 'pantry') {
+    const left = stock(a.data);
+    const right = stock(b.data);
+    if (sameValue(left, right)) return true;
+    if (!left?.unit || !right?.unit) return false;
+    const first = inventoryAmount({ value: left.quantity, unit: left.unit });
+    const second = inventoryAmount({ value: right.quantity, unit: right.unit });
+    return first !== null && sameValue(first, second);
+  }
+  return Object.entries(a.data).every(([key, value]) => sameField(key, value, Reflect.get(b.data, key)));
 }
 
 export function isMenuUndo(record: SyncRecord, undo?: MenuUndo) {
   return record.collection === 'menuEntries' && record.data.entryId === undo?.entryId && record.data.week === undo.week;
 }
 
-function differsOnlyByMenuPosition(a: SyncRecord, b: SyncRecord) {
-  if (a.collection !== 'menuEntries' || b.collection !== 'menuEntries' || a.id !== b.id) return false;
-  return sameValue({ ...a.data, position: b.data.position }, b.data);
+function differsOnlyByPosition(a: SyncRecord, b: SyncRecord) {
+  return a.collection === b.collection && a.id === b.id && 'position' in a.data && 'position' in b.data &&
+    Object.entries(a.data).every(([key, value]) => key === 'position' || sameField(key, value, Reflect.get(b.data, key)));
 }
 
-export function rebaseRecord(change: RecordChange, cloud: SyncRecord | null, keepLocal = false) {
-  const before = liveRecord(change.before);
+function initialRecord(after: SyncRecord): SyncRecord | null {
+  if (after.collection === 'settings') {
+    return { ...after, data: { theme: 'light', language: 'uk', shoppingView: 'overview' } };
+  }
+  if (after.collection !== 'profiles' && Object.hasOwn(ACCOUNT_DEFAULTS, after.collection)) {
+    return { ...after, data: ACCOUNT_DEFAULTS[after.collection as keyof typeof ACCOUNT_DEFAULTS] } as SyncRecord;
+  }
+  return null;
+}
+
+export type RecordResolution = { choice: 'local' | 'cloud'; cloud: SyncRecord | null; fields: string[] };
+export type SyncRecordConflict = RecordChange & { key: string; cloud: SyncRecord | null; fields: string[];
+  updatedAt?: string; canKeepLocal: boolean };
+
+export function rebaseRecord(change: RecordChange, cloud: SyncRecord | null, keepLocal = false, resolution?: RecordResolution):
+  { next: SyncRecord | null } | { conflict: true; fields: string[] } {
+  const storedBefore = liveRecord(change.before);
   const after = liveRecord(change.after);
-  if (sameRecord(after, cloud) || sameRecord(before, cloud)) return { next: after };
-  // Reindexing neighboring meals after a removal must neither block nor undo a concurrent deletion.
-  if (before && ((!after && cloud && differsOnlyByMenuPosition(before, cloud)) ||
-    (!cloud && after && differsOnlyByMenuPosition(before, after)))) return { next: null };
+  if (sameStoredRecord(after, cloud)) return { next: cloud };
+  if (!resolution && sameStoredRecord(storedBefore, cloud)) return { next: after };
+  if (sameRecord(after, cloud)) return { next: cloud };
+  if (!resolution && sameRecord(storedBefore, cloud)) return { next: after };
+  const useChoice = (fields: string[]) => {
+    if (keepLocal) return 'local';
+    if (!resolution || fields.some((field) => !resolution.fields.includes(field))) return;
+    if (sameRecord(storedBefore, cloud)) return resolution.choice;
+    if (fields.includes('$record') || !cloud || !resolution.cloud || cloud.collection !== resolution.cloud.collection) {
+      return sameRecord(resolution.cloud, cloud) ? resolution.choice : undefined;
+    }
+    const expected = resolution.cloud.data;
+    return fields.every((field) => sameField(field, Reflect.get(expected, field), Reflect.get(cloud.data, field)))
+      ? resolution.choice : undefined;
+  };
+
+  // Positions are derived when lists are serialized. A neighboring deletion is never an edit to the dish.
+  if (storedBefore && ((!after && cloud && differsOnlyByPosition(storedBefore, cloud)) ||
+    (!cloud && after && differsOnlyByPosition(storedBefore, after)))) return { next: null };
+  if (!storedBefore && after && cloud && differsOnlyByPosition(after, cloud)) return { next: cloud };
   if (after?.collection === 'recipeActivity' && cloud?.collection === 'recipeActivity') {
-    const previous = before?.collection === 'recipeActivity' ? before.data.viewed : [];
+    const previous = storedBefore?.collection === 'recipeActivity' ? storedBefore.data.viewed : [];
     const viewed = after.data.viewed.filter((id, index) => index === 0 || !previous.includes(id));
+    if (viewed.every((id) => cloud.data.viewed.includes(id)) && viewed[0] === cloud.data.viewed[0]) return { next: cloud };
     return { next: { ...after, data: { viewed: [...new Set([...viewed, ...cloud.data.viewed])]
       .slice(0, RECENT_RECIPE_LIMIT) } } };
   }
-  // Independent edits to one document may merge. Inventory quantities require a fresh confirmation.
+
+  const before = storedBefore ?? (after && cloud ? initialRecord(after) : null);
   if (!before || !after || !cloud || cloud.collection === 'pantry') {
-    return keepLocal ? { next: after } : { conflict: true } as const;
+    const fields = ['$record'];
+    const choice = useChoice(fields);
+    return choice ? { next: choice === 'local' ? after : cloud } : { conflict: true, fields };
   }
   const next = { ...cloud.data };
+  const conflicts: string[] = [];
   for (const [key, desired] of Object.entries(after.data)) {
     const previous = Reflect.get(before.data, key);
-    if (sameValue(previous, desired)) continue;
+    if (sameField(key, previous, desired)) continue;
     const current = Reflect.get(cloud.data, key);
-    if (!keepLocal && !sameValue(previous, current) && !sameValue(desired, current)) return { conflict: true } as const;
+    if ((!sameField(key, previous, current) || resolution?.fields.includes(key)) && !sameField(key, desired, current)) {
+      if (key === 'position') continue;
+      const choice = useChoice([key]);
+      if (!choice) conflicts.push(key);
+      if (choice !== 'local') continue;
+    }
     Reflect.set(next, key, desired);
   }
-  return { next: { ...cloud, data: next } as SyncRecord };
+  return conflicts.length ? { conflict: true, fields: conflicts } : { next: { ...cloud, data: next } as SyncRecord };
 }
 
 // Older cloud projections stored a broken-link marker where Firestore had no batch link.
