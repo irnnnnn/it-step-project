@@ -112,7 +112,7 @@ test('bounds owner queries and supports revision conflicts, no-op saves and tomb
   assert.equal((await repo.get('menuEntries', 'meal-monday')).deleted, true);
   await assert.rejects(repo.save('menuEntries', 'meal-monday', entry, null), failure('conflict'));
   assert.deepEqual((await repo.list('menuEntries')).records.map(({ id }) => id), ['meal-tuesday']);
-  await assert.rejects(repository(db, 'bob').get('menuEntries', 'meal-tuesday'), failure('denied'));
+  await assert.rejects(repository(db, 'bob').get('menuEntries', 'meal-tuesday'), failure('permission-denied'));
 });
 
 test('applies a batch once, rejects stale mutations atomically and protects pantry fields and receipts', async () => {
@@ -496,4 +496,66 @@ test('a stale edit or creation cannot restore deleted pantry stock, while intent
   await second.applySync([{ before: null, after: changed }], { operationId: 'intentional-add', kind: 'adjust',
     stockRestores: { potato: archived.revision } });
   assert.equal((await first.get('pantry', 'potato')).data.quantity, 650);
+});
+
+test('acknowledges a claimed pre-PR-39 receipt after stock changes again without rewriting either record', async () => {
+  const repo = repository(user('alice'));
+  const row = (quantity) => ({ collection: 'pantry', id: 'potato', data: {
+    present: true, quantity, unit: 'g', lastOperationId: '0'.repeat(64),
+  } });
+  const apply = (before, after, operationId) => repo.applySync([{ before, after }], { kind: 'adjust', operationId });
+  await apply(null, row(500), 'initial');
+  // The old sync worker used the revision-based fingerprint also used by commitInventory.
+  const old = command('old-retry:0', [stock('potato', 300, 1)], 'adjust');
+  const { id } = await repo.commitInventory(old);
+  await apply(row(300), row(500), 'later-edit');
+  const before = await repo.get('pantry', 'potato');
+  const receipt = await repo.get('inventoryOperations', id);
+  const signal = await repo.readSignal();
+
+  const changes = [{ before: row(500), after: row(300) }];
+  const options = { kind: 'adjust', operationId: 'old-retry' };
+  await assert.rejects(repo.applySync(changes, options), failure('operation-collision'));
+  await repo.applySync(changes, { ...options, claimedBeforeReceiptUpgrade: true });
+  await repo.applySync(changes, { ...options, claimedBeforeReceiptUpgrade: true });
+  assert.deepEqual(await repo.get('pantry', 'potato'), before);
+  assert.deepEqual(await repo.get('inventoryOperations', id), receipt);
+  assert.deepEqual(await repo.readSignal(), signal);
+});
+
+test('keeps mismatched or incomplete legacy receipt groups in review without applying the uncertain transaction', async () => {
+  const { pantryItemIds } = await import('../../src/lib/inventoryTransactions.ts');
+  const { STOCK_BATCH_LIMIT } = await import('../../src/lib/firebase/userSchema.ts');
+  const repo = repository(user('alice'));
+  const row = (id) => ({ collection: 'pantry', id, data: { present: true, quantity: 300, unit: 'g', lastOperationId: '0'.repeat(64) } });
+  const { id } = await repo.commitInventory(command('legacy-partial:0', [stock('potato', 300)], 'adjust'));
+  const signal = await repo.readSignal();
+  const options = { kind: 'adjust', operationId: 'legacy-partial', claimedBeforeReceiptUpgrade: true };
+  await assert.rejects(repo.applySync([{ before: null, after: row('carrot') }], options), failure('operation-collision'));
+  const group = ['potato', ...[...pantryItemIds].filter((value) => value !== 'potato').slice(0, STOCK_BATCH_LIMIT)]
+    .map((ingredient) => ({ before: null, after: row(ingredient) }));
+  await assert.rejects(repo.applySync(group, options), failure('operation-collision'));
+  assert.equal((await repo.list('inventoryOperations')).records.length, 1);
+  assert.equal((await repo.list('pantry')).records.length, 1);
+  assert.equal((await repo.get('inventoryOperations', id)).revision, 1);
+  assert.deepEqual(await repo.readSignal(), signal);
+});
+
+test('replays prior-version cooking and purchase confirmations before checking outdated dependency revisions', async () => {
+  const row = (quantity) => ({ collection: 'pantry', id: 'potato', data: {
+    present: true, quantity, unit: 'g', lastOperationId: '0'.repeat(64),
+  } });
+  for (const [kind, amount] of [['cook', 300], ['purchase', 700]]) {
+    const uid = `legacy-${kind}`;
+    const repo = repository(user(uid), uid);
+    await repo.applySync([{ before: null, after: row(500) }], { kind: 'adjust', operationId: 'initial' });
+    const { revision } = await repo.readSignal();
+    const { id } = await repo.commitInventory(command('action:0', [stock('potato', amount, 1)], kind));
+    await repo.applySync([{ before: row(amount), after: row(600) }], { kind: 'adjust', operationId: 'later-stock' });
+    const confirmed = await repo.get('inventoryOperations', id);
+    const options = { kind, operationId: 'action', strictRevision: revision, claimedBeforeReceiptUpgrade: true };
+    await repo.applySync([{ before: row(500), after: row(amount) }], options);
+    assert.equal((await repo.get('pantry', 'potato')).data.quantity, 600);
+    assert.deepEqual(await repo.get('inventoryOperations', id), confirmed);
+  }
 });

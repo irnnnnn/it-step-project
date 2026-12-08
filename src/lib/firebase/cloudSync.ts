@@ -1,5 +1,5 @@
 import { accountStorageKey, accountStorageLocalKey, createAccountStorage } from './accountStorage';
-import { createUserRepository, SyncConflictError, UserDataError, type SyncSignal } from './repository';
+import { createUserRepository, SyncConflictError, UserDataError, type SyncSignal, type UserDataFailure } from './repository';
 import type { FirebaseServices } from './client';
 import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, signalCollection } from './userSchema';
 import { userStorage, type UserStorage } from '@/src/lib/localStorage';
@@ -9,7 +9,7 @@ import { PLANNER_STORAGE_KEY } from '@/src/lib/plannerStorage';
 import type { MenuUndo } from '@/src/lib/mealPlan';
 import { currentMenuWeek } from '@/src/lib/menuWeeks';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
-import { PERSONAL_COLLECTIONS } from '@/src/lib/accountOptions';
+import { PERSONAL_COLLECTIONS, PERSONAL_KEYS } from '@/src/lib/accountOptions';
 import { stableDigest } from './operations';
 import { previewGuestImport } from './guestImport';
 import { encodeRecords, isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord,
@@ -23,8 +23,9 @@ const criticalDependencies = {
   purchase: ['shoppingItems', 'plannerPreferences', 'menuEntries', 'substitutions'],
 } as const;
 type Revisions = Partial<SyncSignal['versions']>;
-type Failure = { operationId: string; status: 'error' | 'conflict' | 'review'; records?: SyncRecordConflict[];
-  stagedAt?: string; reviewRequired?: boolean };
+type Failure = { operationId: string; status: 'error' | 'conflict' | 'review'; code: UserDataFailure; records?: SyncRecordConflict[];
+  stagedAt?: string };
+export type SyncFailure = Failure & { key: string; critical: boolean };
 type Operation = {
   id: string;
   key: string;
@@ -36,6 +37,8 @@ type Operation = {
   resolutions?: Record<string, RecordResolution>;
   stockRestores?: Record<string, number>;
   sentParts?: number;
+  preparedParts?: RecordChange[][];
+  claimedBeforeReceiptUpgrade?: boolean;
   menuUndo?: MenuUndo;
   claimed?: boolean;
 };
@@ -48,7 +51,8 @@ type Cache = {
   snapshots: SnapshotMap;
   operations: Operation[];
   acknowledged?: string[];
-  failure?: Failure;
+  failures: Record<string, Failure>;
+  failure?: Omit<Failure, 'code'> & { reviewRequired?: boolean };
 };
 export type ImportReview = Awaited<ReturnType<CloudSync['reviewImport']>>;
 type EditableImport = {
@@ -75,7 +79,7 @@ function initialCache(storage: UserStorage): Cache {
     const saved = storage.read(key);
     if (saved.ok && saved.value !== null) snapshots[key] = saved.value;
   }
-  return { version: 1, synced: false, signal: null, cloud: {}, snapshots, operations: [] };
+  return { version: 1, synced: false, signal: null, cloud: {}, snapshots, operations: [], failures: {} };
 }
 
 function decodeCache(raw: string | null, storage: UserStorage): Cache {
@@ -84,11 +88,18 @@ function decodeCache(raw: string | null, storage: UserStorage): Cache {
     const cache: Cache = JSON.parse(raw);
     if (cache.version !== 1 || typeof cache.synced !== 'boolean' || !cache.snapshots || !cache.cloud ||
         !Array.isArray(cache.operations) || cache.operations.some((item) => !item.id || !item.before || !item.after)) throw new Error();
-    return cache;
-  } catch { throw new Error('Account sync cache could not be read'); }
+    const { failure, ...saved } = cache;
+    const failures = saved.failures ?? {};
+    // Recheck unresolved errors from the previous version without deleting their drafts.
+    if (failure && (failure.records?.length || failure.reviewRequired)) {
+      failures[failure.operationId] ??= { ...failure, code: failure.reviewRequired ? 'review-required' : 'conflict' };
+    }
+    return { ...saved, failures };
+  } catch { throw new UserDataError('storage'); }
 }
 
-function operationChanges(operation: Operation, cloud: Cache['cloud']) {
+async function operationChanges(operation: Operation, cloud: Cache['cloud']) {
+  if (operation.preparedParts) return operation.preparedParts.flat();
   const before = repairCachedMenuLinks(operation.before, cloud);
   const after = repairCachedMenuLinks(operation.after, cloud);
   return snapshotChanges(before, after, operation.week, operation.key);
@@ -98,6 +109,27 @@ function grouped<T>(items: readonly T[], size: number) {
   const result: T[][] = [];
   for (let start = 0; start < items.length; start += size) result.push(items.slice(start, start + size));
   return result;
+}
+
+function operationScope(key: string) {
+  // Menu, pantry and shopping snapshots share quantities and linked records.
+  if (key === CART_STORAGE_KEY || key === PLANNER_STORAGE_KEY) return PLANNER_STORAGE_KEY;
+  if (key === PERSONAL_KEYS.appPreferences || SETTINGS_KEYS.some((setting) => setting === key)) return PERSONAL_KEYS.appPreferences;
+  return key;
+}
+
+function nextOperation(cache: Cache, delayed: ReadonlySet<string>) {
+  const blocked = new Set(delayed);
+  for (const operation of cache.operations) {
+    const scope = operationScope(operation.key);
+    if (cache.failures[operation.id]) blocked.add(scope);
+    if (!blocked.has(scope)) return operation;
+  }
+  return undefined;
+}
+
+function errorCode(error: unknown): UserDataFailure {
+  return error instanceof UserDataError ? error.code : 'unknown';
 }
 
 const syncEvent = 'smakota-cloud-sync';
@@ -114,7 +146,8 @@ export class CloudSync {
   private wakeDuringRun = false;
   private timer?: ReturnType<typeof setTimeout>;
   private observedSignal?: SyncSignal | null;
-  private serverOffline = false;
+  private connectionIssue?: UserDataFailure;
+  private restartObserver?: () => void;
   private guestNotice = false;
   private guestRequest = 0;
 
@@ -153,7 +186,7 @@ export class CloudSync {
 
   private read() {
     const result = userStorage.read(this.cacheKey);
-    if (!result.ok) throw new Error('Account storage is unavailable');
+    if (!result.ok) throw new UserDataError('storage');
     return { raw: result.value, cache: decodeCache(result.value, this.legacy) };
   }
 
@@ -161,6 +194,15 @@ export class CloudSync {
     if (this.closed || !userStorage.write(this.cacheKey, JSON.stringify(cache))) return false;
     window.dispatchEvent(new CustomEvent(syncEvent, { detail: this.cacheKey }));
     return true;
+  }
+
+  private async lock<T>(apply: () => T): Promise<T> {
+    try { return await withStorageTransaction(this.cacheKey, apply); }
+    catch { throw new UserDataError('storage'); }
+  }
+
+  private persist(cache: Cache) {
+    if (!this.save(cache)) throw new UserDataError('storage');
   }
 
   subscribeStorage = (listener: () => void) => {
@@ -176,9 +218,9 @@ export class CloudSync {
 
   private stage(key: string, value: string, kind?: CriticalKind, menuUndo?: MenuUndo) {
     const { cache } = this.read();
-    if (this.closed || (kind && (!navigator.onLine || !cache.synced || cache.operations.length || this.status === 'offline'))) return null;
-    const relevantKeys = isCookingKey(key) ? [key] : key === 'smakota-cart' || key === 'smakota-planner'
-      ? ['smakota-cart', 'smakota-planner'] : SETTINGS_KEYS.some((setting) => setting === key) ? SETTINGS_KEYS : [key];
+    if (this.closed || (kind && (!navigator.onLine || !cache.synced || cache.operations.some((item) => operationScope(item.key) === operationScope(key)) || this.status === 'offline'))) return null;
+    const relevantKeys = isCookingKey(key) ? [key] : key === CART_STORAGE_KEY || key === PLANNER_STORAGE_KEY
+      ? [CART_STORAGE_KEY, PLANNER_STORAGE_KEY] : SETTINGS_KEYS.some((setting) => setting === key) ? SETTINGS_KEYS : [key];
     const before = Object.fromEntries(relevantKeys.flatMap((name) => {
       const saved = !cache.synced ? this.legacy.read(name) : null;
       const value = Object.hasOwn(cache.snapshots, name) ? cache.snapshots[name] : saved?.ok ? saved.value : null;
@@ -186,7 +228,7 @@ export class CloudSync {
     }));
     if (before[key] === value) return 'unchanged';
     const last = cache.operations.at(-1);
-    const combine = !kind && !menuUndo && !last?.critical && !last?.menuUndo && !last?.claimed && last?.key === key &&
+    const combine = !kind && !menuUndo && !last?.critical && !last?.menuUndo && !last?.claimed && !cache.failures[last?.id ?? ''] && last?.key === key &&
       (key !== PLANNER_STORAGE_KEY || relevantKeys.every((name) => last.after[name] === before[name]));
     const stockRestores = key === CART_STORAGE_KEY ? { ...((combine && last?.stockRestores) || {}),
       ...Object.fromEntries(Object.entries(cache.stockRevisions ?? {}).filter(([id]) => cache.cloud[`pantry/${id}`] === null)) } : undefined;
@@ -198,8 +240,14 @@ export class CloudSync {
       ) } }) };
     const snapshots = kind ? cache.snapshots : { ...cache.snapshots, [key]: value };
     const operations = combine ? [...cache.operations.slice(0, -1), operation] : [...cache.operations, operation];
-    if (!this.save({ ...cache, snapshots, operations })) return null;
-    if (!cache.failure) this.setStatus(navigator.onLine ? 'pending' : 'offline');
+    if (!this.save({ ...cache, snapshots, operations })) {
+      if (!this.closed) {
+        this.connectionIssue = 'storage';
+        this.setStatus('error');
+      }
+      return null;
+    }
+    if (!Object.keys(cache.failures).length) this.setStatus(navigator.onLine ? 'pending' : 'offline');
     this.schedule();
     return operation.id;
   }
@@ -214,7 +262,7 @@ export class CloudSync {
   }
 
   async setValue(key: string, value: string | ((current: string | null) => string)) {
-    return withStorageTransaction(this.cacheKey, () => {
+    return this.lock(() => {
       const stored = this.storage.read(key);
       return stored.ok && this.storage.write(key, typeof value === 'string' ? value : value(stored.value));
     });
@@ -264,15 +312,21 @@ export class CloudSync {
     window.addEventListener('storage', otherTab);
     window.addEventListener('online', wake);
     window.addEventListener('offline', wake);
-    const stopListening = this.repo.observeSync((signal) => {
-      this.serverOffline = false;
-      this.observedSignal = signal;
-      wake();
-    }, (offline) => {
-      this.serverOffline = offline;
-      this.setStatus(offline ? 'offline' : 'error');
-      if (offline) this.schedule();
-    });
+    let stopListening: (() => void) | undefined;
+    this.restartObserver = () => {
+      stopListening?.();
+      stopListening = this.repo.observeSync((signal) => {
+        this.connectionIssue = undefined;
+        this.observedSignal = signal;
+        wake();
+      }, (code) => {
+        this.connectionIssue = code;
+        this.observedSignal = undefined;
+        this.setStatus(code === 'unavailable' ? 'offline' : 'error');
+        if (code === 'unavailable') this.schedule();
+      });
+    };
+    this.restartObserver();
     this.schedule(0);
     void this.refreshGuestNotice();
     const fallback = window.setInterval(() => {
@@ -285,7 +339,8 @@ export class CloudSync {
       window.removeEventListener('online', wake);
       window.removeEventListener('offline', wake);
       window.removeEventListener('storage', otherTab);
-      stopListening();
+      this.restartObserver = undefined;
+      stopListening?.();
       this.listeners.clear();
     };
   }
@@ -362,19 +417,20 @@ export class CloudSync {
       const rows = Object.values(overlay).filter((record): record is SyncRecord => record !== null);
       const snapshots = projectSnapshots(rows, cache.snapshots);
       for (const operation of operations) {
-        if (!operation.critical && cache.failure?.operationId === operation.id && cache.failure.status === 'error') {
+        if (!operation.critical && cache.failures[operation.id]?.status === 'error') {
           // Keep the failed draft in the queue without hiding a menu archive behind its stale snapshot.
           if (operation.key === PLANNER_STORAGE_KEY &&
               Object.entries(cloud).some(([key, record]) => record === null && key.startsWith('menuEntries/'))) continue;
           snapshots[operation.key] = repairCachedMenuLinks(operation.after, cloud)[operation.key];
         }
       }
-      const saved = await withStorageTransaction(this.cacheKey, () => {
+      const saved = await this.lock(() => {
         if (this.closed) return true;
         if (this.read().raw !== raw) return false;
-        if (!this.save({ ...cache, synced: true, signal, cloud, stockRevisions, snapshots, operations,
-          ...(confirmed && completed && { acknowledged: [...(cache.acknowledged ?? []).slice(-23), completed] }),
-          ...(completed === cache.failure?.operationId && { failure: undefined }) })) throw new Error('Cloud cache write failed');
+        const failures = { ...cache.failures };
+        if (completed) delete failures[completed];
+        this.persist({ ...cache, synced: true, signal, cloud, stockRevisions, snapshots, operations, failures,
+          ...(confirmed && completed && { acknowledged: [...(cache.acknowledged ?? []).slice(-23), completed] }) });
         return true;
       });
       if (saved) return;
@@ -383,120 +439,162 @@ export class CloudSync {
 
   private async process() {
     if (this.closed) return;
-    if (!navigator.onLine) { this.setStatus('offline'); return; }
-    let active: Operation | undefined;
+    if (!navigator.onLine) {
+      this.connectionIssue = 'unavailable';
+      this.setStatus('offline');
+      return;
+    }
+    const delayed = new Set<string>();
     try {
       const { cache } = this.read();
       if (cache.operations.length || !cache.synced) this.setStatus('syncing');
       await this.reconcile(this.observedSignal === undefined ? await this.repo.readSignal() : this.observedSignal);
+      this.connectionIssue = undefined;
 
       while (!this.closed) {
-        const current = await withStorageTransaction(this.cacheKey, () => {
+        const { active, failure } = await this.lock(() => {
           const { cache } = this.read();
-          const [first, ...remaining] = cache.operations;
-          if (this.closed || !first) return cache;
-          // Reclassify conflicts saved by older versions using record-level comparisons.
-          const legacyConflict = cache.failure?.status === 'conflict' && !cache.failure.records && !cache.failure.reviewRequired;
-          if (cache.failure && !legacyConflict) return cache;
-          if (first.claimed && !legacyConflict) return cache;
-          const locked = { ...cache, ...(legacyConflict && { failure: undefined }), operations: [{ ...first, claimed: true }, ...remaining] };
-          if (!this.save(locked)) throw new Error('Unable to save queued change');
-          return locked;
+          const active = nextOperation(cache, delayed);
+          if (!active || this.closed) {
+            return { failure: cache.operations.map(({ id }) => cache.failures[id]).find(Boolean) };
+          }
+          if (active.claimed && active.claimedBeforeReceiptUpgrade !== undefined) return { active };
+          const claimed = { ...active, claimed: true,
+            claimedBeforeReceiptUpgrade: active.claimed === true && active.stagedAt === undefined };
+          this.persist({ ...cache, operations: cache.operations.map((item) => item.id === active.id ? claimed : item) });
+          return { active: claimed };
         });
-        active = current.operations[0];
-        if (current.failure) { this.setStatus(current.failure.status); return; }
-        if (!active) { this.setStatus(this.serverOffline ? 'offline' : 'saved'); return; }
-        this.setStatus('syncing');
-        const changes = (await operationChanges(active, current.cloud)).map((change) =>
-          withoutDefaultExpectation(change, current.cloud[recordKey((change.after ?? change.before)!)] ?? null));
-        const items = changes.filter(({ before, after }) => (after ?? before)?.collection === 'pantry');
-        const other = changes.filter((change) => !items.includes(change));
-        if (active.critical && (items.length > ATOMIC_STOCK_LIMIT || changes.length > 400)) throw new UserDataError('invalid-data');
-        if (active.critical) {
-          if (!active.sentParts) {
-            await this.repo.applySync(changes, { operationId: active.id, kind: active.critical.kind,
-              stockRestores: active.stockRestores, strictVersions: active.critical.versions, strictRevision: active.critical.versions ? undefined : active.critical.revision });
-            await this.markSent(active.id, 1);
-          }
-        } else {
-          const parts = [...grouped(items, STOCK_BATCH_LIMIT), ...grouped(other, 150)];
-          for (let index = active.sentParts ?? 0; index < parts.length; index++) {
-            await this.repo.applySync(parts[index], { operationId: `${active.id}:${index}`, kind: 'adjust',
-              resolutions: active.resolutions, menuUndo: active.menuUndo, stockRestores: active.stockRestores });
-            await this.markSent(active.id, index + 1);
-          }
+        if (!active) {
+          this.setStatus(failure?.status ?? (delayed.size ? 'pending' : 'saved'));
+          if (delayed.size) this.schedule(1000);
+          return;
         }
+        this.setStatus('syncing');
+        try {
+          await this.send(active);
+        } catch (error) {
+          const code = errorCode(error);
+          if (!navigator.onLine || ['unavailable', 'storage', 'signed-out'].includes(code)) throw error;
+          if (code === 'retryable') {
+            delayed.add(operationScope(active.key));
+            continue;
+          }
+          const records = error instanceof SyncConflictError ? error.records : undefined;
+          const review = active.critical && (code === 'conflict' || code === 'review-required');
+          await this.lock(() => {
+            if (this.closed) return;
+            const { cache } = this.read();
+            if (!cache.operations.some(({ id }) => id === active.id)) return;
+            const failure: Failure = { operationId: active.id, code, records, stagedAt: active.stagedAt,
+              status: review ? 'review' : records?.length ? 'conflict' : 'error' };
+            this.persist({ ...cache, failures: { ...cache.failures, [active.id]: failure } });
+          });
+          continue;
+        }
+        // A failed refresh after a committed transaction is a connection error. The sent marker prevents resending.
         await this.reconcile(await this.repo.readSignal(), active.id, Boolean(active.critical));
       }
     } catch (error) {
       if (this.closed) return;
-      if (!navigator.onLine || (error instanceof UserDataError && error.code === 'unavailable')) {
-        this.setStatus('offline');
-        return;
-      }
-      if (error instanceof UserDataError && error.code === 'retryable') {
-        this.setStatus('pending');
-        this.schedule(1000);
-        return;
-      }
-      const records = error instanceof SyncConflictError ? error.records : undefined;
-      const reviewRequired = Boolean(active?.critical && error instanceof UserDataError && ['conflict', 'review-required'].includes(error.code));
-      const status = reviewRequired ? 'review' : records?.length ? 'conflict' : 'error';
-      if (active) {
-        const operationId = active.id;
-        await withStorageTransaction(this.cacheKey, () => {
-          const { cache } = this.read();
-          if (cache.operations[0]?.id === operationId) this.save({ ...cache, failure: { operationId, status, records,
-            stagedAt: active?.stagedAt, reviewRequired } });
-        }).catch(() => {});
-      }
-      this.setStatus(status);
+      this.connectionIssue = navigator.onLine ? errorCode(error) : 'unavailable';
+      this.observedSignal = undefined;
+      this.setStatus(this.connectionIssue === 'unavailable' ? 'offline' : 'error');
     }
   }
 
-  private async markSent(id: string, count: number) {
-    await withStorageTransaction(this.cacheKey, () => {
+  private async send(operation: Operation) {
+    let parts = operation.preparedParts;
+    if (!parts) {
       const { cache } = this.read();
-      const [first, ...rest] = cache.operations;
-      if (first?.id !== id || (first.sentParts ?? 0) >= count) return;
-      if (!this.save({ ...cache, operations: [{ ...first, sentParts: count }, ...rest] })) throw new Error('Could not confirm queued change');
+      const changes = (await operationChanges(operation, cache.cloud)).map((change) =>
+        withoutDefaultExpectation(change, cache.cloud[recordKey((change.after ?? change.before)!)] ?? null));
+      const stock = changes.filter(({ before, after }) => (after ?? before)?.collection === 'pantry');
+      if (operation.critical && (stock.length > ATOMIC_STOCK_LIMIT || changes.length > 400)) throw new UserDataError('invalid-data');
+      parts = operation.critical ? [changes] : [...grouped(stock, STOCK_BATCH_LIMIT),
+        ...grouped(changes.filter((change) => !stock.includes(change)), 150)];
+      const preparedParts = parts;
+      await this.updateOperation(operation.id, (item) => ({ ...item, preparedParts }));
+    }
+    const { critical } = operation;
+    for (let index = operation.sentParts ?? 0; index < parts.length; index++) {
+      if (this.closed) throw new UserDataError('signed-out');
+      await this.repo.applySync(parts[index], {
+        operationId: critical ? operation.id : `${operation.id}:${index}`,
+        kind: critical?.kind ?? 'adjust',
+        strictVersions: critical?.versions,
+        strictRevision: critical?.versions ? undefined : critical?.revision,
+        stockRestores: operation.stockRestores,
+        menuUndo: operation.menuUndo,
+        resolutions: operation.resolutions,
+        claimedBeforeReceiptUpgrade: operation.claimedBeforeReceiptUpgrade,
+      });
+      const sentParts = index + 1;
+      await this.updateOperation(operation.id, (item) => ({ ...item, sentParts: Math.max(item.sentParts ?? 0, sentParts) }));
+    }
+  }
+
+  private async updateOperation(id: string, update: (item: Operation) => Operation) {
+    await this.lock(() => {
+      if (this.closed) return;
+      const { cache } = this.read();
+      const operations = cache.operations.map((item) => item.id === id ? update(item) : item);
+      this.persist({ ...cache, operations });
     });
   }
 
-  getFailure = () => {
+  getFailures = () => {
     try {
       const { cache } = this.read();
-      return cache.failure ? JSON.stringify({ ...cache.failure, critical: Boolean(cache.operations[0]?.critical) }) : '';
-    } catch { return ''; }
+      const failures: SyncFailure[] = cache.operations.flatMap(({ id, key, critical }) => {
+        const failure = cache.failures[id];
+        return failure ? [{ ...failure, key, critical: Boolean(critical) }] : [];
+      });
+      return JSON.stringify({ connection: this.connectionIssue, failures });
+    } catch { return JSON.stringify({ connection: 'storage', failures: [] }); }
+  };
+
+  subscribeFailures = (listener: () => void) => {
+    const stopStatus = this.subscribe(listener);
+    const stopStorage = this.subscribeStorage(listener);
+    return () => { stopStatus(); stopStorage(); };
   };
 
   async resolveRecord(operationId: string, key: string, choice: RecordResolution['choice']) {
-    await withStorageTransaction(this.cacheKey, () => {
+    await this.lock(() => {
       const { cache } = this.read();
-      const [first, ...rest] = cache.operations;
-      const conflict = cache.failure?.records?.find((record) => record.key === key);
-      if (!first || first.id !== operationId || first.critical || !conflict || (choice === 'local' && !conflict.canKeepLocal)) return;
-      const resolutions = { ...first.resolutions, [key]: { choice, cloud: conflict.cloud, fields: conflict.fields } };
-      if (!this.save({ ...cache, failure: undefined, operations: [{ ...first, resolutions }, ...rest] })) {
-        throw new Error('Could not save the conflict decision');
-      }
+      const operation = cache.operations.find(({ id }) => id === operationId);
+      const conflict = cache.failures[operationId]?.records?.find((record) => record.key === key);
+      if (!operation || operation.critical || !conflict || (choice === 'local' && !conflict.canKeepLocal)) return;
+      const resolutions = { ...operation.resolutions, [key]: { choice, cloud: conflict.cloud, fields: conflict.fields } };
+      const failures = { ...cache.failures };
+      delete failures[operationId];
+      const operations = cache.operations.map((item) => item.id === operationId ? { ...item, resolutions } : item);
+      this.persist({ ...cache, failures, operations });
     });
     this.schedule(0);
   }
 
-  async resolve(action: 'retry' | 'discard-critical') {
-    let discard: string | undefined;
-    await withStorageTransaction(this.cacheKey, () => {
+  async resolve(action: 'retry' | 'discard-critical', operationId?: string) {
+    if (!operationId) {
+      if (this.connectionIssue === 'permission-denied') this.restartObserver?.();
+      this.observedSignal = undefined;
+      this.schedule(0);
+      return;
+    }
+    let discard = false;
+    await this.lock(() => {
       const { cache } = this.read();
-      const [first] = cache.operations;
-      if (!cache.failure || !first) return;
+      const failure = cache.failures[operationId];
+      if (!failure) return;
       if (action === 'discard-critical') {
-        if (first.critical) discard = first.id;
+        discard = failure.status === 'review' && cache.operations.some(({ id, critical }) => id === operationId && critical);
         return;
       }
-      if (!this.save({ ...cache, failure: undefined })) throw new Error('Could not retry the queued change');
+      const failures = { ...cache.failures };
+      delete failures[operationId];
+      this.persist({ ...cache, failures });
     });
-    if (discard) await this.reconcile(await this.repo.readSignal(), discard);
+    if (discard) await this.reconcile(await this.repo.readSignal(), operationId);
     this.schedule(0);
   }
 
@@ -520,15 +618,17 @@ export class CloudSync {
   }
 
   async dismissGuestImport(fingerprints?: readonly string[]) {
-    const reviewed = fingerprints ?? await guestFingerprints();
-    await this.legacy.transact(guestReviewKey, () => {
-      if (this.closed) return;
-      const previous = this.legacy.read(guestReviewKey);
-      if (!previous.ok || !this.legacy.write(guestReviewKey, JSON.stringify([...new Set([
-        ...readFingerprints(previous.value), ...reviewed,
-      ])]))) throw new Error('Could not save the guest data review');
-    });
-    await this.refreshGuestNotice();
+    try {
+      const reviewed = fingerprints ?? await guestFingerprints();
+      await this.legacy.transact(guestReviewKey, () => {
+        if (this.closed) return;
+        const previous = this.legacy.read(guestReviewKey);
+        if (!previous.ok || !this.legacy.write(guestReviewKey, JSON.stringify([...new Set([
+          ...readFingerprints(previous.value), ...reviewed,
+        ])]))) throw new UserDataError('storage');
+      });
+      await this.refreshGuestNotice();
+    } catch { throw new UserDataError('storage'); }
   }
 
   getImportPrompt() {
@@ -598,8 +698,8 @@ export class CloudSync {
       await this.repo.applySync(part.map((after) => ({ before: null, after })),
         { operationId: newInventoryId(), kind: 'import', importing: true });
     }
-    await this.reconcile(await this.repo.readSignal());
-    if (review.guestFingerprints) await this.dismissGuestImport(review.guestFingerprints);
+    this.observedSignal = undefined;
+    this.schedule(0);
   }
 }
 

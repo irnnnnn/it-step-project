@@ -6,6 +6,7 @@ import { deleteApp, initializeApp } from 'firebase/app';
 import { applyActionCode, confirmPasswordReset, connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut as signOutSdk } from 'firebase/auth';
 
 import { checkProfileMenu } from './profileMenuFlow.mjs';
+import { checkQueueRecovery } from './queueRecoveryFlow.mjs';
 
 const projectId = 'demo-smakota';
 const authOrigin = 'http://127.0.0.1:9099';
@@ -500,6 +501,8 @@ try {
   await offlinePage.goto(origin + '/pantry');
   await emptyPantry(offlinePage);
   await offline.close();
+
+  await checkQueueRecovery(browser, origin, actionAuth, password);
 
   const longAddress = `${'profile-menu.'.repeat(4)}browser@a-long-grocery-domain-for-testing.example.test`;
   await createUserWithEmailAndPassword(actionAuth, longAddress, password);
