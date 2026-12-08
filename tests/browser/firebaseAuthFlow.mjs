@@ -396,6 +396,7 @@ try {
   await expect(menuSummary(secondDevice, 'Порції страв за тиждень')).toContainText('5');
 
   await button(firstDevice, 'Харчові вподобання').click();
+  await firstDevice.getByLabel('Улюблені кухні', { exact: true }).selectOption('UA');
   await firstDevice.getByLabel('Алергії').selectOption('eggs');
   await firstDevice.getByLabel('Максимальний час').selectOption('30');
   await button(firstDevice, 'Зберегти зміни').click();

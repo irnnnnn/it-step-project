@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
 import { useSettings } from '@/src/context/SettingsContext';
@@ -8,7 +8,6 @@ import { BUDGET_MAX, BUDGET_MIN, COMMON_DISLIKES, DIET_STYLES, HOME_PANTRY_ITEMS
   MAX_DINERS_PER_GROUP, MEAL_OPTIONS } from '@/src/data/planner';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeAllergen, localizeAppliance, localizeDiet, localizeDislike, localizeMeal, localizeStore } from '@/src/data/translations';
-import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
 import { getRecipeOriginLabel, RECIPE_DIFFICULTIES } from '@/src/data/recipeCatalogLabels';
 import { MAX_SERVINGS } from '@/src/lib/domainValidation';
 import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, NUTRITION_GOALS, NUTRITION_GOAL_LABELS } from '@/src/lib/accountOptions';
@@ -16,7 +15,20 @@ import { MENU_TIME_LIMITS } from '@/src/lib/menuPreferences';
 
 const fieldClass = 'min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:text-sm';
 type Option = { id: string; label: string };
-const cuisines = [...new Set(PLANNER_RECIPES.map(({ origin }) => origin))];
+const CuisinePicker = lazy(async () => {
+  const { PLANNER_RECIPES } = await import('@/src/data/plannerRecipes');
+  const cuisines = [...new Set(PLANNER_RECIPES.map(({ origin }) => origin))];
+
+  function FavoriteCuisines({ values, onChange }: { values: string[]; onChange: (values: string[]) => void }) {
+    const { language, t } = useSettings();
+    const options = useMemo(() => cuisines.map((id) => ({ id, label: getRecipeOriginLabel(id, language) }))
+      .sort((a, b) => a.label.localeCompare(b.label, language)), [language]);
+    return <MultiPicker label={t('Улюблені кухні', 'Favorite cuisines')} options={options}
+      values={values} onChange={onChange} limit={CUISINE_LIMIT} />;
+  }
+
+  return { default: FavoriteCuisines };
+});
 
 function useDraft<T extends object>(data: T, save: (patch: Partial<T>) => Promise<boolean>) {
   const [patch, setPatch] = useState<Partial<T>>({});
@@ -181,8 +193,6 @@ export function FoodPreferences() {
   const form = useDraft(food, patchFood);
   const favorites = useMemo(() => HOME_PANTRY_ITEMS.map(({ id, label, labelEn }) => ({ id, label: language === 'uk' ? label : labelEn }))
     .sort((a, b) => a.label.localeCompare(b.label, language)), [language]);
-  const origins = useMemo(() => cuisines.map((id) => ({ id, label: getRecipeOriginLabel(id, language) }))
-    .sort((a, b) => a.label.localeCompare(b.label, language)), [language]);
   const inherit = { id: '', label: t('Без особистого налаштування', 'Use planner defaults') };
   return <SaveForm form={form}>
     <div className="grid gap-4 sm:grid-cols-2">
@@ -190,8 +200,9 @@ export function FoodPreferences() {
         values={form.value.favorites} onChange={(value) => form.set('favorites', value)} limit={FOOD_FAVORITE_LIMIT} />
       <MultiPicker label={t('Інгредієнти, яких уникаєте', 'Ingredients to avoid')} options={favorites}
         values={form.value.avoidedIngredients} onChange={(value) => form.set('avoidedIngredients', value)} limit={FOOD_FAVORITE_LIMIT} />
-      <MultiPicker label={t('Улюблені кухні', 'Favorite cuisines')} options={origins}
-        values={form.value.cuisines} onChange={(value) => form.set('cuisines', value)} limit={CUISINE_LIMIT} />
+      <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{t('Завантажуємо список кухонь…', 'Loading cuisines…')}</p>}>
+        <CuisinePicker values={form.value.cuisines} onChange={(value) => form.set('cuisines', value)} />
+      </Suspense>
       <MultiPicker label={t('Небажані продукти', 'Disliked foods')} options={COMMON_DISLIKES.map((option) => localizeDislike(option, language))} values={form.value.disliked}
         onChange={(value) => form.set('disliked', value)} limit={COMMON_DISLIKES.length} />
       <div className="space-y-1">
