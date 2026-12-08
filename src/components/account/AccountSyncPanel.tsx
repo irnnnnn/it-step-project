@@ -3,9 +3,11 @@ import { Button } from '@/src/components/ui/button';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { useSettings } from '@/src/context/SettingsContext';
 import { SyncIndicator, useSyncStatus } from './SyncStatus';
-import type { ImportReview, ImportSource } from '@/src/lib/firebase/cloudSync';
+import type { ImportReview, ImportSource, SyncFailure } from '@/src/lib/firebase/cloudSync';
 import { SyncConflictDetails } from './SyncConflictDetails';
-import type { SyncRecord, SyncRecordConflict } from '@/src/lib/firebase/syncRecords';
+import { syncErrorMessage } from './syncMessages';
+import type { UserDataFailure } from '@/src/lib/firebase/repository';
+import type { SyncRecord } from '@/src/lib/firebase/syncRecords';
 
 const groupLabel: Partial<Record<SyncRecord['collection'], [string, string]>> = {
   pantry: ['Запаси', 'Pantry'],
@@ -22,7 +24,15 @@ const groupLabel: Partial<Record<SyncRecord['collection'], [string, string]>> = 
   cookingHistory: ['Історія приготування', 'Cooking history'],
 };
 
-type DisplayFailure = { operationId: string; records?: SyncRecordConflict[]; stagedAt?: string; critical: boolean };
+type DisplayFailures = { connection?: UserDataFailure; failures: SyncFailure[] };
+const queueLabel: Record<string, [string, string]> = {
+  'smakota-cart': ['Домашні запаси й покупки', 'Pantry and shopping'],
+  'smakota-planner': ['Планувальник меню', 'Menu planner'],
+  'smakota-cookbook': ['Кулінарна книга', 'Cookbook'],
+  'smakota-account-goals': ['Цілі харчування', 'Nutrition goals'],
+  'smakota-account-food': ['Харчові вподобання', 'Food preferences'],
+  'smakota-account-profile': ['Профіль', 'Profile'],
+};
 const empty = () => '';
 const idle = () => () => {};
 const noGuestData = () => false;
@@ -33,18 +43,31 @@ export function AccountSyncPanel() {
   const { t } = useSettings();
   const [review, setReview] = useState<ImportReview>();
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<'error' | 'done' | null>(null);
+  const [notice, setNotice] = useState<'done' | [string, string] | null>(null);
+  const [unacknowledgedImport, setUnacknowledgedImport] = useState<string[]>();
   const prompt = cloud?.getImportPrompt();
   const newGuestData = useSyncExternalStore(cloud?.subscribe ?? idle, cloud?.getGuestNotice ?? noGuestData);
-  const serializedFailure = useSyncExternalStore(cloud?.subscribeStorage ?? idle, cloud?.getFailure ?? empty);
-  const failure: DisplayFailure | undefined = serializedFailure ? JSON.parse(serializedFailure) : undefined;
-  const [deferred, setDeferred] = useState<string>();
-  const canShowConflict = failure && ['conflict', 'review'].includes(status) && failure.operationId !== deferred;
+  const serializedFailure = useSyncExternalStore(cloud?.subscribeFailures ?? idle, cloud?.getFailures ?? empty);
+  const { connection, failures }: DisplayFailures = serializedFailure ? JSON.parse(serializedFailure) : { failures: [] };
+  const [deferred, setDeferred] = useState<string[]>([]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setNotice(null);
-    try { await action(); } catch { setNotice('error'); } finally { setBusy(false); }
+    try { await action(); } catch (error) { setNotice(syncErrorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmGuestImport(fingerprints: string[]) {
+    if (!cloud) return;
+    try {
+      await cloud.dismissGuestImport(fingerprints);
+      setUnacknowledgedImport(undefined);
+      setNotice('done');
+    } catch {
+      setNotice(['Дані перенесено до Firestore. Браузер не зберіг рішення про перенесення.',
+        'The data was imported into Firestore. The browser could not save the import decision.']);
+    }
   }
 
   function reviewImport(source: ImportSource) {
@@ -74,32 +97,40 @@ export function AccountSyncPanel() {
   return <section className="space-y-3 border-t border-border pt-4">
     <h2 className="font-serif text-xl font-semibold">{t('Хмарне збереження', 'Cloud sync')}</h2>
     <SyncIndicator />
-    {cloud && canShowConflict && <div className="space-y-3">
-      {failure.critical && <p className="text-sm text-[var(--text-secondary)]">
-        {t('Дані змінилися перед підтвердженням операції. Перевір актуальний стан і підтвердь дію знову.',
-          'Data changed before the operation was confirmed. Review the current values and confirm the action again.')}
-      </p>}
-      {failure.records?.length ? <SyncConflictDetails records={failure.records} stagedAt={failure.stagedAt}
-        critical={failure.critical} locked={actionsLocked}
-        onChoice={(key, choice) => void run(() => cloud.resolveRecord(failure.operationId, key, choice))} /> : null}
-      <div className="flex flex-wrap gap-2">
-        {failure.critical && <Button variant="outline" disabled={actionsLocked} onClick={() => void run(() => cloud.resolve('discard-critical'))}>
-          {t('Відхилити підготовлену дію', 'Discard the pending action')}
-        </Button>}
-        <Button variant="ghost" onClick={() => setDeferred(failure.operationId)}>
-          {t('Вирішити пізніше', 'Resolve later')}
-        </Button>
-      </div>
-    </div>}
-    {['conflict', 'review'].includes(status) && deferred && deferred === failure?.operationId &&
-      <Button variant="outline" onClick={() => setDeferred(undefined)}>{t('Переглянути конфлікт', 'Review conflict')}</Button>}
-    {cloud && status === 'error' && <div className="space-y-2">
-      <p className="text-sm text-[var(--text-secondary)]">{t('Не вдалося синхронізувати дані. Повтори спробу.',
-        'Could not sync the data. Please try again.')}</p>
-      <Button variant="outline" disabled={actionsLocked} onClick={() => void run(() => cloud.resolve('retry'))}>
+    {cloud && connection && <div className="space-y-2">
+      <p className="text-sm text-[var(--text-secondary)]">{t(...syncErrorMessage({ code: connection }))}</p>
+      {status !== 'offline' && <Button variant="outline" disabled={actionsLocked} onClick={() => void run(() => cloud.resolve('retry'))}>
         {t('Повторити', 'Retry')}
-      </Button>
+      </Button>}
     </div>}
+    {cloud && failures.map((failure) => {
+      const postponed = deferred.includes(failure.operationId);
+      const conflict = failure.status === 'conflict' || failure.status === 'review';
+      return <div key={failure.operationId} className="space-y-2 rounded-xl border border-border p-3">
+        <h3 className="font-medium">{t(...(queueLabel[failure.key] ?? ['Зміна в черзі', 'Queued change']))}</h3>
+        {postponed ? <Button variant="outline" onClick={() => setDeferred(deferred.filter((id) => id !== failure.operationId))}>
+          {t('Переглянути конфлікт', 'Review conflict')}
+        </Button> : <>
+          <p className="text-sm text-[var(--text-secondary)]">{t(...syncErrorMessage(failure))}</p>
+          {failure.records?.length ? <SyncConflictDetails records={failure.records} stagedAt={failure.stagedAt}
+            critical={failure.critical} locked={actionsLocked} onChoice={(key, choice) =>
+              void run(() => cloud.resolveRecord(failure.operationId, key, choice))} /> : null}
+          <div className="flex flex-wrap gap-2">
+            {failure.status === 'review' && failure.critical &&
+              <Button variant="outline" disabled={actionsLocked} onClick={() =>
+                void run(() => cloud.resolve('discard-critical', failure.operationId))}>
+                {t('Відхилити підготовлену дію', 'Discard the pending action')}
+              </Button>}
+            {conflict ? <Button variant="ghost" onClick={() => setDeferred([...deferred, failure.operationId])}>
+              {t('Вирішити пізніше', 'Resolve later')}
+            </Button> : <Button variant="outline" disabled={actionsLocked} onClick={() =>
+              void run(() => cloud.resolve('retry', failure.operationId))}>
+              {failure.code === 'operation-collision' ? t('Повторно перевірити квитанцію', 'Check the receipt again') : t('Повторити', 'Retry')}
+            </Button>}
+          </div>
+        </>}
+      </div>;
+    })}
     {cloud && (prompt?.guest || prompt?.previous) && <div className="space-y-3">
       <h3 className="font-serif text-lg font-semibold">{t('Дані в цьому браузері', 'Data in this browser')}</h3>
       <div className="flex flex-wrap gap-2">
@@ -132,11 +163,17 @@ export function AccountSyncPanel() {
         <Button variant="outline" disabled={actionsLocked || !review.records.length} onClick={() => void run(async () => {
           await cloud.importReviewed(review);
           setReview(undefined);
-          setNotice('done');
+          if (review.guestFingerprints) {
+            setUnacknowledgedImport(review.guestFingerprints);
+            await confirmGuestImport(review.guestFingerprints);
+          } else setNotice('done');
         })}>{t('Перенести дані до акаунту', 'Import data into account')}</Button>
       </div>}
     </div>}
-    {notice && <p role="status" className="text-sm">{notice === 'done' ? t('Дані перенесено.', 'Data imported.')
-      : t('Не вдалося завершити дію. Перевір з’єднання й повтори спробу.', 'The action could not finish. Check your connection and try again.')}</p>}
+    {notice && <p role="status" className="text-sm">{notice === 'done' ? t('Дані перенесено.', 'Data imported.') : t(...notice)}</p>}
+    {unacknowledgedImport && <Button variant="outline" disabled={busy} onClick={() =>
+      void run(() => confirmGuestImport(unacknowledgedImport))}>
+      {t('Зберегти рішення на цьому пристрої', 'Save the decision on this device')}
+    </Button>}
   </section>;
 }

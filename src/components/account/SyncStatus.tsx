@@ -47,7 +47,7 @@ export function GuestImportNotice({ open }: { open: () => void }) {
       </button>
       <button type="button" className="min-h-9 text-muted-foreground underline-offset-4 hover:underline"
         onClick={() => { setDismissError(false); void cloud.dismissGuestImport().catch(() => setDismissError(true)); }}>{t('Продовжити без перенесення', 'Continue without importing')}</button>
-      {dismissError && <p role="status">{t('Не вдалося зберегти вибір.', 'Could not save your choice.')}</p>}
+      {dismissError && <p role="status">{t('Не вдалося зберегти вибір у локальному сховищі браузера.', 'Could not save your choice in the browser’s local storage.')}</p>}
     </div>
   </aside>;
 }
