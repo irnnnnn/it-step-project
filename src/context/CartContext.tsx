@@ -1,5 +1,6 @@
 import { isEntityId, isPackageCount, isServingCount } from '@/src/lib/domainValidation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { usePersonalization } from './PersonalizationContext';
 import { usePlanner } from '@/src/context/PlannerContext';
 import type { UnmatchedPantryStock } from '@/src/lib/pantryMigration';
 import { CART_READ_VERSIONS, CART_STORAGE_KEY, CART_STORAGE_VERSION, getWeekCartEntries, restoreCart, setWeekCartEntry, type CartState } from '@/src/lib/cartStorage';
@@ -89,15 +90,17 @@ const schema = {
 };
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { shopping } = usePersonalization();
   const { menuEntries, menuWeek, legacyMenuWeek, recipeRestrictions, usePantryForPlan, readPlan } = usePlanner();
   const [state, setState] = useStoredUserState(schema);
   const [catalog, setCatalog] = useState<PlannerRecipe[] | null>(null);
   const [planUnavailable, setPlanUnavailable] = useState(false);
-  const { selectedStoreId, pantryStock, pantryDetails, unmatchedPantryStock, recentPantryIds, pantryAddCounts, customItems, cookingHistory } = state;
+  const { pantryStock, pantryDetails, unmatchedPantryStock, recentPantryIds, pantryAddCounts, customItems, cookingHistory } = state;
   const entries = useMemo(() => getWeekCartEntries(state, menuWeek, legacyMenuWeek), [state, menuWeek, legacyMenuWeek]);
   const preparedMenuBatches = useMemo(() => getCookedMenuBatches(cookingHistory, menuWeek, legacyMenuWeek),
     [cookingHistory, menuWeek, legacyMenuWeek]);
   const planningPantryStock = usePantryForPlan ? pantryStock : NO_PLANNING_STOCK;
+  const selectedStoreId = state.selectedStoreId ?? shopping.store ?? shopping.priorities[0] ?? null;
   const selectedStore = getStoreById(selectedStoreId);
   const hasPlan = menuEntries.length > 0;
   const planLoading = hasPlan && !catalog && !planUnavailable;
@@ -127,10 +130,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const rows = resolveMenuEntries(saved.menuEntries, recipesById, saved.recipeRestrictions, undefined, prepared);
     const selections = getResolvedMenuSelections(rows, undefined, prepared);
     const pantry = saved.usePantryForPlan ? current.pantryStock : NO_PLANNING_STOCK;
-    const store = getStoreById(current.selectedStoreId);
+    const store = getStoreById(current.selectedStoreId ?? shopping.store ?? shopping.priorities[0] ?? null);
     return { groceries: calculateGroceries(selections, pantry, store), pantry, store, usePantry: saved.usePantryForPlan,
       entries: getWeekCartEntries(current, saved.menuWeek, saved.legacyMenuWeek) };
-  }, [readPlan, catalog, recipesById, menuWeek]);
+  }, [readPlan, catalog, recipesById, menuWeek, shopping]);
 
   const plannedSubstitutes = useMemo(() => {
     const labels = new Map<string, Map<string, { uk: string; en: string }>>();

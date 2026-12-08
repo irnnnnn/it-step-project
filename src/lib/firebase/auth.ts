@@ -144,7 +144,8 @@ export async function loadOrCreateProfile({ db, auth }: FirebaseServices, user: 
   if (profile && !profile.deleted) return profile.data;
   const data = { displayName: (user.displayName ?? '').trim().slice(0, 120) };
   try {
-    await repository.save('profiles', 'main', data, profile?.revision ?? null);
+    await repository.applySync([{ before: null, after: { collection: 'profiles', id: 'main', data } }],
+      { operationId: 'initialize-profile', kind: 'adjust' });
     if (auth.currentUser?.uid !== user.uid) throw new UserDataError('signed-out');
     return data;
   } catch (error) {

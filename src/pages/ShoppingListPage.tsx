@@ -4,6 +4,8 @@ import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeProduct, localizeStore } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
+import { usePersonalization } from '@/src/context/PersonalizationContext';
+import { orderPreferredStores } from '@/src/lib/accountPlanning';
 import { useSettings } from '@/src/context/SettingsContext';
 import { Button } from '@/src/components/ui/button';
 import { ProductPriceSource } from '@/src/components/cook/ProductPriceSource';
@@ -56,7 +58,8 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
   const [transferOpen, setTransferOpen] = useState(false);
   const [transferred, setTransferred] = useState(0);
 
-  const stores = useMemo(() => SUPERMARKETS.map((store) => localizeStore(store, language)), [language]);
+  const { shopping } = usePersonalization();
+  const stores = useMemo(() => orderPreferredStores(SUPERMARKETS, shopping).map((store) => localizeStore(store, language)), [language, shopping]);
   const rawStore = selectedStore ?? SUPERMARKETS[0];
   const activeStore = stores.find(({ id }) => id === rawStore.id) ?? stores[0];
   const money = (amount: number) => formatBudgetMoney(amount, language);

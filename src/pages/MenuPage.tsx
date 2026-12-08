@@ -18,7 +18,9 @@ import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { GroceryNeedsList } from '@/src/components/shopping/GroceryQuantities';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent } from '@/src/components/ui/dialog';
-import { getPlannedServings } from '@/src/lib/groceryRequirements';
+import { usePersonalization } from '@/src/context/PersonalizationContext';
+import { accountGenerationPreferences, accountRecipeRestrictions, personalRecipeScore } from '@/src/lib/accountPlanning';
+import { MenuNutritionGoals } from '@/src/components/account/MenuNutritionGoals';
 import { canServeSolo, fillEmptyMenuSlots, getBatchServings, getMenuSlots, getResolvedMenuSelections, regenerateMenu, resolveMenuEntries, updateMenuDraft, type AutoMenuOptions, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { summarizeMenuNutrition } from '@/src/lib/menuNutrition';
@@ -44,7 +46,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const { language, t } = useSettings();
   const { menuEntries, menuWeek, savedMenuWeeks, selectMenuWeek, copyPreviousWeek, updateMenu, saveMenuEntry,
     recipeRestrictions, recipeSubstitutions, selectedDays, selectedMeals, selectedVibes, diners, weeklyBudget,
-    menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval } = usePlanner();
+    menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval, plannedServings } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, basketMissing, customItems, plannedGroceries, planLoading, planUnavailable,
     planningPantryStock, budgetBasket, preparedMenuBatches } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
@@ -71,11 +73,14 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const dayFormat = new Intl.DateTimeFormat(language === 'uk' ? 'uk-UA' : 'en-GB', {
     day: 'numeric', month: 'short', timeZone: 'UTC',
   });
-  const defaultServings = getPlannedServings(diners);
+  const { enabled, goals, food } = usePersonalization();
+  const defaultServings = plannedServings;
 
+  const newMealRestrictions = useMemo(() => enabled ? accountRecipeRestrictions(recipeRestrictions, food, true) : recipeRestrictions,
+    [enabled, food, recipeRestrictions]);
   const recipes = useMemo(() => PLANNER_RECIPES.flatMap((recipe) =>
-    getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], recipeRestrictions), recipeRestrictions) ?? []),
-  [recipeRestrictions, recipeSubstitutions]);
+    getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], newMealRestrictions), newMealRestrictions) ?? []),
+    [newMealRestrictions, recipeSubstitutions]);
   const scopedRows = useMemo(() => resolveMenuEntries(menuEntries, catalogById, recipeRestrictions, undefined, preparedMenuBatches),
     [menuEntries, recipeRestrictions, preparedMenuBatches]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
@@ -87,7 +92,8 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const generationOptions: AutoMenuOptions = {
     slots, recipes, servings: defaultServings, evaluate: evaluateBudget, weeklyBudget, resolvedEntries: scopedRows,
-    preferences: menuPreferences, selectedVibes, children: diners.children, excludedRecipeIds, preparedBatches: preparedMenuBatches,
+    preferences: enabled ? accountGenerationPreferences(menuPreferences, food) : menuPreferences, selectedVibes, children: diners.children, excludedRecipeIds, preparedBatches: preparedMenuBatches,
+    recipePreference: enabled ? (recipe) => personalRecipeScore(recipe, food, goals.goal) : undefined,
     reservedIds: removed.filter(({ week }) => week === menuWeek).map(({ entry }) => entry.id),
   };
   const existingRecipe = useMemo(() => {
@@ -250,6 +256,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
             : t('Потрібно уточнити оцінку закупівлі', 'Shopping estimate needs confirmation')}</dd>
         </div>
       </dl>
+      {enabled && <MenuNutritionGoals goals={goals} rows={scopedRows} people={diners.adults + diners.children} />}
       {blockedCount > 0 && (
         <p role="status" className="mt-3 rounded-xl bg-[#FEF0E8] px-4 py-3 text-sm text-[#8E4234] dark:bg-[#372522] dark:text-[#F0A698]">
           {t(`Підсумки неповні. Перевірте позначені страви (${blockedCount}).`, `Totals are partial. Review the marked dishes (${blockedCount}).`)}

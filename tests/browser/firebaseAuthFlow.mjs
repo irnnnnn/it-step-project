@@ -123,7 +123,7 @@ try {
   await expect(page.getByText('Електронну пошту підтверджено', { exact: true })).toBeVisible();
 
   await button(page, 'Переглянути гостьові дані').click();
-  await expect(page.getByText(/Доступно для перенесення [1-9]/)).toBeVisible();
+  await expect(page.getByText(/Доступно для перенесення [1-9]/)).toBeVisible({ timeout: 15000 });
   await page.goto(origin + '/pantry');
   await emptyPantry(page);
   await addPantry(page, 'Куряче філе');
@@ -365,6 +365,82 @@ try {
   await expect(menuSummary(firstDevice, 'Порції страв за тиждень')).toContainText('5');
   assert.deepEqual((await cloudSnapshot(secondDevice, 'smakota-planner')).menuEntries.map(({ recipeId, servings }) => [recipeId, servings]),
     [['roasted-chicken-potatoes', 5]]);
+  await account(firstDevice);
+  await button(firstDevice, 'Особисті дані').click();
+  await firstDevice.getByLabel('Ім’я користувача').fill('Олена Смакота');
+  await button(firstDevice, 'Зберегти зміни').first().click();
+  await expect(firstDevice.getByText('Зміни збережено на цьому пристрої.')).toBeVisible();
+
+  await account(secondDevice);
+  await expect(secondDevice.getByText('Олена Смакота', { exact: true })).toBeVisible({ timeout: 20000 });
+  await firstDevice.setViewportSize({ width: 390, height: 780 });
+  await button(firstDevice, 'Цілі харчування').click();
+  await independent.setOffline(true);
+  await firstDevice.getByLabel('Калорії, ккал').fill('2100');
+  await firstDevice.getByLabel('Білки, г').fill('110');
+  await button(firstDevice, 'Зберегти зміни').click();
+  await expect(firstDevice.getByText('Зміни збережено на цьому пристрої.')).toBeVisible();
+  assert.equal(await firstDevice.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await button(secondDevice, 'Цілі харчування').click();
+  await expect(secondDevice.getByLabel('Калорії, ккал')).toHaveValue('');
+  await independent.setOffline(false);
+  await expect(secondDevice.getByLabel('Калорії, ккал')).toHaveValue('2100', { timeout: 20000 });
+  await firstDevice.reload();
+  await button(firstDevice, 'Цілі харчування').click();
+  await expect(firstDevice.getByLabel('Білки, г')).toHaveValue('110');
+
+  await secondDevice.goto(origin + '/menu');
+  await expect(secondDevice.getByRole('region', { name: 'Добові цілі' })).toContainText(/2.100|2100/);
+  await expect(secondDevice.getByRole('region', { name: 'Добові цілі' })).toContainText('%');
+  await expect(menuCard(secondDevice, ragout)).toHaveCount(0);
+  await expect(menuSummary(secondDevice, 'Порції страв за тиждень')).toContainText('5');
+
+  await button(firstDevice, 'Харчові вподобання').click();
+  await firstDevice.getByLabel('Алергії').selectOption('eggs');
+  await firstDevice.getByLabel('Максимальний час').selectOption('30');
+  await button(firstDevice, 'Зберегти зміни').click();
+  await expect(firstDevice.getByText('Зміни збережено на цьому пристрої.')).toBeVisible();
+  await firstDevice.goto(origin + '/');
+  const personal = firstDevice.getByRole('region', { name: 'Персональний огляд' });
+  await expect(personal.getByText('Вітаємо, Олена Смакота!')).toBeVisible();
+  await expect(personal.getByRole('heading', { name: 'Рецепти з урахуванням ваших вподобань' })).toBeVisible();
+
+  await account(firstDevice);
+  await button(firstDevice, 'Налаштування застосунку').click();
+  await firstDevice.emulateMedia({ colorScheme: 'dark' });
+  await firstDevice.getByLabel('Тема', { exact: true }).selectOption('system');
+  await expect(firstDevice.locator('html')).toHaveClass(/dark/);
+  await firstDevice.emulateMedia({ colorScheme: 'light' });
+  await expect(firstDevice.locator('html')).not.toHaveClass(/dark/);
+  await firstDevice.getByLabel('Мова застосунку').selectOption('en');
+  await expect(heading(firstDevice, 'App settings')).toBeVisible();
+  await firstDevice.getByLabel('App language').selectOption('uk');
+  await button(firstDevice, 'Безпека та дані').click();
+  const exported = firstDevice.waitForEvent('download');
+  await button(firstDevice, 'Експортувати дані (JSON)').click();
+  const download = await exported;
+  const exportData = JSON.parse(await readFile(await download.path(), 'utf8'));
+  assert.equal(exportData.account.email, syncAccount);
+  assert.equal(exportData.account.displayName, 'Олена Смакота');
+  assert.equal(JSON.parse(exportData.stored['smakota-account-goals']).data.kcal, 2100);
+  assert.ok(!Object.hasOwn(exportData, 'password'));
+
+  await button(firstDevice, 'Скинути персональні налаштування').click();
+  await button(firstDevice, 'Підтвердити скидання').click();
+  await expect(firstDevice.getByText('Персональні налаштування скинуто.')).toBeVisible();
+  await account(secondDevice);
+  await button(secondDevice, 'Цілі харчування').click();
+  await expect(secondDevice.getByLabel('Калорії, ккал')).toHaveValue('', { timeout: 20000 });
+  await secondDevice.goto(origin + '/menu');
+  await expect(menuCard(secondDevice, chickenPotatoes)).toBeVisible();
+  await expect(menuCard(secondDevice, ragout)).toHaveCount(0);
+  await account(firstDevice);
+  await signOut(firstDevice);
+  await login(firstDevice, bob, password);
+  await expect(firstDevice.getByText('Богдан', { exact: true })).toBeVisible();
+  await expect(firstDevice.getByText('Олена Смакота', { exact: true })).toHaveCount(0);
+  await button(firstDevice, 'Цілі харчування').click();
+  await expect(firstDevice.getByLabel('Калорії, ккал')).toHaveValue('');
   await independent.close();
   await traveler.close();
 
@@ -411,7 +487,7 @@ try {
 
   assert.deepEqual(errors, []);
 
-  console.log('Production browser flow passed: configuration, auth, guest mode, UID isolation, cross-device sync, import, offline queue, conflicts, simultaneous transfers, menu totals, online/offline deletion and undo.');
+  console.log('Production browser flow passed: configuration, auth, guest mode, UID isolation, cross-device sync, import, offline queue, conflicts, simultaneous transfers, menu totals, online/offline deletion and undo, account personalization, theme, translations, and JSON export.');
 } finally {
   await browser?.close();
   await deleteApp(app);

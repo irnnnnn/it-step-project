@@ -7,18 +7,21 @@ import {
   useRef,
   useState,
 } from 'react';
+import { PERSONAL_KEYS } from '@/src/lib/accountOptions';
 import type { CloudSync } from '@/src/lib/firebase/cloudSync';
-import { readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
+import { parseStoredState, readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
 
 export type AppLanguage = 'uk' | 'en';
 export type AppTheme = 'light' | 'dark';
+export type ThemeMode = AppTheme | 'system';
 
 interface SettingsContextValue {
   language: AppLanguage;
   setLanguage: (lang: AppLanguage) => void;
   toggleLanguage: () => void;
   theme: AppTheme;
-  setTheme: (theme: AppTheme) => void;
+  themeMode: ThemeMode;
+  setTheme: (theme: ThemeMode) => Promise<boolean>;
   toggleTheme: () => void;
   t: (uk: string, en: string) => string;
   bindAccountSettings: (engine: CloudSync) => () => void;
@@ -30,13 +33,26 @@ function getInitialLanguage(): AppLanguage {
   return readLocalValue('smakota-lang') === 'en' ? 'en' : 'uk';
 }
 
-function getInitialTheme(): AppTheme {
-  return readLocalValue('smakota-theme') === 'dark' ? 'dark' : 'light';
+function readTheme(value: string | null): ThemeMode {
+  return value === 'dark' || value === 'system' ? value : 'light';
+}
+
+function getInitialTheme(): ThemeMode {
+  return readTheme(readLocalValue('smakota-theme'));
 }
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<AppLanguage>(getInitialLanguage);
-  const [theme, setThemeState] = useState<AppTheme>(getInitialTheme);
+  const [themeMode, setThemeState] = useState<ThemeMode>(getInitialTheme);
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const theme = themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => setSystemDark(query.matches);
+    query.addEventListener('change', update);
+    update();
+    return () => query.removeEventListener('change', update);
+  }, []);
 
   const cloud = useRef<CloudSync | null>(null);
   const current = useRef({ language, theme });
@@ -48,7 +64,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       const storedLanguage = engine.storage.read('smakota-lang');
       const storedTheme = engine.storage.read('smakota-theme');
       setLanguageState(storedLanguage.ok && storedLanguage.value ? (storedLanguage.value === 'en' ? 'en' : 'uk') : getInitialLanguage());
-      setThemeState(storedTheme.ok && storedTheme.value ? (storedTheme.value === 'dark' ? 'dark' : 'light') : getInitialTheme());
+      const app = engine.storage.read(PERSONAL_KEYS.appPreferences);
+      const system = app.ok && app.value && parseStoredState(app.value, [1]).systemTheme === true;
+      setThemeState(system ? 'system' : storedTheme.ok && storedTheme.value ? readTheme(storedTheme.value) : getInitialTheme());
     };
     const unsubscribe = engine.subscribeStorage(update);
     update();
@@ -87,13 +105,25 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setLanguage(current.current.language === 'uk' ? 'en' : 'uk');
   }, [setLanguage]);
 
-  const setTheme = useCallback((nextTheme: AppTheme) => {
-    if (cloud.current) void cloud.current.setValue('smakota-theme', nextTheme).catch(() => {});
-    else { writeLocalValue('smakota-theme', nextTheme); setThemeState(nextTheme); }
+  const setTheme = useCallback(async (nextTheme: ThemeMode) => {
+    const engine = cloud.current;
+    if (!engine) {
+      const saved = writeLocalValue('smakota-theme', nextTheme);
+      if (saved) setThemeState(nextTheme);
+      return saved;
+    }
+    try {
+      if (nextTheme !== 'system' && !await engine.setValue('smakota-theme', nextTheme)) return false;
+      return await engine.setValue(PERSONAL_KEYS.appPreferences, (raw) => {
+        const data = parseStoredState(raw, [1]);
+        return JSON.stringify({ version: 1, data: { recommendations: data.recommendations !== false,
+          avatar: data.avatar === 'initials' ? 'initials' : 'provider', systemTheme: nextTheme === 'system' } });
+      });
+    } catch { return false; }
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme(current.current.theme === 'light' ? 'dark' : 'light');
+    void setTheme(current.current.theme === 'light' ? 'dark' : 'light');
   }, [setTheme]);
 
   const t = useCallback(
@@ -107,12 +137,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setLanguage,
       toggleLanguage,
       theme,
+      themeMode,
       setTheme,
       toggleTheme,
       t,
       bindAccountSettings,
     }),
-    [language, setLanguage, toggleLanguage, theme, setTheme, toggleTheme, t, bindAccountSettings]
+    [language, setLanguage, toggleLanguage, theme, themeMode, setTheme, toggleTheme, t, bindAccountSettings]
   );
 
   return (

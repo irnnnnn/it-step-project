@@ -42,13 +42,14 @@ export function getSubstitutionRules(recipe: DemoRecipe, index: number): readonl
 
 export function isSubstitutionCompatible(recipe: DemoRecipe, rule: IngredientSubstitutionRule, settings: RecipeRestrictions): boolean {
   const source = (recipe.ingredientVariant?.source ?? recipe) as DemoRecipe & Partial<PlannerRecipe>;
-  const { selectedAllergens, selectedDislikes, selectedDiet } = settings;
+  const { selectedAllergens, selectedDislikes, selectedDiet, accountDiet } = settings;
   // These recipes retain their original dietary classifications. A replacement cannot clear a whole-dish restriction.
   return !rule.allergens.some((allergen) => selectedAllergens.includes(allergen)) &&
     (!selectedAllergens.length || Boolean(source.allergens && !source.allergens.some((allergen) => selectedAllergens.includes(allergen)))) &&
     !rule.dislikes.some((food) => selectedDislikes.includes(food)) &&
     (!selectedDislikes.length || Boolean(source.dislikableIngredients && !source.dislikableIngredients.some((food) => selectedDislikes.includes(food)))) &&
-    !rule.excludedDiets.includes(selectedDiet) && (selectedDiet === 'no_limits' || Boolean(source.diets?.includes(selectedDiet)));
+    [selectedDiet, accountDiet].every((diet) => !diet || diet === 'no_limits' ||
+      (!rule.excludedDiets.includes(diet) && Boolean(source.diets?.includes(diet))));
 }
 
 export function getSubstituteAmount(amount: RecipeAmount, rule: IngredientSubstitutionRule): RecipeAmount {

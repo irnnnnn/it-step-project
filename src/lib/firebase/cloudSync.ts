@@ -1,16 +1,17 @@
 import { accountStorageKey, accountStorageLocalKey, createAccountStorage } from './accountStorage';
 import { createUserRepository, UserDataError, type SyncSignal } from './repository';
 import type { FirebaseServices } from './client';
-import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument } from './userSchema';
+import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, signalCollection } from './userSchema';
 import { userStorage, type UserStorage } from '@/src/lib/localStorage';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { PLANNER_STORAGE_KEY } from '@/src/lib/plannerStorage';
 import type { MenuUndo } from '@/src/lib/mealPlan';
 import { currentMenuWeek } from '@/src/lib/menuWeeks';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
+import { PERSONAL_COLLECTIONS } from '@/src/lib/accountOptions';
 import { previewGuestImport } from './guestImport';
 import { isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord,
-  snapshotChanges, SYNC_KEYS, type RecordChange, type SnapshotMap, type SyncRecord } from './syncRecords';
+  snapshotChanges, SETTINGS_KEYS, SYNC_KEYS, type RecordChange, type SnapshotMap, type SyncRecord } from './syncRecords';
 
 export type SyncStatus = 'saved' | 'syncing' | 'offline' | 'pending' | 'error' | 'conflict';
 export type CriticalKind = 'cook' | 'undo-cook' | 'purchase';
@@ -159,7 +160,7 @@ export class CloudSync {
     const { cache } = this.read();
     if (this.closed || (kind && (!navigator.onLine || !cache.synced || cache.operations.length || this.status === 'offline'))) return null;
     const relevantKeys = isCookingKey(key) ? [key] : key === 'smakota-cart' || key === 'smakota-planner'
-      ? ['smakota-cart', 'smakota-planner'] : key === 'smakota-cookbook' ? [key] : SYNC_KEYS.slice(-3);
+      ? ['smakota-cart', 'smakota-planner'] : SETTINGS_KEYS.some((setting) => setting === key) ? SETTINGS_KEYS : [key];
     const before = Object.fromEntries(relevantKeys.flatMap((name) => {
       const saved = !cache.synced ? this.legacy.read(name) : null;
       const value = Object.hasOwn(cache.snapshots, name) ? cache.snapshots[name] : saved?.ok ? saved.value : null;
@@ -190,8 +191,18 @@ export class CloudSync {
     return this.stage(PLANNER_STORAGE_KEY, value, undefined, menuUndo);
   }
 
-  async setValue(key: string, value: string) {
-    return withStorageTransaction(this.cacheKey, () => this.storage.write(key, value));
+  async setValue(key: string, value: string | ((current: string | null) => string)) {
+    return withStorageTransaction(this.cacheKey, () => {
+      const stored = this.storage.read(key);
+      return stored.ok && this.storage.write(key, typeof value === 'string' ? value : value(stored.value));
+    });
+  }
+
+  exportAccountData() {
+    if (this.closed) throw new Error('Account is closed');
+    const { cache } = this.read();
+    return { offlineCopy: !cache.synced || this.getStatus() !== 'saved', stored: cache.snapshots,
+      pendingChanges: cache.operations.map(({ key, after }) => ({ key, value: after[key] })) };
   }
 
   async flushBeforeCritical() {
@@ -271,7 +282,9 @@ export class CloudSync {
       const olderSignal = cache.signal && (!nextSignal || cache.signal.revision > nextSignal.revision);
       const signal = olderSignal ? cache.signal : nextSignal;
       const changed = SYNC_COLLECTIONS.filter((name) => !cache.synced ||
-        (signal?.versions[name] ?? 0) !== (cache.signal?.versions[name] ?? 0));
+        (isSingletonCollection(name) && PERSONAL_COLLECTIONS.some((collection) => collection === name) &&
+          !Object.hasOwn(cache.cloud, `${name}/main`)) ||
+        (signal?.versions[signalCollection(name)] ?? 0) !== (cache.signal?.versions[signalCollection(name)] ?? 0));
       const operations = completed ? cache.operations.filter(({ id }) => id !== completed) : cache.operations;
       if (!changed.length && operations.length === cache.operations.length) return;
 
@@ -448,7 +461,9 @@ export class CloudSync {
     const review: EditableImport = { records: [], conflicts: [], unchanged: 0, issues: issues.length, skippedRelated: 0 };
     for (const record of [...records as SyncRecord[], ...stocks]) {
       const key = recordKey(record);
-      if (!Object.hasOwn(cache.cloud, key)) review.records.push(record);
+      const knownMissingPersonal = PERSONAL_COLLECTIONS.some((collection) => collection === record.collection) &&
+        cache.cloud[key] === null;
+      if (!Object.hasOwn(cache.cloud, key) || knownMissingPersonal) review.records.push(record);
       else if (sameRecord(cache.cloud[key], record)) review.unchanged++;
       else review.conflicts.push({ local: record, cloud: cache.cloud[key] });
     }
@@ -495,7 +510,7 @@ function importGroup(record: SyncRecord) {
 }
 
 function withoutDefaultExpectation(change: RecordChange, cloud: SyncRecord | null): RecordChange {
-  if (!cloud && change.after && ['plannerPreferences', 'settings'].includes(change.after.collection)) {
+  if (!cloud && change.after && isSingletonCollection(change.after.collection)) {
     return { ...change, before: null };
   }
   return change;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Clock, CookingPot, Minus, Plus, RefreshCw, Users } from 'lucide-react';
 import { motion } from 'motion/react';
+import { usePersonalization } from '@/src/context/PersonalizationContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
@@ -54,6 +55,9 @@ export function RecipeStepsDialog({
   menuEntryId,
   onOpenChange,
 }: RecipeStepsDialogProps) {
+  const { recordRecipe } = usePersonalization();
+  const recipeId = recipe?.id;
+  useEffect(() => { if (open && recipeId) recordRecipe(recipeId); }, [open, recipeId, recordRecipe]);
   if (!recipe) {
     return null;
   }

@@ -110,6 +110,101 @@ service cloud.firestore {
           && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
     }
 
+    match /users/{uid}/foodPreferences/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["favorites","avoidedIngredients","cuisines","disliked","allergens","diet","appliances","maxMinutes","maxDifficulty"])
+        && (d.favorites is list && d.favorites.size() <= 12 && d.favorites.toSet().size() == d.favorites.size() && (d.favorites.size() <= 0 || (entityId(d.favorites[0]))) && (d.favorites.size() <= 1 || (entityId(d.favorites[1]))) && (d.favorites.size() <= 2 || (entityId(d.favorites[2]))) && (d.favorites.size() <= 3 || (entityId(d.favorites[3]))) && (d.favorites.size() <= 4 || (entityId(d.favorites[4]))) && (d.favorites.size() <= 5 || (entityId(d.favorites[5]))) && (d.favorites.size() <= 6 || (entityId(d.favorites[6]))) && (d.favorites.size() <= 7 || (entityId(d.favorites[7]))) && (d.favorites.size() <= 8 || (entityId(d.favorites[8]))) && (d.favorites.size() <= 9 || (entityId(d.favorites[9]))) && (d.favorites.size() <= 10 || (entityId(d.favorites[10]))) && (d.favorites.size() <= 11 || (entityId(d.favorites[11]))))
+        && (d.avoidedIngredients is list && d.avoidedIngredients.size() <= 12 && d.avoidedIngredients.toSet().size() == d.avoidedIngredients.size() && (d.avoidedIngredients.size() <= 0 || (entityId(d.avoidedIngredients[0]))) && (d.avoidedIngredients.size() <= 1 || (entityId(d.avoidedIngredients[1]))) && (d.avoidedIngredients.size() <= 2 || (entityId(d.avoidedIngredients[2]))) && (d.avoidedIngredients.size() <= 3 || (entityId(d.avoidedIngredients[3]))) && (d.avoidedIngredients.size() <= 4 || (entityId(d.avoidedIngredients[4]))) && (d.avoidedIngredients.size() <= 5 || (entityId(d.avoidedIngredients[5]))) && (d.avoidedIngredients.size() <= 6 || (entityId(d.avoidedIngredients[6]))) && (d.avoidedIngredients.size() <= 7 || (entityId(d.avoidedIngredients[7]))) && (d.avoidedIngredients.size() <= 8 || (entityId(d.avoidedIngredients[8]))) && (d.avoidedIngredients.size() <= 9 || (entityId(d.avoidedIngredients[9]))) && (d.avoidedIngredients.size() <= 10 || (entityId(d.avoidedIngredients[10]))) && (d.avoidedIngredients.size() <= 11 || (entityId(d.avoidedIngredients[11]))))
+        && (d.cuisines is list && d.cuisines.size() <= 12 && d.cuisines.toSet().size() == d.cuisines.size() && (d.cuisines.size() <= 0 || (d.cuisines[0] is string && d.cuisines[0].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 1 || (d.cuisines[1] is string && d.cuisines[1].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 2 || (d.cuisines[2] is string && d.cuisines[2].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 3 || (d.cuisines[3] is string && d.cuisines[3].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 4 || (d.cuisines[4] is string && d.cuisines[4].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 5 || (d.cuisines[5] is string && d.cuisines[5].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 6 || (d.cuisines[6] is string && d.cuisines[6].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 7 || (d.cuisines[7] is string && d.cuisines[7].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 8 || (d.cuisines[8] is string && d.cuisines[8].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 9 || (d.cuisines[9] is string && d.cuisines[9].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 10 || (d.cuisines[10] is string && d.cuisines[10].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))) && (d.cuisines.size() <= 11 || (d.cuisines[11] is string && d.cuisines[11].matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$'))))
+        && (d.disliked is list && d.disliked.size() <= 14 && d.disliked.toSet().size() == d.disliked.size() && d.disliked.hasOnly(["onion","garlic","cilantro","mushrooms","eggplant","zucchini","olives","bell_pepper","liver","pork_fat","broccoli","beetroot","chili","raisins"]))
+        && (d.allergens is list && d.allergens.size() <= 12 && d.allergens.toSet().size() == d.allergens.size() && d.allergens.hasOnly(["gluten","dairy","eggs","fish","shellfish","peanuts","tree_nuts","soy","sesame","mustard","celery","honey"]))
+        && (d.diet == null || (d.diet in ["no_limits","keto","vegan","vegetarian","high_protein","fasting","gluten_free","balanced"]))
+        && (d.appliances == null || (d.appliances is list && d.appliances.size() <= 8 && d.appliances.toSet().size() == d.appliances.size() && d.appliances.hasOnly(["stove","oven","microwave","airfryer","blender","multicooker","grill","waffle_iron"])))
+        && (d.maxMinutes == null || (d.maxMinutes in [0,30,45,60,90,120]))
+        && (d.maxDifficulty == null || (d.maxDifficulty in ["easy","medium","hard"]));
+      }
+      allow get: if owner(uid) && id == 'main';
+      allow create: if owner(uid) && creating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && id == 'main' && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/nutritionGoals/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["goal","kcal","proteinG","fatG","carbsG"])
+        && (d.goal == null || (d.goal in ["balanced","weight-loss","maintenance","weight-gain","protein","budget","quick","less-waste"]))
+        && (d.kcal == null || (d.kcal is int && d.kcal >= 1 && d.kcal <= 20000))
+        && (d.proteinG == null || (d.proteinG is int && d.proteinG >= 1 && d.proteinG <= 2000))
+        && (d.fatG == null || (d.fatG is int && d.fatG >= 1 && d.fatG <= 2000))
+        && (d.carbsG == null || (d.carbsG is int && d.carbsG >= 1 && d.carbsG <= 2000));
+      }
+      allow get: if owner(uid) && id == 'main';
+      allow create: if owner(uid) && creating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && id == 'main' && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/householdDefaults/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["adults","children","servings","mealsPerDay","meals","cookDays","useLeftovers"])
+        && (d.adults == null || (d.adults is int && d.adults >= 0 && d.adults <= 12))
+        && (d.children == null || (d.children is int && d.children >= 0 && d.children <= 12))
+        && (d.servings == null || (d.servings is int && d.servings >= 1 && d.servings <= 1000))
+        && (d.mealsPerDay == null || (d.mealsPerDay is int && d.mealsPerDay >= 1 && d.mealsPerDay <= 4))
+        && (d.meals is list && d.meals.size() <= 4 && d.meals.toSet().size() == d.meals.size() && d.meals.hasOnly(["breakfast","lunch","dinner","snack"]))
+        && (d.cookDays == null || (d.cookDays is int && d.cookDays >= 1 && d.cookDays <= 7))
+        && (d.useLeftovers == null || (d.useLeftovers is bool));
+      }
+      allow get: if owner(uid) && id == 'main';
+      allow create: if owner(uid) && creating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && id == 'main' && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/shoppingPreferences/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["budget","store","priorities","mode"])
+        && (d.budget == null || (d.budget is int && d.budget >= 0 && d.budget <= 15000))
+        && (d.store == null || (d.store in ["atb","silpo","varus","fozzy","tavria","kopiyka","metro"]))
+        && (d.priorities is list && d.priorities.size() <= 7 && d.priorities.toSet().size() == d.priorities.size() && d.priorities.hasOnly(["atb","silpo","varus","fozzy","tavria","kopiyka","metro"]))
+        && (d.mode == null || (d.mode in ["economy","balanced","variety"]));
+      }
+      allow get: if owner(uid) && id == 'main';
+      allow create: if owner(uid) && creating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && id == 'main' && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/appPreferences/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["systemTheme","recommendations","avatar"])
+        && (d.systemTheme is bool)
+        && (d.recommendations is bool)
+        && (d.avatar in ["provider","initials"]);
+      }
+      allow get: if owner(uid) && id == 'main';
+      allow create: if owner(uid) && creating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && id == 'main' && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/recipeActivity/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["viewed"])
+        && (d.viewed is list && d.viewed.size() <= 10 && d.viewed.toSet().size() == d.viewed.size() && (d.viewed.size() <= 0 || (entityId(d.viewed[0]))) && (d.viewed.size() <= 1 || (entityId(d.viewed[1]))) && (d.viewed.size() <= 2 || (entityId(d.viewed[2]))) && (d.viewed.size() <= 3 || (entityId(d.viewed[3]))) && (d.viewed.size() <= 4 || (entityId(d.viewed[4]))) && (d.viewed.size() <= 5 || (entityId(d.viewed[5]))) && (d.viewed.size() <= 6 || (entityId(d.viewed[6]))) && (d.viewed.size() <= 7 || (entityId(d.viewed[7]))) && (d.viewed.size() <= 8 || (entityId(d.viewed[8]))) && (d.viewed.size() <= 9 || (entityId(d.viewed[9]))));
+      }
+      allow get: if owner(uid) && id == 'main';
+      allow create: if owner(uid) && creating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && id == 'main' && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
     match /users/{uid}/settings/{id} {
       function valid(d, id) {
         return d is map

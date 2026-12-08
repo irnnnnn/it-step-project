@@ -7,6 +7,7 @@ import { PLANNER_READ_VERSIONS, PLANNER_STORAGE_KEY, PLANNER_STORAGE_VERSION, re
 import type { RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import type { CartEntry } from '@/src/lib/shoppingBasket';
 import { stableDigest, type InventoryCommand } from './operations';
+import { PERSONAL_COLLECTIONS, PERSONAL_KEYS } from '@/src/lib/accountOptions';
 import { matchesUserDocument, type UserRecord } from './userSchema';
 
 interface ImportIssue {
@@ -46,6 +47,11 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
     else issues.push({ source: `${record.collection}/${record.id}`, reason: 'unsupported-record' });
   }
   const compositeId = (...parts: (string | number | null)[]) => stableDigest(JSON.stringify(parts));
+
+  for (const collection of PERSONAL_COLLECTIONS) {
+    const saved = snapshot(PERSONAL_KEYS[collection], [1]);
+    if (saved) add({ collection, id: 'main', data: saved.data } as UserRecord);
+  }
 
   const savedPlanner = snapshot(PLANNER_STORAGE_KEY, PLANNER_READ_VERSIONS);
   const savedCart = snapshot(CART_STORAGE_KEY, CART_READ_VERSIONS);

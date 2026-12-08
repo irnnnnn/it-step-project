@@ -385,3 +385,29 @@ test('overlapping position changes do not block concurrent deletions of differen
   await first.applySync([{ before: dish, after: null }, move(neighbor, 0), move(third, 1)], opts('delete-dish'));
   assert.deepEqual((await second.list('menuEntries')).records.map(({ id }) => id), [third.id]);
 });
+
+test('personal data uses owner-only singleton documents and retains the legacy sync signal shape', async () => {
+  const db = user('alice');
+  const repo = repository(db);
+  const goals = { goal: 'protein', kcal: 2100, proteinG: 110, fatG: null, carbsG: null };
+  const app = { systemTheme: true, recommendations: false, avatar: 'initials' };
+  const documents = [
+    { collection: 'nutritionGoals', id: 'main', data: goals },
+    { collection: 'appPreferences', id: 'main', data: app },
+  ];
+  const menu = { collection: 'menuEntries', id: 'meal-monday', data: entry };
+  await repo.applySync([{ before: null, after: menu }], { operationId: 'menu-create', kind: 'adjust' });
+  const first = await repo.readSignal();
+  await repo.applySync(documents.map((after) => ({ before: null, after })), { operationId: 'account-edit', kind: 'adjust' });
+  const second = await repo.readSignal();
+  assert.deepEqual(Object.keys(second.versions).sort(), Object.keys(first.versions).sort());
+  assert.equal(second.versions.settings, first.versions.settings + 1);
+  assert.equal(second.versions.menuEntries, first.versions.menuEntries);
+  assert.deepEqual((await repo.readSyncChanges('nutritionGoals')).documents[0].record.data, goals);
+  assert.equal((await repo.readSyncChanges('menuEntries')).documents[0].record.data.servings, entry.servings);
+  await assertFails(getDoc(path(user('bob'), 'alice', 'nutritionGoals', 'main')));
+  await assertFails(getDoc(path(env.unauthenticatedContext().firestore(), 'alice', 'nutritionGoals', 'main')));
+  await assertFails(setDoc(path(db, 'alice', 'nutritionGoals', 'another'), envelope(goals)));
+  await assertFails(setDoc(path(user('bob'), 'bob', 'nutritionGoals', 'main'), envelope({ ...goals, kcal: -1 })));
+  await assertFails(setDoc(path(user('bob'), 'bob', 'appPreferences', 'main'), envelope({ ...app, extra: true })));
+});

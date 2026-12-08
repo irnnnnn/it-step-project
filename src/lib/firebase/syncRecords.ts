@@ -3,6 +3,7 @@ import { PLANNER_READ_VERSIONS, PLANNER_STORAGE_KEY, PLANNER_STORAGE_VERSION, re
 import { asRecord, getStoredVersion, isCompatibleStoredState, parseStoredState, type UserStorage } from '@/src/lib/localStorage';
 import { INVALID_LEFTOVER_REFERENCE, type MenuUndo } from '@/src/lib/mealPlan';
 import { currentMenuWeek, isMenuWeek } from '@/src/lib/menuWeeks';
+import { PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT } from '@/src/lib/accountOptions';
 import type { PantryStock } from '@/src/data/pantryStock';
 import { previewGuestImport } from './guestImport';
 import { stableDigest } from './operations';
@@ -10,7 +11,7 @@ import type { SyncCollection, UserRecord } from './userSchema';
 
 export const COOKBOOK_KEY = 'smakota-cookbook';
 export const SETTINGS_KEYS = ['smakota-lang', 'smakota-theme', 'smakota-shopping-view'] as const;
-export const SYNC_KEYS = [CART_STORAGE_KEY, PLANNER_STORAGE_KEY, COOKBOOK_KEY, ...SETTINGS_KEYS] as readonly string[];
+export const SYNC_KEYS = [CART_STORAGE_KEY, PLANNER_STORAGE_KEY, COOKBOOK_KEY, ...SETTINGS_KEYS, ...Object.values(PERSONAL_KEYS)] as readonly string[];
 export const isCookingKey = (key: string) => key.startsWith('smakota-cooking:') && !key.includes(':backup:');
 export const isSyncedKey = (key: string) => SYNC_KEYS.includes(key) || isCookingKey(key);
 export const recordKey = ({ collection, id }: Pick<UserRecord, 'collection' | 'id'>) => `${collection}/${id}`;
@@ -92,6 +93,12 @@ export function rebaseRecord(change: RecordChange, cloud: SyncRecord | null, kee
   // Reindexing neighboring meals after a removal must neither block nor undo a concurrent deletion.
   if (before && ((!after && cloud && differsOnlyByMenuPosition(before, cloud)) ||
     (!cloud && after && differsOnlyByMenuPosition(before, after)))) return { next: null };
+  if (after?.collection === 'recipeActivity' && cloud?.collection === 'recipeActivity') {
+    const previous = before?.collection === 'recipeActivity' ? before.data.viewed : [];
+    const viewed = after.data.viewed.filter((id, index) => index === 0 || !previous.includes(id));
+    return { next: { ...after, data: { viewed: [...new Set([...viewed, ...cloud.data.viewed])]
+      .slice(0, RECENT_RECIPE_LIMIT) } } };
+  }
   // Independent edits to one document may merge. Inventory quantities require a fresh confirmation.
   if (!before || !after || !cloud || cloud.collection === 'pantry') {
     return keepLocal ? { next: after } : { conflict: true } as const;
@@ -270,6 +277,11 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
     collections: records.flatMap((record) => record.collection === 'collections' ? [{ id: record.id, ...record.data }] : [])
       .sort(byPosition).map(({ id, name }) => ({ id, name, recipeIds: (memberships.get(id) ?? []).sort(byPosition).map(({ recipeId }) => recipeId) })),
   }, 1);
+  for (const collection of PERSONAL_COLLECTIONS) {
+    const record = records.find((item) => item.collection === collection);
+    if (record) output[PERSONAL_KEYS[collection]] = rawSnapshot(record.data, 1);
+    else delete output[PERSONAL_KEYS[collection]];
+  }
   if (settings) [output[SETTINGS_KEYS[0]], output[SETTINGS_KEYS[1]], output[SETTINGS_KEYS[2]]] =
     [settings.language, settings.theme, settings.shoppingView];
   return output;

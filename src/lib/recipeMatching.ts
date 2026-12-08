@@ -8,7 +8,9 @@ import { createGroceryQuote } from '@/src/lib/menuBudget';
 export interface RecipeRestrictions {
   selectedAllergens: readonly AllergenId[];
   selectedDislikes: readonly DislikedFoodId[];
+  avoidedIngredients?: readonly string[];
   selectedDiet: DietStyleId;
+  accountDiet?: DietStyleId;
   selectedAppliances?: readonly KitchenApplianceId[];
 }
 
@@ -27,7 +29,9 @@ export function getCompatibleRecipe(
   if (
     recipe.allergens.some((id) => selectedAllergens.includes(id)) ||
     recipe.dislikableIngredients.some((id) => selectedDislikes.includes(id)) ||
-    !isCompatibleDiet(recipe, selectedDiet)
+    (restrictions.avoidedIngredients?.length && recipe.ingredients.some(({ ingredientId, pantryId }) =>
+      restrictions.avoidedIngredients?.includes(ingredientId ?? pantryId ?? ''))) ||
+    !isCompatibleDiet(recipe, selectedDiet) || (restrictions.accountDiet && !isCompatibleDiet(recipe, restrictions.accountDiet))
   ) return null;
 
   const matchesAppliances = (appliances: KitchenApplianceId[]) => {

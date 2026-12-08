@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { useAuth } from '@/src/context/AuthContext';
 import type { AppRoute, DemoRecipe } from '@/src/types/navigation';
 import { HeroSection } from '@/src/components/home/HeroSection';
 import { HowItWorksSection } from '@/src/components/home/HowItWorksSection';
@@ -6,24 +7,25 @@ import { FeaturedRecipesSection } from '@/src/components/home/FeaturedRecipesSec
 import { WasteBannerSection } from '@/src/components/home/WasteBannerSection';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 
+const PersonalHome = lazy(() => import('@/src/components/home/PersonalHome').then(({ PersonalHome }) => ({ default: PersonalHome })));
+
 interface HomePageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
 export function HomePage({ onNavigate }: HomePageProps) {
+  const { user } = useAuth();
   const [selectedRecipe, setSelectedRecipe] = useState<DemoRecipe | null>(null);
 
   return (
     <>
       <HeroSection onNavigate={onNavigate} />
+      {user && <Suspense fallback={null}><PersonalHome onNavigate={onNavigate} onSelectRecipe={setSelectedRecipe} /></Suspense>}
       <HowItWorksSection
         onNavigate={onNavigate}
-        onSelectRecipe={setSelectedRecipe}
+        onSelectRecipe={user ? () => onNavigate('/recipes') : setSelectedRecipe}
       />
-      <FeaturedRecipesSection
-        onNavigate={onNavigate}
-        onSelectRecipe={setSelectedRecipe}
-      />
+      {!user && <FeaturedRecipesSection onNavigate={onNavigate} onSelectRecipe={setSelectedRecipe} />}
       <WasteBannerSection onNavigate={onNavigate} />
 
       <RecipeStepsDialog

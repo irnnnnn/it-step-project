@@ -1,9 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { MAX_BASE_QUANTITY } from '@/src/lib/domainValidation';
-import { PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, USER_SCHEMA_VERSION, userFields, type UserCollection } from '@/src/lib/firebase/userSchema';
+import { PAGE_LIMIT, STOCK_BATCH_LIMIT, SIGNAL_COLLECTIONS, isSingletonCollection, USER_SCHEMA_VERSION, userFields, type UserCollection } from '@/src/lib/firebase/userSchema';
 
 const path = new URL('../firestore.rules', import.meta.url);
-const singleton = new Set<UserCollection>(['profiles', 'settings', 'plannerPreferences', 'syncSignals']);
 const crossChecks: Partial<Record<UserCollection, string>> = {
   cookingProgress: `d.localKey.matches('^smakota-cooking:.+$') && d.session.matches('^[{]"version":1,"data":[{].*[}][}]$')`,
   pantry: `((d.quantity == null && d.unit == null) || (d.present && d.quantity != null && d.unit != null
@@ -27,7 +26,7 @@ const crossChecks: Partial<Record<UserCollection, string>> = {
 };
 
 function keyCheck(collection: UserCollection) {
-  if (singleton.has(collection)) return "id == 'main'";
+  if (isSingletonCollection(collection)) return "id == 'main'";
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return 'weekKey(id)';
   if (collection === 'inventoryOperations' || collection === 'cookingHistory') return 'digest(id)';
   return 'entityId(id)';
@@ -41,7 +40,7 @@ const collectionRules = (Object.keys(userFields) as UserCollection[]).map((name)
   const writes = name === 'syncSignals'
     ? `allow create: if owner(uid) && creating() && ${writePredicate} && !request.resource.data.deleted;
       allow update: if owner(uid) && updating() && ${writePredicate} && !request.resource.data.deleted
-          && ${SYNC_COLLECTIONS.map((key) => `request.resource.data.data.versions.${key} >= resource.data.data.versions.${key}`).join('\n          && ')};`
+          && ${SIGNAL_COLLECTIONS.map((key) => `request.resource.data.data.versions.${key} >= resource.data.data.versions.${key}`).join('\n          && ')};`
     : name === 'pantry'
     ? `allow create, update: if owner(uid) && ${writePredicate}
           && (resource == null ? creating() : updating())
@@ -56,7 +55,7 @@ const collectionRules = (Object.keys(userFields) as UserCollection[]).map((name)
       function valid(d, id) {
         return ${predicate};
       }
-      allow get: if owner(uid) && ${keyCheck(name)};${singleton.has(name) ? '' : '\n      allow list: if owner(uid) && paged();'}
+      allow get: if owner(uid) && ${keyCheck(name)};${isSingletonCollection(name) ? '' : '\n      allow list: if owner(uid) && paged();'}
       ${writes}
     }`;
 }).join('\n\n');
