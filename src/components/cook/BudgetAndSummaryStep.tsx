@@ -308,7 +308,7 @@ export function SummaryStep({
   const {
     activeStep,
     menuEntries,
-    updateMenu,
+    commitGeneratedMenu,
     saveMenuEntry,
     hasInitializedPlan,
     usePantryForPlan,
@@ -368,8 +368,8 @@ export function SummaryStep({
     const next = refreshAutomatic && menuEntries.length
       ? regenerateMenu(menuEntries, options)
       : fillEmptyMenuSlots(menuEntries, options);
-    updateMenu((latest) => latest === menuEntries ? next : latest);
-  }, [activeStep, autoOptions, conflictCount, menuEntries, updateMenu]);
+    void commitGeneratedMenu(menuEntries, next);
+  }, [activeStep, autoOptions, conflictCount, menuEntries, commitGeneratedMenu]);
 
   useEffect(() => {
     if (selectedStore && !hasInitializedPlan && !conflictCount) {

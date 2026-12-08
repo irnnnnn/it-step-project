@@ -13,7 +13,7 @@ import { isMenuUndo, liveRecord, rebaseRecord, recordKey, sameRecord, sameStored
 import { ATOMIC_STOCK_LIMIT, PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, SIGNAL_COLLECTIONS, isSingletonCollection, signalCollection, type SignalCollection, type SyncCollection, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
   type EditableCollection, type PagedCollection, type UserCollection, type UserPayload, type UserRecord } from './userSchema';
 
-export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'review-required' | 'retryable' | 'unavailable' | 'permission-denied' | 'storage' | 'unknown';
+export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'review-required' | 'retryable' | 'unavailable' | 'resource-exhausted' | 'permission-denied' | 'storage' | 'unknown';
 
 export class UserDataError extends Error {
   constructor(readonly code: UserDataFailure) {
@@ -72,7 +72,8 @@ function firebaseFailure(error: unknown): UserDataFailure {
   const code = asRecord(error).code;
   if (code === 'permission-denied' || code === 'unauthenticated') return 'permission-denied';
   if (code === 'aborted') return 'retryable';
-  if (code === 'unavailable' || code === 'deadline-exceeded' || code === 'resource-exhausted' || code === 'cancelled') return 'unavailable';
+  if (code === 'resource-exhausted') return code;
+  if (code === 'unavailable' || code === 'deadline-exceeded' || code === 'cancelled') return 'unavailable';
   return 'unknown';
 }
 
@@ -116,6 +117,7 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
       return onSnapshot(syncRef, { includeMetadataChanges: true }, (snapshot) => {
         if (auth.currentUser?.uid !== uid) return;
         if (snapshot.metadata.fromCache) { failed('unavailable'); return; }
+        if (snapshot.metadata.hasPendingWrites) return;
         try {
           const doc = decode('syncSignals', snapshot);
           onChange(doc ? { revision: doc.revision, versions: doc.data.versions, time: cursor(doc.updatedAt) } : null);
@@ -200,7 +202,7 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
             const confirmed = verified.every(({ existing, fingerprint, group }) =>
               existing?.data.kind === options.kind && (existing.data.fingerprint === fingerprint ||
                 (options.claimedBeforeReceiptUpgrade && keysMatch(group, existing.data.stockIds))));
-            if (confirmed) return;
+            if (confirmed) return signal?.revision ?? 0;
             throw new UserDataError('operation-collision');
           }
           const candidates = await Promise.all(changes.map(async (change) => {
@@ -232,7 +234,7 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
           const conflicts = candidates.flatMap(({ conflict }) => conflict ? [conflict] : []);
           if (conflicts.length) throw new SyncConflictError(conflicts);
           const pending = candidates.flatMap(({ write }) => write && !sameStoredRecord(write.next, write.cloud) ? [write] : []);
-          if (!pending.length) return;
+          if (!pending.length) return signal?.revision ?? 0;
 
           if (options.strictRevision !== undefined && (signal?.revision ?? 0) !== options.strictRevision) throw new UserDataError('conflict');
           if (Object.entries(options.strictVersions ?? {}).some(([name, expected]) =>
@@ -258,7 +260,9 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
             }
           }
           for (const name of new Set(pending.map(({ descriptor }) => signalCollection(descriptor.collection)))) versions[name]++;
-          tx.set(syncRef, envelope<'syncSignals'>({ versions }, signal));
+          const nextSignal = envelope<'syncSignals'>({ versions }, signal);
+          tx.set(syncRef, nextSignal);
+          return nextSignal.revision;
         });
       });
     },

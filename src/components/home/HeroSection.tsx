@@ -91,7 +91,10 @@ export function HeroSection({ onNavigate }: HeroSectionProps) {
           <div className="group">
             <FoodImage
               loading="eager"
+              fetchPriority="high"
               src={content.imageSrc}
+              srcSet="/assets/home/hero-dish-640.webp 640w, /assets/home/hero-dish-1024.webp 1024w, /assets/home/hero-dish-1200.webp 1200w"
+              sizes="(min-width: 1200px) 640px, (min-width: 1024px) 55vw, calc(100vw - 32px)"
               alt={content.imageAlt}
               aspectClassName="aspect-[4/3]"
               className="rounded-2xl"

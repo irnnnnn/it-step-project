@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium, expect, webkit } from 'playwright/test';
 import { build, preview } from 'vite';
 import { deleteApp, initializeApp } from 'firebase/app';
@@ -22,13 +23,18 @@ const publicConfig = {
   VITE_FIREBASE_USE_EMULATORS: 'true',
 };
 Object.assign(process.env, publicConfig);
-await build({ logLevel: 'error' });
-const artifacts = (await readdir('dist/assets')).filter((name) => name.endsWith('.js'));
-const bundle = (await Promise.all(artifacts.map((file) => readFile('dist/assets/' + file, 'utf8')))).join('\n');
+const outDir = process.env.SMAKOTA_FIREBASE_DIST ?? 'dist';
+await build({ logLevel: 'error', build: { outDir } });
+const assetsDir = join(outDir, 'assets');
+const artifacts = (await readdir(assetsDir)).filter((name) => name.endsWith('.js'));
+const code = await Promise.all(artifacts.map((file) => readFile(join(assetsDir, file), 'utf8')));
+const bundle = code.join('\n');
+const firestoreChunks = new Set(artifacts.filter((_, index) => code[index].includes('firestore.googleapis.com')));
+assert.ok(firestoreChunks.size > 0, 'The emulator build must include a Firestore SDK chunk');
 for (const [field, value] of Object.entries(publicConfig)) {
   assert.ok(bundle.includes(value), `Production bundle is missing ${field}`);
 }
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } });
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 
 const app = initializeApp({ projectId, apiKey: publicConfig.VITE_FIREBASE_API_KEY }, 'test-email-actions');
@@ -107,15 +113,22 @@ try {
   await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
   context.on('page', (openPage) => openPage.on('pageerror', (error) => errors.push(error.name)));
   const page = await context.newPage();
+  const firestoreRequests = [];
+  page.on('request', (request) => {
+    const file = new URL(request.url()).pathname.split('/').at(-1);
+    if (firestoreChunks.has(file)) firestoreRequests.push(file);
+  });
   await addPantry(page, 'Картопля');
   await page.getByRole('link', { name: 'Увійти', exact: true }).click();
   await expect(heading(page, 'Увійти до Смакоти')).toBeVisible();
+  assert.deepEqual(firestoreRequests, [], 'Signed-out pages must not load the Firestore SDK');
   for (const width of [320, 390, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 780 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Account has horizontal overflow at ${width}px`);
   }
   await page.setViewportSize({ width: 320, height: 780 });
   await enroll(page, 'Олена', alice, true);
+  assert.ok(firestoreRequests.length > 0, 'Firestore must load after signing in');
   await page.reload();
   await expect(heading(page, 'Підтвердь електронну пошту')).toBeVisible();
   await expect(button(page, /Повторити через \d+ с/)).toBeDisabled();

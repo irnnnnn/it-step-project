@@ -44,7 +44,7 @@ type DishDialog = { recipe: PlannerRecipe; servings: number; entryId: string; re
 
 export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { menuEntries, menuWeek, savedMenuWeeks, selectMenuWeek, copyPreviousWeek, updateMenu, saveMenuEntry,
+  const { menuEntries, menuWeek, savedMenuWeeks, selectMenuWeek, copyPreviousWeek, updateMenu, commitGeneratedMenu, saveMenuEntry,
     recipeRestrictions, recipeSubstitutions, selectedDays, selectedMeals, selectedVibes, diners, weeklyBudget,
     menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval, plannedServings } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, basketMissing, customItems, plannedGroceries, planLoading, planUnavailable,
@@ -177,7 +177,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     }
   }
 
-  function generate(day?: WeekDayId) {
+  async function generate(day?: WeekDayId) {
     const next = day || menuEntries.length ? regenerateMenu(menuEntries, generationOptions, day)
       : fillEmptyMenuSlots(menuEntries, generationOptions);
     if (next === menuEntries) {
@@ -187,8 +187,12 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
       return;
     }
     if (!selectedStore) setSelectedStoreId(priceStore.id);
-    updateMenu((latest) => latest === menuEntries ? next : latest);
-    setNotice(day ? t('День оновлено.', 'Day updated.') : t('Автоматичні страви оновлено.', 'Automatically scheduled dishes updated.'));
+    if (await commitGeneratedMenu(menuEntries, next)) {
+      setNotice(day ? t('День оновлено.', 'Day updated.') : t('Автоматичні страви оновлено.', 'Automatically scheduled dishes updated.'));
+    } else {
+      setNotice(t('Не вдалося зберегти оновлення меню. Перевірте поточний тиждень і повторіть спробу.',
+        'The menu update could not be saved. Review the current week and try again.'));
+    }
   }
 
   const shoppingPrice = planLoading ? '…' : planUnavailable || (!selectedStore && dishes.length > 0) ? '—'

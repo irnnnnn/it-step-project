@@ -37,6 +37,7 @@ type Operation = {
   resolutions?: Record<string, RecordResolution>;
   stockRestores?: Record<string, number>;
   sentParts?: number;
+  sentRevision?: number;
   preparedParts?: RecordChange[][];
   claimedBeforeReceiptUpgrade?: boolean;
   menuUndo?: MenuUndo;
@@ -150,6 +151,7 @@ export class CloudSync {
   private restartObserver?: () => void;
   private guestNotice = false;
   private guestRequest = 0;
+  private decoded?: { raw: string; cache: Cache };
 
   constructor(readonly uid: string, services: FirebaseServices) {
     if (services.auth.currentUser?.uid !== uid) throw new UserDataError('signed-out');
@@ -187,7 +189,12 @@ export class CloudSync {
   private read() {
     const result = userStorage.read(this.cacheKey);
     if (!result.ok) throw new UserDataError('storage');
-    return { raw: result.value, cache: decodeCache(result.value, this.legacy) };
+    const raw = result.value;
+    if (raw !== null && this.decoded?.raw === raw) return this.decoded;
+    const cache = decodeCache(raw, this.legacy);
+    // Before the first write, the legacy keys can still change independently of the cache.
+    this.decoded = raw === null ? undefined : { raw, cache };
+    return { raw, cache };
   }
 
   private save(cache: Cache) {
@@ -316,6 +323,10 @@ export class CloudSync {
     this.restartObserver = () => {
       stopListening?.();
       stopListening = this.repo.observeSync((signal) => {
+        const previous = this.observedSignal;
+        const duplicates = previous !== undefined && previous?.revision === signal?.revision &&
+          previous?.time.seconds === signal?.time.seconds && previous?.time.nanoseconds === signal?.time.nanoseconds;
+        if (!this.connectionIssue && duplicates) return;
         this.connectionIssue = undefined;
         this.observedSignal = signal;
         wake();
@@ -470,11 +481,12 @@ export class CloudSync {
           return;
         }
         this.setStatus('syncing');
+        let sentRevision: number | undefined;
         try {
-          await this.send(active);
+          sentRevision = await this.send(active);
         } catch (error) {
           const code = errorCode(error);
-          if (!navigator.onLine || ['unavailable', 'storage', 'signed-out'].includes(code)) throw error;
+          if (!navigator.onLine || ['unavailable', 'resource-exhausted', 'storage', 'signed-out'].includes(code)) throw error;
           if (code === 'retryable') {
             delayed.add(operationScope(active.key));
             continue;
@@ -491,8 +503,11 @@ export class CloudSync {
           });
           continue;
         }
-        // A failed refresh after a committed transaction is a connection error. The sent marker prevents resending.
-        await this.reconcile(await this.repo.readSignal(), active.id, Boolean(active.critical));
+        // A server-backed listener may already have observed this transaction.
+        const observed = this.observedSignal;
+        const signal = sentRevision !== undefined && observed !== undefined && (observed?.revision ?? 0) >= sentRevision
+          ? observed : await this.repo.readSignal();
+        await this.reconcile(signal, active.id, Boolean(active.critical));
       }
     } catch (error) {
       if (this.closed) return;
@@ -516,9 +531,10 @@ export class CloudSync {
       await this.updateOperation(operation.id, (item) => ({ ...item, preparedParts }));
     }
     const { critical } = operation;
+    let sentRevision = operation.sentRevision;
     for (let index = operation.sentParts ?? 0; index < parts.length; index++) {
       if (this.closed) throw new UserDataError('signed-out');
-      await this.repo.applySync(parts[index], {
+      const revision = await this.repo.applySync(parts[index], {
         operationId: critical ? operation.id : `${operation.id}:${index}`,
         kind: critical?.kind ?? 'adjust',
         strictVersions: critical?.versions,
@@ -528,9 +544,15 @@ export class CloudSync {
         resolutions: operation.resolutions,
         claimedBeforeReceiptUpgrade: operation.claimedBeforeReceiptUpgrade,
       });
+      if (revision !== undefined) sentRevision = Math.max(sentRevision ?? 0, revision);
+      const confirmed = sentRevision;
       const sentParts = index + 1;
-      await this.updateOperation(operation.id, (item) => ({ ...item, sentParts: Math.max(item.sentParts ?? 0, sentParts) }));
+      await this.updateOperation(operation.id, (item) => ({
+        ...item, sentParts: Math.max(item.sentParts ?? 0, sentParts),
+        ...(confirmed !== undefined && { sentRevision: Math.max(item.sentRevision ?? 0, confirmed) }),
+      }));
     }
+    return sentRevision;
   }
 
   private async updateOperation(id: string, update: (item: Operation) => Operation) {

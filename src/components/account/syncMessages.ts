@@ -7,6 +7,8 @@ const messages: Record<UserDataFailure, [string, string]> = {
     'The server receipt could not be matched to this inventory change. The change remains queued. Retrying will check the receipt again.'],
   unavailable: ['Firestore зараз недоступний. Збережені на пристрої зміни синхронізуються після відновлення зв’язку.',
     'Firestore is currently unavailable. Changes saved on this device will sync when the connection resumes.'],
+  'resource-exhausted': ['Firestore тимчасово обмежив запити. Збережені на пристрої зміни очікують синхронізації. Спробуйте пізніше.',
+    'Firestore has temporarily limited requests. Changes saved on this device are waiting to sync. Try again later.'],
   storage: ['Не вдалося прочитати або зберегти дані в локальному сховищі браузера.',
     'Could not read or save data in the browser’s local storage.'],
   conflict: ['Запис змінився на іншому пристрої. Перевірте актуальні дані.', 'The record changed on another device. Review the current data.'],

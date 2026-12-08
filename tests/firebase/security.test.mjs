@@ -8,7 +8,7 @@ import {
   collection, connectFirestoreEmulator, deleteDoc, disableNetwork, doc, enableNetwork, getDoc, getDocs,
   limit, query, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
-import { getFirebaseServices } from '../../src/lib/firebase/client.ts';
+import { getFirebaseAuth, getFirebaseServices } from '../../src/lib/firebase/client.ts';
 import { createUserRepository } from '../../src/lib/firebase/repository.ts';
 import { previewGuestImport } from '../../src/lib/firebase/guestImport.ts';
 
@@ -181,9 +181,12 @@ test('validates a synthetic guest preview against the actual Firestore rules', a
 test('uses Auth and Firestore through the lazy client on emulators and returns an explicit offline failure', async () => {
   const envVars = { VITE_FIREBASE_API_KEY: 'AIza' + 'x'.repeat(35), VITE_FIREBASE_PROJECT_ID: projectId,
     VITE_FIREBASE_AUTH_DOMAIN: 'demo-smakota.firebaseapp.com', VITE_FIREBASE_APP_ID: '1:123456:web:aabbcc' };
-  const [one, two] = await Promise.all([getFirebaseServices(envVars), getFirebaseServices(envVars)]);
+  const [authOnly, one, two] = await Promise.all([getFirebaseAuth(envVars), getFirebaseServices(envVars), getFirebaseServices(envVars)]);
+  assert.equal(authOnly.status, 'ready');
+  assert.equal('db' in authOnly.services, false);
   assert.equal(one.status, 'ready');
   assert.equal(one.services.app, two.services.app);
+  assert.equal(one.services.auth, authOnly.services.auth);
   const { app, auth, db } = one.services;
   const [host, port] = firestoreHost.split(':');
   connectFirestoreEmulator(db, host, Number(port));
@@ -259,10 +262,12 @@ test('sync transactions publish deltas, merge disjoint fields and preserve confl
   const setLanguage = { ...first, data: { ...settings, language: 'en' } };
   const setTheme = { ...first, data: { ...settings, theme: 'dark' } };
   const options = (operationId) => ({ operationId, kind: 'adjust' });
-  await alice.applySync([{ before: null, after: first }], options('settings:first'));
+  const firstRevision = await alice.applySync([{ before: null, after: first }], options('settings:first'));
   const baseline = await alice.readSignal();
-  await alice.applySync([{ before: first, after: setLanguage }], options('settings:one'));
-  await otherDevice.applySync([{ before: first, after: setTheme }], options('settings:two'));
+  assert.equal(firstRevision, baseline.revision);
+  assert.equal(await alice.applySync([{ before: first, after: setLanguage }], options('settings:one')), firstRevision + 1);
+  assert.equal(await otherDevice.applySync([{ before: first, after: setTheme }], options('settings:two')), firstRevision + 2);
+  assert.equal(await otherDevice.applySync([{ before: first, after: setTheme }], options('settings:two')), firstRevision + 2);
   assert.deepEqual((await alice.get('settings', 'main')).data, { ...settings, language: 'en', theme: 'dark' });
   const delta = await otherDevice.readSyncChanges('settings', baseline.time);
   assert.equal(delta.documents.length, 1);
@@ -516,8 +521,8 @@ test('acknowledges a claimed pre-PR-39 receipt after stock changes again without
   const changes = [{ before: row(500), after: row(300) }];
   const options = { kind: 'adjust', operationId: 'old-retry' };
   await assert.rejects(repo.applySync(changes, options), failure('operation-collision'));
-  await repo.applySync(changes, { ...options, claimedBeforeReceiptUpgrade: true });
-  await repo.applySync(changes, { ...options, claimedBeforeReceiptUpgrade: true });
+  assert.equal(await repo.applySync(changes, { ...options, claimedBeforeReceiptUpgrade: true }), signal.revision);
+  assert.equal(await repo.applySync(changes, { ...options, claimedBeforeReceiptUpgrade: true }), signal.revision);
   assert.deepEqual(await repo.get('pantry', 'potato'), before);
   assert.deepEqual(await repo.get('inventoryOperations', id), receipt);
   assert.deepEqual(await repo.readSignal(), signal);
