@@ -8,6 +8,7 @@
     ] }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "cookingProgress", "fieldPath": "data.session", "indexes": [] },
     { "collectionGroup": "recipeNotes", "fieldPath": "data.text", "indexes": [] },
     { "collectionGroup": "cookingHistory", "fieldPath": "data.note", "indexes": [] },
     { "collectionGroup": "inventoryOperations", "fieldPath": "data.fingerprint", "indexes": [] }

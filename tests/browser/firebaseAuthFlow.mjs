@@ -122,8 +122,8 @@ try {
   await button(page, 'Перевірити підтвердження').click();
   await expect(page.getByText('Електронну пошту підтверджено', { exact: true })).toBeVisible();
 
-  await button(page, 'Перевірити гостьові дані').click();
-  await expect(page.getByText(/Групи запасів: [1-9]/)).toBeVisible();
+  await button(page, 'Переглянути гостьові дані').click();
+  await expect(page.getByText(/Доступно для перенесення [1-9]/)).toBeVisible();
   await page.goto(origin + '/pantry');
   await emptyPantry(page);
   await addPantry(page, 'Куряче філе');
@@ -177,6 +177,123 @@ try {
   await expect(button(other, 'Редагувати · Морква')).toBeVisible();
   await expect(button(other, 'Редагувати · Куряче філе')).toHaveCount(0);
   await expect(button(other, 'Редагувати · Картопля')).toHaveCount(0);
+  const independent = await browser.newContext();
+  const traveler = await browser.newContext();
+  for (const device of [independent, traveler]) {
+    await device.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
+  }
+  const firstDevice = await independent.newPage();
+  const secondDevice = await traveler.newPage();
+  const syncAccount = 'cross-device@example.test';
+  await firstDevice.goto(origin + '/pantry');
+  await firstDevice.evaluate(() => {
+    const snapshots = {
+      cart: { version: 5, data: { selectedStoreId: 'atb', pantryStock: { potato: { quantity: 325, unit: 'g' } },
+        customItems: [{ id: 'shopping-1', name: 'Чай з дому', category: 'Інше', quantity: 1, checked: true, checkedId: 'tea-check' }],
+        cookingHistory: [{ id: 'history-1', recipeId: 'vegetable-ragout', servings: 3,
+          cookedAt: '2026-12-07T11:00:00.000Z', note: '', reversed: false, deductions: [] }],
+      } },
+      planner: { version: 4, data: { menuWeek: '2026-12-07', menuEntries: [{ id: 'lunch', recipeId: 'vegetable-ragout',
+        servings: 3, source: 'manual', day: 'mon', meal: 'lunch' }] } },
+      cookbook: { version: 1, data: { favoriteIds: ['vegetable-ragout'], notes: { 'vegetable-ragout': 'Тестова нотатка' } } },
+      'cooking:vegetable-ragout': { version: 1, data: { index: 1, completed: ['1'], servings: 3, finished: false, timers: {} } },
+    };
+    for (const [key, entry] of Object.entries(snapshots)) localStorage.setItem('smakota-' + key, JSON.stringify(entry));
+  });
+  await account(firstDevice);
+  await enroll(firstDevice, 'Синхронізація', syncAccount);
+  await button(firstDevice, 'Переглянути гостьові дані').click();
+  await expect(button(firstDevice, 'Перенести дані до акаунту')).toBeEnabled({ timeout: 15000 });
+  await button(firstDevice, 'Перенести дані до акаунту').click();
+  await expect(firstDevice.getByText('Дані перенесено.')).toBeVisible({ timeout: 20000 });
+  await button(firstDevice, 'Переглянути гостьові дані').click();
+  await expect(firstDevice.getByText(/Доступно для перенесення 0/)).toBeVisible({ timeout: 15000 });
+
+  await account(secondDevice);
+  await login(secondDevice, syncAccount, password);
+  await expect(heading(secondDevice, locales.profile)).toBeVisible();
+  await expect(secondDevice.getByText('Усі зміни збережено')).toBeVisible({ timeout: 20000 });
+  const cloudSnapshot = (view, key) => view.evaluate((name) => {
+    const key = Object.keys(localStorage).find((item) => item.endsWith('"cloud-sync:v1"]'));
+    const state = key && JSON.parse(localStorage.getItem(key));
+    return state?.snapshots[name] && JSON.parse(state.snapshots[name]).data;
+  }, key);
+  const restoredCart = await cloudSnapshot(secondDevice, 'smakota-cart');
+  assert.equal(restoredCart.pantryStock.potato.quantity, 325);
+  assert.equal(restoredCart.cookingHistory.length, 1);
+  assert.equal(restoredCart.customItems[0].checkedId, 'tea-check');
+  assert.equal((await cloudSnapshot(secondDevice, 'smakota-planner')).menuEntries[0].servings, 3);
+  assert.deepEqual((await cloudSnapshot(secondDevice, 'smakota-cookbook')).favoriteIds, ['vegetable-ragout']);
+  assert.equal((await cloudSnapshot(secondDevice, 'smakota-cooking:vegetable-ragout')).index, 1);
+
+  async function quantity(view, amount) {
+    await button(view, 'Редагувати · Картопля').click();
+    const editor = view.getByRole('dialog', { name: 'Картопля' });
+    await editor.getByRole('textbox', { name: 'Кількість' }).fill(String(amount));
+    await button(editor, 'Готово').click();
+    await expect(view.getByText(`${amount} г`, { exact: true })).toBeVisible();
+  }
+
+  await firstDevice.goto(origin + '/pantry');
+  await secondDevice.goto(origin + '/pantry');
+  await expect(secondDevice.getByText('325 г', { exact: true })).toBeVisible();
+  await button(firstDevice, 'Дати · Картопля').click();
+  await firstDevice.getByLabel('Термін придатності').fill('2026-12-21');
+  await firstDevice.getByLabel('Відкрито').fill('2026-12-07');
+  await button(firstDevice.getByRole('dialog'), 'Зберегти').click();
+  await expect(secondDevice.getByText('До 2026-12-21', { exact: true })).toBeVisible({ timeout: 15000 });
+
+  await independent.setOffline(true);
+  await quantity(firstDevice, 500);
+  await quantity(secondDevice, 700);
+  await account(secondDevice);
+  await expect(secondDevice.getByText('Усі зміни збережено')).toBeVisible({ timeout: 15000 });
+  await independent.setOffline(false);
+  await account(firstDevice);
+  await expect(firstDevice.getByText('Потрібно вирішити конфлікт')).toBeVisible({ timeout: 20000 });
+  await button(firstDevice, 'Використати хмарну версію').click();
+  await expect(firstDevice.getByText('Усі зміни збережено')).toBeVisible({ timeout: 15000 });
+  await firstDevice.goto(origin + '/pantry');
+  await expect(firstDevice.getByText('700 г', { exact: true })).toBeVisible();
+  await independent.setOffline(true);
+  await quantity(firstDevice, 800);
+  await independent.setOffline(false);
+  await firstDevice.reload();
+  await expect(firstDevice.getByText('800 г', { exact: true })).toBeVisible({ timeout: 15000 });
+  await secondDevice.goto(origin + '/pantry');
+  await expect(secondDevice.getByText('800 г', { exact: true })).toBeVisible({ timeout: 15000 });
+  await firstDevice.evaluate(() => {
+    const guest = JSON.parse(localStorage.getItem('smakota-cart'));
+    guest.data.cookingHistory.push({
+      id: 'additional-local-history', recipeId: 'vegetable-ragout', servings: 2, cookedAt: '2026-12-06T11:00:00.000Z',
+      note: '', reversed: false, deductions: [{ pantryId: 'potato', value: 100, unit: 'g', stockUnit: 'g' }],
+    });
+    localStorage.setItem('smakota-cart', JSON.stringify(guest));
+  });
+  await account(firstDevice);
+  await button(firstDevice, 'Переглянути гостьові дані').click();
+  await expect(firstDevice.getByText(/Пов’язаних записів пропущено: 2/)).toBeVisible({ timeout: 15000 });
+  await expect(button(firstDevice, 'Перенести дані до акаунту')).toBeDisabled();
+
+  for (const device of [firstDevice, secondDevice]) {
+    await device.goto(origin + '/shopping-list');
+    await button(device, 'Перенести в запаси').click();
+    const dialog = device.getByRole('dialog', { name: 'Перенести покупки в запаси' });
+    await dialog.getByRole('combobox', { name: 'Продукт у запасах · Чай з дому' }).selectOption('potato');
+    await dialog.getByRole('spinbutton', { name: 'Придбано · Чай з дому' }).fill('100');
+    await dialog.getByRole('combobox', { name: 'Одиниця · Чай з дому' }).selectOption('g');
+  }
+  const transfers = [firstDevice, secondDevice].map((device) =>
+    device.getByRole('dialog', { name: 'Перенести покупки в запаси' }));
+  await Promise.all(transfers.map((dialog) => expect(button(dialog, 'Підтвердити перенесення (1)')).toBeEnabled()));
+  await Promise.all(transfers.map((dialog) => dialog.locator('form').evaluate((form) => form.requestSubmit())));
+  await expect.poll(async () => (await cloudSnapshot(firstDevice, 'smakota-cart'))?.pantryStock.potato.quantity,
+    { timeout: 18000 }).toBe(900);
+  await expect.poll(async () => (await cloudSnapshot(secondDevice, 'smakota-cart'))?.pantryStock.potato.quantity,
+    { timeout: 18000 }).toBe(900);
+  await independent.close();
+  await traveler.close();
+
   const oauth = await browser.newContext({ ignoreHTTPSErrors: true });
   await oauth.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
   // The emulator widget can run without optional Material styling from the CDN.
@@ -220,7 +337,7 @@ try {
 
   assert.deepEqual(errors, []);
 
-  console.log('Production browser flow passed: configuration, auth lifecycle, guest data, UID isolation, multi-tab, themes and languages.');
+  console.log('Production browser flow passed: configuration, auth, guest mode, UID isolation, cross-device sync, import, offline queue, conflicts and simultaneous transfers.');
 } finally {
   await browser?.close();
   await deleteApp(app);

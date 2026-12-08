@@ -1,3 +1,6 @@
+import { formatPantryQuantity, PANTRY_UNITS } from '@/src/data/pantryStock';
+import { newInventoryId } from '@/src/lib/inventoryTransactions';
+import { PantryDetailsDialog } from '@/src/components/pantry/PantryDetailsDialog';
 import { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, CookingPot, Plus, Refrigerator,
@@ -25,7 +28,7 @@ import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantrySto
 
 export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { pantryStock, unmatchedPantryStock, setPantryStock } = useCart();
+  const { pantryStock, pantryDetails, setPantryDetails, unmatchedPantryStock, setPantryStock } = useCart();
   const { recipeRestrictions, recipeSubstitutions } = usePlanner();
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
@@ -33,6 +36,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const [adding, setAdding] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [addedCount, setAddedCount] = useState<number | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const emptyActions = useRef<HTMLDivElement>(null);
@@ -43,6 +47,9 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const stocked = useMemo(() => HOME_PANTRY_ITEMS.filter(({ id }) => Object.hasOwn(pantryStock, id)), [pantryStock]);
   const groups = useMemo(() => groupPantryItems(searchPantryItems(searchQuery, stocked), language), [stocked, searchQuery, language]);
   const searching = searchQuery.trim().length > 0;
+  const custom = Object.entries(pantryDetails).filter(([, item]) => !item.ingredientId);
+  const visibleCustom = custom.filter(([, item]) => item.name?.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
+  const detailIngredient = detailId ? stocked.find(({ id }) => id === detailId) : undefined;
   const collapsedGroups = searching ? searchCollapsed : collapsed;
   const matchingRecipesCount = useMemo(() => {
     if (!stocked.length) return 0;
@@ -91,7 +98,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
             <Plus className="size-4" aria-hidden="true" />{t('Додати продукти', 'Add ingredients')}
           </Button>
           <Button type="button" variant="secondary" onClick={() => {
-            if (stocked.length) onNavigate('/recipes');
+            if (stocked.length || custom.length) onNavigate('/recipes');
             else emptyActions.current?.focus();
           }}>
             <CookingPot className="size-4" aria-hidden="true" />{t('Що можна приготувати?', 'What can I cook?')}
@@ -106,7 +113,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
 
       <UnmatchedPantryStock entries={unmatchedPantryStock} />
 
-      {stocked.length ? (
+      {stocked.length || custom.length ? (
         <div className="mt-6 space-y-5">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div className="w-full sm:max-w-sm">
@@ -114,7 +121,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
                 label={t('Пошук у моїх запасах', 'Search my pantry')} />
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="font-medium tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">{t('У запасах ·', 'In your pantry ·')} {stocked.length}</span>
+              <span className="font-medium tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">{t('У запасах ·', 'In your pantry ·')} {stocked.length + custom.length}</span>
               <Button type="button" variant="ghost" size="sm" className="px-2" onClick={() => onNavigate('/recipes')}>
                 {t('Рецепти', 'Recipes')} ({matchingRecipesCount})
               </Button>
@@ -127,11 +134,12 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
 
           {groups.length > 0 ? (
             <PantryStockGroups groups={groups} pantryStock={pantryStock} collapsed={collapsedGroups}
+              details={pantryDetails} onDates={(id, trigger) => { dialogTrigger.current = trigger; setDetailId(id); }}
               onToggleCategory={(id) => (searching ? setSearchCollapsed : setCollapsed)((previous) =>
                 previous.includes(id) ? previous.filter((category) => category !== id) : [...previous, id])}
               onEdit={(id, trigger) => { dialogTrigger.current = trigger; setEditingId(id); }}
               onRemove={remove} />
-          ) : <div className="rounded-2xl border border-dashed border-[#C2D1C5] bg-[#EDF4EE]/40 p-5 dark:border-[#3A4B3E] dark:bg-[#202A22]/60">
+          ) : visibleCustom.length ? null : <div className="rounded-2xl border border-dashed border-[#C2D1C5] bg-[#EDF4EE]/40 p-5 dark:border-[#3A4B3E] dark:bg-[#202A22]/60">
             <p role="status" className="text-sm">{t('У ваших запасах нічого не знайдено.', 'No ingredients in your pantry match this search.')}</p>
             <Button type="button" variant="ghost" size="sm" className="mt-1 px-2" onClick={() => updateSearch('')}>
               {t('Очистити пошук', 'Clear search')}
@@ -158,6 +166,30 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
         </div>
       )}
 
+      <section className="mt-5">
+        {visibleCustom.length > 0 && <div className="mb-3 rounded-2xl border border-border">
+          <h2 className="border-b border-border bg-secondary px-4 py-3 text-sm font-semibold">{t('Власні продукти', 'Custom items')}</h2>
+          <ul className="divide-y divide-border">
+            {visibleCustom.map(([id, item]) => <li key={id} className="flex flex-wrap items-center gap-2 px-4 py-2">
+              <div className="min-w-0 flex-1 break-words text-sm">
+                <strong>{item.name}</strong>
+                <p className="text-muted-foreground">{item.stock.quantity === null ? t('Кількість не вказано', 'Quantity not specified')
+                  : `${formatPantryQuantity(item.stock.quantity, language)} ${PANTRY_UNITS[item.stock.unit][language]}`}</p>
+                {item.expiresOn && <p className="text-muted-foreground">{t('До', 'Expires')} {item.expiresOn}</p>}
+                {item.openedOn && <p className="text-muted-foreground">{t('Відкрито', 'Opened')} {item.openedOn}</p>}
+              </div>
+              <Button type="button" variant="ghost" size="sm" onClick={(event) => {
+                dialogTrigger.current = event.currentTarget; setDetailId(id);
+              }}>{t('Редагувати', 'Edit')}</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => void setPantryDetails(id, null)}>{t('Видалити', 'Remove')}</Button>
+            </li>)}
+          </ul>
+        </div>}
+        <Button type="button" variant="outline" size="sm" onClick={(event) => {
+          dialogTrigger.current = event.currentTarget; setDetailId(newInventoryId());
+        }}>{t('Додати власний продукт', 'Add custom pantry item')}</Button>
+      </section>
+
       {adding && <PantryAddDialog onClose={() => setAdding(false)} restoreFocus={restoreFocus} onAdded={(count) => {
         setAdding(false);
         setAddedCount(count);
@@ -183,6 +215,10 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
         onClose={() => setEditingId(null)}
         restoreFocus={restoreFocus}
       />}
+      {detailId && <PantryDetailsDialog ingredientId={detailIngredient?.id}
+        label={detailIngredient ? localizePantryItem(detailIngredient, language).label : undefined}
+        details={pantryDetails[detailId]} onClose={() => setDetailId(null)} restoreFocus={restoreFocus}
+        onSave={(data) => setPantryDetails(detailId, data)} />}
     </section>
   );
 }

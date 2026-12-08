@@ -250,3 +250,87 @@ test('loads the same basic profile across concurrent requests and account switch
     await deleteApp(app);
   }
 });
+
+test('sync transactions publish deltas, merge disjoint fields and preserve conflicts across clients', async () => {
+  const alice = repository(user('alice'));
+  const otherDevice = repository(user('alice'));
+  const bob = repository(user('bob'), 'bob');
+  const first = { collection: 'settings', id: 'main', data: settings };
+  const setLanguage = { ...first, data: { ...settings, language: 'en' } };
+  const setTheme = { ...first, data: { ...settings, theme: 'dark' } };
+  const options = (operationId) => ({ operationId, kind: 'adjust' });
+  await alice.applySync([{ before: null, after: first }], options('settings:first'));
+  const baseline = await alice.readSignal();
+  await alice.applySync([{ before: first, after: setLanguage }], options('settings:one'));
+  await otherDevice.applySync([{ before: first, after: setTheme }], options('settings:two'));
+  assert.deepEqual((await alice.get('settings', 'main')).data, { ...settings, language: 'en', theme: 'dark' });
+  const delta = await otherDevice.readSyncChanges('settings', baseline.time);
+  assert.equal(delta.documents.length, 1);
+  assert.equal(delta.documents[0].record.data.theme, 'dark');
+  await assert.rejects(otherDevice.applySync([{ before: first, after: null }], options('settings:conflict')), failure('conflict'));
+  // Another UID cannot see the synchronization marker, data or history.
+  assert.equal(await bob.readSignal(), null);
+  assert.equal((await bob.readSyncChanges('settings')).documents.length, 0);
+  await assertFails(getDoc(path(user('bob'), 'alice', 'syncSignals', 'main')));
+  await assertFails(getDoc(path(env.unauthenticatedContext().firestore(), 'alice', 'syncSignals', 'main')));
+});
+
+test('inventory, linked history and signal are committed once and reject stale confirmations', async () => {
+  const alice = repository(user('alice'));
+  const otherDevice = repository(user('alice'));
+  const old = { collection: 'pantry', id: 'potato', data: { present: true, quantity: 500, unit: 'g', lastOperationId: '0'.repeat(64) } };
+  const reduced = { ...old, data: { ...old.data, quantity: 300 } };
+  const dish = { collection: 'cookingHistory', id: 'a'.repeat(64), data: {
+    localId: 'same-cook', recipeId: 'vegetable-ragout', cookedAt: '2026-12-07T12:00:00.000Z', servings: 2, rating: null,
+    note: '', reversed: false, week: monday, entryId: 'dinner',
+  } };
+  await alice.applySync([{ before: null, after: old }], { operationId: 'add-stock', kind: 'adjust' });
+  const { revision, time } = await alice.readSignal();
+  const changes = [{ before: old, after: reduced }, { before: null, after: dish }];
+  const opts = { operationId: 'cook-once', kind: 'cook', strictRevision: revision };
+  await alice.applySync(changes, opts);
+  await otherDevice.applySync(changes, opts);
+  assert.equal((await alice.get('pantry', 'potato')).data.quantity, 300);
+  const history = await otherDevice.readSyncChanges('cookingHistory', time);
+  assert.deepEqual(history.documents.map(({ record }) => record), [dish]);
+  await assert.rejects(otherDevice.applySync([{ before: reduced, after: old }], {
+    operationId: 'stale-undo', kind: 'undo-cook', strictRevision: revision,
+  }), failure('conflict'));
+  assert.equal((await otherDevice.get('pantry', 'potato')).data.quantity, 300);
+  assert.equal((await alice.list('inventoryOperations')).records.length, 2);
+});
+
+test('sync imports replay safely, preserve newer cloud values and paginate current records', async () => {
+  const alice = repository(user('alice'));
+  const beforeImport = await alice.readSignal();
+  const changes = Array.from({ length: 55 }, (_, index) => ({ before: null, after: {
+    collection: 'favorites', id: `recipe-${index}`, data: { recipeId: `recipe-${index}`, position: index },
+  } }));
+  const options = { operationId: 'guest-favorites', kind: 'import', importing: true };
+  await alice.applySync(changes, options);
+  const revision = (await alice.readSignal()).revision;
+  await alice.applySync(changes, options);
+  assert.equal((await alice.readSignal()).revision, revision);
+  const one = await alice.readSyncChanges('favorites', beforeImport?.time);
+  assert.equal(one.documents.length, 50);
+  const two = await alice.readSyncChanges('favorites', beforeImport?.time, one.next);
+  assert.equal(two.documents.length, 5);
+  const item = changes[0].after;
+  const saved = { ...item, data: { ...item.data, position: 70 } };
+  await alice.applySync([{ before: item, after: saved }], { operationId: 'user-edits', kind: 'adjust' });
+  await assert.rejects(alice.applySync(changes, options), failure('conflict'));
+  assert.equal((await alice.get('favorites', item.id)).data.position, 70);
+});
+
+test('commits a wide inventory change in one transaction using bounded receipts', async () => {
+  const { pantryItemIds } = await import('../../src/lib/inventoryTransactions.ts');
+  const { ATOMIC_STOCK_LIMIT } = await import('../../src/lib/firebase/userSchema.ts');
+  const alice = repository(user('alice'));
+  const changes = [...pantryItemIds].slice(0, ATOMIC_STOCK_LIMIT).map((id) => ({ before: null, after: {
+    collection: 'pantry', id, data: { present: true, quantity: 50, unit: 'g', lastOperationId: '0'.repeat(64) },
+  } }));
+  await alice.applySync(changes, { operationId: 'wide-transfer', kind: 'purchase', strictRevision: 0 });
+  assert.equal((await alice.list('pantry')).records.length, ATOMIC_STOCK_LIMIT);
+  assert.equal((await alice.list('inventoryOperations')).records.length, Math.ceil(ATOMIC_STOCK_LIMIT / 8));
+  assert.equal((await alice.readSignal()).revision, 1);
+});

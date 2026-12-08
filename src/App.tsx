@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import type { AppRoute } from '@/src/types/navigation';
 import { AuthProvider, useAuth } from '@/src/context/AuthContext';
+import { GuestImportNotice } from '@/src/components/account/SyncStatus';
 import { UserDataScope } from '@/src/context/UserDataScope';
 import { CartProvider } from '@/src/context/CartContext';
 import { PlannerProvider } from '@/src/context/PlannerContext';
@@ -128,6 +129,7 @@ function AppContent() {
             <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
               <Header currentRoute={currentRoute} onNavigate={navigate} />
               <StorageNotice />
+              {currentRoute !== '/account' && <GuestImportNotice open={() => navigate('/account')} />}
 
               <main className="flex-1">
                 <Suspense fallback={<PageLoading />}>{renderMainContent()}</Suspense>

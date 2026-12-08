@@ -1,19 +1,19 @@
 import { useSyncExternalStore } from 'react';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { useSettings } from '@/src/context/SettingsContext';
-import { getStorageFailures, subscribeStorageFailures, userStorage } from '@/src/lib/localStorage';
+import { getStorageFailures, subscribeStorageFailures } from '@/src/lib/localStorage';
 
 export function StorageNotice() {
   const failures = useSyncExternalStore(subscribeStorageFailures, getStorageFailures);
   const { t } = useSettings();
-  const { ownsKey } = useUserDataScope();
+  const { ownsKey, storage } = useUserDataScope();
   const visibleFailures = [...failures].filter(([key]) => ownsKey(key));
   const reasons = new Set(visibleFailures.map(([, reason]) => reason));
   if (reasons.size === 0) return null;
   const recoverable = visibleFailures.filter(([, reason]) => reason === 'incompatible' || reason === 'damaged');
   function downloadSnapshot() {
     const records = recoverable.flatMap(([key]) => {
-      const result = userStorage.read(key);
+      const result = storage.read(key);
       return result.ok && result.value !== null ? [[key, result.value]] : [];
     });
     if (!records.length) return;

@@ -7,7 +7,6 @@ import {
   type SetStateAction,
 } from 'react';
 import { MEAL_OPTIONS, PLANNER_STEPS, WEEK_DAYS, type PlannerStepId } from '@/src/data/planner';
-import { userStorage } from '@/src/lib/localStorage';
 import { useUserDataScope } from './UserDataScope';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { canUseLeftover, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
@@ -67,7 +66,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     return saved ? { menuEntries: saved.menuEntries, menuWeek: saved.menuWeek, legacyMenuWeek: saved.legacyMenuWeek,
       usePantryForPlan: saved.usePantryForPlan, recipeRestrictions: getRestrictions(saved) } : null;
   }, [latest]);
-  const { keyFor } = useUserDataScope();
+  const { keyFor, storage } = useUserDataScope();
   const cartKey = keyFor(CART_STORAGE_KEY);
   const actions = useMemo<Omit<PlannerContextValue, keyof PlannerState | 'recipeRestrictions' | 'readPlan'>>(() => {
     const setState: Dispatch<SetStateAction<PlannerState>> = (next) => {
@@ -165,7 +164,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           if (previous.menuWeek !== state.menuWeek) return previous;
           const existing = previous.menuEntries.find((entry) => entry.id === draft.id);
           if (draft.id && !existing) return previous;
-          const cart = userStorage.read(cartKey);
+          const cart = storage.read(cartKey);
           const cooked = cart.ok ? getCookedMenuBatches(readCart(cart.value).cookingHistory, previous.menuWeek, previous.legacyMenuWeek) : undefined;
           if (existing && cooked?.get(existing.id)?.recipeId === existing.recipeId) return previous;
           const choices = draft.substitutions ?? (existing?.recipeId === draft.recipeId ? existing.substitutions : undefined) ??
@@ -202,7 +201,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       resetPlanner: () => setState((prev) => ({ ...restorePlanner({}), menuWeek: prev.menuWeek,
         legacyMenuWeek: prev.legacyMenuWeek, savedMenuWeeks: prev.savedMenuWeeks })),
     };
-  }, [persist, state.menuWeek, cartKey]);
+  }, [persist, state.menuWeek, cartKey, storage]);
 
   const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances } = state;
   const recipeRestrictions = useMemo<RecipeRestrictions>(() => ({

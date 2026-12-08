@@ -55,6 +55,49 @@ service cloud.firestore {
         && (ids.size() <= 7 || stockWasWritten(uid, operationId, ids[7]));
     }
 
+    match /users/{uid}/syncSignals/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["versions"])
+        && (d.versions is map && exact(d.versions, ["settings","plannerPreferences","menuWeeks","menuEntries","pantry","pantryDetails","shoppingLists","shoppingItems","favorites","collections","collectionRecipes","recipeNotes","recipeExclusions","cookingHistory","cookingDeductions","substitutions","cookingProgress"]) && d.versions.settings is int && d.versions.settings >= 0 && d.versions.settings <= 2147483647 && d.versions.plannerPreferences is int && d.versions.plannerPreferences >= 0 && d.versions.plannerPreferences <= 2147483647 && d.versions.menuWeeks is int && d.versions.menuWeeks >= 0 && d.versions.menuWeeks <= 2147483647 && d.versions.menuEntries is int && d.versions.menuEntries >= 0 && d.versions.menuEntries <= 2147483647 && d.versions.pantry is int && d.versions.pantry >= 0 && d.versions.pantry <= 2147483647 && d.versions.pantryDetails is int && d.versions.pantryDetails >= 0 && d.versions.pantryDetails <= 2147483647 && d.versions.shoppingLists is int && d.versions.shoppingLists >= 0 && d.versions.shoppingLists <= 2147483647 && d.versions.shoppingItems is int && d.versions.shoppingItems >= 0 && d.versions.shoppingItems <= 2147483647 && d.versions.favorites is int && d.versions.favorites >= 0 && d.versions.favorites <= 2147483647 && d.versions.collections is int && d.versions.collections >= 0 && d.versions.collections <= 2147483647 && d.versions.collectionRecipes is int && d.versions.collectionRecipes >= 0 && d.versions.collectionRecipes <= 2147483647 && d.versions.recipeNotes is int && d.versions.recipeNotes >= 0 && d.versions.recipeNotes <= 2147483647 && d.versions.recipeExclusions is int && d.versions.recipeExclusions >= 0 && d.versions.recipeExclusions <= 2147483647 && d.versions.cookingHistory is int && d.versions.cookingHistory >= 0 && d.versions.cookingHistory <= 2147483647 && d.versions.cookingDeductions is int && d.versions.cookingDeductions >= 0 && d.versions.cookingDeductions <= 2147483647 && d.versions.substitutions is int && d.versions.substitutions >= 0 && d.versions.substitutions <= 2147483647 && d.versions.cookingProgress is int && d.versions.cookingProgress >= 0 && d.versions.cookingProgress <= 2147483647);
+      }
+      allow get: if owner(uid) && id == 'main';
+      allow create: if owner(uid) && creating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted
+          && request.resource.data.data.versions.settings >= resource.data.data.versions.settings
+          && request.resource.data.data.versions.plannerPreferences >= resource.data.data.versions.plannerPreferences
+          && request.resource.data.data.versions.menuWeeks >= resource.data.data.versions.menuWeeks
+          && request.resource.data.data.versions.menuEntries >= resource.data.data.versions.menuEntries
+          && request.resource.data.data.versions.pantry >= resource.data.data.versions.pantry
+          && request.resource.data.data.versions.pantryDetails >= resource.data.data.versions.pantryDetails
+          && request.resource.data.data.versions.shoppingLists >= resource.data.data.versions.shoppingLists
+          && request.resource.data.data.versions.shoppingItems >= resource.data.data.versions.shoppingItems
+          && request.resource.data.data.versions.favorites >= resource.data.data.versions.favorites
+          && request.resource.data.data.versions.collections >= resource.data.data.versions.collections
+          && request.resource.data.data.versions.collectionRecipes >= resource.data.data.versions.collectionRecipes
+          && request.resource.data.data.versions.recipeNotes >= resource.data.data.versions.recipeNotes
+          && request.resource.data.data.versions.recipeExclusions >= resource.data.data.versions.recipeExclusions
+          && request.resource.data.data.versions.cookingHistory >= resource.data.data.versions.cookingHistory
+          && request.resource.data.data.versions.cookingDeductions >= resource.data.data.versions.cookingDeductions
+          && request.resource.data.data.versions.substitutions >= resource.data.data.versions.substitutions
+          && request.resource.data.data.versions.cookingProgress >= resource.data.data.versions.cookingProgress;
+    }
+
+    match /users/{uid}/cookingProgress/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["localKey","session"])
+        && (d.localKey is string && d.localKey.size() >= 17 && d.localKey.size() <= 750)
+        && (d.session is string && d.session.size() >= 2 && d.session.size() <= 64000)
+        && d.localKey.matches('^smakota-cooking:.+$') && d.session.matches('^[{]"version":1,"data":[{].*[}][}]$');
+      }
+      allow get: if owner(uid) && entityId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
     match /users/{uid}/profiles/{id} {
       function valid(d, id) {
         return d is map
@@ -167,6 +210,27 @@ service cloud.firestore {
       allow create, update: if owner(uid) && entityId(id) && valid(request.resource.data.data, id)
           && (resource == null ? creating() : updating())
           && !request.resource.data.deleted && stockReceipt(uid, id, request.resource.data.data.lastOperationId);
+    }
+
+    match /users/{uid}/pantryDetails/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["ingredientId","name","quantity","unit","expiresOn","openedOn"])
+        && (d.ingredientId == null || (entityId(d.ingredientId)))
+        && (d.name == null || (d.name is string && d.name.size() >= 1 && d.name.size() <= 160))
+        && (d.quantity == null || (d.quantity is number && d.quantity > 0 && d.quantity <= 10000000))
+        && (d.unit == null || (d.unit in ["g","kg","ml","l","pcs"]))
+        && (d.expiresOn == null || (d.expiresOn is string && d.expiresOn.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
+        && (d.openedOn == null || (d.openedOn is string && d.openedOn.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
+        && (d.ingredientId == null ? d.name != null : (d.ingredientId == id && d.name == null && d.quantity == null))
+        && ((d.quantity == null && d.unit == null) || (d.quantity != null && d.unit != null
+        && (!(d.unit in ['kg', 'l']) || d.quantity <= 10000)));
+      }
+      allow get: if owner(uid) && entityId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
     }
 
     match /users/{uid}/shoppingLists/{id} {

@@ -71,7 +71,7 @@ function RecipeDetails({
   onOpenChange,
 }: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
   const { language, t } = useSettings();
-  const { keyFor } = useUserDataScope();
+  const { keyFor, storage } = useUserDataScope();
   const { pantryStock, cookingHistory, selectedStore, preparedMenuBatches } = useCart();
   const { recipeRestrictions, recipeSubstitutions, menuEntries, menuWeek, legacyMenuWeek, setMenuSubstitutions, setRecipeSubstitution } = usePlanner();
   const source = inputRecipe.ingredientVariant?.source ?? inputRecipe;
@@ -81,7 +81,7 @@ function RecipeDetails({
   const menuCooked = cookedRecord?.recipeId === inputRecipe.id;
   const [substitutionIndex, setSubstitutionIndex] = useState<number | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [session, setSession] = useState(() => loadCookingSession(inputRecipe, sessionEntryId, keyFor));
+  const [session, setSession] = useState(() => loadCookingSession(inputRecipe, sessionEntryId, keyFor, storage));
   const [cooking, setCooking] = useState(false);
   const [starting, setStarting] = useState(false);
   const [transient, setTransient] = useState(false);
@@ -130,8 +130,8 @@ function RecipeDetails({
     const before = submittedSession.current;
     if (transient || session === before) return;
     submittedSession.current = session;
-    void persistCookingProgress(inputRecipe, before, session, sessionEntryId, keyFor);
-  }, [inputRecipe, session, sessionEntryId, transient, keyFor]);
+    void persistCookingProgress(inputRecipe, before, session, sessionEntryId, keyFor, storage);
+  }, [inputRecipe, session, sessionEntryId, transient, keyFor, storage]);
 
   function applySubstitution(ruleId: string | null, remember: boolean) {
     if (substitutionIndex === null || menuCooked) return;
@@ -169,7 +169,7 @@ function RecipeDetails({
       const choicesForAttempt = restart ? plannedChoices : session.substitutions ?? choices;
       const pending = await beginCookingAttempt(inputRecipe, current, {
         servings: quantity, substitutions: choicesForAttempt ?? {}, restart, servingsEdited,
-      }, sessionEntryId, keyFor);
+      }, sessionEntryId, keyFor, storage);
       if (!pending) {
         if (mode === 'cook') {
           setTransient(true);

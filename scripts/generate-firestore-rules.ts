@@ -1,11 +1,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { MAX_BASE_QUANTITY } from '@/src/lib/domainValidation';
-import { PAGE_LIMIT, STOCK_BATCH_LIMIT, USER_SCHEMA_VERSION, userFields, type UserCollection } from '@/src/lib/firebase/userSchema';
+import { PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, USER_SCHEMA_VERSION, userFields, type UserCollection } from '@/src/lib/firebase/userSchema';
 
 const path = new URL('../firestore.rules', import.meta.url);
-const singleton = new Set<UserCollection>(['profiles', 'settings', 'plannerPreferences']);
+const singleton = new Set<UserCollection>(['profiles', 'settings', 'plannerPreferences', 'syncSignals']);
 const crossChecks: Partial<Record<UserCollection, string>> = {
+  cookingProgress: `d.localKey.matches('^smakota-cooking:.+$') && d.session.matches('^[{]"version":1,"data":[{].*[}][}]$')`,
   pantry: `((d.quantity == null && d.unit == null) || (d.present && d.quantity != null && d.unit != null
+        && (!(d.unit in ['kg', 'l']) || d.quantity <= ${MAX_BASE_QUANTITY / 1000})))`,
+  pantryDetails: `(d.ingredientId == null ? d.name != null : (d.ingredientId == id && d.name == null && d.quantity == null))
+        && ((d.quantity == null && d.unit == null) || (d.quantity != null && d.unit != null
         && (!(d.unit in ['kg', 'l']) || d.quantity <= ${MAX_BASE_QUANTITY / 1000})))`,
   menuWeeks: 'd.week == id',
   shoppingLists: 'd.week == id',
@@ -34,7 +38,11 @@ const collectionRules = (Object.keys(userFields) as UserCollection[]).map((name)
   const predicate = ['d is map', `exact(d, ${JSON.stringify(fields.map(([key]) => key))})`,
     ...fields.map(([key, spec]) => `(${spec.rule(`d.${key}`)})`), ...(crossChecks[name] ? [crossChecks[name]] : [])].join('\n        && ');
   const writePredicate = `${keyCheck(name)} && valid(request.resource.data.data, id)`;
-  const writes = name === 'pantry'
+  const writes = name === 'syncSignals'
+    ? `allow create: if owner(uid) && creating() && ${writePredicate} && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && ${writePredicate} && !request.resource.data.deleted
+          && ${SYNC_COLLECTIONS.map((key) => `request.resource.data.data.versions.${key} >= resource.data.data.versions.${key}`).join('\n          && ')};`
+    : name === 'pantry'
     ? `allow create, update: if owner(uid) && ${writePredicate}
           && (resource == null ? creating() : updating())
           && !request.resource.data.deleted && stockReceipt(uid, id, request.resource.data.data.lastOperationId);`

@@ -18,6 +18,15 @@ export function isAccountStorageKey(key: string, uid?: string) {
     : key.startsWith(`${accountPrefix}[${JSON.stringify(uid)},`);
 }
 
+export function accountStorageLocalKey(uid: string, physicalKey: string): string | null {
+  if (!isAccountStorageKey(physicalKey, uid)) return null;
+  try {
+    const tuple: unknown = JSON.parse(physicalKey.slice(accountPrefix.length));
+    if (!Array.isArray(tuple) || tuple.length !== 2 || tuple[0] !== uid || typeof tuple[1] !== 'string') return null;
+    return tuple[1];
+  } catch { return null; }
+}
+
 export function createAccountStorage(uid: string, storage: UserStorage = userStorage,
   coordinate = withStorageTransaction): AccountStorage {
   if (!isOwnUid(uid)) throw new TypeError('Account UID is required.');

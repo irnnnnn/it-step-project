@@ -1,6 +1,6 @@
 import { isServingCount } from '@/src/lib/domainValidation';
 import { restoreSubstitutionChoices, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
-import { asRecord, isCompatibleStoredState, parseStoredState, preserveStorageSnapshot, preservesSavedValues, readInteger, reportStorageFailure, userStorage, writeStoredState } from '@/src/lib/localStorage';
+import { asRecord, isCompatibleStoredState, parseStoredState, preserveStorageSnapshot, preservesSavedValues, readInteger, reportStorageFailure, userStorage, type UserStorage } from '@/src/lib/localStorage';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
 import type { DemoRecipe, RecipeStep } from '@/src/types/navigation';
@@ -93,8 +93,8 @@ export function restoreCookingSession(value: unknown, steps: readonly RecipeStep
 const COOKING_VERSIONS = [1];
 const unscoped = (key: string) => key;
 
-function readCookingSnapshot(recipe: DemoRecipe, key: string) {
-  const read = userStorage.read(key);
+function readCookingSnapshot(recipe: DemoRecipe, key: string, storage: UserStorage) {
+  const read = storage.read(key);
   if (!read.ok) return null;
   const raw = read.value;
   if (!isCompatibleStoredState(raw, COOKING_VERSIONS)) {
@@ -108,15 +108,16 @@ function readCookingSnapshot(recipe: DemoRecipe, key: string) {
   return { raw, session, damaged };
 }
 
-export function loadCookingSession(recipe: DemoRecipe, menuEntryId?: string, keyFor = unscoped): CookingSession {
-  return readCookingSnapshot(recipe, keyFor(storageKey(recipe, menuEntryId)))?.session ?? createCookingSession();
+export function loadCookingSession(recipe: DemoRecipe, menuEntryId?: string, keyFor = unscoped, storage = userStorage): CookingSession {
+  return readCookingSnapshot(recipe, keyFor(storageKey(recipe, menuEntryId)), storage)?.session ?? createCookingSession();
 }
 
-export function saveCookingSession(recipe: DemoRecipe, session: CookingSession, menuEntryId?: string, keyFor = unscoped): boolean {
+export function saveCookingSession(recipe: DemoRecipe, session: CookingSession, menuEntryId?: string, keyFor = unscoped, storage = userStorage): boolean {
   const key = keyFor(storageKey(recipe, menuEntryId));
-  const current = readCookingSnapshot(recipe, key);
+  const current = readCookingSnapshot(recipe, key, storage);
   if (!current || (current.damaged && current.raw !== null && !preserveStorageSnapshot(`${key}:backup:v1`, current.raw))) return false;
-  return writeStoredState(key, session);
+  const value = JSON.stringify({ version: 1, data: session });
+  return current.raw === value || storage.write(key, value);
 }
 
 export async function beginCookingAttempt(
@@ -130,12 +131,13 @@ export async function beginCookingAttempt(
   },
   menuEntryId?: string,
   keyFor = unscoped,
+  storage = userStorage,
 ): Promise<CookingSession | null> {
   if (!isServingCount(servings)) return null;
   const key = keyFor(storageKey(recipe, menuEntryId));
   try {
     return await withStorageTransaction(key, () => {
-      const saved = readCookingSnapshot(recipe, key)?.session;
+      const saved = readCookingSnapshot(recipe, key, storage)?.session;
       if (!saved) return null;
       if (cookingAttemptId(recipe, saved, menuEntryId) !== cookingAttemptId(recipe, current, menuEntryId)) return saved;
       const choices = restoreSubstitutionChoices(recipe.id, substitutions);
@@ -147,7 +149,7 @@ export async function beginCookingAttempt(
           servings: servingsEdited ? servings : saved.servings ?? servings,
           substitutions: saved.substitutions ?? choices,
         };
-      return saveCookingSession(recipe, next, menuEntryId, keyFor) ? next : null;
+      return saveCookingSession(recipe, next, menuEntryId, keyFor, storage) ? next : null;
     });
   } catch {
     reportStorageFailure(key, 'coordination');
@@ -167,12 +169,12 @@ function mergeChangedEntries<T>(saved: Record<string, T>, before: Record<string,
 }
 
 export async function persistCookingProgress(
-  recipe: DemoRecipe, before: CookingSession, session: CookingSession, menuEntryId?: string, keyFor = unscoped,
+  recipe: DemoRecipe, before: CookingSession, session: CookingSession, menuEntryId?: string, keyFor = unscoped, storage = userStorage,
 ) {
   const key = keyFor(storageKey(recipe, menuEntryId));
   try {
     await withStorageTransaction(key, () => {
-      const saved = readCookingSnapshot(recipe, key)?.session;
+      const saved = readCookingSnapshot(recipe, key, storage)?.session;
       if (!saved || cookingAttemptId(recipe, saved, menuEntryId) !== cookingAttemptId(recipe, session, menuEntryId)) return;
 
       // Apply only this tab's changes, leaving progress from other tabs intact.
@@ -192,7 +194,7 @@ export async function persistCookingProgress(
       if (session.substitutions !== before.substitutions) {
         next.substitutions = mergeChangedEntries(saved.substitutions ?? {}, before.substitutions ?? {}, session.substitutions ?? {});
       }
-      saveCookingSession(recipe, next, menuEntryId, keyFor);
+      saveCookingSession(recipe, next, menuEntryId, keyFor, storage);
     });
   } catch {
     reportStorageFailure(key, 'coordination');

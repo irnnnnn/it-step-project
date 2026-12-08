@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { CloudSync } from '@/src/lib/firebase/cloudSync';
 import { readLocalValue, writeLocalValue } from '@/src/lib/localStorage';
 
 export type AppLanguage = 'uk' | 'en';
@@ -20,6 +21,7 @@ interface SettingsContextValue {
   setTheme: (theme: AppTheme) => void;
   toggleTheme: () => void;
   t: (uk: string, en: string) => string;
+  bindAccountSettings: (engine: CloudSync) => () => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -36,8 +38,28 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<AppLanguage>(getInitialLanguage);
   const [theme, setThemeState] = useState<AppTheme>(getInitialTheme);
 
-  const initialTheme = useRef(theme);
-  const initialLanguage = useRef(language);
+  const cloud = useRef<CloudSync | null>(null);
+  const current = useRef({ language, theme });
+  current.current = { language, theme };
+
+  const bindAccountSettings = useCallback((engine: CloudSync) => {
+    cloud.current = engine;
+    const update = () => {
+      const storedLanguage = engine.storage.read('smakota-lang');
+      const storedTheme = engine.storage.read('smakota-theme');
+      setLanguageState(storedLanguage.ok && storedLanguage.value ? (storedLanguage.value === 'en' ? 'en' : 'uk') : getInitialLanguage());
+      setThemeState(storedTheme.ok && storedTheme.value ? (storedTheme.value === 'dark' ? 'dark' : 'light') : getInitialTheme());
+    };
+    const unsubscribe = engine.subscribeStorage(update);
+    update();
+    return () => {
+      unsubscribe();
+      if (cloud.current !== engine) return;
+      cloud.current = null;
+      setLanguageState(getInitialLanguage());
+      setThemeState(getInitialTheme());
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -45,9 +67,6 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
-    }
-    if (theme !== initialTheme.current || readLocalValue('smakota-theme') === null) {
-      if (writeLocalValue('smakota-theme', theme)) initialTheme.current = theme;
     }
   }, [theme]);
 
@@ -57,26 +76,25 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       language === 'uk'
         ? 'Смакота — Домашні рецепти з наявних продуктів'
         : 'Smakota — Home Recipes from What You Have';
-    if (language !== initialLanguage.current || readLocalValue('smakota-lang') === null) {
-      if (writeLocalValue('smakota-lang', language)) initialLanguage.current = language;
-    }
   }, [language]);
 
   const setLanguage = useCallback((lang: AppLanguage) => {
-    setLanguageState(lang);
+    if (cloud.current) void cloud.current.setValue('smakota-lang', lang).catch(() => {});
+    else { writeLocalValue('smakota-lang', lang); setLanguageState(lang); }
   }, []);
 
   const toggleLanguage = useCallback(() => {
-    setLanguageState((prev) => (prev === 'uk' ? 'en' : 'uk'));
-  }, []);
+    setLanguage(current.current.language === 'uk' ? 'en' : 'uk');
+  }, [setLanguage]);
 
   const setTheme = useCallback((nextTheme: AppTheme) => {
-    setThemeState(nextTheme);
+    if (cloud.current) void cloud.current.setValue('smakota-theme', nextTheme).catch(() => {});
+    else { writeLocalValue('smakota-theme', nextTheme); setThemeState(nextTheme); }
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
-  }, []);
+    setTheme(current.current.theme === 'light' ? 'dark' : 'light');
+  }, [setTheme]);
 
   const t = useCallback(
     (uk: string, en: string) => (language === 'uk' ? uk : en),
@@ -92,8 +110,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setTheme,
       toggleTheme,
       t,
+      bindAccountSettings,
     }),
-    [language, setLanguage, toggleLanguage, theme, setTheme, toggleTheme, t]
+    [language, setLanguage, toggleLanguage, theme, setTheme, toggleTheme, t, bindAccountSettings]
   );
 
   return (
