@@ -32,7 +32,7 @@ export async function checkProfileMenu(browser, origin, credentials, mobile = fa
         const trigger = button('Меню профілю');
         await trigger.click();
         await expect(panel.getByText(credentials.email, { exact: true })).toBeVisible();
-        const stats = await panel.evaluate((node) => {
+        await expect.poll(() => panel.evaluate((node) => {
           const rect = node.getBoundingClientRect();
           const style = getComputedStyle(node);
           return {
@@ -42,11 +42,10 @@ export async function checkProfileMenu(browser, origin, credentials, mobile = fa
             panelContainsOverlap: node.contains(document.elementFromPoint(rect.left + 8, rect.top + 42)),
             wraps: node.scrollWidth <= node.clientWidth + 1,
           };
-        });
-        assert.deepEqual(stats, {
+        }), { message: `${mobile ? 'WebKit' : 'Chromium'} ${width}px, ${mode}` }).toEqual({
           parentIsBody: true, background: mode === 'light' ? 'rgb(255, 255, 255)' : 'rgb(24, 31, 26)', opacity: '1',
           insideViewport: true, withinPageWidth: true, panelContainsOverlap: true, wraps: true,
-        }, `${mobile ? 'WebKit' : 'Chromium'} ${width}px, ${mode}: ${JSON.stringify(await panel.boundingBox())}`);
+        });
         if (width === 320 && mode === 'light') {
           await button('Відкрити меню навігації').click();
           await expect(panel).toHaveCount(0);

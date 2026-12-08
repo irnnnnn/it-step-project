@@ -35,7 +35,7 @@ export function AccountControl({ onNavigate, currentRoute, open, setOpen }: {
       const available = zoomed ? viewport.width : document.documentElement.clientWidth;
       const width = Math.max(0, Math.min(256, available - 24));
       const left = Math.max(offset + 12, Math.min(anchor.right - width, offset + available - width - 12));
-      const top = anchor.bottom + 8;
+      const top = Math.max(8, anchor.bottom + 8);
       const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
       const maxHeight = Math.max(0, viewportBottom - top - 12);
       setPosition({ top, left, width, maxHeight });
@@ -92,8 +92,9 @@ export function AccountControl({ onNavigate, currentRoute, open, setOpen }: {
       }}>
       <UserRound className="size-4" aria-hidden="true" />
     </button>
-    {open && createPortal(<div ref={panel} id="profile-menu" style={position}
-      className="fixed z-[45] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)] shadow-lg [overflow-wrap:anywhere]">
+    {open && createPortal(<div ref={panel} id="profile-menu" style={{ ...position, maxWidth: 'calc(100vw - 24px)',
+      left: `clamp(12px, ${position.left}px, calc(100vw - min(${position.width}px, 100vw - 24px) - 12px))` }}
+      className="fixed z-[45] overflow-y-auto overscroll-contain rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)] shadow-lg [overflow-wrap:anywhere]">
       <div className="border-b border-[var(--border-hairline)] px-3 py-2.5">
         <p className="break-words text-sm font-semibold">{displayName || t('Мій профіль', 'My profile')}</p>
         <p className="text-xs text-[var(--text-secondary)]">{user.email}</p>
