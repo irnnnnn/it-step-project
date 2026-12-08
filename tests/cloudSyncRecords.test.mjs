@@ -160,3 +160,31 @@ test('legacy planner snapshots accept nullable batch links without losing prior 
   assert.equal(issues.some(({ reason }) => reason === 'unsupported-record'), false);
   assert.equal(records.find(({ collection }) => collection === 'menuEntries').data.leftoverOf, null);
 });
+
+test('personal preferences round-trip independently of existing planner data', async () => {
+  const { PERSONAL_KEYS } = await import('../src/lib/accountOptions.ts');
+  const baseline = menuSnapshot([scheduledDish]);
+  const account = {
+    [PERSONAL_KEYS.profiles]: rawSnapshot({ displayName: 'Олена' }, 1),
+    [PERSONAL_KEYS.nutritionGoals]: rawSnapshot({ goal: 'protein', kcal: 2100, proteinG: 110, fatG: null, carbsG: null }, 1),
+    [PERSONAL_KEYS.householdDefaults]: rawSnapshot({ adults: 3, children: 1, servings: 4, mealsPerDay: 2,
+      meals: ['breakfast', 'dinner'], cookDays: 3, useLeftovers: true }, 1),
+    [PERSONAL_KEYS.appPreferences]: rawSnapshot({ systemTheme: true, recommendations: false, avatar: 'initials' }, 1),
+    [PERSONAL_KEYS.recipeActivity]: rawSnapshot({ viewed: ['vegetable-ragout'] }, 1),
+  };
+  const { records } = await encodeRecords({ ...baseline, ...account }, week);
+  const projected = projectSnapshots(records, {});
+  for (const [key, value] of Object.entries(account)) assert.deepEqual(JSON.parse(projected[key]), JSON.parse(value));
+  assert.equal(JSON.parse(projected[plannerKey]).data.menuEntries[0].servings, scheduledDish.servings);
+  const otherSnapshots = { ...baseline, ...account };
+  delete otherSnapshots[PERSONAL_KEYS.appPreferences];
+  assert.deepEqual((await snapshotChanges(otherSnapshots, { ...baseline, ...account }, week, PERSONAL_KEYS.appPreferences))
+    .map(({ after }) => after.collection), ['appPreferences']);
+});
+
+test('concurrent offline recipe views keep entries from both devices and deduplicate them', () => {
+  const activity = (...viewed) => ({ collection: 'recipeActivity', id: 'main', data: { viewed } });
+  const merged = rebaseRecord({ before: activity('original'), after: activity('newer', 'local', 'original') },
+    activity('remote', 'local', 'original'));
+  assert.deepEqual(merged.next.data.viewed, ['newer', 'local', 'remote', 'original']);
+});

@@ -12,6 +12,9 @@ import {
   type RecipeApplianceFilter,
   type RecipeRestrictions,
 } from '@/src/lib/recipeMatching';
+import type { UserPayload } from '@/src/lib/firebase/userSchema';
+import { personalRecipeScore } from '@/src/lib/accountPlanning';
+import { DEFAULT_MENU_PREFERENCES, fitsMenuPreferences } from '@/src/lib/menuPreferences';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
 import { getRecipeSearchIndex, prepareRecipeSearch, rankRecipeSearch } from '@/src/lib/recipeSearch';
 
@@ -178,6 +181,8 @@ export function filterRecipeCatalog(
   search: string,
   sort: RecipeCatalogSort,
   restrictions: RecipeRestrictions = unrestricted,
+  food?: UserPayload<'foodPreferences'>,
+  goal?: UserPayload<'nutritionGoals'>['goal'],
 ) {
   const query = prepareRecipeSearch(search);
   const hasPantryMatches = filters.theme === 'pantry' && hasMeasuredPantryMatches(catalog);
@@ -187,6 +192,8 @@ export function filterRecipeCatalog(
     const { recipe, collection, price, totalMinutes, missingIngredients, fullyCovered } = entry;
     if (
       !matchesTheme(entry, filters.theme, hasPantryMatches) ||
+      (food && !fitsMenuPreferences(recipe, { ...DEFAULT_MENU_PREFERENCES,
+        maxMinutes: food.maxMinutes ?? 0, maxDifficulty: food.maxDifficulty ?? 'hard' })) ||
       (filters.meal !== 'any' && recipe.category !== filters.meal) ||
       (filters.collection !== 'any' && collection !== filters.collection) ||
       !isCompatibleDiet(recipe, filters.diet) ||
@@ -209,6 +216,10 @@ export function filterRecipeCatalog(
     } else if (filters.appliance === 'any' || getCompatibleRecipe(recipe, unrestricted, filters.appliance)) {
       blockedByPreferences = true;
     }
+  }
+  if (sort === 'pantry' && food && (food.cuisines.length || food.favorites.length || goal === 'quick' || goal === 'protein')) {
+    for (const rank of ranks) rank.sort((a, b) => Number(b.fullyCovered) - Number(a.fullyCovered) ||
+      Number(b.coverage > 0) - Number(a.coverage > 0) || personalRecipeScore(b.recipe, food, goal) - personalRecipeScore(a.recipe, food, goal));
   }
   const entries = ranks.flat();
   return { entries, blockedByPreferences: entries.length === 0 && blockedByPreferences };

@@ -8,7 +8,6 @@ import { PLANNER_RECIPES, type PlannerRecipe } from '@/src/data/plannerRecipes';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeRecipe } from '@/src/data/translations';
 import { getSavedRecipeIds } from '@/src/lib/cookbook';
-import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { getResolvedMenuSelections, resolveMenuEntries, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
@@ -34,7 +33,7 @@ const searchFields = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, getReci
 export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { cookbook } = useCookbook();
   const { language, t } = useSettings();
-  const { recipeRestrictions, recipeSubstitutions, menuEntries, selectedMeals, selectedDays, diners, weeklyBudget, saveMenuEntry } = usePlanner();
+  const { recipeRestrictions, recipeSubstitutions, menuEntries, selectedMeals, selectedDays, plannedServings, weeklyBudget, saveMenuEntry } = usePlanner();
   const { selectedStore, setSelectedStoreId, planningPantryStock, budgetBasket, cookingHistory, preparedMenuBatches } = useCart();
   const [view, setView] = useState<CookbookView>('all');
   const [search, setSearch] = useState('');
@@ -77,7 +76,7 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
   };
   const titleFor = (recipe: PlannerRecipe) => language === 'uk' ? recipe.title : recipe.english.title;
   const openMenuPicker = (recipe: PlannerRecipe) => {
-    setMenuDraft(getRecipeMenuDraft(recipe, getMenuSlots(selectedDays, selectedMeals), menuEntries, getPlannedServings(diners)));
+    setMenuDraft(getRecipeMenuDraft(recipe, getMenuSlots(selectedDays, selectedMeals), menuEntries, plannedServings));
   };
 
   return (

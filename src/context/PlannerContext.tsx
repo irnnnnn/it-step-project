@@ -2,11 +2,15 @@ import { isBoundedInteger, isEntityId, isServingCount, MAX_INGREDIENTS } from '@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   type Dispatch,
   type SetStateAction,
 } from 'react';
 import { MEAL_OPTIONS, PLANNER_STEPS, WEEK_DAYS, type PlannerStepId } from '@/src/data/planner';
+import { usePersonalization } from './PersonalizationContext';
+import { accountRecipeRestrictions, applyAccountMenuDefaults } from '@/src/lib/accountPlanning';
+import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { useUserDataScope } from './UserDataScope';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { canUseLeftover, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
@@ -24,6 +28,7 @@ type PlannerSetter<K extends keyof PlannerState> = Dispatch<SetStateAction<Plann
 
 interface PlannerContextValue extends PlannerState {
   recipeRestrictions: RecipeRestrictions;
+  plannedServings: number;
   readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan'> & { recipeRestrictions: RecipeRestrictions } | null;
   setActiveStep: PlannerSetter<'activeStep'>;
   markSummaryReached: () => void;
@@ -65,14 +70,25 @@ function getRestrictions({ selectedAllergens, selectedDislikes, selectedDiet, se
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const [state, persist, latest] = useStoredUserState(schema);
+  const { enabled, food, goals, household, shopping } = usePersonalization();
+
+  useEffect(() => {
+    if (!enabled) return;
+    void persist((previous) => {
+      if (previous.menuEntries.length || previous.hasInitializedPlan || previous.activeStep !== 'supermarket') return previous;
+      const next = applyAccountMenuDefaults(previous, food, household, shopping, goals.goal);
+      return JSON.stringify(next) === JSON.stringify(previous) ? previous : next;
+    });
+  }, [enabled, food, goals.goal, household, shopping, persist]);
+
   const readPlan = useMemo(() => () => {
     const saved = latest();
     return saved ? { menuEntries: saved.menuEntries, menuWeek: saved.menuWeek, legacyMenuWeek: saved.legacyMenuWeek,
-      usePantryForPlan: saved.usePantryForPlan, recipeRestrictions: getRestrictions(saved) } : null;
-  }, [latest]);
+      usePantryForPlan: saved.usePantryForPlan, recipeRestrictions: enabled ? accountRecipeRestrictions(getRestrictions(saved), food) : getRestrictions(saved) } : null;
+  }, [latest, enabled, food]);
   const { keyFor, storage } = useUserDataScope();
   const cartKey = keyFor(CART_STORAGE_KEY);
-  const actions = useMemo<Omit<PlannerContextValue, keyof PlannerState | 'recipeRestrictions' | 'readPlan'>>(() => {
+  const actions = useMemo<Omit<PlannerContextValue, keyof PlannerState | 'recipeRestrictions' | 'readPlan' | 'plannedServings'>>(() => {
     const setState: Dispatch<SetStateAction<PlannerState>> = (next) => {
       void persist((prev) => typeof next === 'function' ? next(prev) : next);
     };
@@ -165,7 +181,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           if (prev.hasInitializedPlan || prev.menuEntries.length) {
             savedMenuWeeks[prev.menuWeek] = { entries: prev.menuEntries, initialized: prev.hasInitializedPlan };
           }
-          return { ...prev, savedMenuWeeks, menuWeek: week, menuEntries: target?.entries ?? [], hasInitializedPlan: target?.initialized ?? false };
+          const next = { ...prev, savedMenuWeeks, menuWeek: week, menuEntries: target?.entries ?? [], hasInitializedPlan: target?.initialized ?? false };
+          return enabled && !target ? applyAccountMenuDefaults(next, food, household, shopping, goals.goal) : next;
         });
       },
       copyPreviousWeek: async () => {
@@ -223,17 +240,22 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           return { ...previous, recipeSubstitutions: next };
         });
       },
-      resetPlanner: () => setState((prev) => ({ ...restorePlanner({}), menuWeek: prev.menuWeek,
-        legacyMenuWeek: prev.legacyMenuWeek, savedMenuWeeks: prev.savedMenuWeeks })),
+      resetPlanner: () => setState((prev) => {
+        const next = { ...restorePlanner({}), menuWeek: prev.menuWeek,
+          legacyMenuWeek: prev.legacyMenuWeek, savedMenuWeeks: prev.savedMenuWeeks };
+        return enabled ? applyAccountMenuDefaults(next, food, household, shopping, goals.goal) : next;
+      }),
     };
-  }, [persist, state.menuWeek, cartKey, storage]);
+  }, [persist, state.menuWeek, cartKey, storage, enabled, food, goals.goal, household, shopping]);
 
   const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances } = state;
-  const recipeRestrictions = useMemo<RecipeRestrictions>(() => ({
-    selectedAllergens, selectedDislikes, selectedDiet,
-    selectedAppliances: hasSelectedAppliances ? selectedAppliances : undefined,
-  }), [selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances]);
-  const value = useMemo<PlannerContextValue>(() => ({ ...state, ...actions, recipeRestrictions, readPlan }), [state, actions, recipeRestrictions, readPlan]);
+  const recipeRestrictions = useMemo<RecipeRestrictions>(() => {
+    const current = { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances: hasSelectedAppliances ? selectedAppliances : undefined };
+    return enabled ? accountRecipeRestrictions(current, food) : current;
+  }, [selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances, enabled, food]);
+  const plannedServings = household.servings ?? getPlannedServings(state.diners);
+  const value = useMemo<PlannerContextValue>(() => ({ ...state, ...actions, recipeRestrictions, readPlan, plannedServings }),
+    [state, actions, recipeRestrictions, readPlan, plannedServings]);
 
   return (
     <PlannerContext.Provider value={value}>{children}</PlannerContext.Provider>

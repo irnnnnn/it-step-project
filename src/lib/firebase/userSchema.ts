@@ -8,16 +8,27 @@ import { MENU_DIFFICULTY, MENU_MODES, MENU_TIME_LIMITS, type MenuPreferences } f
 import { isPantryDate } from '@/src/lib/pantryDetails';
 import { isCompatibleStoredState } from '@/src/lib/localStorage';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
+import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, NUTRITION_GOALS, PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT, STORES } from '@/src/lib/accountOptions';
 
 export const USER_SCHEMA_VERSION = 1;
 export const PAGE_LIMIT = 50;
 export const STOCK_BATCH_LIMIT = 8;
 export const ATOMIC_STOCK_LIMIT = STOCK_BATCH_LIMIT * 2;
 
-export const SYNC_COLLECTIONS = ['settings', 'plannerPreferences', 'menuWeeks', 'menuEntries', 'pantry', 'pantryDetails',
+export const SIGNAL_COLLECTIONS = ['settings', 'plannerPreferences', 'menuWeeks', 'menuEntries', 'pantry', 'pantryDetails',
   'shoppingLists', 'shoppingItems', 'favorites', 'collections', 'collectionRecipes', 'recipeNotes', 'recipeExclusions',
   'cookingHistory', 'cookingDeductions', 'substitutions', 'cookingProgress'] as const;
+export type SignalCollection = typeof SIGNAL_COLLECTIONS[number];
+export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS];
 export type SyncCollection = typeof SYNC_COLLECTIONS[number];
+export const SINGLETON_COLLECTIONS = ['settings', 'plannerPreferences', 'syncSignals', ...PERSONAL_COLLECTIONS] as const;
+export function isSingletonCollection(collection: UserCollection): collection is typeof SINGLETON_COLLECTIONS[number] {
+  return (SINGLETON_COLLECTIONS as readonly UserCollection[]).includes(collection);
+}
+export function signalCollection(collection: SyncCollection): SignalCollection {
+  // Settings are one revision group so older clients can continue reading the same signal shape.
+  return Object.hasOwn(PERSONAL_KEYS, collection) ? 'settings' : collection as SignalCollection;
+}
 
 interface Field<T> {
   accepts(value: unknown): value is T;
@@ -69,7 +80,17 @@ const stockIds = field<string[]>((v) => Array.isArray(v) && v.length >= 1 && v.l
     && ${Array.from({ length: STOCK_BATCH_LIMIT }, (_, i) => `(${x}.size() <= ${i} || entityId(${x}[${i}]))`).join(' && ')}`);
 
 const ids = <T extends string>(options: readonly { id: T }[]) => options.map(({ id: value }) => value);
-const stores = ['atb', 'silpo', 'varus', 'fozzy', 'tavria', 'kopiyka', 'metro'] as const;
+
+function boundedList<T>(spec: Field<T>, limit: number) {
+  return field<T[]>((value) => Array.isArray(value) && value.length <= limit && new Set(value).size === value.length &&
+    value.every(spec.accepts), (x) => [
+    `${x} is list`, `${x}.size() <= ${limit}`, `${x}.toSet().size() == ${x}.size()`,
+    ...Array.from({ length: limit }, (_, i) => `(${x}.size() <= ${i} || (${spec.rule(`${x}[${i}]`)}))`),
+  ].join(' && '));
+}
+
+const cuisine = field<string>((value) => typeof value === 'string' && /^(?:[A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$/.test(value),
+  (x) => `${x} is string && ${x}.matches('^([A-Z]{2}|home|central_asia|maghreb|levant|balkans|australia_new_zealand)$')`);
 const weekOrNull = nullable(week);
 const pantryUnit = choice(Object.keys(PANTRY_UNITS) as (keyof typeof PANTRY_UNITS)[]);
 const position = integer(0, 100000);
@@ -79,18 +100,39 @@ const purchaseCategory = choice(['Овочі та зелень', 'Фрукти �
 
 export const userFields = {
   syncSignals: {
-    versions: field<Record<SyncCollection, number>>((value) => {
+    versions: field<Record<SignalCollection, number>>((value) => {
       if (!value || typeof value !== 'object') return false;
       const versions = value as Record<string, unknown>;
-      return Object.keys(versions).length === SYNC_COLLECTIONS.length &&
-        SYNC_COLLECTIONS.every((key) => integer(0, 2147483647).accepts(versions[key]));
+      return Object.keys(versions).length === SIGNAL_COLLECTIONS.length &&
+        SIGNAL_COLLECTIONS.every((key) => integer(0, 2147483647).accepts(versions[key]));
     }, (x) => [
-      `${x} is map`, `exact(${x}, ${JSON.stringify(SYNC_COLLECTIONS)})`,
-      ...SYNC_COLLECTIONS.map((key) => integer(0, 2147483647).rule(`${x}.${key}`)),
+      `${x} is map`, `exact(${x}, ${JSON.stringify(SIGNAL_COLLECTIONS)})`,
+      ...SIGNAL_COLLECTIONS.map((key) => integer(0, 2147483647).rule(`${x}.${key}`)),
     ].join(' && ')),
   },
   cookingProgress: { localKey: text(750, 17), session: text(64000, 2) },
   profiles: { displayName: text(120) },
+  foodPreferences: {
+    favorites: boundedList(id, FOOD_FAVORITE_LIMIT), avoidedIngredients: boundedList(id, FOOD_FAVORITE_LIMIT), cuisines: boundedList(cuisine, CUISINE_LIMIT),
+    disliked: choices(ids(COMMON_DISLIKES)), allergens: choices(ids(MAJOR_ALLERGENS)),
+    diet: nullable(choice(ids(DIET_STYLES))), appliances: nullable(choices(ids(KITCHEN_APPLIANCES))),
+    maxMinutes: nullable(choice(MENU_TIME_LIMITS)), maxDifficulty: nullable(choice(Object.keys(MENU_DIFFICULTY) as MenuPreferences['maxDifficulty'][])),
+  },
+  nutritionGoals: {
+    goal: nullable(choice(NUTRITION_GOALS)), kcal: nullable(integer(1, 20000)),
+    proteinG: nullable(integer(1, 2000)), fatG: nullable(integer(1, 2000)), carbsG: nullable(integer(1, 2000)),
+  },
+  householdDefaults: {
+    adults: nullable(integer(0, MAX_DINERS_PER_GROUP)), children: nullable(integer(0, MAX_DINERS_PER_GROUP)),
+    servings: nullable(integer(1, MAX_SERVINGS)), mealsPerDay: nullable(integer(1, MEAL_OPTIONS.length)),
+    meals: choices(ids(MEAL_OPTIONS)), cookDays: nullable(integer(1, 7)), useLeftovers: nullable(boolean),
+  },
+  shoppingPreferences: {
+    budget: nullable(integer(BUDGET_MIN, BUDGET_MAX)), store: nullable(choice(STORES)),
+    priorities: choices(STORES), mode: nullable(choice(MENU_MODES)),
+  },
+  appPreferences: { systemTheme: boolean, recommendations: boolean, avatar: choice(['provider', 'initials']) },
+  recipeActivity: { viewed: boundedList(id, RECENT_RECIPE_LIMIT) },
   settings: { language: choice(['uk', 'en']), theme: choice(['light', 'dark']), shoppingView: choice(['overview', 'store']) },
   plannerPreferences: {
     activeStep: choice(ids(PLANNER_STEPS)), summaryReached: boolean, activeWeek: week, legacyWeek: week,
@@ -98,7 +140,7 @@ export const userFields = {
     meals: choices(ids(MEAL_OPTIONS)), days: choices(ids(WEEK_DAYS)), appliances: choices(ids(KITCHEN_APPLIANCES)),
     hasSelectedAppliances: boolean, diet: choice(ids(DIET_STYLES)), vibes: choices(ids(RECIPE_VIBES)),
     allergens: choices(ids(MAJOR_ALLERGENS)), disliked: choices(ids(COMMON_DISLIKES)), usePantry: boolean,
-    weeklyBudget: integer(BUDGET_MIN, BUDGET_MAX), store: nullable(choice(stores)),
+    weeklyBudget: integer(BUDGET_MIN, BUDGET_MAX), store: nullable(choice(STORES)),
     mode: choice(MENU_MODES), useLeftovers: boolean, maxMinutes: choice(MENU_TIME_LIMITS),
     maxDifficulty: choice(Object.keys(MENU_DIFFICULTY) as MenuPreferences['maxDifficulty'][]),
   },
@@ -135,7 +177,7 @@ export type UserPayload<C extends UserCollection> = {
   -readonly [K in keyof typeof userFields[C]]: typeof userFields[C][K] extends Field<infer V> ? V : never
 };
 export type EditableCollection = Exclude<UserCollection, 'pantry' | 'inventoryOperations'>;
-export type PagedCollection = Exclude<UserCollection, 'profiles' | 'settings' | 'plannerPreferences' | 'syncSignals'>;
+export type PagedCollection = Exclude<UserCollection, typeof SINGLETON_COLLECTIONS[number]>;
 export type UserRecord = { [C in UserCollection]: { collection: C; id: string; data: UserPayload<C> } }[UserCollection];
 
 export function isUserCollection(value: unknown): value is UserCollection {
@@ -148,7 +190,7 @@ export function isOwnUid(uid: unknown): uid is string {
 
 export function isDocumentKey(collection: UserCollection, key: string): boolean {
   if (!isUserCollection(collection)) return false;
-  if (collection === 'settings' || collection === 'profiles' || collection === 'plannerPreferences' || collection === 'syncSignals') return key === 'main';
+  if (isSingletonCollection(collection)) return key === 'main';
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return isMenuWeek(key);
   if (collection === 'cookingHistory' || collection === 'inventoryOperations') return digest.accepts(key);
   return isEntityId(key);

@@ -57,7 +57,8 @@ import {
   SummaryStep,
 } from '@/src/components/cook/BudgetAndSummaryStep';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
-import { getPlannedServings } from '@/src/lib/groceryRequirements';
+import { usePersonalization } from '@/src/context/PersonalizationContext';
+import { orderPreferredStores } from '@/src/lib/accountPlanning';
 import { cn } from '@/src/lib/utils';
 
 interface CookPlannerPageProps {
@@ -103,7 +104,9 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     requestAutoFill,
     confirmPantryForPlan,
     usePantryForPlan,
+    plannedServings,
   } = usePlanner();
+  const { shopping } = usePersonalization();
   const {
     selectedStoreId,
     setSelectedStoreId,
@@ -153,9 +156,9 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   };
 
   const totalPeople = diners.adults + diners.children;
-  const effectivePortions = getPlannedServings(diners);
+  const effectivePortions = plannedServings;
 
-  const localizedStores = SUPERMARKETS.map((s) => localizeStore(s, language));
+  const localizedStores = orderPreferredStores(SUPERMARKETS, shopping).map((s) => localizeStore(s, language));
   const localizedSelectedStore = selectedStore
     ? localizeStore(selectedStore, language)
     : null;

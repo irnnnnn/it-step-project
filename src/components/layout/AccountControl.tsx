@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { LogIn, LogOut, UserRound } from 'lucide-react';
 import { SyncIndicator } from '@/src/components/account/SyncStatus';
 import { useAuth } from '@/src/context/AuthContext';
+import { useAccountName } from '@/src/context/PersonalizationContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
 
 const trigger = 'inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-border bg-secondary px-2.5 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function AccountControl({ onNavigate, currentRoute }: { onNavigate: (route: AppRoute) => void; currentRoute: AppRoute }) {
-  const { user, displayName, signOut, pending, feedback } = useAuth();
+  const { user, signOut, pending, feedback } = useAuth();
+  const displayName = useAccountName();
   const { t } = useSettings();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);

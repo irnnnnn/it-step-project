@@ -3,6 +3,8 @@ import { ArrowLeft, Search, Sparkles } from 'lucide-react';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { SUPERMARKET_META_EN } from '@/src/data/translations';
+import { usePersonalization } from '@/src/context/PersonalizationContext';
+import { accountRecipeRestrictions } from '@/src/lib/accountPlanning';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
@@ -31,6 +33,7 @@ interface RecipesPageProps {
 
 export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const { language, t } = useSettings();
+  const { enabled, food, goals } = usePersonalization();
   const { pantryStock, selectedStore } = useCart();
   const { recipeRestrictions, recipeSubstitutions, setActiveStep } = usePlanner();
   const priceStore = selectedStore ?? SUPERMARKETS[0];
@@ -65,8 +68,10 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const canReset = advancedFilterCount > 0 || filters.theme !== 'any' ||
     searchQuery !== '' || sort !== 'pantry';
 
-  const catalogRestrictions = useMemo(() => getCatalogRestrictions(recipeRestrictions, usePlannerSettings),
-    [recipeRestrictions, usePlannerSettings]);
+  const catalogRestrictions = useMemo(() => {
+    const base = getCatalogRestrictions(recipeRestrictions, usePlannerSettings);
+    return enabled ? accountRecipeRestrictions(base, food, true) : base;
+  }, [recipeRestrictions, usePlannerSettings, enabled, food]);
 
   const recipeVariants = useMemo(() => PLANNER_RECIPES.map((recipe) =>
     applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], catalogRestrictions)),
@@ -74,8 +79,8 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const catalog = useMemo(() => buildRecipeCatalog(recipeVariants, pantryStock, priceStore),
     [recipeVariants, pantryStock, priceStore]);
   const { entries: filteredRecipes, blockedByPreferences } = useMemo(() =>
-    filterRecipeCatalog(catalog, filters, deferredSearch, sort, catalogRestrictions),
-  [catalog, filters, deferredSearch, sort, catalogRestrictions]);
+    filterRecipeCatalog(catalog, filters, deferredSearch, sort, catalogRestrictions, enabled ? food : undefined, goals.goal),
+  [catalog, filters, deferredSearch, sort, catalogRestrictions, enabled, food, goals.goal]);
   const pantryFallback = filters.theme === 'pantry' && !hasMeasuredPantryMatches(catalog);
 
   return (

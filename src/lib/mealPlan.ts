@@ -167,6 +167,7 @@ export interface AutoMenuOptions {
   excludedRecipeIds?: readonly string[];
   month?: number;
   reservedIds?: readonly string[];
+  recipePreference?: (recipe: PlannerRecipe) => number;
   avoidEntries?: readonly MenuEntry[];
   preparedBatches?: PreparedBatches;
 }
@@ -246,7 +247,7 @@ function mealChoices(meal: MealTypeId, options: AutoMenuOptions, selections: rea
   const excluded = new Set(options.excludedRecipeIds);
   const candidates = options.recipes.filter((recipe) =>
     !excluded.has(recipe.id) && fitsMenuPreferences(recipe, preferences) && recipe.meals.includes(meal));
-  const score = new Map(candidates.map((recipe) => [recipe.id, menuRecipePenalty(recipe, month, children, selectedVibes)]));
+  const score = new Map(candidates.map((recipe) => [recipe.id, menuRecipePenalty(recipe, month, children, selectedVibes) - (options.recipePreference?.(recipe) ?? 0) * 7]));
   const ranked = [...candidates].sort((a, b) => score.get(a.id)! - score.get(b.id)!);
   const costly = (dishes: PlannerRecipe[]): MealChoice => ({
     dishes, penalty: dishes.reduce((sum, dish) => sum + score.get(dish.id)!, 0) + (dishes.length - 1) * 5,

@@ -5,11 +5,12 @@ import {
 } from 'firebase/firestore';
 import { asRecord } from '@/src/lib/localStorage';
 import { isBoundedInteger } from '@/src/lib/domainValidation';
+import { PERSONAL_COLLECTIONS } from '@/src/lib/accountOptions';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 import { isInventoryCommand, prepareInventoryCommand, type InventoryCommand } from './operations';
 import type { MenuUndo } from '@/src/lib/mealPlan';
 import { isMenuUndo, liveRecord, rebaseRecord, recordKey, sameRecord, type RecordChange, type SyncRecord } from './syncRecords';
-import { ATOMIC_STOCK_LIMIT, PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, type SyncCollection, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
+import { ATOMIC_STOCK_LIMIT, PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, SIGNAL_COLLECTIONS, isSingletonCollection, signalCollection, type SignalCollection, type SyncCollection, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
   type EditableCollection, type PagedCollection, type UserCollection, type UserPayload, type UserRecord } from './userSchema';
 
 export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'unavailable' | 'denied' | 'unknown';
@@ -125,7 +126,7 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
     readSyncChanges(name: SyncCollection, since?: SyncCursor, after?: { time: SyncCursor; id: string }) {
       return perform(async () => {
         guard();
-        const singleton = name === 'settings' || name === 'plannerPreferences';
+        const singleton = isSingletonCollection(name);
         const snapshots = singleton ? [await getDocFromServer(reference(name, 'main'))] :
           (await getDocsFromServer(query(records(name), ...(since ? [where('updatedAt', '>', stamp(since))] : []),
             orderBy('updatedAt'), orderBy(documentId()), ...(after ? [startAfter(stamp(after.time), after.id)] : []), limit(PAGE_LIMIT)))).docs;
@@ -133,7 +134,8 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
         const docs = snapshots.flatMap((snapshot) => { const doc = decode(name, snapshot); return doc ? [doc] : []; });
         const last = docs.at(-1);
         return {
-          documents: docs.map((d) => ({ key: recordKey({ collection: name, id: d.id }),
+          documents: PERSONAL_COLLECTIONS.some((collection) => collection === name) && !docs.length ? [{ key: recordKey({ collection: name, id: 'main' }), record: null }]
+            : docs.map((d) => ({ key: recordKey({ collection: name, id: d.id }),
             record: d.deleted ? null : liveRecord({ collection: name, id: d.id, data: d.data } as SyncRecord) })),
           next: !singleton && last && docs.length === PAGE_LIMIT ? { id: last.id, time: cursor(last.updatedAt) } : undefined,
         };
@@ -210,7 +212,7 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
           for (const prepared of receipts.values()) tx.set(reference('inventoryOperations', prepared.id),
             envelope<'inventoryOperations'>({ kind: prepared.kind, fingerprint: prepared.fingerprint,
               stockIds: prepared.changes.map(({ ingredientId }) => ingredientId) }, null));
-          for (const name of new Set(pending.map(({ descriptor }) => descriptor.collection))) versions[name]++;
+          for (const name of new Set(pending.map(({ descriptor }) => signalCollection(descriptor.collection)))) versions[name]++;
           tx.set(syncRef, envelope<'syncSignals'>({ versions }, signal));
         });
       });
@@ -320,9 +322,9 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
 }
 
 export type SyncCursor = { seconds: number; nanoseconds: number };
-export interface SyncSignal { revision: number; versions: Record<SyncCollection, number>; time: SyncCursor }
+export interface SyncSignal { revision: number; versions: Record<SignalCollection, number>; time: SyncCursor }
 const cursor = ({ seconds, nanoseconds }: Timestamp): SyncCursor => ({ seconds, nanoseconds });
 const stamp = ({ seconds, nanoseconds }: SyncCursor) => new Timestamp(seconds, nanoseconds);
 function emptyVersions() {
-  return Object.fromEntries(SYNC_COLLECTIONS.map((name) => [name, 0])) as Record<SyncCollection, number>;
+  return Object.fromEntries(SIGNAL_COLLECTIONS.map((name) => [name, 0])) as Record<SignalCollection, number>;
 }

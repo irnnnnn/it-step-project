@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Eye, EyeOff, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { AccountSyncPanel } from '@/src/components/account/AccountSyncPanel';
+import { AccountAvatar, AppPreferences, BudgetPreferences, FoodPreferences, HouseholdPreferences,
+  NutritionPreferences, PersonalDetails } from '@/src/components/account/AccountPreferenceSections';
+import { useAccountName, usePersonalization } from '@/src/context/PersonalizationContext';
+import { useUserDataScope } from '@/src/context/UserDataScope';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/src/components/ui/dialog';
 import { Button } from '@/src/components/ui/button';
 import { useAuth } from '@/src/context/AuthContext';
 import { useSettings } from '@/src/context/SettingsContext';
@@ -173,20 +178,107 @@ function VerificationPanel() {
   </section>;
 }
 
-function Profile() {
-  const { user, displayName, status, profileStatus, retryProfile, pending, signOut } = useAuth();
+const accountSections = {
+  overview: ['Огляд профілю', 'Profile overview'],
+  personal: ['Особисті дані', 'Personal details'],
+  food: ['Харчові вподобання', 'Food preferences'],
+  nutrition: ['Цілі харчування', 'Nutrition goals'],
+  household: ['Домогосподарство', 'Household'],
+  budget: ['Бюджет та магазини', 'Budget and stores'],
+  app: ['Налаштування застосунку', 'App settings'],
+  security: ['Безпека та дані', 'Security and data'],
+} as const;
+type AccountSection = keyof typeof accountSections;
+
+function SecurityAndData() {
+  const auth = useAuth();
   const { t } = useSettings();
-  return <section className={section} aria-labelledby="profile-title">
-    <div className="flex items-start gap-3">
-      <span className="rounded-xl bg-secondary p-2.5 text-primary"><UserRound className="size-5" aria-hidden="true" /></span>
-      <div className="min-w-0">
-        <h1 id="profile-title" className="font-serif text-3xl font-semibold">{t('Мій профіль', 'My profile')}</h1>
-        {displayName && <p className="mt-2 break-words font-medium">{displayName}</p>}
-        <p className="break-all text-sm text-muted-foreground">{user?.email}</p>
-      </div>
+  const displayName = useAccountName();
+  const { cloud } = useUserDataScope();
+  const { resetPreferences } = usePersonalization();
+  const [open, setOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [result, setResult] = useState<'reset' | 'reset-error' | 'export-error'>();
+  const email = auth.user?.email;
+  const canResetPassword = email && auth.user?.providerData.some(({ providerId }) => providerId === 'password');
+
+  function exportData() {
+    if (!auth.user || !cloud) return;
+    setResult(undefined);
+    try {
+      const data = {
+        exportedAt: new Date().toISOString(),
+        account: { uid: auth.user.uid, email, displayName },
+        ...cloud.exportAccountData(),
+      };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'smakota-account.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { setResult('export-error'); }
+  }
+
+  async function reset() {
+    setResetting(true);
+    try {
+      const success = await resetPreferences();
+      setResult(success ? 'reset' : 'reset-error');
+    } catch { setResult('reset-error'); }
+    finally { setResetting(false); setOpen(false); }
+  }
+
+  return <div className="space-y-5">
+    <div className="flex flex-wrap gap-2">
+      {canResetPassword && <Button variant="outline" type="button" disabled={auth.pending !== null}
+        onClick={() => void auth.reset(email)}>{t('Надіслати лист для зміни пароля', 'Send password reset email')}</Button>}
+      <Button variant="outline" type="button" disabled={auth.pending !== null} onClick={() => void auth.signOut()}>
+        {t('Вийти', 'Sign out')}
+      </Button>
     </div>
+    <AccountFeedback />
+    <div className="space-y-3 border-t border-border pt-4">
+      <p className="text-sm text-muted-foreground">{t('Експорт містить дані акаунта, доступні на цьому пристрої, включно зі змінами, що очікують синхронізації.',
+        'The export includes account data available on this device, including changes waiting to sync.')}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" type="button" disabled={!cloud} onClick={exportData}>{t('Експортувати дані (JSON)', 'Export data (JSON)')}</Button>
+        <Dialog open={open} onOpenChange={(next) => { if (!resetting) setOpen(next); }}>
+          <DialogTrigger asChild><Button variant="outline" type="button">{t('Скинути персональні налаштування', 'Reset personal preferences')}</Button></DialogTrigger>
+          <DialogContent className="max-w-md space-y-4 p-5 pr-16 sm:p-6 sm:pr-16">
+            <DialogTitle>{t('Скинути персональні налаштування?', 'Reset personal preferences?')}</DialogTitle>
+            <DialogDescription>{t('Буде скинуто вподобання, зокрема збережені алергії, цілі, налаштування домогосподарства, бюджету й персоналізації.',
+              'This resets preferences, including saved allergies, goals, household defaults, budget defaults and personalization.')}</DialogDescription>
+            <div className="flex flex-wrap gap-2">
+              <DialogClose asChild><Button variant="outline" disabled={resetting}>{t('Скасувати', 'Cancel')}</Button></DialogClose>
+              <Button className="bg-destructive text-white hover:bg-destructive/90" disabled={resetting} onClick={() => void reset()}>{t('Підтвердити скидання', 'Confirm reset')}</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+      {result && <p role="status" className="text-sm text-muted-foreground">{result === 'reset'
+        ? t('Персональні налаштування скинуто.', 'Personal preferences reset.')
+        : result === 'reset-error' ? t('Не вдалося завершити скидання.', 'Could not finish resetting preferences.')
+          : t('Не вдалося експортувати дані.', 'Could not export your data.')}</p>}
+    </div>
+    <div className="border-t border-border pt-4">
+      <h3 className="font-medium">{t('Видалення акаунта', 'Account deletion')}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{t('Видалення акаунта наразі недоступне. Для повного очищення даних потрібна серверна процедура з повторним підтвердженням особи.',
+        'Account deletion is currently unavailable. Complete data removal requires a server-side process with identity re-verification.')}</p>
+    </div>
+  </div>;
+}
+
+function Profile() {
+  const { user, status, profileStatus, retryProfile, pending, signOut } = useAuth();
+  const { t } = useSettings();
+  const displayName = useAccountName();
+  const [active, setActive] = useState<AccountSection>('overview');
+  const overview = <>
     {status === 'unverified' ? <VerificationPanel /> : <p className="flex items-center gap-2 text-sm text-primary">
-      <ShieldCheck className="size-4" aria-hidden="true" />{t('Електронну пошту підтверджено', 'Email verified')}
+      <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />{t('Електронну пошту підтверджено', 'Email verified')}
     </p>}
     <AccountFeedback />
     {profileStatus === 'error' && <div className="space-y-2">
@@ -197,13 +289,41 @@ function Profile() {
     <Button variant="outline" className="min-h-11" type="button" disabled={pending !== null} onClick={() => void signOut()}>
       {t('Вийти', 'Sign out')}
     </Button>
-  </section>;
+  </>;
+  const content: Record<AccountSection, React.ReactNode> = {
+    overview, personal: <PersonalDetails />, food: <FoodPreferences />, nutrition: <NutritionPreferences />,
+    household: <HouseholdPreferences />, budget: <BudgetPreferences />, app: <AppPreferences />, security: <SecurityAndData />,
+  };
+  return <>
+    <div className="mb-5 flex min-w-0 items-center gap-3 sm:mb-7 sm:gap-4">
+      <AccountAvatar name={displayName} size="size-14 sm:size-16" />
+      <div className="min-w-0">
+        <h1 className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">{t('Мій профіль', 'My profile')}</h1>
+        {displayName && <p className="mt-1 break-words font-medium">{displayName}</p>}
+        <p className="break-all text-sm text-muted-foreground">{user?.email}</p>
+      </div>
+    </div>
+    <div className="grid items-start gap-4 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-6">
+      <nav aria-label={t('Розділи профілю', 'Profile sections')} className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1.5 md:grid-cols-1">
+        {(Object.keys(accountSections) as AccountSection[]).map((id) => <button key={id} type="button"
+          aria-current={id === active ? 'true' : undefined} aria-controls="profile-section" onClick={() => setActive(id)}
+          className={`min-h-11 rounded-xl px-2.5 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary ${id === active
+            ? 'bg-secondary font-semibold text-secondary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'}`}>
+          {t(accountSections[id][0], accountSections[id][1])}
+        </button>)}
+      </nav>
+      <section id="profile-section" aria-labelledby="profile-section-title" className={section}>
+        <h2 id="profile-section-title" className="font-serif text-2xl font-semibold">{t(accountSections[active][0], accountSections[active][1])}</h2>
+        {content[active]}
+      </section>
+    </div>
+  </>;
 }
 
 export function AccountPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { status, user } = useAuth();
   const { t } = useSettings();
-  return <div className="mx-auto w-full max-w-lg px-4 py-6 sm:px-6 sm:py-10">
+  return <div className={`mx-auto w-full px-4 py-6 sm:px-6 sm:py-10 ${user ? 'max-w-5xl' : 'max-w-lg'}`}>
     <a href="/" className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-primary"
       onClick={(event) => { event.preventDefault(); onNavigate('/'); }}>
       <ArrowLeft className="size-4" aria-hidden="true" />{user ? t('На головну', 'Back to home') : t('Продовжити як гість', 'Continue as a guest')}
