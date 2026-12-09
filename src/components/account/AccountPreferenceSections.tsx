@@ -1,5 +1,5 @@
 import { lazy, Suspense, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, ChevronDown, Pencil, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
 import { useSettings } from '@/src/context/SettingsContext';
 import { usePersonalization, useAccountName } from '@/src/context/PersonalizationContext';
@@ -155,6 +155,7 @@ export function PersonalDetails() {
   const { user, status } = useAuth();
   const { patchProfile, app, patchApp } = usePersonalization();
   const displayName = useAccountName();
+  const [editing, setEditing] = useState(false);
   const form = useDraft({ displayName }, async ({ displayName: name }) =>
     !!name?.trim() && patchProfile({ displayName: name.trim() }));
   const avatar = useDraft({ avatar: app.avatar }, (change) => patchApp(change));
@@ -162,29 +163,46 @@ export function PersonalDetails() {
   const registered = user?.metadata.creationTime ? new Date(user.metadata.creationTime) : null;
   const providerLabels = user?.providerData.flatMap(({ providerId }) => providerId === 'google.com' ? ['Google']
     : providerId === 'password' ? [t('Пошта та пароль', 'Email and password')] : []) ?? [];
-  return <>
-    <SaveForm form={form} invalid={!form.value.displayName.trim()}>
-      <label className="block space-y-1.5 text-sm font-medium">{t('Ім’я користувача', 'Display name')}
-        <input className={fieldClass} maxLength={120} required value={form.value.displayName}
-          onChange={(event) => form.set('displayName', event.target.value)} />
-      </label>
-    </SaveForm>
-    <dl className="grid gap-3 rounded-xl bg-secondary p-3 text-sm sm:grid-cols-2">
-      {user?.email && <div><dt className="text-muted-foreground">{t('Електронна пошта', 'Email')}</dt>
-        <dd className="break-all">{user.email}</dd></div>}
-      <div><dt className="text-muted-foreground">{t('Статус пошти', 'Email status')}</dt>
-        <dd>{status === 'unverified' ? t('Потребує підтвердження', 'Needs verification') : t('Підтверджено', 'Verified')}</dd></div>
+  return <div className="space-y-5">
+    <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+      <AccountAvatar name={displayName} size="size-14 text-lg sm:size-16" />
+      <div className="min-w-0 space-y-1">
+        {!editing && <p className="text-lg font-semibold [overflow-wrap:anywhere]">{displayName || t('Користувач Смакоти', 'Smakota member')}</p>}
+        {user?.email && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{user.email}</p>}
+        {user?.email && (status === 'unverified' ? <a href="#security" className="inline-flex min-h-11 max-w-full items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4">
+          {t('Пошта потребує підтвердження', 'Email needs verification')}
+        </a> : <p className="inline-flex max-w-full items-center gap-1.5 text-sm font-medium text-primary">
+          <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />{t('Електронну пошту підтверджено', 'Email verified')}
+        </p>)}
+      </div>
+    </div>
+    {(providerLabels.length > 0 || registered && Number.isFinite(registered.getTime())) && <dl className="grid gap-3 border-y border-border py-4 text-sm sm:grid-cols-2">
       {providerLabels.length > 0 && <div><dt className="text-muted-foreground">{t('Спосіб входу', 'Sign-in method')}</dt>
-        <dd>{providerLabels.join(' · ')}</dd></div>}
+        <dd className="mt-1">{providerLabels.join(' · ')}</dd></div>}
       {registered && Number.isFinite(registered.getTime()) && <div><dt className="text-muted-foreground">{t('Створено', 'Created')}</dt>
-        <dd><time dateTime={registered.toISOString()}>{registered.toLocaleDateString(language, { dateStyle: 'long' })}</time></dd></div>}
-    </dl>
-    {photo ? <SaveForm form={avatar}>
-      <SelectField label={t('Аватар', 'Avatar')} value={avatar.value.avatar}
-        options={[{ id: 'provider', label: t('Фото Google', 'Google photo') }, { id: 'initials', label: t('Ініціали', 'Initials') }]}
-        onChange={(value) => avatar.set('avatar', value === 'initials' ? 'initials' : 'provider')} />
-    </SaveForm> : <div className="flex items-center gap-3 text-sm"><AccountAvatar name={displayName} />{t('Аватар з ініціалами', 'Initials avatar')}</div>}
-  </>;
+        <dd className="mt-1"><time dateTime={registered.toISOString()}>{registered.toLocaleDateString(language, { dateStyle: 'long' })}</time></dd></div>}
+    </dl>}
+    <details open={editing} onToggle={(event) => setEditing(event.currentTarget.open)}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+        <Pencil className="size-4 shrink-0" aria-hidden="true" />
+        {t('Редагувати профіль', 'Edit profile')}
+        <ChevronDown className={`ml-auto size-4 shrink-0 ${editing ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </summary>
+      <div className="space-y-5 pt-2">
+        <SaveForm form={form} invalid={!form.value.displayName.trim()}>
+          <label className="block space-y-1.5 text-sm font-medium">{t('Ім’я користувача', 'Display name')}
+            <input className={fieldClass} autoComplete="name" maxLength={120} required value={form.value.displayName}
+              onChange={(event) => form.set('displayName', event.target.value)} />
+          </label>
+        </SaveForm>
+        {photo && <SaveForm form={avatar}>
+          <SelectField label={t('Аватар', 'Avatar')} value={avatar.value.avatar}
+            options={[{ id: 'provider', label: t('Фото Google', 'Google photo') }, { id: 'initials', label: t('Ініціали', 'Initials') }]}
+            onChange={(value) => avatar.set('avatar', value === 'initials' ? 'initials' : 'provider')} />
+        </SaveForm>}
+      </div>
+    </details>
+  </div>;
 }
 
 export function FoodPreferences() {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { expect } from 'playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { openAccountCloud } from './accountNavigation.mjs';
 import { createUserRepository } from '../../src/lib/firebase/repository.ts';
 
 const row = (quantity) => ({ collection: 'pantry', id: 'potato', data: {
@@ -40,6 +41,7 @@ export async function checkQueueRecovery(browser, origin, auth, password) {
     await page.getByLabel('Пароль', { exact: true }).fill(password);
     await button(page, 'Увійти').click();
     const saved = page.getByText('Усі зміни збережено', { exact: true });
+    await openAccountCloud(page);
     await expect(saved).toBeVisible({ timeout: 20000 });
     const cacheKey = cacheKeyFor(uid);
     const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), cacheKey);
@@ -63,6 +65,7 @@ export async function checkQueueRecovery(browser, origin, auth, password) {
     assert.equal(await repo.get('nutritionGoals', 'main'), null);
     await context.setOffline(false);
     await page.reload();
+    await openAccountCloud(page);
     await expect(saved).toBeVisible({ timeout: 20000 });
     assert.deepEqual((await state()).operations, []);
     assert.deepEqual(await repo.get('pantry', 'potato'), stock);
@@ -86,6 +89,8 @@ export async function checkQueueRecovery(browser, origin, auth, password) {
       localStorage.setItem(cacheKey, JSON.stringify(cache));
     }, { cacheKey, cartKey, goalsKey, newGoals: goals(2200), week });
     await page.reload();
+    await expect(page.getByRole('alert').getByText('Не вдалося зберегти зміни.', { exact: false })).toBeVisible({ timeout: 20000 });
+    await button(page, 'Відкрити стан збереження').click();
     const retry = button(page, 'Повторно перевірити квитанцію');
     await expect(retry).toBeVisible({ timeout: 20000 });
     await expect.poll(async () => (await repo.get('nutritionGoals', 'main')).data.kcal).toBe(2200);
@@ -110,7 +115,7 @@ export async function checkQueueRecovery(browser, origin, auth, password) {
     }, cacheKeyFor(uid, 'guest-import-dismissed'));
     await button(page, 'Переглянути гостьові дані').click();
     await button(page, 'Перенести дані до акаунту').click();
-    await expect(page.getByText('Дані перенесено до Firestore. Браузер не зберіг рішення про перенесення.')).toBeVisible();
+    await expect(page.getByText('Дані перенесено до акаунта. Браузер не зберіг рішення про перенесення.')).toBeVisible();
     const imported = await repo.get('pantry', 'carrot');
     assert.equal(imported.data.quantity, 100);
     await page.evaluate(() => window.restoreGuestStorage());

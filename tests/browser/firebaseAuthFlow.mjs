@@ -6,6 +6,7 @@ import { build, preview } from 'vite';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { applyActionCode, confirmPasswordReset, connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut as signOutSdk } from 'firebase/auth';
 
+import { openAccountCloud, openAccountSection } from './accountNavigation.mjs';
 import { checkProfileMenu } from './profileMenuFlow.mjs';
 import { checkQueueRecovery } from './queueRecoveryFlow.mjs';
 
@@ -65,7 +66,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: typeof na
 const heading = (page, name) => page.getByRole('heading', { name, exact: true });
 const locales = { email: 'Електронна пошта', password: 'Пароль', profile: 'Мій профіль' };
 const signOut = async (page) => {
-  await button(page, 'Вийти').click();
+  await button(page, 'Вийти з акаунта').click();
   await expect(heading(page, 'Увійти до Смакоти')).toBeVisible();
 };
 async function enroll(page, name, email, testForm = false) {
@@ -88,6 +89,9 @@ async function enroll(page, name, email, testForm = false) {
   await button(page, 'Зареєструватися').click();
   await expect(heading(page, locales.profile)).toBeVisible();
   await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByText('Хмарне збереження та перенесення')).toHaveCount(0);
+  await expect(button(page, 'Переглянути гостьові дані')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Пошта потребує підтвердження' }).click();
   await expect(heading(page, 'Підтвердь електронну пошту')).toBeVisible();
   await expect(page.getByText('Лист підтвердження надіслано.')).toBeVisible();
   await expect(button(page, /Повторити через \d+ с/)).toBeDisabled();
@@ -138,6 +142,7 @@ try {
   await button(page, 'Перевірити підтвердження').click();
   await expect(page.getByText('Електронну пошту підтверджено', { exact: true })).toBeVisible();
 
+  await openAccountCloud(page);
   await button(page, 'Переглянути гостьові дані').click();
   await expect(page.getByText(/Доступно для перенесення [1-9]/)).toBeVisible({ timeout: 15000 });
   await page.goto(origin + '/pantry');
@@ -218,6 +223,7 @@ try {
   });
   await account(firstDevice);
   await enroll(firstDevice, 'Синхронізація', syncAccount);
+  await openAccountCloud(firstDevice);
   await button(firstDevice, 'Переглянути гостьові дані').click();
   await expect(button(firstDevice, 'Перенести дані до акаунту')).toBeEnabled({ timeout: 15000 });
   await button(firstDevice, 'Перенести дані до акаунту').click();
@@ -228,6 +234,7 @@ try {
   await account(secondDevice);
   await login(secondDevice, syncAccount, password);
   await expect(heading(secondDevice, locales.profile)).toBeVisible();
+  await openAccountCloud(secondDevice);
   await expect(secondDevice.getByText('Усі зміни збережено')).toBeVisible({ timeout: 20000 });
   const cloudSnapshot = (view, key) => view.evaluate((name) => {
     const key = Object.keys(localStorage).find((item) => item.endsWith('"cloud-sync:v1"]'));
@@ -288,10 +295,14 @@ try {
   await quantity(firstDevice, 500);
   await quantity(secondDevice, 700);
   await account(secondDevice);
+  await openAccountCloud(secondDevice);
   await expect(secondDevice.getByText('Усі зміни збережено')).toBeVisible({ timeout: 15000 });
   await independent.setOffline(false);
   await account(firstDevice);
-  await expect(firstDevice.getByText('Потрібно вирішити конфлікт')).toBeVisible({ timeout: 20000 });
+  await openAccountSection(firstDevice, 'nutrition');
+  await expect(firstDevice.getByRole('alert').getByText('Потрібно вирішити конфлікт')).toBeVisible({ timeout: 20000 });
+  await button(firstDevice, 'Відкрити стан збереження').click();
+  await expect(firstDevice).toHaveURL(/#cloud$/);
   await expect(firstDevice.getByRole('heading', { name: 'Картопля', exact: true })).toBeVisible();
   await expect(firstDevice.getByText('500 г', { exact: true })).toBeVisible();
   await expect(firstDevice.getByText('700 г', { exact: true })).toBeVisible();
@@ -324,6 +335,7 @@ try {
   await firstDevice.reload();
   await expect(firstDevice.getByText('У цьому браузері є гостьові дані.')).toHaveCount(0);
   await account(firstDevice);
+  await openAccountCloud(firstDevice);
   await button(firstDevice, 'Переглянути гостьові дані').click();
   await expect(firstDevice.getByText(/Пов’язаних записів пропущено: 2/)).toBeVisible({ timeout: 15000 });
   await expect(button(firstDevice, 'Перенести дані до акаунту')).toBeDisabled();
@@ -408,6 +420,7 @@ try {
   await button(editMeal, 'Зберегти зміни').click();
   await expect(menuSummary(secondDevice, 'Порції страв за тиждень')).toContainText('8');
   await account(secondDevice);
+  await openAccountCloud(secondDevice);
   await expect(secondDevice.getByText('Усі зміни збережено')).toBeVisible({ timeout: 15000 });
   await secondDevice.goto(origin + '/menu');
   await independent.setOffline(false);
@@ -419,27 +432,30 @@ try {
   assert.deepEqual((await cloudSnapshot(secondDevice, 'smakota-planner')).menuEntries.map(({ recipeId, servings }) => [recipeId, servings]),
     [['roasted-chicken-potatoes', 5]]);
   await account(firstDevice);
-  await button(firstDevice, 'Особисті дані').click();
+  await expect(firstDevice.getByText('Особисті дані', { exact: true })).toHaveCount(0);
+  await firstDevice.getByText('Редагувати профіль', { exact: true }).click();
   await firstDevice.getByLabel('Ім’я користувача').fill('Олена Смакота');
   await button(firstDevice, 'Зберегти зміни').first().click();
   await expect(firstDevice.getByText('Зміни збережено на цьому пристрої.')).toBeVisible();
+  await firstDevice.reload();
+  await expect(firstDevice.locator('main').getByText('Олена Смакота', { exact: true })).toHaveCount(1);
 
   await account(secondDevice);
   await expect(secondDevice.getByText('Олена Смакота', { exact: true })).toBeVisible({ timeout: 20000 });
   await firstDevice.setViewportSize({ width: 390, height: 780 });
-  await button(firstDevice, 'Цілі харчування').click();
+  await openAccountSection(firstDevice, 'nutrition');
   await independent.setOffline(true);
   await firstDevice.getByLabel('Калорії, ккал').fill('2100');
   await firstDevice.getByLabel('Білки, г').fill('110');
   await button(firstDevice, 'Зберегти зміни').click();
   await expect(firstDevice.getByText('Зміни збережено на цьому пристрої.')).toBeVisible();
   assert.equal(await firstDevice.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await button(secondDevice, 'Цілі харчування').click();
+  await openAccountSection(secondDevice, 'nutrition');
   await expect(secondDevice.getByLabel('Калорії, ккал')).toHaveValue('');
   await independent.setOffline(false);
   await expect(secondDevice.getByLabel('Калорії, ккал')).toHaveValue('2100', { timeout: 20000 });
   await firstDevice.reload();
-  await button(firstDevice, 'Цілі харчування').click();
+  await openAccountSection(firstDevice, 'nutrition');
   await expect(firstDevice.getByLabel('Білки, г')).toHaveValue('110');
 
   await secondDevice.goto(origin + '/menu');
@@ -448,7 +464,7 @@ try {
   await expect(menuCard(secondDevice, ragout)).toHaveCount(0);
   await expect(menuSummary(secondDevice, 'Порції страв за тиждень')).toContainText('5');
 
-  await button(firstDevice, 'Харчові вподобання').click();
+  await openAccountSection(firstDevice, 'food');
   await firstDevice.getByLabel('Улюблені кухні', { exact: true }).selectOption('UA');
   await firstDevice.getByLabel('Алергії').selectOption('eggs');
   await firstDevice.getByLabel('Максимальний час').selectOption('30');
@@ -460,7 +476,7 @@ try {
   await expect(personal.getByRole('heading', { name: 'Рекомендуємо саме тобі' })).toBeVisible();
 
   await account(firstDevice);
-  await button(firstDevice, 'Налаштування застосунку').click();
+  await openAccountSection(firstDevice, 'app');
   await firstDevice.emulateMedia({ colorScheme: 'dark' });
   await firstDevice.getByLabel('Тема', { exact: true }).selectOption('system');
   await expect(firstDevice.locator('html')).toHaveClass(/dark/);
@@ -469,7 +485,7 @@ try {
   await firstDevice.getByLabel('Мова застосунку').selectOption('en');
   await expect(heading(firstDevice, 'App settings')).toBeVisible();
   await firstDevice.getByLabel('App language').selectOption('uk');
-  await button(firstDevice, 'Безпека та дані').click();
+  await openAccountSection(firstDevice, 'security');
   const exported = firstDevice.waitForEvent('download');
   await button(firstDevice, 'Експортувати дані (JSON)').click();
   const download = await exported;
@@ -483,7 +499,7 @@ try {
   await button(firstDevice, 'Підтвердити скидання').click();
   await expect(firstDevice.getByText('Персональні налаштування скинуто.')).toBeVisible();
   await account(secondDevice);
-  await button(secondDevice, 'Цілі харчування').click();
+  await openAccountSection(secondDevice, 'nutrition');
   await expect(secondDevice.getByLabel('Калорії, ккал')).toHaveValue('', { timeout: 20000 });
   await secondDevice.goto(origin + '/menu');
   await expect(menuCard(secondDevice, chickenPotatoes)).toBeVisible();
@@ -493,7 +509,7 @@ try {
   await login(firstDevice, bob, password);
   await expect(firstDevice.getByText('Богдан', { exact: true })).toBeVisible();
   await expect(firstDevice.getByText('Олена Смакота', { exact: true })).toHaveCount(0);
-  await button(firstDevice, 'Цілі харчування').click();
+  await openAccountSection(firstDevice, 'nutrition');
   await expect(firstDevice.getByLabel('Калорії, ккал')).toHaveValue('');
   await independent.close();
   await traveler.close();

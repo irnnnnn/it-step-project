@@ -1,8 +1,11 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Cloud, CloudOff } from 'lucide-react';
+import { CircleAlert, Cloud, CloudOff } from 'lucide-react';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { useSettings } from '@/src/context/SettingsContext';
-import type { SyncStatus as Status } from '@/src/lib/firebase/cloudSync';
+import type { SyncFailure, SyncStatus as Status } from '@/src/lib/firebase/cloudSync';
+import type { UserDataFailure } from '@/src/lib/firebase/repository';
+import { Button } from '@/src/components/ui/button';
+import { cn } from '@/src/lib/utils';
 
 const labels: Record<Status, [string, string]> = {
   saved: ['Усі зміни збережено', 'All changes saved'],
@@ -16,10 +19,19 @@ const labels: Record<Status, [string, string]> = {
 const emptySubscription = () => () => {};
 const unavailable = () => 'error' as const;
 const hideNotice = () => false;
+const noFailures = () => '';
+const emptyFailures = { failures: [] };
+type SyncFailures = { connection?: UserDataFailure; failures: SyncFailure[] };
 
 export function useSyncStatus() {
   const { cloud } = useUserDataScope();
   return useSyncExternalStore(cloud?.subscribe ?? emptySubscription, cloud?.getStatus ?? unavailable);
+}
+
+export function useSyncFailures(): SyncFailures {
+  const { cloud } = useUserDataScope();
+  const snapshot = useSyncExternalStore(cloud?.subscribeFailures ?? emptySubscription, cloud?.getFailures ?? noFailures);
+  return snapshot ? JSON.parse(snapshot) : emptyFailures;
 }
 
 export function SyncIndicator() {
@@ -30,6 +42,40 @@ export function SyncIndicator() {
     <Icon className="size-4 shrink-0" aria-hidden="true" />
     <span className="min-w-0">{t(...labels[status])}</span>
   </p>;
+}
+
+export function SyncAttentionNotice({ onOpen, showOffline = false, className }: {
+  onOpen: () => void;
+  showOffline?: boolean;
+  className?: string;
+}) {
+  const { cloud } = useUserDataScope();
+  const status = useSyncStatus();
+  const { connection, failures } = useSyncFailures();
+  const { t } = useSettings();
+  if (!cloud && !showOffline) return null;
+
+  const issue = status === 'conflict' || failures.some(({ status }) => status === 'conflict') ? 'conflict'
+    : status === 'review' || failures.some(({ status }) => status === 'review') ? 'review'
+    : status === 'error' || failures.length > 0 || (connection && connection !== 'unavailable') ? 'error'
+    : showOffline && status === 'offline' ? 'offline' : null;
+  if (!issue) return null;
+
+  const offline = issue === 'offline';
+  const Icon = offline ? CloudOff : CircleAlert;
+  const message = !cloud ? t('Хмарне збереження недоступне. Спробуй оновити сторінку.',
+    'Cloud storage is unavailable. Try reloading this page.') : issue === 'error'
+    ? t('Не вдалося зберегти зміни. Перевір стан синхронізації та повтори спробу.',
+      'Could not save changes. Check sync status and try again.')
+    : t(...labels[issue]);
+  return <aside className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-border bg-secondary px-3.5 py-2 text-sm text-secondary-foreground', className)}>
+    <div role={offline ? 'status' : 'alert'} className="flex min-w-0 flex-1 basis-56 items-start gap-2 py-1">
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
+    </div>
+    <Button variant="ghost" type="button" size="sm" className="min-h-11 max-w-full whitespace-normal text-left text-primary"
+      onClick={onOpen}>{t('Відкрити стан збереження', 'Open sync status')}</Button>
+  </aside>;
 }
 
 export function GuestImportNotice({ open }: { open: () => void }) {
