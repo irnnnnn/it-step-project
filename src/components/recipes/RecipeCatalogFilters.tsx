@@ -114,6 +114,11 @@ export function RecipeSortSelect({ value, emptyPantry, onChange }: {
       onChange={onChange}
       options={[
         { value: 'pantry', label: emptyPantry ? t('Прості страви спочатку', 'Simple dishes first') : t('Відповідність запасам', 'Pantry match') },
+        { value: 'personal', label: t('Найкраще для мене', 'Best for me') },
+        { value: 'stock', label: t('Найбільше інгредієнтів удома', 'Most ingredients at home') },
+        { value: 'missing', label: t('Найменше потрібно докупити', 'Fewest ingredients to buy') },
+        { value: 'expiring', label: t('Найкраще використати запаси', 'Best use of pantry stock') },
+        { value: 'nutrition', label: t('Відповідність харчовим цілям', 'Nutrition target match') },
         { value: 'price', label: t('Вартість порції · від нижчої', 'Serving cost · lowest first') },
         { value: 'price_desc', label: t('Вартість порції · від вищої', 'Serving cost · highest first') },
         { value: 'purchase', label: t('Вартість покупок · від нижчої', 'Grocery cost · lowest first') },

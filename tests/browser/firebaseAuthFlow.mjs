@@ -242,6 +242,30 @@ try {
   assert.deepEqual((await cloudSnapshot(secondDevice, 'smakota-cookbook')).favoriteIds, ['vegetable-ragout']);
   assert.equal((await cloudSnapshot(secondDevice, 'smakota-cooking:vegetable-ragout')).index, 1);
 
+  await firstDevice.goto(origin + '/');
+  const recommendations = (view) => view.getByRole('region', { name: 'Рекомендації рецептів' });
+  await expect(recommendations(firstDevice)).toBeVisible({ timeout: 15000 });
+  const hiddenRecommendation = recommendations(firstDevice).getByRole('button', { name: /^Не рекомендувати ·/ }).first();
+  await independent.setOffline(true);
+  await hiddenRecommendation.click();
+  await expect(recommendations(firstDevice).getByText('Рекомендацію приховано.', { exact: true })).toBeVisible();
+  await independent.setOffline(false);
+  await expect.poll(async () => (await cloudSnapshot(secondDevice, 'smakota-account-recommendations'))?.hidden.length,
+    { timeout: 20000 }).toBe(1);
+  await secondDevice.goto(origin + '/');
+  await button(recommendations(secondDevice), 'Скинути підбір').click();
+  await button(recommendations(secondDevice), 'Скинути').click();
+  await expect.poll(async () => (await cloudSnapshot(firstDevice, 'smakota-account-recommendations'))?.hidden.length,
+    { timeout: 20000 }).toBe(0);
+  assert.ok((await cloudSnapshot(firstDevice, 'smakota-account-recommendations')).learnAfter);
+
+  const card = recommendations(firstDevice).getByRole('article').first();
+  await card.getByRole('button').first().click();
+  await expect(firstDevice.getByRole('dialog').getByRole('button', { name: /Почати готувати|Продовжити готувати|Готувати знову/ })).toBeVisible();
+  await expect.poll(() => firstDevice.evaluate(() => Object.keys(localStorage).some((key) =>
+    key.endsWith('"smakota-recent-views-local"]')))).toBe(true);
+  assert.equal(await cloudSnapshot(firstDevice, 'smakota-account-recent'), undefined);
+
   async function quantity(view, amount) {
     await button(view, 'Редагувати · Картопля').click();
     const editor = view.getByRole('dialog', { name: 'Картопля' });
@@ -433,7 +457,7 @@ try {
   await firstDevice.goto(origin + '/');
   const personal = firstDevice.getByRole('region', { name: 'Персональний огляд' });
   await expect(personal.getByText('Вітаємо, Олена Смакота!')).toBeVisible();
-  await expect(personal.getByRole('heading', { name: 'Рецепти з урахуванням ваших вподобань' })).toBeVisible();
+  await expect(personal.getByRole('heading', { name: 'Рекомендуємо саме тобі' })).toBeVisible();
 
   await account(firstDevice);
   await button(firstDevice, 'Налаштування застосунку').click();

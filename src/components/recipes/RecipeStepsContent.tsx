@@ -29,6 +29,9 @@ import { ScheduleSubstitutedRecipe } from '@/src/components/menu/ScheduleSubstit
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { RecipePriceBreakdown } from '@/src/components/recipes/RecipePriceBreakdown';
+import { RecipeGoalContribution } from '@/src/components/recipes/RecipeGoalContribution';
+import { nutritionEvidence } from '@/src/lib/recommendations';
+import { usablePantryStock } from '@/src/lib/pantryDetails';
 import { applyRecipeSubstitutions, getSubstitutionRules, substitutionsByRecipe, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { beginCookingAttempt, cookingAttemptId, createCookingSession, getStepTimerPresets, loadCookingSession, persistCookingProgress } from '@/src/lib/cookingSession';
@@ -76,7 +79,8 @@ function RecipeDetails({
 }: RecipeStepsDialogProps & { recipe: DemoRecipe }) {
   const { language, t } = useSettings();
   const { keyFor, storage } = useUserDataScope();
-  const { pantryStock, cookingHistory, selectedStore, preparedMenuBatches } = useCart();
+  const { pantryStock, pantryDetails, pantryDay, cookingHistory, selectedStore, preparedMenuBatches } = useCart();
+  const { goals } = usePersonalization();
   const { recipeRestrictions, recipeSubstitutions, menuEntries, menuWeek, legacyMenuWeek, setMenuSubstitutions, setRecipeSubstitution } = usePlanner();
   const source = inputRecipe.ingredientVariant?.source ?? inputRecipe;
   const entry = menuEntries.find(({ id }) => id === menuEntryId);
@@ -115,6 +119,8 @@ function RecipeDetails({
   const { review } = useMemo(() => calculateGroceries([{ recipe, servings }], pantryStock), [recipe, servings, pantryStock]);
   const localized = localizeRecipe(recipe, language);
   const totalNutrition = calculateRecipeNutritionTotal(localized.nutrition, servings);
+  const targets = nutritionEvidence(recipe, goals).targets;
+  const priceStock = useMemo(() => usablePantryStock(pantryStock, pantryDetails, pantryDay), [pantryStock, pantryDetails, pantryDay]);
   const scheduledRecipe = !menuEntryId && recipe.ingredientVariant && 'meals' in recipe
     ? getCompatibleRecipe(recipe as PlannerRecipe, recipeRestrictions) : null;
   const nutritionRows = [
@@ -390,6 +396,12 @@ function RecipeDetails({
                   ))}
                 </tbody>
               </table>
+              {targets.length > 0 && <div className="mt-2 space-y-1">
+                <RecipeGoalContribution nutrition={localized.nutrition} targets={targets} showAmounts={false} />
+                <a href="/recipes?sort=nutrition" className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline">
+                  {t('Переглянути страви за моїми цілями', 'Browse recipes by my nutrition targets')}
+                </a>
+              </div>}
               {recipe.ingredientVariant && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                 {recipe.ingredientVariant.nutrition === 'partial'
                   ? t('Для частини замін бракує даних КБЖУ.', 'Nutrition data is incomplete for some substitutions.')
@@ -420,7 +432,7 @@ function RecipeDetails({
               {!substitutionsByRecipe.has(recipe.id) && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                 {t('Для цього рецепта поки немає перевірених замін.', 'There are currently no verified substitutions for this recipe.')}
               </p>}
-              <RecipePriceBreakdown recipe={recipe} servings={servings} stock={pantryStock} store={selectedStore ?? SUPERMARKETS[0]} />
+              <RecipePriceBreakdown recipe={recipe} servings={servings} stock={priceStock} store={selectedStore ?? SUPERMARKETS[0]} />
               {recipe.ingredientVariant && <div className="mt-3 space-y-2 text-sm">
                 {entry && !useAttempt && <p role="status" className="text-xs text-[#487253] dark:text-[#9AC9A6]">{t('Список покупок враховує заміни.', 'Your shopping list includes these substitutions.')}</p>}
                 {scheduledRecipe && <Button type="button" variant="outline" size="sm" onClick={() => setScheduleOpen(true)}>

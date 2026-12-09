@@ -13,6 +13,8 @@ export const STORES = ['atb', 'silpo', 'varus', 'fozzy', 'tavria', 'kopiyka', 'm
 export const FOOD_FAVORITE_LIMIT = 12;
 export const CUISINE_LIMIT = 12;
 export const RECENT_RECIPE_LIMIT = 10;
+export const HIDDEN_RECOMMENDATION_LIMIT = 24;
+export const RECOMMENDED_DISH_TYPES = ['starter', 'soup', 'salad', 'main', 'side', 'dessert', 'bread', 'drink', 'sauce'] as const;
 
 export const PERSONAL_KEYS = {
   profiles: 'smakota-account-profile',
@@ -22,5 +24,6 @@ export const PERSONAL_KEYS = {
   shoppingPreferences: 'smakota-account-shopping',
   appPreferences: 'smakota-account-display',
   recipeActivity: 'smakota-account-recent',
+  recommendationPreferences: 'smakota-account-recommendations',
 } as const;
 export const PERSONAL_COLLECTIONS = Object.keys(PERSONAL_KEYS) as Array<keyof typeof PERSONAL_KEYS>;

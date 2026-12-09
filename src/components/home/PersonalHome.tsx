@@ -10,36 +10,33 @@ import { HOME_PANTRY_ITEMS, MEAL_OPTIONS } from '@/src/data/planner';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeMeal } from '@/src/data/translations';
 import type { AppRoute, RecipeSummary } from '@/src/types/navigation';
-import { FoodImage } from '@/src/components/common/FoodImage';
 import { Button } from '@/src/components/ui/button';
 import { accountRecipeRestrictions } from '@/src/lib/accountPlanning';
 import { buildRecipeCatalog, DEFAULT_RECIPE_FILTERS, filterRecipeCatalog } from '@/src/lib/recipeCatalog';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { getCookedMenuBatches } from '@/src/lib/inventoryTransactions';
 import { menuDate } from '@/src/lib/menuWeeks';
+import { HomeRecommendations } from './HomeRecommendations';
 
 const catalog = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe]));
 const ingredients = new Map(HOME_PANTRY_ITEMS.map((item) => [item.id, item]));
 const mealOrder = MEAL_OPTIONS.map(({ id }) => id);
 const todayInKyiv = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Kyiv' });
 
-export function PersonalHome({ onNavigate, onSelectRecipe }: {
+export function PersonalHome({ onNavigate, onSelectRecipe, signedIn }: {
   onNavigate: (route: AppRoute) => void;
-  onSelectRecipe: (recipe: RecipeSummary) => void;
+  onSelectRecipe: (recipe: RecipeSummary, servings?: number) => void;
+  signedIn: boolean;
 }) {
   const name = useAccountName();
   const { language, t } = useSettings();
-  const { app, food, goals, recent } = usePersonalization();
+  const { food, recent } = usePersonalization();
   const { cookbook } = useCookbook();
   const { menuWeek, legacyMenuWeek, menuEntries, savedMenuWeeks, weeklyBudget, recipeRestrictions, recipeSubstitutions } = usePlanner();
   const { pantryStock, pantryDetails, selectedStore, shoppingFinance, planLoading, planUnavailable, menuConflictCount, cookingHistory } = useCart();
   const restrictions = useMemo(() => accountRecipeRestrictions(recipeRestrictions, food, true), [recipeRestrictions, food]);
-  const suggestions = useMemo(() => {
-    if (!app.recommendations) return [];
-    const variants = PLANNER_RECIPES.map((recipe) => applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], restrictions));
-    return filterRecipeCatalog(buildRecipeCatalog(variants, pantryStock, selectedStore ?? SUPERMARKETS[0]),
-      DEFAULT_RECIPE_FILTERS, '', 'pantry', restrictions, food, goals.goal).entries.slice(0, 3).map(({ recipe }) => recipe);
-  }, [app.recommendations, food, goals.goal, pantryStock, recipeSubstitutions, restrictions, selectedStore]);
+  const suggestions = <HomeRecommendations restrictions={restrictions} substitutions={recipeSubstitutions} onSelectRecipe={onSelectRecipe} />;
+  if (!signedIn) return <div className="mx-auto max-w-[1200px] px-4 py-7 sm:px-6">{suggestions}</div>;
 
   function compatibleRecipes(ids: readonly string[]) {
     const recipes = ids.flatMap((id) => {
@@ -117,16 +114,7 @@ export function PersonalHome({ onNavigate, onSelectRecipe }: {
         <Button size="sm" variant="ghost" className="mt-1 px-0" onClick={() => onNavigate('/pantry')}>{t('Відкрити запаси', 'Open pantry')}</Button>
       </div>}
     </div>}
-    {suggestions.length > 0 && <div>
-      <h3 className="mb-2 font-serif text-xl font-semibold">{t('Рецепти з урахуванням ваших вподобань', 'Recipes for your preferences')}</h3>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {suggestions.map((recipe) => <button type="button" key={recipe.id} onClick={() => onSelectRecipe(recipe)}
-          className="group overflow-hidden rounded-2xl border border-border bg-card text-left focus-visible:outline-2 focus-visible:outline-primary">
-          <FoodImage src={recipe.imageSrc} alt="" className="aspect-[16/9] w-full object-cover" loading="lazy" />
-          <span className="block px-3 py-2.5 font-serif font-semibold group-hover:underline">{recipeTitle(recipe)}</span>
-        </button>)}
-      </div>
-    </div>}
+    {suggestions}
     {lists.some(({ recipes }) => recipes.length > 0) && <div className="grid gap-3 sm:grid-cols-2">
       {lists.filter(({ recipes }) => recipes.length > 0).map(({ title, recipes, route }) => <div key={route} className={card}>
         <h3 className="flex gap-2 text-sm font-semibold">{route === '/cookbook' && <Heart className="size-4 text-primary" aria-hidden="true" />}{title}</h3>

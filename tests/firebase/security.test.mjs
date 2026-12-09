@@ -564,3 +564,29 @@ test('replays prior-version cooking and purchase confirmations before checking o
     assert.deepEqual(await repo.get('inventoryOperations', id), confirmed);
   }
 });
+
+test('isolates recommendation preferences and merges independently hidden recipes without adding a signal field', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const defaults = { hidden: [], learnAfter: null, dishBudget: null, dishTypes: [] };
+  const record = (fields) => ({ collection: 'recommendationPreferences', id: 'main', data: { ...defaults, ...fields } });
+  const changes = (after, before = null) => [{ before, after }];
+  const firstHidden = record({ hidden: ['vegetable-ragout'] });
+  const secondHidden = record({ hidden: ['borscht'], dishBudget: 120 });
+  await Promise.all([
+    first.applySync(changes(firstHidden), { operationId: 'hide-first', kind: 'adjust' }),
+    second.applySync(changes(secondHidden), { operationId: 'hide-second', kind: 'adjust' }),
+  ]);
+  const saved = await first.get('recommendationPreferences', 'main');
+  assert.deepEqual([...saved.data.hidden].sort(), ['borscht', 'vegetable-ragout']);
+  assert.equal(saved.data.dishBudget, 120);
+  assert.ok(!Object.hasOwn((await first.readSignal()).versions, 'recommendationPreferences'));
+  await assertFails(getDoc(path(user('bob'), 'alice', 'recommendationPreferences', 'main')));
+  await assertFails(getDoc(path(env.unauthenticatedContext().firestore(), 'alice', 'recommendationPreferences', 'main')));
+  await assertFails(setDoc(path(user('alice'), 'alice', 'recommendationPreferences', 'other'), envelope(defaults)));
+  await assertFails(setDoc(path(user('alice'), 'alice', 'recommendationPreferences', 'main'), envelope({ ...defaults, dishTypes: ['unknown'] })));
+  await assertFails(setDoc(path(user('alice'), 'alice', 'recommendationPreferences', 'main'), envelope({ ...defaults, hidden: Array(25).fill('same') })));
+  const reset = record({ dishBudget: 120, learnAfter: '2026-12-09T09:00:00.000Z' });
+  await second.applySync(changes(reset, record(saved.data)), { operationId: 'reset-recommendations', kind: 'adjust' });
+  assert.deepEqual((await first.get('recommendationPreferences', 'main')).data, reset.data);
+});

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useAuth } from '@/src/context/AuthContext';
+import { useCart } from '@/src/context/CartContext';
 import type { AppRoute, RecipeSummary } from '@/src/types/navigation';
 import { HeroSection } from '@/src/components/home/HeroSection';
 import { HowItWorksSection } from '@/src/components/home/HowItWorksSection';
@@ -15,25 +16,30 @@ interface HomePageProps {
 
 export function HomePage({ onNavigate }: HomePageProps) {
   const { user } = useAuth();
-  const [selectedRecipe, setSelectedRecipe] = useState<RecipeSummary | null>(null);
+  const { pantryStock } = useCart();
+  const [selected, select] = useState<{ recipe: RecipeSummary; servings?: number } | null>(null);
+  const openRecipe = (recipe: RecipeSummary, servings?: number) => select({ recipe, servings });
 
   return (
     <>
       <HeroSection onNavigate={onNavigate} />
-      {user && <Suspense fallback={null}><PersonalHome onNavigate={onNavigate} onSelectRecipe={setSelectedRecipe} /></Suspense>}
+      {(user || Object.keys(pantryStock).length > 0) && <Suspense fallback={null}>
+        <PersonalHome signedIn={Boolean(user)} onNavigate={onNavigate} onSelectRecipe={openRecipe} />
+      </Suspense>}
       <HowItWorksSection
         onNavigate={onNavigate}
-        onSelectRecipe={user ? () => onNavigate('/recipes') : setSelectedRecipe}
+        onSelectRecipe={user ? () => onNavigate('/recipes') : openRecipe}
       />
-      {!user && <FeaturedRecipesSection onNavigate={onNavigate} onSelectRecipe={setSelectedRecipe} />}
+      {!user && <FeaturedRecipesSection onNavigate={onNavigate} onSelectRecipe={openRecipe} />}
       <WasteBannerSection onNavigate={onNavigate} />
 
       <RecipeStepsDialog
-        recipe={selectedRecipe}
-        open={selectedRecipe !== null}
+        recipe={selected?.recipe ?? null}
+        open={selected !== null}
+        initialServings={selected?.servings}
         onOpenChange={(open) => {
           if (!open) {
-            setSelectedRecipe(null);
+            select(null);
           }
         }}
       />

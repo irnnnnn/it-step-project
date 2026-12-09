@@ -4,6 +4,7 @@ import type { RecipeStep } from '@/src/types/navigation';
 import type { AllergenId, DietStyleId, DislikedFoodId, KitchenApplianceId, SupermarketInfo } from '@/src/types/supermarket';
 import { createGroceryCalculator } from '@/src/lib/groceryRequirements';
 import { createGroceryQuote } from '@/src/lib/menuBudget';
+import { getIngredient } from '@/src/data/ingredients';
 
 export interface RecipeRestrictions {
   selectedAllergens: readonly AllergenId[];
@@ -28,6 +29,8 @@ export function getCompatibleRecipe<T extends PlannerRecipe>(
   const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances } = restrictions;
   if (
     recipe.allergens.some((id) => selectedAllergens.includes(id)) ||
+    (selectedAllergens.length > 0 && recipe.ingredients.some(({ ingredientId, pantryId }) =>
+      getIngredient(ingredientId ?? pantryId)?.allergens?.some((id) => selectedAllergens.includes(id)))) ||
     recipe.dislikableIngredients.some((id) => selectedDislikes.includes(id)) ||
     (restrictions.avoidedIngredients?.length && recipe.ingredients.some(({ ingredientId, pantryId }) =>
       restrictions.avoidedIngredients?.includes(ingredientId ?? pantryId ?? ''))) ||
@@ -101,6 +104,7 @@ export function createRecipeMatcher(pantry: Readonly<Record<string, PantryStock>
       pantryStatus,
       unknownQuantities,
       missingIngredients,
+      requiredIngredients: total,
       percent: fullyCovered ? 100 : Math.min(99, Math.round(coverage * 100)),
       estimatedBuyUah: purchaseQuote?.amountUah ?? groceries.estimatedBuyUah,
       basketUah: purchaseQuote?.basketUah ?? groceries.estimatedBuyUah,

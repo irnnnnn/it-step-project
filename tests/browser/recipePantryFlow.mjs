@@ -3,7 +3,10 @@ import { chromium, expect as playwrightExpect } from 'playwright/test';
 import { preview } from 'vite';
 
 const expect = playwrightExpect.configure({ timeout: 15000 });
-const server = process.env.SMAKOTA_URL ? undefined : await preview({ preview: { host: '127.0.0.1', port: 0 } });
+const server = process.env.SMAKOTA_URL ? undefined : await preview({
+  build: { outDir: process.env.SMAKOTA_AUDIT_DIST ?? 'dist' },
+  preview: { host: '127.0.0.1', port: 0 },
+});
 const origin = process.env.SMAKOTA_URL ?? `http://127.0.0.1:${server.httpServer.address().port}`;
 let browser;
 let activeContext;

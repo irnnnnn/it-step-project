@@ -11,6 +11,7 @@ import { asRecord } from '@/src/lib/localStorage';
 import { withMenuConflicts, type MenuBudgetEvaluator, type MenuBudgetQuote } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe, type RecipeRestrictions } from '@/src/lib/recipeMatching';
 import type { MealTypeId, RecipeVibeId, WeekDayId } from '@/src/types/supermarket';
+import { getIngredient } from '@/src/data/ingredients';
 
 export interface MealSlot {
   day: WeekDayId;
@@ -288,13 +289,32 @@ function planComparator(mode: MenuPreferences['mode']) {
   return (a: SearchPlan, b: SearchPlan) => b.filled - a.filled || a.quote.unresolved - b.quote.unresolved || score(a) - score(b);
 }
 
-function schedulePenalty(slot: MealSlot, recipe: PlannerRecipe, entries: readonly MenuEntry[], options: AutoMenuOptions, reuse = false) {
+function mainIngredient(recipe: PlannerRecipe) {
+  let best: string | undefined;
+  let weight = -1;
+  for (const line of recipe.ingredients) {
+    const ingredient = getIngredient(line.ingredientId ?? line.pantryId);
+    if (!ingredient || ingredient.kind || ingredient.category === 'seasonings' || !line.amount) continue;
+    const next = line.amount.unit === 'g' ? line.amount.value : 0;
+    if (next <= weight) continue;
+    best = ingredient.id;
+    weight = next;
+  }
+  return best;
+}
+
+function schedulePenalty(slot: MealSlot, recipe: PlannerRecipe, entries: readonly MenuEntry[], options: AutoMenuOptions,
+  mainIngredients: ReadonlyMap<string, string | undefined>, reuse = false) {
   let amount = reuse ? -26 : 0;
   if (options.avoidEntries?.some((entry) => sameSlot(entry, slot) && entry.recipeId === recipe.id)) amount += 175;
   for (const entry of entries) {
-    if (entry.recipeId !== recipe.id || reuse) continue;
+    if (reuse || entry.leftoverOf) continue;
     const distance = Math.abs((dayOrder.get(entry.day) ?? 0) - (dayOrder.get(slot.day) ?? 0));
-    amount += 80 + (distance === 0 ? 110 : distance === 1 && entry.meal === slot.meal ? 35 : 0);
+    if (entry.recipeId === recipe.id) {
+      amount += 80 + (distance === 0 ? 110 : distance === 1 && entry.meal === slot.meal ? 35 : 0);
+    } else if (distance <= 1 && mainIngredients.get(recipe.id) && mainIngredients.get(recipe.id) === mainIngredients.get(entry.recipeId)) {
+      amount += distance === 0 ? 10 : 5;
+    }
   }
   return amount;
 }
@@ -333,6 +353,7 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
   if (!accepts(quote)) return entries;
 
   const excluded = new Set(options.excludedRecipeIds);
+  const mainIngredients = new Map(options.recipes.map((recipe) => [recipe.id, mainIngredient(recipe)]));
   const openSlots = slots.filter((slot) => !entries.some((entry) => sameSlot(entry, slot)));
   const byMeal = new Map<MealTypeId, MealChoice[]>();
   for (const { meal } of openSlots) {
@@ -368,7 +389,7 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
         const quote = plan.filled ? evaluate(combined) : choice.firstQuote;
         if (!accepts(quote)) continue;
         proposals.push({ additions: [...plan.additions, ...added], selections: combined, quote, filled: plan.filled + 1,
-          penalty: plan.penalty + choice.penalty + choice.dishes.reduce((sum, recipe) => sum + schedulePenalty(slot, recipe, current, options), 0) });
+          penalty: plan.penalty + choice.penalty + choice.dishes.reduce((sum, recipe) => sum + schedulePenalty(slot, recipe, current, options, mainIngredients), 0) });
       }
       if (!preferences.useLeftovers) continue;
       for (const source of current) {
@@ -380,7 +401,7 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
         if (!accepts(quote)) continue;
         const entry: MenuEntry = { ...slot, id: ids[0], recipeId: source.recipeId, servings, source: 'automatic', leftoverOf: source.id };
         proposals.push({ additions: [...plan.additions, entry], selections: combined, quote, filled: plan.filled + 1,
-          penalty: plan.penalty + schedulePenalty(slot, cooking.recipe as PlannerRecipe, current, options, true) });
+          penalty: plan.penalty + schedulePenalty(slot, cooking.recipe as PlannerRecipe, current, options, mainIngredients, true) });
       }
     }
     proposals.sort(compare);
