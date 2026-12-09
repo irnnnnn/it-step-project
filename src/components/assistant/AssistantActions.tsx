@@ -140,6 +140,10 @@ function MenuPreview({ plan, restrictions, onNavigate }: { plan: NonNullable<Rep
     <p>{store.name} · {t('Бюджет для розрахунку', 'Budget for this preview')} {hryvnias(budget, language)}</p>
     <p>{statusLabel(quote.status, t)} · {hryvnias(quote.amountUah, language)}</p>
     <p>{t('Заповнено прийомів їжі', 'Meal slots filled')} · {coverage.filled}/{coverage.total}</p>
+    {preview.existingIncompatible > 0 && <p role="alert" className="rounded-lg bg-secondary p-3">
+      {t(`${preview.existingIncompatible} наявних страв не відповідають обмеженням із запиту. Перевір їх у тижневому меню.`,
+        `${preview.existingIncompatible} existing dishes do not match the requested restrictions. Review them in the weekly menu.`)}
+    </p>}
     {quote.status !== 'verified' && <p className="text-muted-foreground">{t('Перевір упаковки та джерела цін перед покупкою.',
       'Check pack sizes and price sources before shopping.')}</p>}
     {coverage.filled < coverage.total && <ul className="space-y-1 text-muted-foreground">

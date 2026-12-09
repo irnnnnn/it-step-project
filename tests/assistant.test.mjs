@@ -93,6 +93,13 @@ test('planner preview uses package prices, respects the budget and keeps existin
   const next = buildAssistantMenu({ meals: ['dinner'], days: 2, budget: 1500 }, emptyRestrictions,
     { ...planner, menuEntries: draft.draft }, cart, profile, model);
   assert.deepEqual(next.draft[0], draft.draft[0]);
+  const dairy = [...assistantCatalog.values()].find((recipe) => recipe.allergens.includes('dairy'));
+  const existing = { id: 'existing-dish', recipeId: dairy.id, day: 'mon', meal: 'dinner', servings: 2, source: 'manual' };
+  const restricted = buildAssistantMenu({ meals: ['dinner'], days: 2, budget: 1500 },
+    { ...emptyRestrictions, selectedAllergens: ['dairy'] }, { ...planner, menuEntries: [existing] }, cart, profile, model);
+  assert.equal(restricted.existingIncompatible, 1);
+  assert.deepEqual(restricted.draft[0], existing);
+  assert.ok(restricted.added.every(({ recipeId }) => !assistantCatalog.get(recipeId).allergens.includes('dairy')));
 });
 
 test('durable quotas arbitrate concurrent processes and survive restart', async () => {

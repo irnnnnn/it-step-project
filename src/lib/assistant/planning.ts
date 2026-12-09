@@ -27,6 +27,7 @@ export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRes
   const store = cart.selectedStore ?? SUPERMARKETS[0];
   const evaluate = createMenuBudgetEvaluator(cart.planningPantryStock, store, cart.budgetBasket);
   const rows = resolveMenuEntries(menuEntries, assistantCatalog, recipeRestrictions, undefined, cart.preparedMenuBatches);
+  const existingIncompatible = rows.filter(({ recipe }) => recipe && !compatible(recipe, restrictions)).length;
   const recipes = [...assistantCatalog.values()].flatMap((original) => {
     if (request.maxMinutes && totalRecipeMinutes(original) > request.maxMinutes) return [];
     const recipe = compatible(original, recipeRestrictions, restrictions);
@@ -47,5 +48,5 @@ export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRes
   const quote = withMenuConflicts(evaluate(selections), updated.filter(({ conflict }) => conflict).length);
   const coverage = assessMenuCoverage(draft, { ...options, resolvedEntries: updated });
   const groceries = calculateGroceries(selections, cart.planningPantryStock, store);
-  return { draft, added, quote, coverage, budget, groceries, store };
+  return { draft, added, quote, coverage, budget, groceries, store, existingIncompatible };
 }
