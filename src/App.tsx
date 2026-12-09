@@ -38,6 +38,9 @@ const AccountPage = lazy(() =>
 const ShoppingListPage = lazy(() =>
   import('@/src/pages/ShoppingListPage').then(({ ShoppingListPage }) => ({ default: ShoppingListPage }))
 );
+const AssistantPage = lazy(() =>
+  import('@/src/pages/AssistantPage').then(({ AssistantPage }) => ({ default: AssistantPage }))
+);
 
 const VALID_ROUTES: AppRoute[] = [
   '/',
@@ -48,6 +51,7 @@ const VALID_ROUTES: AppRoute[] = [
   '/menu',
   '/shopping-list',
   '/account',
+  '/assistant',
 ];
 
 function resolveRoute(pathname: string): AppRoute {
@@ -106,6 +110,8 @@ function AppContent() {
         return <AccountPage onNavigate={navigate} />;
       case '/shopping-list':
         return <ShoppingListPage onNavigate={navigate} />;
+      case '/assistant':
+        return <AssistantPage onNavigate={navigate} />;
     }
   };
 

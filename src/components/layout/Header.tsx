@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookMarked, ChefHat, Menu, Moon, Sun, UtensilsCrossed } from 'lucide-react';
+import { BookMarked, ChefHat, Menu, MessageCircle, Moon, Sun, UtensilsCrossed } from 'lucide-react';
 import { BRAND_NAME, NAV_ITEMS } from '@/src/data/home';
 import { BRAND_EN, NAV_EN } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
@@ -71,7 +71,7 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
               <a
                 key={item.href}
                 href={item.href}
-                title={item.href === '/cookbook' ? formatNavLabel(item.href, item.label) : undefined}
+                title={item.href === '/cookbook' || item.href === '/assistant' ? formatNavLabel(item.href, item.label) : undefined}
                 onClick={(e) => handleLinkClick(e, item.href)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
@@ -86,7 +86,10 @@ export function Header({ currentRoute, onNavigate }: HeaderProps) {
                     <BookMarked className="size-5 xl:hidden" aria-hidden="true" />
                     <span className="sr-only xl:not-sr-only">{formatNavLabel(item.href, item.label)}</span>
                   </>
-                ) : formatNavLabel(item.href, item.label)}
+                ) : item.href === '/assistant' ? <>
+                  <MessageCircle className="size-5" aria-hidden="true" />
+                  <span className="sr-only">{formatNavLabel(item.href, item.label)}</span>
+                </> : formatNavLabel(item.href, item.label)}
               </a>
             );
           })}

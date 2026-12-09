@@ -7,6 +7,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
+    "start": "node --env-file-if-exists=.env --import tsx server/index.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit && node scripts/recipes/build-expansion.mjs --check && node scripts/build-recipe-index.mjs --check && npm run data:audit && npm run firebase:rules:check",
     "prices:update": "node --import tsx scripts/update-odesa-prices.ts",
@@ -18,6 +19,7 @@
     "test:firebase": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx --test tests/firebase/*.test.mjs\"",
     "test:firebase:guest": "node tests/browser/firebaseGuestFlow.mjs",
     "test:firebase:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx tests/browser/firebaseAuthFlow.mjs\"",
+    "test:assistant:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx tests/browser/assistantFlow.mjs\"",
     "recipes:index": "node scripts/build-recipe-index.mjs",
     "recipes:content": "node scripts/recipes/build-expansion.mjs && npm run recipes:index"
   },

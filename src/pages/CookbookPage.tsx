@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, BookMarked, CalendarPlus, Clock, Folder, Heart, History, Plus, Search, StickyNote } from 'lucide-react';
+import { ArrowRight, BookMarked, CalendarPlus, ChefHat, Clock, Folder, Heart, History, Plus, Search, StickyNote } from 'lucide-react';
 import { useCookbook } from '@/src/context/CookbookContext';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
@@ -18,6 +18,9 @@ import type { AppRoute } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { MenuEntryDialog } from '@/src/components/menu/MenuEntryDialog';
 import { CookbookCollectionDialog, type CollectionDialogTarget } from '@/src/components/recipes/CookbookCollectionDialog';
+import { useStoredUserState } from '@/src/context/useStoredUserState';
+import { assistantRecipesSchema } from '@/src/lib/assistant/storage';
+import { GeneratedRecipeCard } from '@/src/components/assistant/GeneratedRecipe';
 import { CookingHistory } from '@/src/components/recipes/CookingHistory';
 import { RecipeCard } from '@/src/components/recipes/RecipeCard';
 import { RecipeNoteField } from '@/src/components/recipes/RecipeNoteField';
@@ -25,13 +28,14 @@ import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
 
-type CookbookView = 'all' | 'favorites' | 'history' | { collectionId: string };
+type CookbookView = 'all' | 'favorites' | 'history' | 'ai' | { collectionId: string };
 
 const catalog = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe]));
 const searchFields = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, getRecipeSearchFields(recipe)]));
 
 export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { cookbook } = useCookbook();
+  const [{ recipes: aiRecipes }, updateAiRecipes] = useStoredUserState(assistantRecipesSchema);
   const { language, t } = useSettings();
   const { recipeRestrictions, recipeSubstitutions, menuEntries, selectedMeals, selectedDays, plannedServings, weeklyBudget, saveMenuEntry } = usePlanner();
   const { selectedStore, setSelectedStoreId, planningPantryStock, budgetBasket, cookingHistory, preparedMenuBatches } = useCart();
@@ -105,6 +109,7 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
               { view: 'all', label: t('Усі збережені', 'All saved'), count: savedIds.length, Icon: BookMarked },
               { view: 'favorites', label: t('Обране', 'Favorites'), count: favoriteIds.length, Icon: Heart },
               { view: 'history', label: t('Історія приготувань', 'Cooking history'), count: cookingHistory.length, Icon: History },
+              { view: 'ai', label: t('Рецепти, створені ШІ', 'AI-generated recipes'), count: aiRecipes.length, Icon: ChefHat },
             ] as const).map(({ view: key, label, count, Icon }) => (
               <button key={key} type="button" aria-pressed={activeView === key}
                 onClick={() => selectView(key)}
@@ -133,7 +138,15 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
         <div className="min-w-0">
           {activeView === 'history' ? (
             <CookingHistory catalog={catalog} onOpenRecipe={(id) => setOpenRecipe(eligible.get(id) ?? catalog.get(id) ?? null)} />
-          ) : <>
+          ) : activeView === 'ai' ? <div className="space-y-3">
+            <h2 className="font-serif text-xl font-semibold">{t('Рецепти, створені ШІ', 'AI-generated recipes')}</h2>
+            <p className="text-sm text-muted-foreground">{t('Доступні в цьому браузері для поточного акаунта.', 'Available in this browser for the current account.')}</p>
+            {aiRecipes.map(({ id, recipe }) => <GeneratedRecipeCard key={id} recipe={recipe} restrictions={recipeRestrictions} onRemove={() =>
+              void updateAiRecipes((saved) => ({ recipes: saved.recipes.filter((item) => item.id !== id) }))} />)}
+            {!aiRecipes.length && <Button type="button" variant="outline" onClick={() => onNavigate('/assistant')}>
+              {t('Відкрити кулінарного помічника', 'Open the cooking assistant')}
+            </Button>}
+          </div> : <>
           {activeCollection && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="min-w-0 break-words font-serif text-xl font-semibold">{activeCollection.name}</h2>

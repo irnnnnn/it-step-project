@@ -1,3 +1,4 @@
+import { AssistantLink } from '@/src/components/assistant/AssistantLink';
 import { formatPantryQuantity, PANTRY_UNITS } from '@/src/data/pantryStock';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { PantryDetailsDialog } from '@/src/components/pantry/PantryDetailsDialog';
@@ -105,6 +106,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           </Button>
         </div>
       </header>
+      <AssistantLink intent="ideas">{t("Запитати, що приготувати з моїх продуктів", "Ask what to cook with my ingredients")}</AssistantLink>
 
       {addedCount !== null && <p role="status" className="mt-4 rounded-xl bg-[#EDF4EE] px-4 py-2.5 text-sm font-medium text-[#386342] dark:bg-[#202A22] dark:text-[#9AC9A6]">
         {addedCount ? <>{t('Додано до запасів ·', 'Added to your pantry ·')} {addedCount}</>

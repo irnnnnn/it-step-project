@@ -1,3 +1,4 @@
+import { AssistantLink } from '@/src/components/assistant/AssistantLink';
 import { useState } from 'react';
 import {
   ArrowLeft,
@@ -187,6 +188,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
         <h1 className={cn("font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl", isPantryStep && "max-sm:text-xl")}>
           {t('Що приготувати?', 'What to cook?')}
         </h1>
+        <AssistantLink intent="plan">{t("Допоможи скласти меню", "Help me plan meals")}</AssistantLink>
 
         <div className={cn("space-y-2.5 pt-1", isPantryStep && "max-sm:space-y-1")}>
           <div className={cn("flex items-center justify-between gap-4 text-sm", isPantryStep && "max-sm:text-xs")}>
