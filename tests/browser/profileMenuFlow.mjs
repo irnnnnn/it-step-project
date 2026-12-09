@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { devices, expect } from 'playwright/test';
 import { openAccountCloud, openAccountSection } from './accountNavigation.mjs';
 
-export async function checkProfileMenu(browser, origin, credentials, mobile = false) {
+export async function checkProfileMenu(browser, origin, credentials, isWebKit = false) {
   const context = await browser.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce', ignoreHTTPSErrors: true });
   try {
     await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
@@ -13,7 +13,14 @@ export async function checkProfileMenu(browser, origin, credentials, mobile = fa
     });
     const page = await context.newPage();
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    let reloadingProfile = false;
+    page.on('pageerror', (error) => {
+      // WebKit reports the Firestore emulator's pending listener as an access-control error when reload cancels it.
+      const cancelledEmulatorListener = isWebKit && reloadingProfile &&
+        /127\.0\.0\.1:8088\/google\.firestore\.v1\.Firestore\/Listen\/channel\?/.test(error.message) &&
+        error.message.endsWith('due to access control checks.');
+      if (!cancelledEmulatorListener) errors.push(error.message);
+    });
     const button = (name) => page.getByRole('button', { name, exact: true });
     await page.goto(origin + '/account');
     await page.getByLabel('Електронна пошта', { exact: true }).fill(credentials.email);
@@ -48,7 +55,7 @@ export async function checkProfileMenu(browser, origin, credentials, mobile = fa
             panelContainsOverlap: node.contains(document.elementFromPoint(rect.left + 8, rect.top + 42)),
             wraps: node.scrollWidth <= node.clientWidth + 1,
           };
-        }), { message: `${mobile ? 'WebKit' : 'Chromium'} ${width}px, ${mode}` }).toEqual({
+        }), { message: `${isWebKit ? 'WebKit' : 'Chromium'} ${width}px, ${mode}` }).toEqual({
           parentIsBody: true, background: mode === 'light' ? 'rgb(255, 255, 255)' : 'rgb(24, 31, 26)', opacity: '1',
           insideViewport: true, withinPageWidth: true, panelContainsOverlap: true, wraps: true,
         });
@@ -82,7 +89,9 @@ export async function checkProfileMenu(browser, origin, credentials, mobile = fa
     await profile.getByLabel('Ім’я користувача').fill(longName);
     await profile.getByRole('button', { name: 'Зберегти зміни' }).click();
     await expect(profile.getByText('Зміни збережено на цьому пристрої.')).toBeVisible();
+    reloadingProfile = true;
     await page.reload();
+    reloadingProfile = false;
     await expect(profile.getByText(longName, { exact: true })).toHaveCount(1);
     await expect(profile.getByText(credentials.email, { exact: true })).toHaveCount(1);
     await expect(profile.getByRole('button', { name: 'Вийти з акаунта' })).toHaveCount(1);
