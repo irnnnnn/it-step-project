@@ -2,11 +2,10 @@ import { useState, useSyncExternalStore } from 'react';
 import { Button } from '@/src/components/ui/button';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { useSettings } from '@/src/context/SettingsContext';
-import { SyncIndicator, useSyncStatus } from './SyncStatus';
-import type { ImportReview, ImportSource, SyncFailure } from '@/src/lib/firebase/cloudSync';
+import { SyncIndicator, useSyncFailures, useSyncStatus } from './SyncStatus';
+import type { ImportReview, ImportSource } from '@/src/lib/firebase/cloudSync';
 import { SyncConflictDetails } from './SyncConflictDetails';
 import { syncErrorMessage } from './syncMessages';
-import type { UserDataFailure } from '@/src/lib/firebase/repository';
 import type { SyncRecord } from '@/src/lib/firebase/syncRecords';
 
 const groupLabel: Partial<Record<SyncRecord['collection'], [string, string]>> = {
@@ -24,7 +23,6 @@ const groupLabel: Partial<Record<SyncRecord['collection'], [string, string]>> = 
   cookingHistory: ['Історія приготування', 'Cooking history'],
 };
 
-type DisplayFailures = { connection?: UserDataFailure; failures: SyncFailure[] };
 const queueLabel: Record<string, [string, string]> = {
   'smakota-cart': ['Домашні запаси й покупки', 'Pantry and shopping'],
   'smakota-planner': ['Планувальник меню', 'Menu planner'],
@@ -32,8 +30,8 @@ const queueLabel: Record<string, [string, string]> = {
   'smakota-account-goals': ['Цілі харчування', 'Nutrition goals'],
   'smakota-account-food': ['Харчові вподобання', 'Food preferences'],
   'smakota-account-profile': ['Профіль', 'Profile'],
+  'smakota-account-recommendations': ['Рекомендації рецептів', 'Recipe recommendations'],
 };
-const empty = () => '';
 const idle = () => () => {};
 const noGuestData = () => false;
 
@@ -47,8 +45,7 @@ export function AccountSyncPanel() {
   const [unacknowledgedImport, setUnacknowledgedImport] = useState<string[]>();
   const prompt = cloud?.getImportPrompt();
   const newGuestData = useSyncExternalStore(cloud?.subscribe ?? idle, cloud?.getGuestNotice ?? noGuestData);
-  const serializedFailure = useSyncExternalStore(cloud?.subscribeFailures ?? idle, cloud?.getFailures ?? empty);
-  const { connection, failures }: DisplayFailures = serializedFailure ? JSON.parse(serializedFailure) : { failures: [] };
+  const { connection, failures } = useSyncFailures();
   const [deferred, setDeferred] = useState<string[]>([]);
 
   async function run(action: () => Promise<void>) {
@@ -65,8 +62,8 @@ export function AccountSyncPanel() {
       setUnacknowledgedImport(undefined);
       setNotice('done');
     } catch {
-      setNotice(['Дані перенесено до Firestore. Браузер не зберіг рішення про перенесення.',
-        'The data was imported into Firestore. The browser could not save the import decision.']);
+      setNotice(['Дані перенесено до акаунта. Браузер не зберіг рішення про перенесення.',
+        'The data was imported into your account. The browser could not save the import decision.']);
     }
   }
 
@@ -94,9 +91,8 @@ export function AccountSyncPanel() {
   }
 
   const actionsLocked = busy || status === 'offline';
-  return <section className="space-y-3 border-t border-border pt-4">
-    <h2 className="font-serif text-xl font-semibold">{t('Хмарне збереження', 'Cloud sync')}</h2>
-    <SyncIndicator />
+  return <div className="min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
+    {status !== 'conflict' && status !== 'review' && status !== 'error' && status !== 'offline' && <SyncIndicator />}
     {cloud && connection && <div className="space-y-2">
       <p className="text-sm text-[var(--text-secondary)]">{t(...syncErrorMessage({ code: connection }))}</p>
       {status !== 'offline' && <Button variant="outline" disabled={actionsLocked} onClick={() => void run(() => cloud.resolve('retry'))}>
@@ -175,5 +171,5 @@ export function AccountSyncPanel() {
       void run(() => confirmGuestImport(unacknowledgedImport))}>
       {t('Зберегти рішення на цьому пристрої', 'Save the decision on this device')}
     </Button>}
-  </section>;
+  </div>;
 }

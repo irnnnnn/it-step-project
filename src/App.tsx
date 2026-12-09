@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import type { AppRoute } from '@/src/types/navigation';
 import { AuthProvider, useAuth } from '@/src/context/AuthContext';
-import { GuestImportNotice } from '@/src/components/account/SyncStatus';
+import { GuestImportNotice, SyncAttentionNotice } from '@/src/components/account/SyncStatus';
 import { PersonalizationProvider } from '@/src/context/PersonalizationContext';
 import { UserDataScope } from '@/src/context/UserDataScope';
 import { CartProvider } from '@/src/context/CartContext';
@@ -74,11 +74,11 @@ function AppContent() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const navigate = useCallback((route: AppRoute) => {
+  const navigate = useCallback((route: AppRoute, accountCloud = false) => {
     setCurrentRoute((prev) => {
       if (prev !== route) {
         try {
-          window.history.pushState(null, '', route);
+          window.history.pushState(null, '', route === '/account' && accountCloud ? '/account#cloud' : route);
         } catch {
           // Ignore pushState restrictions in sandboxed environments
         }
@@ -126,7 +126,10 @@ function AppContent() {
               <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
                 <Header currentRoute={currentRoute} onNavigate={navigate} />
                 <StorageNotice />
-                {currentRoute !== '/account' && <GuestImportNotice open={() => navigate('/account')} />}
+                {currentRoute !== '/account' && <>
+                  <GuestImportNotice open={() => navigate('/account', true)} />
+                  <SyncAttentionNotice onOpen={() => navigate('/account', true)} className="mx-4 my-2 sm:mx-6" />
+                </>}
 
                 <main className="flex-1">
                   <PageLoadBoundary key={currentRoute}>
