@@ -72,7 +72,9 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
   const [history, updateHistory] = useStoredUserState(assistantHistorySchema);
   const [selected, setSelected] = useState(initialPrompt);
   const [chat, setChat] = useState(newConversation);
-  const [input, setInput] = useState(() => selected.intent ? t(...examples[selected.intent]) : '');
+  const [input, setInput] = useState(() => selected.intent === 'ideas'
+    ? t('Що можна приготувати з продуктів у холодильнику?', 'What can I cook with the ingredients in my pantry?')
+    : selected.intent ? t(...examples[selected.intent]) : '');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

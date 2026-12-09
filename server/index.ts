@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { createAssistantApp } from './assistant';
 
-const { app, close } = createAssistantApp();
+const { app, close } = createAssistantApp({ ...process.env, NODE_ENV: 'production' });
 const dist = path.resolve(process.env.SMAKOTA_DIST || 'dist');
 app.use(express.static(dist));
 app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));

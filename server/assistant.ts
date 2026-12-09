@@ -1,5 +1,6 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import { isAbsolute } from 'node:path';
 import { getIngredient } from '@/src/data/ingredients';
 import { loadRecipeDetails } from '@/src/data/loadRecipeDetails';
 import { COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS } from '@/src/data/planner';
@@ -119,7 +120,7 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
   const generate = enabled && verify ? overrides.generate ?? createGeminiModel(key!, model) : undefined;
   const quotaPath = env.ASSISTANT_QUOTA_DB;
   let quota = overrides.quota;
-  if (generate && !quota && quotaPath && quotaPath !== ':memory:') {
+  if (generate && !quota && quotaPath && isAbsolute(quotaPath)) {
     try { quota = openAssistantQuota(quotaPath, {
       perUser: count(env.ASSISTANT_USER_DAILY, freeLimits.perUser, 500), service: count(env.ASSISTANT_SERVICE_DAILY, freeLimits.service, 100_000),
       intervalMs: Math.max(1000, count(env.ASSISTANT_INTERVAL_MS, freeLimits.intervalMs, 60_000)),
