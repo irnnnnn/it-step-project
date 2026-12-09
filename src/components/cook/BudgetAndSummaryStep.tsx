@@ -54,7 +54,8 @@ import { MenuPlanningControls } from '@/src/components/menu/MenuPlanningControls
 import { MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
 import { MenuCoverageStatus } from '@/src/components/menu/MenuCoverageStatus';
 import { usePersonalization } from '@/src/context/PersonalizationContext';
-import { accountGenerationPreferences, accountRecipeRestrictions, personalRecipeScore } from '@/src/lib/accountPlanning';
+import { accountGenerationPreferences, accountRecipeRestrictions } from '@/src/lib/accountPlanning';
+import { useRecommendations } from '@/src/context/useRecommendations';
 import { assessMenuCoverage, fillEmptyMenuSlots, regenerateMenu, getResolvedMenuSelections, resolveMenuEntries, getMenuSlots, getRecipeMenuDraft, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { roundUah } from '@/src/lib/retailMath';
 import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
@@ -321,11 +322,15 @@ export function SummaryStep({
   const [recipeSearch, setRecipeSearch] = useState('');
   const [editor, setEditor] = useState<MenuEntryDraft | null>(null);
 
-  const { enabled, food, goals } = usePersonalization();
+  const { enabled, food, recommendations } = usePersonalization();
   const { plannedServings: effectivePortions } = usePlanner();
 
+  const restrictions = useMemo(() => enabled ? accountRecipeRestrictions(recipeRestrictions, food, true) : recipeRestrictions,
+    [enabled, food, recipeRestrictions]);
+  const recommendationModel = useRecommendations(restrictions, true);
+  const automaticExclusions = useMemo(() => [...new Set([...excludedRecipeIds, ...recommendations.hidden])],
+    [excludedRecipeIds, recommendations.hidden]);
   const matchedRecipes = useMemo(() => {
-    const restrictions = enabled ? accountRecipeRestrictions(recipeRestrictions, food, true) : recipeRestrictions;
     const matchRecipe = createRecipeMatcher(pantryStock, selectedStore);
     return PLANNER_RECIPES.flatMap((recipe) => {
       const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], restrictions), restrictions);
@@ -334,7 +339,7 @@ export function SummaryStep({
       const mealHits = recipe.meals.filter((m) => selectedMeals.includes(m)).length;
       return [matchRecipe(compatible, effectivePortions, vibeHits * 2 + mealHits * 3)];
     }).sort(compareRecipeMatches);
-  }, [recipeRestrictions, recipeSubstitutions, selectedVibes, selectedMeals, pantryStock, effectivePortions, selectedStore, enabled, food]);
+  }, [restrictions, recipeSubstitutions, selectedVibes, selectedMeals, pantryStock, effectivePortions, selectedStore]);
 
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const compatibleRecipes = useMemo(() => matchedRecipes.map(({ recipe }) => recipe), [matchedRecipes]);
@@ -346,9 +351,11 @@ export function SummaryStep({
     [pantryStock, selectedStore, budgetBasket]);
   const autoOptions = useMemo(() => evaluateBudget ? ({
     slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries,
-    preferences: enabled ? accountGenerationPreferences(menuPreferences, food) : menuPreferences, excludedRecipeIds, selectedVibes, children: diners.children, preparedBatches: preparedMenuBatches,
-    recipePreference: enabled ? (recipe: PlannerRecipe) => personalRecipeScore(recipe, food, goals.goal) : undefined,
-  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries, menuPreferences, excludedRecipeIds, selectedVibes, diners.children, preparedMenuBatches, enabled, food, goals.goal]);
+    preferences: enabled ? accountGenerationPreferences(menuPreferences, food) : menuPreferences, excludedRecipeIds: automaticExclusions,
+    selectedVibes, children: diners.children, preparedBatches: preparedMenuBatches,
+    recipePreference: (recipe: PlannerRecipe) => (recommendationModel.evaluate(recipe)?.score ?? 0) / 8,
+  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries, menuPreferences,
+    automaticExclusions, selectedVibes, diners.children, preparedMenuBatches, enabled, food, recommendationModel]);
   const coverage = useMemo(() => autoOptions && (hasInitializedPlan || conflictCount) ? assessMenuCoverage(menuEntries, autoOptions) : null,
     [autoOptions, hasInitializedPlan, menuEntries, conflictCount]);
   const selectionsForEdit = useMemo(() => editor ? getResolvedMenuSelections(resolvedEntries, editor.id, preparedMenuBatches) : [],

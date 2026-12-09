@@ -8,7 +8,7 @@ import { MENU_DIFFICULTY, MENU_MODES, MENU_TIME_LIMITS, type MenuPreferences } f
 import { isPantryDate } from '@/src/lib/pantryDetails';
 import { isCompatibleStoredState } from '@/src/lib/localStorage';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
-import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, NUTRITION_GOALS, PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT, STORES } from '@/src/lib/accountOptions';
+import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, HIDDEN_RECOMMENDATION_LIMIT, NUTRITION_GOALS, PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT, RECOMMENDED_DISH_TYPES, STORES } from '@/src/lib/accountOptions';
 
 export const USER_SCHEMA_VERSION = 1;
 export const PAGE_LIMIT = 50;
@@ -133,6 +133,8 @@ export const userFields = {
   },
   appPreferences: { systemTheme: boolean, recommendations: boolean, avatar: choice(['provider', 'initials']) },
   recipeActivity: { viewed: boundedList(id, RECENT_RECIPE_LIMIT) },
+  recommendationPreferences: { hidden: boundedList(id, HIDDEN_RECOMMENDATION_LIMIT),
+    learnAfter: nullable(isoTime), dishTypes: choices(RECOMMENDED_DISH_TYPES), dishBudget: nullable(integer(1, BUDGET_MAX)) },
   settings: { language: choice(['uk', 'en']), theme: choice(['light', 'dark']), shoppingView: choice(['overview', 'store']) },
   plannerPreferences: {
     activeStep: choice(ids(PLANNER_STEPS)), summaryReached: boolean, activeWeek: week, legacyWeek: week,

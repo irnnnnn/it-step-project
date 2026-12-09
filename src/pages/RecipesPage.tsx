@@ -8,6 +8,7 @@ import { accountRecipeRestrictions } from '@/src/lib/accountPlanning';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
+import { useRecommendations } from '@/src/context/useRecommendations';
 import type { AppRoute, RecipeSummary } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
 import { RecipeCatalogFilterPanel, RecipeSortSelect, RecipeThemeList } from '@/src/components/recipes/RecipeCatalogFilters';
@@ -19,6 +20,7 @@ import {
   filterRecipeCatalog,
   getCatalogRestrictions,
   hasMeasuredPantryMatches,
+  isPersonalRecipeSort,
   type RecipeCatalogFilters,
   type RecipeCatalogSort,
 } from '@/src/lib/recipeCatalog';
@@ -33,18 +35,20 @@ interface RecipesPageProps {
 
 export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const { language, t } = useSettings();
-  const { enabled, food, goals } = usePersonalization();
-  const { pantryStock, selectedStore } = useCart();
+  const { enabled, food } = usePersonalization();
+  const { selectedStore } = useCart();
   const { recipeRestrictions, recipeSubstitutions, setActiveStep } = usePlanner();
   const priceStore = selectedStore ?? SUPERMARKETS[0];
   const priceStoreName = language === 'uk' ? priceStore.name : SUPERMARKET_META_EN[priceStore.id].name;
   const [filters, setFilters] = useState(DEFAULT_RECIPE_FILTERS);
-  const [sort, setSort] = useState<RecipeCatalogSort>('pantry');
+  const [sort, setSort] = useState<RecipeCatalogSort>(() =>
+    new URLSearchParams(window.location.search).get('sort') === 'nutrition' ? 'nutrition' : 'pantry');
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearch = useDeferredValue(searchQuery);
   const [usePlannerSettings, setUsePlannerSettings] = useState(false);
   const [visibleCount, setVisibleCount] = useState(RECIPE_PAGE_SIZE);
   const [activeRecipe, setActiveRecipe] = useState<RecipeSummary | null>(null);
+  const [initialServings, setInitialServings] = useState<number>();
 
   const updateFilter = <Key extends keyof RecipeCatalogFilters>(key: Key, value: RecipeCatalogFilters[Key]) => {
     setFilters((previous) => ({ ...previous, [key]: value }));
@@ -62,7 +66,6 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const advancedFilterCount = (Object.keys(filters) as (keyof RecipeCatalogFilters)[])
     .filter((key) => key !== 'theme' && filters[key] !== DEFAULT_RECIPE_FILTERS[key]).length + Number(usePlannerSettings);
   const hasAllergens = recipeRestrictions.selectedAllergens.length > 0;
-  const emptyPantry = Object.keys(pantryStock).length === 0;
   const hasPlannerRestrictions = recipeRestrictions.selectedDislikes.length > 0 ||
     recipeRestrictions.selectedDiet !== 'no_limits' || recipeRestrictions.selectedAppliances !== undefined;
   const canReset = advancedFilterCount > 0 || filters.theme !== 'any' ||
@@ -72,15 +75,18 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
     const base = getCatalogRestrictions(recipeRestrictions, usePlannerSettings);
     return enabled ? accountRecipeRestrictions(base, food, true) : base;
   }, [recipeRestrictions, usePlannerSettings, enabled, food]);
+  const recommendations = useRecommendations(catalogRestrictions);
+  const emptyPantry = Object.keys(recommendations.pantry).length === 0;
 
   const recipeVariants = useMemo(() => PLANNER_RECIPES.map((recipe) =>
     applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], catalogRestrictions)),
   [catalogRestrictions, recipeSubstitutions]);
-  const catalog = useMemo(() => buildRecipeCatalog(recipeVariants, pantryStock, priceStore),
-    [recipeVariants, pantryStock, priceStore]);
+  const catalog = useMemo(() => buildRecipeCatalog(recipeVariants, recommendations.pantry, priceStore),
+    [recipeVariants, recommendations.pantry, priceStore]);
   const { entries: filteredRecipes, blockedByPreferences } = useMemo(() =>
-    filterRecipeCatalog(catalog, filters, deferredSearch, sort, catalogRestrictions, enabled ? food : undefined, goals.goal),
-  [catalog, filters, deferredSearch, sort, catalogRestrictions, enabled, food, goals.goal]);
+    filterRecipeCatalog(catalog, filters, deferredSearch, sort, catalogRestrictions, undefined, undefined,
+      isPersonalRecipeSort(sort) ? recommendations.evaluate : undefined),
+  [catalog, filters, deferredSearch, sort, catalogRestrictions, recommendations]);
   const pantryFallback = filters.theme === 'pantry' && !hasMeasuredPantryMatches(catalog);
 
   return (
@@ -179,7 +185,10 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
       </div>
 
       {filteredRecipes.length > 0 ? (
-        <RecipeCatalogGrid entries={filteredRecipes} visibleCount={visibleCount} onOpen={setActiveRecipe} />
+        <RecipeCatalogGrid entries={filteredRecipes} visibleCount={visibleCount} onOpen={(recipe, servings) => {
+          setActiveRecipe(recipe);
+          setInitialServings(servings);
+        }} />
       ) : (
         <div className="mt-4 rounded-3xl border border-[#E3EAE4] dark:border-[#2A372D] bg-[#EDF4EE]/45 dark:bg-[#202A22]/60 p-5 text-center sm:p-10">
           <p className="font-serif text-xl font-medium text-[#222B24] dark:text-[#F1F5F1]">
@@ -227,6 +236,7 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
 
       <RecipeStepsDialog
         recipe={activeRecipe}
+        initialServings={initialServings}
         open={activeRecipe !== null}
         onOpenChange={(open) => {
           if (!open) setActiveRecipe(null);

@@ -17,6 +17,7 @@ import { personalRecipeScore } from '@/src/lib/accountPlanning';
 import { DEFAULT_MENU_PREFERENCES, fitsMenuPreferences } from '@/src/lib/menuPreferences';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
 import { getRecipeSearchIndex, prepareRecipeSearch, rankRecipeSearch } from '@/src/lib/recipeSearch';
+import type { Recommendation } from '@/src/lib/recommendations';
 
 const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
 
@@ -54,7 +55,8 @@ export const DEFAULT_RECIPE_FILTERS: RecipeCatalogFilters = {
   pantryOnly: false,
 };
 
-export type RecipeCatalogSort = 'pantry' | 'price' | 'price_desc' | 'purchase' | 'purchase_desc' | 'calories' | 'calories_desc' | 'time' | 'time_desc';
+export type RecipeCatalogSort = 'pantry' | 'stock' | 'missing' | 'personal' | 'expiring' | 'nutrition' |
+  'price' | 'price_desc' | 'purchase' | 'purchase_desc' | 'calories' | 'calories_desc' | 'time' | 'time_desc';
 
 type ServingCost = ReturnType<typeof estimateRecipeServingCost>;
 const costsByStore = new WeakMap<SupermarketInfo, WeakMap<PlannerRecipe, ServingCost>>();
@@ -81,7 +83,11 @@ export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Re
   });
 }
 
-export type CatalogEntry = ReturnType<typeof buildRecipeCatalog>[number];
+export type CatalogEntry = ReturnType<typeof buildRecipeCatalog>[number] & { recommendation?: Recommendation };
+
+export function isPersonalRecipeSort(sort: RecipeCatalogSort) {
+  return sort === 'personal' || sort === 'expiring' || sort === 'nutrition';
+}
 
 function isHomeCollection(collection: CatalogEntry['collection']) {
   return collection === 'everyday' || collection === 'budget' || collection === 'traditional';
@@ -148,6 +154,11 @@ function compareCalories(a: CatalogEntry, b: CatalogEntry, direction: 1 | -1) {
 
 const sorters: Record<RecipeCatalogSort, (a: CatalogEntry, b: CatalogEntry) => number> = {
   pantry: compareCatalogMatches,
+  stock: (a, b) => b.requiredIngredients - b.missingIngredients - (a.requiredIngredients - a.missingIngredients),
+  missing: (a, b) => a.missingIngredients - b.missingIngredients,
+  personal: compareCatalogMatches,
+  expiring: compareCatalogMatches,
+  nutrition: compareCatalogMatches,
   price: (a, b) => comparePrice(a, b, 1),
   price_desc: (a, b) => comparePrice(a, b, -1),
   purchase: compareRecipePurchaseCosts,
@@ -184,12 +195,14 @@ export function filterRecipeCatalog(
   restrictions: RecipeRestrictions = unrestricted,
   food?: UserPayload<'foodPreferences'>,
   goal?: UserPayload<'nutritionGoals'>['goal'],
+  recommend?: (recipe: PlannerRecipe, match: CatalogEntry) => Recommendation | null,
 ) {
   const query = prepareRecipeSearch(search);
   const hasPantryMatches = filters.theme === 'pantry' && hasMeasuredPantryMatches(catalog);
   let blockedByPreferences = false;
   const ranks: CatalogEntry[][] = [[], [], [], []];
-  for (const entry of orderCatalog(catalog, sort)) {
+  const personalized = recommend && isPersonalRecipeSort(sort) ? recommend : undefined;
+  for (const entry of personalized ? catalog : orderCatalog(catalog, sort)) {
     const { recipe, collection, price, totalMinutes, missingIngredients, fullyCovered } = entry;
     if (
       !matchesTheme(entry, filters.theme, hasPantryMatches) ||
@@ -213,10 +226,23 @@ export function filterRecipeCatalog(
     if (rank === null) continue;
     const compatible = getCompatibleRecipe(recipe, restrictions, filters.appliance);
     if (compatible) {
-      ranks[sort === 'pantry' ? rank : 0].push(compatible === recipe ? entry : { ...entry, recipe: compatible });
+      const recommendation = personalized?.(compatible, entry);
+      if (personalized && !recommendation) continue;
+      ranks[sort === 'pantry' || personalized ? rank : 0].push(recommendation
+        ? { ...entry, ...recommendation.matched, recipe: compatible, recommendation }
+        : compatible === recipe ? entry : { ...entry, recipe: compatible });
     } else if (filters.appliance === 'any' || getCompatibleRecipe(recipe, unrestricted, filters.appliance)) {
       blockedByPreferences = true;
     }
+  }
+  if (personalized) {
+    for (const rank of ranks) rank.sort((a, b) => {
+      const left = a.recommendation!;
+      const right = b.recommendation!;
+      return (sort === 'expiring' ? right.usesExpiring.length - left.usesExpiring.length :
+        sort === 'nutrition' ? (right.nutrition.fit ?? -1) - (left.nutrition.fit ?? -1) : 0) ||
+        right.score - left.score || a.recipe.id.localeCompare(b.recipe.id, 'en');
+    });
   }
   if (sort === 'pantry' && food && (food.cuisines.length || food.favorites.length || goal === 'quick' || goal === 'protein')) {
     for (const rank of ranks) rank.sort((a, b) => Number(b.fullyCovered) - Number(a.fullyCovered) ||

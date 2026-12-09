@@ -8,9 +8,9 @@ import { BUDGET_MAX, BUDGET_MIN, COMMON_DISLIKES, DIET_STYLES, HOME_PANTRY_ITEMS
   MAX_DINERS_PER_GROUP, MEAL_OPTIONS } from '@/src/data/planner';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeAllergen, localizeAppliance, localizeDiet, localizeDislike, localizeMeal, localizeStore } from '@/src/data/translations';
-import { getRecipeOriginLabel, RECIPE_DIFFICULTIES } from '@/src/data/recipeCatalogLabels';
+import { getRecipeOriginLabel, RECIPE_DIFFICULTIES, RECIPE_DISH_TYPES } from '@/src/data/recipeCatalogLabels';
 import { MAX_SERVINGS } from '@/src/lib/domainValidation';
-import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, NUTRITION_GOALS, NUTRITION_GOAL_LABELS } from '@/src/lib/accountOptions';
+import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, NUTRITION_GOALS, NUTRITION_GOAL_LABELS, RECOMMENDED_DISH_TYPES } from '@/src/lib/accountOptions';
 import { MENU_TIME_LIMITS } from '@/src/lib/menuPreferences';
 
 const fieldClass = 'min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:text-sm';
@@ -301,7 +301,9 @@ export function BudgetPreferences() {
 
 export function AppPreferences() {
   const { language, setLanguage, themeMode, setTheme, t } = useSettings();
-  const { app, patchApp } = usePersonalization();
+  const { app, patchApp, recommendations, patchRecommendations, resetRecommendationLearning } = usePersonalization();
+  const form = useDraft(recommendations, patchRecommendations);
+  const [reset, setReset] = useState(false);
   const [status, setStatus] = useState<boolean>();
   function show(promise: Promise<boolean>) { void promise.then(setStatus, () => setStatus(false)); }
   return <div className="space-y-4">
@@ -318,6 +320,29 @@ export function AppPreferences() {
       <input type="checkbox" checked={app.recommendations} onChange={(event) => show(patchApp({ recommendations: event.target.checked }))} />
       {t('Персональні рекомендації на головній', 'Personal recommendations on the home page')}
     </label>
+    <details className="rounded-xl border border-border p-3">
+      <summary className="cursor-pointer font-semibold">{t('Налаштування підбору рецептів', 'Recipe recommendation preferences')}</summary>
+      <div className="mt-3 space-y-3">
+        <SaveForm form={form}>
+          <MultiPicker label={t('Улюблені категорії страв', 'Favorite dish categories')}
+            options={RECOMMENDED_DISH_TYPES.map((id) => ({ id, label: RECIPE_DISH_TYPES[id][language] }))}
+            values={form.value.dishTypes} onChange={(value) => form.set('dishTypes', RECOMMENDED_DISH_TYPES.filter((id) => value.includes(id)))}
+            limit={RECOMMENDED_DISH_TYPES.length} />
+          <OptionalNumber label={t('Бюджет покупок на страву, ₴', 'Grocery budget per dish, UAH')}
+            value={form.value.dishBudget} min={1} max={BUDGET_MAX} onChange={(value) => form.set('dishBudget', value)} />
+        </SaveForm>
+        {reset ? <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">{t('Приховані страви знову стануть доступними для підбору, попередня історія перестане впливати на порядок.',
+            'Hidden dishes become eligible again and past cooking stops affecting the order.')}</p>
+          <Button type="button" variant="outline" onClick={() => show(resetRecommendationLearning().then((saved) => {
+            if (saved) setReset(false);
+            return saved;
+          }))}>{t('Підтвердити скидання', 'Confirm reset')}</Button>
+        </div> : <Button type="button" variant="outline" onClick={() => setReset(true)}>
+          {t('Скинути підбір', 'Reset recommendation learning')}
+        </Button>}
+      </div>
+    </details>
     {status !== undefined && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
       {status && <Check className="size-4" aria-hidden="true" />}
       {status ? t('Налаштування збережено.', 'Preference saved.') : t('Не вдалося зберегти налаштування.', 'Could not save the preference.')}

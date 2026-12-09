@@ -14,6 +14,7 @@ const types: Partial<Record<SyncRecord['collection'], Labels>> = {
   householdDefaults: ['Домогосподарство', 'Household'],
   shoppingPreferences: ['Бюджет і магазини', 'Budget and stores'],
   appPreferences: ['Налаштування застосунку', 'App settings'],
+  recommendationPreferences: ['Підбір рецептів', 'Recipe recommendations'],
   plannerPreferences: ['Параметри планувальника', 'Planner settings'],
   pantry: ['Домашні запаси', 'Pantry'],
   pantryDetails: ['Дані про запас', 'Pantry details'],

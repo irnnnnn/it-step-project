@@ -11,4 +11,5 @@ export const ACCOUNT_DEFAULTS: { [C in PersonalDocument]: UserPayload<C> } = {
   shoppingPreferences: { budget: null, store: null, priorities: [], mode: null },
   appPreferences: { systemTheme: false, recommendations: true, avatar: 'provider' },
   recipeActivity: { viewed: [] },
+  recommendationPreferences: { hidden: [], learnAfter: null, dishTypes: [], dishBudget: null },
 };

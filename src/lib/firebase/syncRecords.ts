@@ -5,7 +5,7 @@ import { INVALID_LEFTOVER_REFERENCE, type MenuUndo } from '@/src/lib/mealPlan';
 import { currentMenuWeek, isMenuWeek } from '@/src/lib/menuWeeks';
 import { ACCOUNT_DEFAULTS } from '@/src/lib/accountDefaults';
 import { inventoryAmount } from '@/src/lib/inventoryTransactions';
-import { PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT } from '@/src/lib/accountOptions';
+import { HIDDEN_RECOMMENDATION_LIMIT, PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT } from '@/src/lib/accountOptions';
 import type { PantryStock } from '@/src/data/pantryStock';
 import { previewGuestImport } from './guestImport';
 import { stableDigest } from './operations';
@@ -171,6 +171,16 @@ export function rebaseRecord(change: RecordChange, cloud: SyncRecord | null, kee
     const current = Reflect.get(cloud.data, key);
     if ((!sameField(key, previous, current) || resolution?.fields.includes(key)) && !sameField(key, desired, current)) {
       if (key === 'position') continue;
+      if (!resolution && key === 'hidden' && before.collection === 'recommendationPreferences' &&
+        after.collection === 'recommendationPreferences' && cloud.collection === 'recommendationPreferences' &&
+        before.data.learnAfter === after.data.learnAfter && before.data.learnAfter === cloud.data.learnAfter &&
+        before.data.hidden.every((id) => after.data.hidden.includes(id) && cloud.data.hidden.includes(id))) {
+        const hidden = [...new Set([...cloud.data.hidden, ...after.data.hidden])].sort();
+        if (hidden.length <= HIDDEN_RECOMMENDATION_LIMIT) {
+          Reflect.set(next, key, hidden);
+          continue;
+        }
+      }
       const choice = useChoice([key]);
       if (!choice) conflicts.push(key);
       if (choice !== 'local') continue;

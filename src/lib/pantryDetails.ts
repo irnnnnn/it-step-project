@@ -5,6 +5,19 @@ import { asRecord } from './localStorage';
 export interface PantryDates { expiresOn: string | null; openedOn: string | null }
 export type PantryProductDetails = PantryDates & { ingredientId: string | null; name: string | null; stock: PantryStock };
 export const EMPTY_DATES: PantryDates = { expiresOn: null, openedOn: null };
+const kyivDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' });
+
+export function pantryDate(now = new Date()) {
+  return kyivDay.format(now);
+}
+
+export function usablePantryStock(stock: Readonly<Record<string, PantryStock>>, details: Readonly<Record<string, PantryProductDetails>>, today: string) {
+  const expired = Object.values(details).filter(({ ingredientId, expiresOn }) => ingredientId && expiresOn && expiresOn < today);
+  if (!expired.length) return stock;
+  const usable = { ...stock };
+  for (const item of expired) if (item.ingredientId) delete usable[item.ingredientId];
+  return usable;
+}
 
 export function isPantryDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(value)) return false;

@@ -9,6 +9,7 @@ import recipePreviewIds from '@/src/data/recipePreviewIds.json';
 import { localizeRecipe } from '@/src/data/translations';
 import type { CatalogEntry } from '@/src/lib/recipeCatalog';
 import { formatServings } from '@/src/lib/recipePortions';
+import { RecipeGoalContribution } from '@/src/components/recipes/RecipeGoalContribution';
 import type { RecipeSummary } from '@/src/types/navigation';
 
 const previewIds = new Set(recipePreviewIds);
@@ -16,7 +17,7 @@ const previewIds = new Set(recipePreviewIds);
 export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visibleCount, onOpen }: {
   entries: readonly CatalogEntry[];
   visibleCount: number;
-  onOpen: (recipe: RecipeSummary) => void;
+  onOpen: (recipe: RecipeSummary, servings?: number) => void;
 }) {
   const { language, t } = useSettings();
   return (
@@ -39,7 +40,7 @@ export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visi
           >
             <button
               type="button"
-              onClick={() => onOpen(recipe)}
+              onClick={() => onOpen(recipe, match.recommendation?.servings)}
               className="block w-full rounded-2xl text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]"
             >
               <FoodImage
@@ -84,6 +85,15 @@ export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visi
                     : t(`Бракує продуктів — ${missingIngredients}`, `Missing ingredients — ${missingIngredients}`))}</span>}
                 </p>
                 <RecipeShoppingEstimate match={match} />
+                {match.recommendation && (
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    {match.recommendation.usesExpiring.length > 0 && <p>{t('Використає продукти, термін яких наближається.', 'Uses ingredients that expire soon.')}</p>}
+                    {match.recommendation.similar && <p>{t('Спільні інгредієнти з обраними стравами.', 'Shares ingredients with saved dishes.')}</p>}
+                    {match.recommendation.explicitPreference && <p>{t('Враховано твої харчові вподобання.', 'Matches your stated food preferences.')}</p>}
+                    <RecipeGoalContribution nutrition={recipe.nutrition} targets={match.recommendation.nutrition.targets}
+                      partial={recipe.ingredientVariant?.nutrition === 'partial'} showAmounts={false} />
+                  </div>
+                )}
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[#E3EAE4] dark:border-[#2A372D] pt-3 text-xs font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                   <span className="inline-flex items-center gap-1">
@@ -99,7 +109,7 @@ export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visi
                       className="h-3.5 w-3.5 text-[#568362] dark:text-[#82B38E]"
                       aria-hidden="true"
                     />
-                    <span>{formatServings(recipe.baseServings, language)}</span>
+                    <span>{formatServings(match.recommendation?.servings ?? recipe.baseServings, language)}</span>
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1">
