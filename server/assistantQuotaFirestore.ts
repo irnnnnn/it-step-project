@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Firestore } from '@google-cloud/firestore';
-import { Compute, GoogleAuth } from 'google-auth-library';
+import { Compute, GoogleAuth, OAuth2Client } from 'google-auth-library';
 import { readAssistantConfig } from './assistantConfig';
 import { freeLimits, leaseDuration, quotaOwner, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
 
@@ -37,27 +37,65 @@ function readUser(data?: Record<string, unknown>): User {
   return { ...readDay(data), last: data.last };
 }
 
-/** Explicit project routing and the runtime's attached identity are independent. */
-export function createQuotaFirestore(env: NodeJS.ProcessEnv) {
-  const { authProject, quotaProject, emulator, firestore } = readAssistantConfig(env);
-  if (!authProject || !quotaProject || !firestore) return;
+/** This identity is attached to the runtime. The target project is configured separately. */
+export function initializeQuotaIdentity(env: NodeJS.ProcessEnv) {
+  const { authProject, quotaProject, emulator, firestore, transport } = readAssistantConfig(env);
+  if (!authProject || !quotaProject || !firestore || !transport) return;
   const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
   if (env.FIRESTORE_EMULATOR_HOST && env.FIRESTORE_EMULATOR_HOST !== emulatorHost) return;
   if (emulator) {
     if (emulatorHost !== '127.0.0.1:8088') return;
-    return { db: new Firestore({ projectId: quotaProject }), checkAdc: undefined };
+    return { projectId: quotaProject, transport, emulator: true } as const;
   }
   if (emulatorHost || process.env.GOOGLE_APPLICATION_CREDENTIALS || env.GOOGLE_APPLICATION_CREDENTIALS) return;
-  // Compute obtains keyless ADC from the attached service account through the metadata server.
-  // Explicit auth also prevents the SDK from selecting a local gcloud or JSON credential.
   const auth = new GoogleAuth({
     projectId: quotaProject,
     authClient: new Compute({ scopes: ['https://www.googleapis.com/auth/datastore'] }),
   });
-  return {
-    db: new Firestore({ projectId: quotaProject, auth }),
-    async checkAdc() { if (!await auth.getAccessToken()) throw new Error('adc-unavailable'); },
-  };
+  return { projectId: quotaProject, transport, emulator: false, auth } as const;
+}
+
+export type QuotaIdentity = NonNullable<ReturnType<typeof initializeQuotaIdentity>>;
+
+export function createQuotaDb(identity: QuotaIdentity) {
+  const { projectId, transport } = identity;
+  const preferRest = transport === 'rest';
+  if (!identity.emulator) return new Firestore({ projectId, databaseId: '(default)', preferRest, auth: identity.auth });
+  if (!preferRest) return new Firestore({ projectId, preferRest });
+  // The SDK's REST fallback needs a credential even for the loopback emulator.
+  // The emulator accepts this sentinel. Production never uses it.
+  const local = new OAuth2Client();
+  local.setCredentials({ access_token: 'owner' });
+  return new Firestore({ projectId, preferRest, auth: new GoogleAuth({ projectId, authClient: local }) });
+}
+
+export function createQuotaFirestore(env: NodeJS.ProcessEnv) {
+  const identity = initializeQuotaIdentity(env);
+  return identity && { db: createQuotaDb(identity) };
+}
+
+export async function probeQuotaApi(identity: QuotaIdentity, token: string | undefined, signal: AbortSignal) {
+  const database = `projects/${identity.projectId}/databases/(default)`;
+  // The emulator implements the document API but does not expose GetDatabase metadata.
+  const url = identity.emulator
+    ? `http://127.0.0.1:8088/v1/${database}/documents:batchGet`
+    : `https://firestore.googleapis.com/v1/${database}`;
+  const headers = new Headers({ authorization: 'Bearer ' + (identity.emulator ? 'owner' : token) });
+  if (identity.emulator) headers.set('content-type', 'application/json');
+  const response = await fetch(url, {
+    headers,
+    ...(identity.emulator && { method: 'POST',
+      body: JSON.stringify({ documents: [`${database}/documents/${quotaCollection}/probe-api`] }) }),
+    redirect: 'error',
+    signal,
+  });
+  if (response.ok) {
+    // Discard database metadata after verifying that the API answered.
+    await response.body?.cancel();
+    return;
+  }
+  // Only the diagnostics classifier sees this payload. The logger emits fixed codes.
+  throw { status: response.status, error: (await response.json().catch(() => null))?.error };
 }
 
 async function pruneInactiveUsers(db: Firestore, now: number) {
@@ -73,17 +111,6 @@ async function pruneInactiveUsers(db: Firestore, now: number) {
       }
     }
   }, { maxAttempts: 3 });
-}
-
-export async function checkQuotaTransaction(db: Firestore) {
-  const collection = db.collection(quotaCollection);
-  const probe = collection.doc('probe-' + randomUUID());
-  await db.runTransaction(async (tx) => {
-    await tx.get(collection.doc('service'));
-    // Commit both writes atomically. No diagnostic document or quota increment is left behind.
-    tx.create(probe, { check: true });
-    tx.delete(probe);
-  }, { maxAttempts: 1 });
 }
 
 export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimits, clock = Date.now) {
@@ -132,7 +159,6 @@ export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimi
 
   return {
     acquire,
-    async check() { await serviceRef.get(); },
     async close() { await cleanup; await db.terminate(); },
   };
 }

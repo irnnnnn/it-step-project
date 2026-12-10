@@ -75,6 +75,7 @@ Google AI Studio документує повноцінне середовище 
 | `ASSISTANT_AUTH_PROJECT_ID` | `smakota2026-9ab79` |
 | `ASSISTANT_AUTH_API_KEY` | Web API key основного Firebase із **Project settings → General** |
 | `ASSISTANT_QUOTA_PROJECT_ID` | `smakota-ai-quota` |
+| `ASSISTANT_FIRESTORE_TRANSPORT` | Необов’язкова. Без цієї змінної використовується `grpc` |
 | `ASSISTANT_USER_DAILY` | `5` |
 | `ASSISTANT_SERVICE_DAILY` | `50` |
 | `ASSISTANT_INTERVAL_MS` | `5000` |
@@ -84,16 +85,41 @@ Google AI Studio документує повноцінне середовище 
 
 ### IAM і підготовка публікації
 
-1. У **Google Cloud Console → Cloud Run** відкрий наявний сервіс `smart-era-jf900` у `europe-west2`. У конфігурації активної ревізії звір сервісний акаунт із наданою власником ідентичністю. У проєкті **`smakota-ai-quota` → IAM** звір існуючий дозвіл **Cloud Datastore User** (`roles/datastore.user`) саме для цієї ідентичності. Для стандартного доступу через SDK потрібні читання документів і транзакції створення, зміни й видалення записів квот. [Ідентичність Cloud Run](https://cloud.google.com/run/docs/securing/service-identity) · [Firestore IAM](https://cloud.google.com/firestore/native/docs/security/iam)
+1. У **Google Cloud Console → Cloud Run** вибери проєкт `smart-era-jf900`, регіон `europe-west2` і наявний сервіс «Смакоти». У конфігурації активної ревізії звір сервісний акаунт із наданою власником ідентичністю. У проєкті **`smakota-ai-quota` → IAM** звір існуючий дозвіл **Cloud Datastore User** (`roles/datastore.user`) саме для цієї ідентичності. Роль включає `datastore.databases.getMetadata` для перевірки Firestore API, а також права на читання та запис документів. [Ідентичність Cloud Run](https://cloud.google.com/run/docs/securing/service-identity) · [Firestore IAM](https://cloud.google.com/firestore/native/docs/security/iam)
 2. Для **`smakota2026-9ab79`** жодна роль Firestore, Firebase Auth Admin або Firebase Auth Viewer для серверного акаунта AI не потрібна. Сервер перевіряє підпис за публічними сертифікатами Google, а стан акаунта зчитує через Identity Toolkit із токеном самого користувача та Web API key основного проєкту. Якщо для ключа діють обмеження, він має допускати серверний виклик Identity Toolkit API. [Firebase ID tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Identity Toolkit accounts:lookup](https://cloud.google.com/identity-platform/docs/reference/rest/v1/accounts/lookup)
 3. Доступ до `smakota-ai-quota` має надходити від прив’язаного акаунта Cloud Run. Залиш `GOOGLE_APPLICATION_CREDENTIALS` невстановленою. Приватний JSON-ключ не потрібен. Чинна заборона клієнтських читань і записів залишається чинною. Створювати колекцію або додавати правила, індекси чи TTL не потрібно.
 4. Після погодження та злиття PR синхронізуй код з `main` у наявному проєкті AI Studio. Перед публікацією звір `ASSISTANT_ENABLED=0` і `ASSISTANT_RUN_DIAGNOSTICS=1`. Опублікуй оновлення **існуючого** застосунку в його поточному середовищі. Збірка запускається через `npm run build` і `npm start` у Node.js 22.13 або новішому. Якщо AI Studio запропонує змінити тариф чи підключити білінг, зупинись і залиш помічника вимкненим.
 
-### Перевірка ADC перед ввімкненням
+### Повторна перевірка опублікованої ревізії
 
-1. Після погодженої публікації відкрий **Cloud Run → Logs** для активної ревізії. Знайди рядок `Assistant diagnostics`. Він містить статуси налаштувань, ADC, читання та транзакції без значень ключів, токенів, UID або адреси сервісного акаунта. За наявності термінала в тому самому runtime доступна команда `npm run assistant:check-firestore`.
-2. Очікувані значення — `geminiKey: present`, `authProject: valid`, `authApiKey: present`, `quotaProject: valid`, `adc: available`, `quotaRead: ok`, `quotaTransaction: ok`, `ready: true`. Пробна транзакція створює й видаляє технічний запис в одному атомарному коміті. Вона залишає лічильники без змін, а Gemini не викликається. `ASSISTANT_RUN_DIAGNOSTICS=1` блокує генерацію навіть за `ASSISTANT_ENABLED=1`.
-3. За `iam-denied` звір ідентичність активної ревізії та роль **у проєкті квот**. За `adc: unavailable` перевір доступність метаданих Cloud Run для цього середовища. `ready: true` підтверджує конфігурацію і права на Firestore, а чинність ключа Gemini та вхід користувача перевіряються першим запитом. Якщо ADC чи транзакцію підтвердити не вдалося, залиш `ASSISTANT_ENABLED=0`.
+PR №48 запускав перевірку у фоновому режимі. У `server/assistant.ts` один тайм-аут на 12 с охоплював завантаження SDK, ADC, читання, транзакцію й завершення клієнта. Результат друкувався лише після всіх цих операцій, а загальний обробник повертав `Assistant diagnostics: unavailable or timed out.` і при тайм-ауті, і при необроблених винятках. Частина помилок Firestore раніше зводилася до одного загального статусу. За цим рядком неможливо підтвердити збій ADC, IAM, DNS, gRPC, Firestore API чи потребу в білінгу. Можливе обмеження CPU під час фонового запуску після відкриття порту залишається припущенням. Cloud Run документує виділення CPU контейнеру під час запуску. [Контракт контейнера Cloud Run](https://cloud.google.com/run/docs/container-contract)
+
+Поточна версія з увімкненою діагностикою починає слухати HTTP після перевірки, яка обмежена 60 с. Окремі ліміти становлять до 14 с на токен, 8 с на HTTPS-запит метаданих бази, 10 с на читання та 16 с на транзакцію. Загальний дедлайн зменшує доступний час для пізніх етапів. Результат кожного етапу записується одразу.
+
+1. Застосуй оновлення після погодження PR з `ASSISTANT_ENABLED=0` і `ASSISTANT_RUN_DIAGNOSTICS=1`. Наявних Secrets достатньо для першої перевірки. Після запуску відкрий **Cloud Run → Logs** активної ревізії, знайди `jsonPayload.event="assistant_diagnostics"` або пошукай `assistant_diagnostics` у текстових логах. Якщо є термінал **у тому самому середовищі** з тим самим сервісним акаунтом, доступна команда `npm run assistant:check-firestore`.
+2. Збери перший запис зі `status: "error"`, попередній успішний етап і підсумковий `readiness`. Поле `durationMs` містить тривалість, а `deadline` розрізняє ліміт етапу й загальний ліміт. Поле `missing` містить тільки назви відсутніх змінних. У логах немає значень Secrets, токенів, UID, ідентичностей або вмісту документів.
+3. Етапи `environment`, `gemini_config`, `auth_project` і `quota_project` перевіряють наявність змінних, формат назви моделі й очікувані ID. `adc_init` налаштовує ADC на ідентичність Cloud Run і явно задає цільовий проєкт квот. `adc_access_token` отримує токен через metadata server. `firestore_sdk` створює клієнт із заданим транспортом, а `firestore_api` окремо перевіряє HTTPS та дозвіл прочитати метадані бази `(default)` в `smakota-ai-quota`. Емулятор використовує свій REST-метод читання документів, оскільки його endpoint метаданих повертає 404. [Firestore GetDatabase API](https://cloud.google.com/firestore/docs/reference/rest/v1/projects.databases/get)
+4. `document_read` підтверджує відсутність нового випадкового тестового документа. `transaction` створює і видаляє його одним атомарним комітом, а `document_delete` підтверджує відсутність після коміту. Діагностика не змінює лічильники й не викликає Gemini. Прапорець діагностики блокує генерацію навіть за `ASSISTANT_ENABLED=1`. `ready: true` в опублікованій ревізії підтвердить перевірені права цієї ревізії на окрему базу. Чинність ключа Gemini й авторизація користувача перевіряються лише під час окремо погодженого першого запиту.
+
+Приклад структури логів із умовними тривалостями. Це ілюстрація, а production-причина поки невідома.
+
+```jsonl
+{"event":"assistant_diagnostics","severity":"INFO","stage":"adc_access_token","transport":"grpc","status":"ok","code":"OK","durationMs":83}
+{"event":"assistant_diagnostics","severity":"WARNING","stage":"firestore_api","transport":"rest","status":"error","code":"PERMISSION_DENIED","durationMs":121}
+{"event":"assistant_diagnostics","severity":"INFO","stage":"transaction","transport":"grpc","status":"skipped","code":"DEPENDENCY_FAILED","durationMs":0}
+{"event":"assistant_diagnostics","severity":"WARNING","stage":"readiness","transport":"grpc","ready":false,"status":"error","code":"PERMISSION_DENIED","failedStage":"firestore_api","durationMs":216}
+```
+
+| Код | Що перевірити за невдалого етапу |
+| --- | --- |
+| `CONFIG_INVALID` | Назви відсутніх змінних, точні ID, `firestore` як сховище та `grpc` або `rest` як транспорт. У Cloud Run залиш емулятор і `GOOGLE_APPLICATION_CREDENTIALS` вимкненими. |
+| `ADC_UNAVAILABLE`, `UNAUTHENTICATED` | Ідентичність активної ревізії та доступ до metadata server. Якщо токен отримано, звір етап, на якому його відхилено. |
+| `PERMISSION_DENIED` | Наявну роль та можливі обмеження IAM саме в `smakota-ai-quota`. |
+| `API_DISABLED`, `NOT_FOUND` | Стан Cloud Firestore API, правильність цільового проєкту та існування бази `(default)`. |
+| `NETWORK_ERROR`, `UNAVAILABLE`, `DEADLINE_EXCEEDED` | Етап, транспорт, тривалість і повторюваність під час холодного запуску. |
+| `UNKNOWN` | Збережи назву етапу й підсумок для подальшої діагностики. |
+
+Якщо HTTPS-етап стабільно проходить, а читання чи транзакція через gRPC відтворювано падають із мережевою помилкою, можна повторити перевірку з додатковою змінною `ASSISTANT_FIRESTORE_TRANSPORT=rest` і вимкненим AI. Для діагностики та лімітів використовується той самий Firestore SDK з HTTPS-транспортом, ADC і серверними транзакціями. gRPC залишається типовим транспортом, а успіх в емуляторі не підтверджує мережу Cloud Run. За невдалої перевірки залиш `ASSISTANT_ENABLED=0`.
 
 ### Перший запит і вимкнення
 

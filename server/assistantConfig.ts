@@ -11,6 +11,8 @@ export function readAssistantConfig(env: NodeJS.ProcessEnv) {
   const authProject = emulator ? assistantAuthDemoProject : assistantAuthProject;
   const quotaProject = emulator ? assistantQuotaDemoProject : assistantQuotaProject;
   const model = env.GEMINI_MODEL?.trim() || defaultModel;
+  const requestedTransport = env.ASSISTANT_FIRESTORE_TRANSPORT ?? 'grpc';
+  const transport: 'grpc' | 'rest' | undefined = requestedTransport === 'grpc' || requestedTransport === 'rest' ? requestedTransport : undefined;
   return {
     emulator,
     model,
@@ -20,5 +22,6 @@ export function readAssistantConfig(env: NodeJS.ProcessEnv) {
     authProject: allowed && env.ASSISTANT_AUTH_PROJECT_ID === authProject ? authProject : undefined,
     quotaProject: allowed && env.ASSISTANT_QUOTA_PROJECT_ID === quotaProject ? quotaProject : undefined,
     firestore: env.ASSISTANT_QUOTA_BACKEND === 'firestore',
+    transport,
   };
 }
