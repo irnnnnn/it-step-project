@@ -11,16 +11,16 @@ import { createFirebaseVerifier } from './assistantAuth';
 import { readAssistantConfig } from './assistantConfig';
 import { logAssistantDiagnostic, runAssistantDiagnostics } from './assistantDiagnostics';
 import { createGeminiModel } from './assistantModel';
-import { generationTimeout, readQuotaLimits, type AssistantQuota, type QuotaDecision } from './assistantQuotaPolicy';
+import { generationTimeout, type AssistantQuota, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
 
 type Generate = (input: object, signal: AbortSignal) => Promise<unknown>;
 type Verify = (token: string) => Promise<string | null>;
 const quotaTimeout = 3000;
 
-function quotaBackend(env: NodeJS.ProcessEnv): Promise<AssistantQuota | undefined> {
+function quotaBackend(env: NodeJS.ProcessEnv, limits: QuotaLimits): Promise<AssistantQuota | undefined> {
   return import('./assistantQuotaFirestore').then(({ createQuotaFirestore, openFirestoreQuota }) => {
     const client = createQuotaFirestore(env);
-    return client && openFirestoreQuota(client.db, readQuotaLimits(env));
+    return client && openFirestoreQuota(client.db, limits);
   }).catch(() => undefined);
 }
 
@@ -128,13 +128,11 @@ type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuo
 
 export function createAssistantRouter(env = process.env, overrides: Dependencies = {}) {
   const router = express.Router();
-  const { key, model, validModel, firestore, authProject, quotaProject, transport } = readAssistantConfig(env);
-  const configuredQuota = overrides.quota || (firestore && authProject && quotaProject && transport);
-  const enabled = env.ASSISTANT_ENABLED === '1' && env.ASSISTANT_RUN_DIAGNOSTICS !== '1' &&
-    validModel && Boolean(configuredQuota && (overrides.generate || key));
+  const { key, model, enabled: requested, diagnostics, limits, invalid } = readAssistantConfig(env);
+  const enabled = requested === true && diagnostics === false && invalid.length === 0;
   const verify = enabled ? overrides.verify ?? createFirebaseVerifier(env) : undefined;
-  const generate = enabled && verify ? overrides.generate ?? createGeminiModel(key!, model) : undefined;
-  const quota = generate ? (overrides.quota ? Promise.resolve(overrides.quota) : quotaBackend(env)) : undefined;
+  const generate = verify ? overrides.generate ?? (key && model ? createGeminiModel(key, model) : undefined) : undefined;
+  const quota = generate && limits ? (overrides.quota ? Promise.resolve(overrides.quota) : quotaBackend(env, limits)) : undefined;
   router.use((_req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     next();
@@ -198,7 +196,8 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
 
 export function createAssistantApp(env = process.env, overrides: Dependencies = {}) {
   const app = express();
-  const diagnostics = env.ASSISTANT_RUN_DIAGNOSTICS === '1' ? runAssistantDiagnostics(env).catch(() => {
+  const config = readAssistantConfig(env);
+  const diagnostics = config.diagnostics !== false || config.invalid.length ? runAssistantDiagnostics(env).catch(() => {
     logAssistantDiagnostic({ event: 'assistant_diagnostics', severity: 'WARNING', stage: 'readiness',
       status: 'error', code: 'UNKNOWN', ready: false, durationMs: 0 });
   }) : undefined;

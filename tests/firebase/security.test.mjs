@@ -706,14 +706,15 @@ test('backend selection rejects an emulator endpoint for production and a mismat
   assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, NODE_ENV: 'production' }), undefined);
   assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_QUOTA_PROJECT_ID: 'demo-smakota' }), undefined);
   assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_AUTH_EMULATOR: '0' }), undefined);
-  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_QUOTA_PROJECT_ID: undefined }), undefined);
+  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_QUOTA_PROJECT_ID: '' }), undefined);
   assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_AUTH_PROJECT_ID: 'demo-smakota-quota' }), undefined);
   assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_QUOTA_BACKEND: 'sqlite' }), undefined);
 });
 
 test('the HTTP route selects Firestore and cannot reset usage by changing body identity', async () => {
   let modelCalls = 0;
-  const config = { ...assistantQuotaEnv, ASSISTANT_ENABLED: '1', ASSISTANT_QUOTA_BACKEND: 'firestore', ASSISTANT_USER_DAILY: '1' };
+  const config = { NODE_ENV: 'test', ASSISTANT_AUTH_EMULATOR: '1', ASSISTANT_ENABLED: '1',
+    ASSISTANT_RUN_DIAGNOSTICS: '0', ASSISTANT_USER_DAILY: '1' };
   const { createAssistantApp } = await import('../../server/assistant.ts');
   const { app, close } = createAssistantApp(config, {
     verify: async (token) => token === 'signed-test-identity-eeee' ? 'server-verified-patron' : null,
@@ -737,13 +738,16 @@ test('the HTTP route selects Firestore and cannot reset usage by changing body i
   } finally { await new Promise((resolve) => server.close(resolve)); close(); }
 });
 
-test('readiness diagnostics verify an atomic probe with gRPC and REST without leaving documents', async () => {
+test('minimal configuration diagnoses the isolated quota database with gRPC and REST without leaving documents', async () => {
   for (const transport of ['grpc', 'rest']) {
-    const config = { ...assistantQuotaEnv, GEMINI_API_KEY: 'fixture', ASSISTANT_AUTH_API_KEY: 'fixture',
-      ASSISTANT_FIRESTORE_TRANSPORT: transport };
+    const config = { NODE_ENV: 'test', ASSISTANT_AUTH_EMULATOR: '1', GEMINI_API_KEY: 'fixture',
+      VITE_FIREBASE_API_KEY: 'AIza' + 'x'.repeat(35), VITE_FIREBASE_PROJECT_ID: projectId,
+      ...(transport === 'rest' && { ASSISTANT_FIRESTORE_TRANSPORT: transport }) };
     const events = [];
     const result = await runAssistantDiagnostics(config, { emit: (event) => events.push(event) });
     assert.equal(result.ready, true, JSON.stringify(events));
+    assert.equal(events[0].authKeySource, 'VITE_FIREBASE_API_KEY');
+    assert.equal(events[0].sources.ASSISTANT_QUOTA_PROJECT_ID, 'default');
     assert.equal(events.find(({ stage }) => stage === 'adc_access_token').code, 'EMULATOR');
     assert.equal(events.find(({ stage }) => stage === 'firestore_api').status, 'ok');
     assert.equal(events.find(({ stage }) => stage === 'transaction').status, 'ok');

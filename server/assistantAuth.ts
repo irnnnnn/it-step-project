@@ -1,7 +1,9 @@
 import { verify } from 'node:crypto';
-import { readAssistantConfig } from './assistantConfig';
+import { assistantAuthProject, assistantAuthProjectNumber, readAssistantConfig } from './assistantConfig';
+import { DiagnosticFailure } from './assistantDiagnosticErrors';
 
 const certificateUrl = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+const authHost = 'https://identitytoolkit.googleapis.com';
 const base64url = /^[A-Za-z0-9_-]+$/;
 
 function jsonPart(part: string) {
@@ -10,10 +12,22 @@ function jsonPart(part: string) {
   return value as Record<string, unknown>;
 }
 
+export async function verifyAuthKeyProject(apiKey: string, signal: AbortSignal, fetcher = fetch) {
+  // The same endpoint is used by the Firebase Auth Web SDK. It returns the project bound to the key.
+  const response = await fetcher(authHost + '/v1/projects', {
+    headers: { 'x-goog-api-key': apiKey }, redirect: 'error', signal,
+  });
+  if (!response.ok) throw { status: response.status, error: (await response.json().catch(() => null))?.error };
+  const data = await response.json() as { projectId?: string } | null;
+  const projectId = data?.projectId;
+  if (projectId !== assistantAuthProjectNumber && projectId !== assistantAuthProject) throw new DiagnosticFailure('CONFIG_INVALID');
+}
+
 export function createFirebaseVerifier(env: NodeJS.ProcessEnv, fetcher = fetch, clock = Date.now) {
   const { authProject, authApiKey: apiKey, emulator } = readAssistantConfig(env);
   if (!authProject || !apiKey) return;
-  const host = emulator ? 'http://127.0.0.1:9099/identitytoolkit.googleapis.com' : 'https://identitytoolkit.googleapis.com';
+  const host = emulator ? 'http://127.0.0.1:9099/identitytoolkit.googleapis.com' : authHost;
+  let keyProject: Promise<void> | undefined;
   let cache: { keys: Map<string, string>; until: number } | undefined;
   let refresh: Promise<NonNullable<typeof cache>> | undefined;
 
@@ -53,6 +67,14 @@ export function createFirebaseVerifier(env: NodeJS.ProcessEnv, fetcher = fetch, 
       if (!cert || !verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), cert, Buffer.from(parts[2], 'base64url'))) return null;
     }
 
+    // Verify the key's project before sending a user token. A key stays bound to its project.
+    if (!emulator) {
+      keyProject ??= verifyAuthKeyProject(apiKey, AbortSignal.timeout(3000), fetcher).catch((error) => {
+        keyProject = undefined;
+        throw error;
+      });
+      await keyProject;
+    }
     // Identity Toolkit checks current account state using the main project's Web API key.
     const res = await fetcher(`${host}/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: token }),
