@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
 import { createAssistantApp, answerAssistant } from '../server/assistant.ts';
-import { freeLimits, openAssistantQuota } from '../server/assistantQuota.ts';
+import { freeLimits } from '../server/assistantQuotaPolicy.ts';
+import { createQuotaFirestore } from '../server/assistantQuotaFirestore.ts';
+import { runAssistantDiagnostics } from '../server/assistantDiagnostics.ts';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { createFirebaseVerifier } from '../server/assistantAuth.ts';
 import { readRequest } from '../src/lib/assistant/contract.ts';
 import { assistantCatalog, compatible, emptyRestrictions, explicitRestrictions, generatedNutrition } from '../src/lib/assistant/food.ts';
@@ -102,31 +102,12 @@ test('planner preview uses package prices, respects the budget and keeps existin
   assert.ok(restricted.added.every(({ recipeId }) => !assistantCatalog.get(recipeId).allergens.includes('dairy')));
 });
 
-test('durable quotas arbitrate concurrent processes and survive restart', async () => {
-  const temp = await mkdtemp(join(tmpdir(), 'assistant-quota-'));
-  const path = join(temp, 'limits.sqlite');
-  const limit = { ...freeLimits, perUser: 2, service: 3, parallel: 1 };
-  let db = openAssistantQuota(path, limit);
-  const other = openAssistantQuota(path, limit);
-  const now = Date.parse('2026-12-09T12:00:00Z');
-  try {
-    const first = db.acquire('alice', now);
-    assert.equal(other.acquire('alice', now + 4000).error, 'rate');
-    assert.equal(other.acquire('bob', now + 4000).error, 'rate');
-    first.release();
-    assert.equal(other.acquire('alice', now + 15).error, 'rate');
-    db.close();
-    db = openAssistantQuota(path, limit);
-    db.acquire('alice', now + 5000).release();
-    assert.equal(db.acquire('alice', now + 8000).error, 'quota');
-    db.acquire('bob', now + 9000).release();
-    assert.equal(other.acquire('new-uid', now + 9001).error, 'quota');
-    db.acquire('alice', now + 86_400_000).release();
-  } finally { db.close(); other.close(); await rm(temp, { recursive: true, force: true }); }
-});
-
 test('endpoint checks authorization, hides sensitive text and handles malformed replies, quota and oversized requests', async () => {
-  const quota = openAssistantQuota(':memory:', { ...freeLimits, intervalMs: 0, perUser: 3 });
+  let remaining = 3;
+  const quota = {
+    acquire: () => remaining-- > 0 ? { expiresAt: Date.now() + 65_000, release() {} } : { error: 'quota' },
+    close() {},
+  };
   const knownToken = 'fixture-valid-firebase-token';
   let modelRequests = 0;
   const { app } = createAssistantApp({ ASSISTANT_ENABLED: '1' }, {
@@ -167,7 +148,7 @@ test('disabled assistant needs no key, emulator auth cannot be enabled in produc
   const app = createAssistantApp({});
   assert.equal(typeof app.app, 'function');
   assert.equal(createFirebaseVerifier({ NODE_ENV: 'production', ASSISTANT_AUTH_EMULATOR: '1',
-    VITE_FIREBASE_PROJECT_ID: 'demo-smakota', VITE_FIREBASE_API_KEY: 'test' }), undefined);
+    ASSISTANT_AUTH_PROJECT_ID: 'demo-smakota', ASSISTANT_AUTH_API_KEY: 'test' }), undefined);
   assert.deepEqual(assistantHistorySchema.restore({ enabled: false, items: [{ id: 'saved', title: 'old', messages: [] }] }),
     { enabled: false, items: [] });
   assert.deepEqual(assistantRecipesSchema.restore({ recipes: [{ id: 'saved', recipe: { ...generated, servings: -3 } }] }), { recipes: [] });
@@ -182,7 +163,11 @@ test('assistant uses conservative default limits and fails closed on authorizati
 
   const config = [
     { env: {}, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
+    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '1' }, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
     { env: { ASSISTANT_ENABLED: '1', ASSISTANT_QUOTA_BACKEND: 'firestore', ASSISTANT_QUOTA_DB: '/tmp/not-a-fallback.sqlite' },
+      dependencies: { verify, generate }, error: 'disabled' },
+    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_QUOTA_BACKEND: 'sqlite', ASSISTANT_QUOTA_DB: '/tmp/not-a-fallback.sqlite',
+      ASSISTANT_AUTH_PROJECT_ID: 'smakota2026-9ab79', ASSISTANT_QUOTA_PROJECT_ID: 'smakota-ai-quota' },
       dependencies: { verify, generate }, error: 'disabled' },
     { env: { ASSISTANT_ENABLED: '1' }, dependencies: { verify, generate, quota: broken }, error: 'unavailable' },
     { env: { ASSISTANT_ENABLED: '1' }, dependencies: { verify, generate,
@@ -202,4 +187,78 @@ test('assistant uses conservative default limits and fails closed on authorizati
     } finally { await new Promise((resolve) => server.close(resolve)); close(); }
   }
   assert.equal(generated, 0);
+});
+
+const productionConfig = {
+  NODE_ENV: 'production',
+  ASSISTANT_AUTH_PROJECT_ID: 'smakota2026-9ab79',
+  ASSISTANT_AUTH_API_KEY: 'test-web-key',
+  ASSISTANT_QUOTA_PROJECT_ID: 'smakota-ai-quota',
+  ASSISTANT_QUOTA_BACKEND: 'firestore',
+  GEMINI_API_KEY: 'secret-present-only-in-test',
+};
+
+test('only authentic, unexpired ID tokens for the main Firebase project can reach account lookup', async () => {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const now = 1_800_000_000;
+  const claims = { iss: 'https://securetoken.google.com/smakota2026-9ab79', aud: 'smakota2026-9ab79', sub: 'verified',
+    iat: now - 10, auth_time: now - 60, exp: now + 60 };
+  const encoded = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const ticket = (patch = {}, header = { alg: 'RS256', kid: 'trusted' }) => {
+    const compact = encoded(header) + '.' + encoded({ ...claims, ...patch });
+    return compact + '.' + sign('RSA-SHA256', Buffer.from(compact), privateKey).toString('base64url');
+  };
+  let certReads = 0, lookups = 0, disabled = false;
+  const verifier = createFirebaseVerifier(productionConfig, async (url) => {
+    if (new URL(url).hostname === 'www.googleapis.com') {
+      certReads++;
+      assert.match(url, /securetoken@system\.gserviceaccount\.com$/);
+      return Response.json({ trusted: publicKey.export({ type: 'spki', format: 'pem' }) },
+        { headers: { 'cache-control': 'public, max-age=180' } });
+    }
+    assert.equal(new URL(url).hostname, 'identitytoolkit.googleapis.com');
+    lookups++;
+    return Response.json({ users: [{ localId: 'verified', disabled, emailVerified: true }] });
+  }, () => now * 1000);
+  assert.ok(verifier);
+  assert.equal(await verifier(ticket()), 'verified');
+  assert.equal(await verifier(ticket({ aud: 'smakota-ai-quota', iss: 'https://securetoken.google.com/smakota-ai-quota' })), null);
+  assert.equal(await verifier(ticket({ iss: 'https://securetoken.google.com/unrelated-app' })), null);
+  assert.equal(await verifier(ticket({ exp: now })), null);
+  assert.equal(await verifier(ticket({ iat: now + 1 })), null);
+  assert.equal(await verifier(ticket({ auth_time: now })), null);
+  assert.equal(await verifier(ticket({ sub: '' })), null);
+  assert.equal(await verifier(ticket({}, { alg: 'none' }).replace(/[^.]+$/, '')), null);
+  const parts = ticket().split('.');
+  parts[2] = Buffer.alloc(256, 23).toString('base64url');
+  assert.equal(await verifier(parts.join('.')), null);
+  assert.equal(await verifier(ticket({}, { alg: 'RS256', kid: 'unknown' })), null);
+  assert.equal(certReads, 1);
+  assert.equal(lookups, 1);
+  disabled = true;
+  assert.equal(await verifier(ticket()), null);
+});
+
+test('explicit project configuration rejects legacy, swapped and credential-file configurations', () => {
+  assert.equal(createFirebaseVerifier({ ...productionConfig, ASSISTANT_AUTH_PROJECT_ID: undefined,
+    ASSISTANT_FIREBASE_PROJECT_ID: 'smakota2026-9ab79', VITE_FIREBASE_PROJECT_ID: 'smakota2026-9ab79' }), undefined);
+  assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_QUOTA_PROJECT_ID: undefined }), undefined);
+  assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_QUOTA_PROJECT_ID: 'smakota2026-9ab79' }), undefined);
+  assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_AUTH_PROJECT_ID: 'smakota-ai-quota' }), undefined);
+  assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_QUOTA_BACKEND: 'sqlite' }), undefined);
+  assert.equal(createQuotaFirestore({ ...productionConfig, GOOGLE_APPLICATION_CREDENTIALS: '/not-used/credential.json' }), undefined);
+});
+
+test('diagnostics report unavailable ADC before any read or write and omit secrets and exceptions', async () => {
+  const result = await runAssistantDiagnostics(productionConfig, () => ({
+    checkAdc: async () => { throw new Error('sensitive ADC error'); },
+    db: { collection: () => ({ doc: () => ({ get: () => assert.fail('ADC required before reads') }) }),
+      runTransaction: () => assert.fail('ADC required before writes'), terminate: async () => {} },
+  }));
+  assert.equal(result.adc, 'unavailable');
+  assert.equal(result.quotaRead, 'not-checked');
+  assert.equal(result.quotaTransaction, 'not-checked');
+  assert.equal(result.ready, false);
+  assert.equal(JSON.stringify(result).includes(productionConfig.GEMINI_API_KEY), false);
+  assert.equal(JSON.stringify(result).includes('sensitive ADC error'), false);
 });

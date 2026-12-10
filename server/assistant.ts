@@ -1,6 +1,5 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { isAbsolute } from 'node:path';
 import { getIngredient } from '@/src/data/ingredients';
 import { loadRecipeDetails } from '@/src/data/loadRecipeDetails';
 import { COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS } from '@/src/data/planner';
@@ -9,27 +8,19 @@ import { MAX_REQUEST_BYTES, readModelReply, readRequest, type AssistantRequest, 
 import { acceptsGenerated, assistantCatalog, commonIngredients, compatible, emptyRestrictions, explicitRestrictions, findNamedRecipe, mergeRestrictions,
   rankAssistantCandidates, verifiedSubstitutions } from '@/src/lib/assistant/food';
 import { createFirebaseVerifier } from './assistantAuth';
+import { readAssistantConfig } from './assistantConfig';
 import { createGeminiModel } from './assistantModel';
 import { generationTimeout, readQuotaLimits, type AssistantQuota, type QuotaDecision } from './assistantQuotaPolicy';
 
 type Generate = (input: object, signal: AbortSignal) => Promise<unknown>;
 type Verify = (token: string) => Promise<string | null>;
-const defaultModel = 'gemini-3.1-flash-lite';
 const quotaTimeout = 3000;
 
-function quotaBackend(env: NodeJS.ProcessEnv): Promise<AssistantQuota | undefined> | undefined {
-  const path = env.ASSISTANT_QUOTA_DB;
-  const backend = env.ASSISTANT_QUOTA_BACKEND ?? (path ? 'sqlite' : undefined);
-  const limits = readQuotaLimits(env);
-  if (backend === 'firestore') {
-    return import('./assistantQuotaFirestore').then(({ createQuotaFirestore, openFirestoreQuota }) => {
-      const db = createQuotaFirestore(env);
-      return db && openFirestoreQuota(db, limits);
-    }).catch(() => undefined);
-  }
-  if (backend === 'sqlite' && path && isAbsolute(path)) {
-    return import('./assistantQuota').then(({ openAssistantQuota }) => openAssistantQuota(path, limits)).catch(() => undefined);
-  }
+function quotaBackend(env: NodeJS.ProcessEnv): Promise<AssistantQuota | undefined> {
+  return import('./assistantQuotaFirestore').then(({ createQuotaFirestore, openFirestoreQuota }) => {
+    const client = createQuotaFirestore(env);
+    return client && openFirestoreQuota(client.db, readQuotaLimits(env));
+  }).catch(() => undefined);
 }
 
 async function acquireBeforeDeadline(quota: AssistantQuota, uid: string) {
@@ -136,9 +127,10 @@ type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuo
 
 export function createAssistantRouter(env = process.env, overrides: Dependencies = {}) {
   const router = express.Router();
-  const key = env.GEMINI_API_KEY?.trim();
-  const model = env.GEMINI_MODEL?.trim() || defaultModel;
-  const enabled = env.ASSISTANT_ENABLED === '1' && /^[a-z][a-z0-9.-]{1,70}$/.test(model) && Boolean(overrides.generate || key);
+  const { key, model, validModel, firestore, authProject, quotaProject } = readAssistantConfig(env);
+  const configuredQuota = overrides.quota || (firestore && authProject && quotaProject);
+  const enabled = env.ASSISTANT_ENABLED === '1' && env.ASSISTANT_RUN_DIAGNOSTICS !== '1' &&
+    validModel && Boolean(configuredQuota && (overrides.generate || key));
   const verify = enabled ? overrides.verify ?? createFirebaseVerifier(env) : undefined;
   const generate = enabled && verify ? overrides.generate ?? createGeminiModel(key!, model) : undefined;
   const quota = generate ? (overrides.quota ? Promise.resolve(overrides.quota) : quotaBackend(env)) : undefined;
@@ -205,6 +197,18 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
 
 export function createAssistantApp(env = process.env, overrides: Dependencies = {}) {
   const app = express();
+  if (env.ASSISTANT_RUN_DIAGNOSTICS === '1') {
+    void import('./assistantDiagnostics').then(async ({ diagnosticsTimeoutMs, runAssistantDiagnostics }) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const result = await Promise.race([
+          runAssistantDiagnostics(env),
+          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), diagnosticsTimeoutMs); }),
+        ]);
+        console.info('Assistant diagnostics', JSON.stringify(result));
+      } finally { clearTimeout(timer); }
+    }).catch(() => console.warn('Assistant diagnostics: unavailable or timed out.'));
+  }
   app.disable('x-powered-by');
   const { router, close } = createAssistantRouter(env, overrides);
   app.use('/api', router);

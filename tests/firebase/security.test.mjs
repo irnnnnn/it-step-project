@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { Firestore } from '@google-cloud/firestore';
+import { runAssistantDiagnostics } from '../../server/assistantDiagnostics.ts';
 import { createQuotaFirestore, openFirestoreQuota, quotaCollection } from '../../server/assistantQuotaFirestore.ts';
 import { freeLimits, quotaOwner } from '../../server/assistantQuotaPolicy.ts';
 import { readFileSync } from 'node:fs';
@@ -18,7 +20,10 @@ import { createUserRepository } from '../../src/lib/firebase/repository.ts';
 import { previewGuestImport } from '../../src/lib/firebase/guestImport.ts';
 
 const projectId = 'demo-smakota';
-const assistantQuotaEnv = { NODE_ENV: 'test', ASSISTANT_AUTH_EMULATOR: '1', ASSISTANT_FIREBASE_PROJECT_ID: projectId };
+const assistantQuotaEnv = {
+  NODE_ENV: 'test', ASSISTANT_AUTH_EMULATOR: '1', ASSISTANT_AUTH_PROJECT_ID: projectId,
+  ASSISTANT_QUOTA_PROJECT_ID: 'demo-smakota-quota', ASSISTANT_QUOTA_BACKEND: 'firestore',
+};
 const runWorker = promisify(execFile);
 async function acquireInWorker(uid, now, limits) {
   const worker = fileURLToPath(new URL('../fixtures/assistantQuotaWorker.mjs', import.meta.url));
@@ -33,7 +38,7 @@ assert.match(firestoreHost ?? '', /^127\.0\.0\.1:\d+$/);
 assert.match(authHost ?? '', /^127\.0\.0\.1:\d+$/);
 assert.equal(process.env.GCLOUD_PROJECT, projectId);
 
-let env;
+let env, quotaEnv;
 const path = (db, uid, name, id) => doc(db, 'users', uid, name, id);
 const envelope = (data) => ({
   schemaVersion: 1, revision: 1, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), deleted: false, data,
@@ -52,9 +57,12 @@ before(async () => {
   env = await initializeTestEnvironment({ projectId, firestore: {
     host, port: Number(port), rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
   } });
+  quotaEnv = await initializeTestEnvironment({ projectId: assistantQuotaEnv.ASSISTANT_QUOTA_PROJECT_ID, firestore: {
+    host, port: Number(port), rules: "rules_version = '2'; service cloud.firestore { match /databases/{database}/documents { match /{doc=**} { allow read, write: if false; } } }",
+  } });
 });
-beforeEach(async () => env.clearFirestore());
-after(async () => env?.cleanup());
+beforeEach(async () => { await env.clearFirestore(); await quotaEnv.clearFirestore(); });
+after(async () => { await env?.cleanup(); await quotaEnv?.cleanup(); });
 
 test('denies guests, other UIDs, undeclared collections, and user writes to system entitlements', async () => {
   const alice = user('alice');
@@ -605,8 +613,9 @@ test('isolates recommendation preferences and merges independently hidden recipe
 });
 
 test('assistant quota is server-only even when the browser knows the precise document path', async () => {
-  const db = createQuotaFirestore(assistantQuotaEnv);
-  assert.ok(db);
+  const client = createQuotaFirestore(assistantQuotaEnv);
+  assert.ok(client);
+  const { db } = client;
   const quota = openFirestoreQuota(db);
   const uid = 'assistant-verified';
   const owner = quotaOwner(uid);
@@ -624,7 +633,7 @@ test('assistant quota is server-only even when the browser knows the precise doc
     assert.deepEqual(Object.keys(userData).sort(), ['count', 'day', 'last']);
     assert.equal(JSON.stringify({ stored, userData }).includes(uid), false);
 
-    for (const context of [env.unauthenticatedContext(), env.authenticatedContext(uid, { email_verified: true, admin: true })]) {
+    for (const context of [quotaEnv.unauthenticatedContext(), quotaEnv.authenticatedContext(uid, { email_verified: true, admin: true })]) {
       const client = context.firestore();
       for (const id of ['service', userId]) {
         const ref = doc(client, quotaCollection, id);
@@ -636,6 +645,12 @@ test('assistant quota is server-only even when the browser knows the precise doc
       await assertFails(getDocs(query(collection(client, quotaCollection), limit(2))));
     }
     assert.equal((await service.get()).data().count, 1);
+    const main = new Firestore({ projectId });
+    try {
+      const [globalDoc, userDoc] = await main.getAll(main.doc(quotaCollection + '/service'), main.doc(quotaCollection + '/' + userId));
+      assert.equal(globalDoc.exists, false);
+      assert.equal(userDoc.exists, false);
+    } finally { await main.terminate(); }
   } finally { await quota.close(); }
 });
 
@@ -659,8 +674,9 @@ test('independent server processes share the global count and persist reservatio
 test('Firestore quota enforces UTC windows, cooldown, global concurrency, and fenced release', async () => {
   const start = Date.parse('2026-12-10T23:59:58Z');
   let now = start;
-  const db = createQuotaFirestore(assistantQuotaEnv);
-  assert.ok(db);
+  const client = createQuotaFirestore(assistantQuotaEnv);
+  assert.ok(client);
+  const { db } = client;
   const quota = openFirestoreQuota(db, { ...freeLimits, perUser: 2, parallel: 1 }, () => now);
   try {
     const first = await quota.acquire('alice');
@@ -688,8 +704,11 @@ test('Firestore quota enforces UTC windows, cooldown, global concurrency, and fe
 
 test('backend selection rejects an emulator endpoint for production and a mismatched Firebase project', () => {
   assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, NODE_ENV: 'production' }), undefined);
-  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_FIREBASE_PROJECT_ID: 'smakota2026-9ab79' }), undefined);
+  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_QUOTA_PROJECT_ID: 'demo-smakota' }), undefined);
   assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_AUTH_EMULATOR: '0' }), undefined);
+  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_QUOTA_PROJECT_ID: undefined }), undefined);
+  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_AUTH_PROJECT_ID: 'demo-smakota-quota' }), undefined);
+  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_QUOTA_BACKEND: 'sqlite' }), undefined);
 });
 
 test('the HTTP route selects Firestore and cannot reset usage by changing body identity', async () => {
@@ -716,4 +735,51 @@ test('the HTTP route selects Firestore and cannot reset usage by changing body i
     assert.deepEqual(await rejected.json(), { error: 'quota' });
     assert.equal(modelCalls, 1);
   } finally { await new Promise((resolve) => server.close(resolve)); close(); }
+});
+
+test('readiness diagnostics commit a probe in the isolated database without retaining a document or consuming quota', async () => {
+  const client = createQuotaFirestore(assistantQuotaEnv);
+  assert.ok(client);
+  try {
+    const result = await runAssistantDiagnostics({ ...assistantQuotaEnv, GEMINI_API_KEY: 'fixture', ASSISTANT_AUTH_API_KEY: 'fixture' });
+    assert.equal(result.adc, 'emulated');
+    assert.equal(result.quotaRead, 'ok');
+    assert.equal(result.quotaTransaction, 'ok');
+    assert.equal(result.ready, true);
+    assert.equal((await client.db.collection(quotaCollection).get()).size, 0);
+  } finally { await client.db.terminate(); }
+});
+
+test('quota retention removes only inactive hashed-counter documents on UTC rollover', async () => {
+  const client = createQuotaFirestore(assistantQuotaEnv);
+  assert.ok(client);
+  const now = Date.parse('2026-12-10T10:00:00Z');
+  const dayMs = 86_400_000;
+  const today = Math.floor(now / dayMs);
+  const collection = client.db.collection(quotaCollection);
+  const active = collection.doc('user-' + quotaOwner('active'));
+  const stale = collection.doc('user-' + quotaOwner('stale'));
+  const other = collection.doc('unexpected');
+  const quota = openFirestoreQuota(client.db, freeLimits, () => now);
+  try {
+    await Promise.all([
+      collection.doc('service').set({ day: today - 1, count: 3, leases: [] }),
+      stale.set({ day: today - 31, count: 1, last: now - 31 * dayMs }),
+      active.set({ day: today - 1, count: 3, last: now - dayMs }),
+      other.set({ day: today - 31, count: 99, last: now - 31 * dayMs }),
+    ]);
+    const admitted = await quota.acquire('newcomer');
+    assert.equal(admitted.error, undefined);
+    await admitted.release();
+    let records;
+    for (let i = 0; i < 25; i++) {
+      records = await client.db.getAll(stale, active, other, collection.doc('service'));
+      if (!records[0].exists) break;
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    }
+    assert.equal(records[0].exists, false);
+    assert.equal(records[1].data().count, 3);
+    assert.equal(records[2].exists, true);
+    assert.equal(records[3].data().count, 1);
+  } finally { await quota.close(); }
 });
