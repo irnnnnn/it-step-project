@@ -737,17 +737,34 @@ test('the HTTP route selects Firestore and cannot reset usage by changing body i
   } finally { await new Promise((resolve) => server.close(resolve)); close(); }
 });
 
-test('readiness diagnostics commit a probe in the isolated database without retaining a document or consuming quota', async () => {
-  const client = createQuotaFirestore(assistantQuotaEnv);
-  assert.ok(client);
-  try {
-    const result = await runAssistantDiagnostics({ ...assistantQuotaEnv, GEMINI_API_KEY: 'fixture', ASSISTANT_AUTH_API_KEY: 'fixture' });
-    assert.equal(result.adc, 'emulated');
-    assert.equal(result.quotaRead, 'ok');
-    assert.equal(result.quotaTransaction, 'ok');
-    assert.equal(result.ready, true);
-    assert.equal((await client.db.collection(quotaCollection).get()).size, 0);
-  } finally { await client.db.terminate(); }
+test('readiness diagnostics verify an atomic probe with gRPC and REST without leaving documents', async () => {
+  for (const transport of ['grpc', 'rest']) {
+    const config = { ...assistantQuotaEnv, GEMINI_API_KEY: 'fixture', ASSISTANT_AUTH_API_KEY: 'fixture',
+      ASSISTANT_FIRESTORE_TRANSPORT: transport };
+    const events = [];
+    const result = await runAssistantDiagnostics(config, { emit: (event) => events.push(event) });
+    assert.equal(result.ready, true, JSON.stringify(events));
+    assert.equal(events.find(({ stage }) => stage === 'adc_access_token').code, 'EMULATOR');
+    assert.equal(events.find(({ stage }) => stage === 'firestore_api').status, 'ok');
+    assert.equal(events.find(({ stage }) => stage === 'transaction').status, 'ok');
+    assert.equal(events.find(({ stage }) => stage === 'document_delete').status, 'ok');
+    const client = createQuotaFirestore(config);
+    assert.ok(client);
+    let quota;
+    try {
+      assert.equal((await client.db.collection(quotaCollection).get()).size, 0);
+      if (transport === 'rest') {
+        quota = openFirestoreQuota(client.db);
+        const reservation = await quota.acquire('rest-quota-test');
+        assert.equal(reservation.error, undefined);
+        assert.equal((await quota.acquire('rest-quota-test')).error, 'rate');
+        await reservation.release();
+        const record = await client.db.collection(quotaCollection).doc('service').get();
+        assert.equal(record.data().count, 1);
+        assert.deepEqual(record.data().leases, []);
+      }
+    } finally { await (quota ? quota.close() : client.db.terminate()); }
+  }
 });
 
 test('quota retention removes only inactive hashed-counter documents on UTC rollover', async () => {

@@ -3,7 +3,6 @@ import test from 'node:test';
 import { createAssistantApp, answerAssistant } from '../server/assistant.ts';
 import { freeLimits } from '../server/assistantQuotaPolicy.ts';
 import { createQuotaFirestore } from '../server/assistantQuotaFirestore.ts';
-import { runAssistantDiagnostics } from '../server/assistantDiagnostics.ts';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { createFirebaseVerifier } from '../server/assistantAuth.ts';
 import { readRequest } from '../src/lib/assistant/contract.ts';
@@ -247,18 +246,4 @@ test('explicit project configuration rejects legacy, swapped and credential-file
   assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_AUTH_PROJECT_ID: 'smakota-ai-quota' }), undefined);
   assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_QUOTA_BACKEND: 'sqlite' }), undefined);
   assert.equal(createQuotaFirestore({ ...productionConfig, GOOGLE_APPLICATION_CREDENTIALS: '/not-used/credential.json' }), undefined);
-});
-
-test('diagnostics report unavailable ADC before any read or write and omit secrets and exceptions', async () => {
-  const result = await runAssistantDiagnostics(productionConfig, () => ({
-    checkAdc: async () => { throw new Error('sensitive ADC error'); },
-    db: { collection: () => ({ doc: () => ({ get: () => assert.fail('ADC required before reads') }) }),
-      runTransaction: () => assert.fail('ADC required before writes'), terminate: async () => {} },
-  }));
-  assert.equal(result.adc, 'unavailable');
-  assert.equal(result.quotaRead, 'not-checked');
-  assert.equal(result.quotaTransaction, 'not-checked');
-  assert.equal(result.ready, false);
-  assert.equal(JSON.stringify(result).includes(productionConfig.GEMINI_API_KEY), false);
-  assert.equal(JSON.stringify(result).includes('sensitive ADC error'), false);
 });

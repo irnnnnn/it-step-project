@@ -9,6 +9,7 @@ import { acceptsGenerated, assistantCatalog, commonIngredients, compatible, empt
   rankAssistantCandidates, verifiedSubstitutions } from '@/src/lib/assistant/food';
 import { createFirebaseVerifier } from './assistantAuth';
 import { readAssistantConfig } from './assistantConfig';
+import { logAssistantDiagnostic, runAssistantDiagnostics } from './assistantDiagnostics';
 import { createGeminiModel } from './assistantModel';
 import { generationTimeout, readQuotaLimits, type AssistantQuota, type QuotaDecision } from './assistantQuotaPolicy';
 
@@ -127,8 +128,8 @@ type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuo
 
 export function createAssistantRouter(env = process.env, overrides: Dependencies = {}) {
   const router = express.Router();
-  const { key, model, validModel, firestore, authProject, quotaProject } = readAssistantConfig(env);
-  const configuredQuota = overrides.quota || (firestore && authProject && quotaProject);
+  const { key, model, validModel, firestore, authProject, quotaProject, transport } = readAssistantConfig(env);
+  const configuredQuota = overrides.quota || (firestore && authProject && quotaProject && transport);
   const enabled = env.ASSISTANT_ENABLED === '1' && env.ASSISTANT_RUN_DIAGNOSTICS !== '1' &&
     validModel && Boolean(configuredQuota && (overrides.generate || key));
   const verify = enabled ? overrides.verify ?? createFirebaseVerifier(env) : undefined;
@@ -197,21 +198,13 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
 
 export function createAssistantApp(env = process.env, overrides: Dependencies = {}) {
   const app = express();
-  if (env.ASSISTANT_RUN_DIAGNOSTICS === '1') {
-    void import('./assistantDiagnostics').then(async ({ diagnosticsTimeoutMs, runAssistantDiagnostics }) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const result = await Promise.race([
-          runAssistantDiagnostics(env),
-          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), diagnosticsTimeoutMs); }),
-        ]);
-        console.info('Assistant diagnostics', JSON.stringify(result));
-      } finally { clearTimeout(timer); }
-    }).catch(() => console.warn('Assistant diagnostics: unavailable or timed out.'));
-  }
+  const diagnostics = env.ASSISTANT_RUN_DIAGNOSTICS === '1' ? runAssistantDiagnostics(env).catch(() => {
+    logAssistantDiagnostic({ event: 'assistant_diagnostics', severity: 'WARNING', stage: 'readiness',
+      status: 'error', code: 'UNKNOWN', ready: false, durationMs: 0 });
+  }) : undefined;
   app.disable('x-powered-by');
   const { router, close } = createAssistantRouter(env, overrides);
   app.use('/api', router);
   app.use('/api', (_req, res) => res.sendStatus(404));
-  return { app, close };
+  return { app, close, diagnostics };
 }

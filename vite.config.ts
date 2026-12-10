@@ -22,7 +22,8 @@ export default defineConfig(({ mode }) => {
           const { createAssistantApp } = await tsImport('./server/assistant.ts', {
             parentURL: import.meta.url, tsconfig: path.join(projectRoot, 'tsconfig.json'),
           }) as typeof import('./server/assistant');
-          const { app, close } = createAssistantApp({ ...loadEnv(mode, projectRoot, ''), ...process.env });
+          const { app, close, diagnostics } = createAssistantApp({ ...loadEnv(mode, projectRoot, ''), ...process.env });
+          await diagnostics;
           server.middlewares.use(app);
           server.httpServer?.once('close', close);
         },
