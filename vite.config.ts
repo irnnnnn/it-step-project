@@ -3,16 +3,29 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {defineConfig, type ResolvedConfig} from 'vite';
+import {defineConfig, loadEnv, type ResolvedConfig} from 'vite';
 
 const projectRoot = fileURLToPath(new URL('.', import.meta.url));
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   let buildConfig: ResolvedConfig;
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'smakota-assistant-api',
+        apply: 'serve',
+        async configureServer(server) {
+          const { tsImport } = await import('tsx/esm/api');
+          const { createAssistantApp } = await tsImport('./server/assistant.ts', {
+            parentURL: import.meta.url, tsconfig: path.join(projectRoot, 'tsconfig.json'),
+          }) as typeof import('./server/assistant');
+          const { app, close } = createAssistantApp({ ...loadEnv(mode, projectRoot, ''), ...process.env });
+          server.middlewares.use(app);
+          server.httpServer?.once('close', close);
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -39,6 +52,7 @@ export default defineConfig(() => {
       },
     },
     server: {
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/*.sqlite*', '**/server/**'] },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

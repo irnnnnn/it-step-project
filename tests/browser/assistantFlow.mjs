@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict';
+import express from 'express';
+import { readFile, readdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { build } from 'vite';
+import { chromium, devices, expect, webkit } from 'playwright/test';
+import { initializeApp, deleteApp } from 'firebase/app';
+import { applyActionCode, connectAuthEmulator, createUserWithEmailAndPassword, getAuth, sendEmailVerification } from 'firebase/auth';
+import { createAssistantApp } from '../../server/assistant.ts';
+import { freeLimits, openAssistantQuota } from '../../server/assistantQuota.ts';
+
+assert.equal(process.env.GCLOUD_PROJECT, 'demo-smakota');
+const emulator = 'http://127.0.0.1:9099';
+const apiKey = 'AIza' + 'a'.repeat(35);
+const secret = 'TEST_SERVER_SECRET_SHOULD_NEVER_BE_IN_PUBLIC_ASSETS';
+Object.assign(process.env, { GEMINI_API_KEY: secret, VITE_FIREBASE_API_KEY: apiKey,
+  VITE_FIREBASE_PROJECT_ID: 'demo-smakota', VITE_FIREBASE_AUTH_DOMAIN: 'demo-smakota.firebaseapp.com',
+  VITE_FIREBASE_APP_ID: '1:123:web:abc', VITE_FIREBASE_USE_EMULATORS: 'true' });
+
+const out = resolve(process.env.SMAKOTA_AI_TEST_DIST ?? 'dist');
+await build({ logLevel: 'error', build: { outDir: out } });
+const assets = join(out, 'assets');
+const js = (await readdir(assets)).filter((file) => file.endsWith('.js'));
+assert.ok(js.some((file) => file.startsWith('AssistantPage-')));
+for (const file of js) {
+  const text = await readFile(join(assets, file), 'utf8');
+  assert.equal(text.includes(secret), false);
+  assert.equal(text.includes('generativelanguage.googleapis.com'), false);
+}
+const html = await readFile(join(out, 'index.html'), 'utf8');
+assert.equal(html.includes('AssistantPage-'), false);
+
+let count = 0;
+let simulatedFailures = 0;
+const quota = openAssistantQuota(':memory:', { ...freeLimits, intervalMs: 0, perUser: 28 });
+const { app } = createAssistantApp({
+  NODE_ENV: 'development', ASSISTANT_ENABLED: '1', ASSISTANT_AUTH_EMULATOR: '1', VITE_FIREBASE_PROJECT_ID: 'demo-smakota',
+  VITE_FIREBASE_API_KEY: apiKey,
+}, { quota, generate: async (input, signal) => {
+  count++;
+  const serialized = JSON.stringify(input);
+  assert.ok(!serialized.includes('@example.test') && !serialized.includes(secret));
+  if (input.request.includes('slow reply')) await new Promise((resolve) => {
+    const timer = setTimeout(resolve, 1700);
+    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+  if (input.request.includes('simulate failure') && simulatedFailures++ === 0) throw new Error('private provider failure');
+  if (input.intent === 'plan') return { answer: 'Ready to calculate a preview.', recipeIds: [], plan: { days: 1, meals: ['dinner'], budget: 1500, servings: 3 } };
+  if (input.request.includes('carrot draft')) return {
+    answer: 'A draft with apple and carrot.', recipeIds: [],
+    generated: { title: 'Салат із моркви та яблук по-домашньому', description: 'Соковитий салат із двох інгредієнтів.',
+      servings: 2, minutes: 10, appliances: [], ingredients: [
+        { id: 'carrot', quantity: 150, unit: 'g' }, { id: 'apples', quantity: 150, unit: 'g' }],
+      steps: ['Помий моркву та яблука.', 'Натри їх тонкою стружкою.', 'Перемішай і подавай.'] },
+  };
+  return { answer: 'Ось добірка з каталогу.', recipeIds: input.candidates.slice(0, 1).map(({ id }) => id) };
+} });
+app.use(express.static(out));
+app.get('*', (_req, res) => res.sendFile(join(out, 'index.html')));
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+const origin = 'http://127.0.0.1:' + server.address().port;
+const firebase = initializeApp({ projectId: 'demo-smakota', apiKey }, 'assistant-browser-fixtures');
+const auth = getAuth(firebase);
+connectAuthEmulator(auth, emulator, { disableWarnings: true });
+const password = 'DemoAssistant1!';
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+
+async function verifiedAccount(email) {
+  const { user } = await createUserWithEmailAndPassword(auth, email, password);
+  await sendEmailVerification(user);
+  let oob;
+  await expect.poll(async () => {
+    const { oobCodes } = await (await fetch(emulator + '/emulator/v1/projects/demo-smakota/oobCodes')).json();
+    oob = oobCodes.find((code) => code.email === email && code.requestType === 'VERIFY_EMAIL')?.oobCode;
+    return Boolean(oob);
+  }).toBe(true);
+  await applyActionCode(auth, oob);
+}
+
+async function runUi(engine, mobile, email, otherEmail) {
+  const browser = await engine.launch(mobile ? {} : { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
+  const context = await browser.newContext({ ...(mobile ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } }),
+    reducedMotion: 'reduce' });
+  await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', ({ message }) => {
+    if (!mobile || !/127\.0\.0\.1:8088\/google\.firestore\.v1\.Firestore\/Listen\/channel\?.*due to access control checks\./.test(message)) errors.push(message);
+  });
+  try {
+    await page.goto(origin + '/assistant');
+    await expect(button(page, 'Відкрити профіль')).toBeVisible();
+    const rejected = await page.request.post(origin + '/api/assistant', { data: { message: 'guest', intent: 'ideas', language: 'en' } });
+    assert.equal(rejected.status(), 401);
+    await button(page, 'Відкрити профіль').click();
+    await page.getByLabel('Електронна пошта', { exact: true }).fill(email);
+    await page.getByLabel('Пароль', { exact: true }).fill(password);
+    await button(page, 'Увійти').click();
+    await expect(page.getByRole('heading', { name: 'Мій профіль' })).toBeVisible();
+    if (!mobile) {
+      await page.goto(origin + '/shopping-list');
+      await button(page, 'У магазині').click();
+      await page.getByLabel('Магазин для покупок').selectOption('atb');
+      await expect(page.getByLabel('Магазин для покупок')).toHaveValue('atb');
+    }
+    await page.goto(origin + '/assistant');
+    const waitForRequest = () => page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/assistant'));
+    const send = async (text) => {
+      await page.getByRole('textbox', { name: 'Твоє запитання' }).fill(text);
+      const lookup = waitForRequest();
+      await button(page, 'Надіслати').click();
+      return lookup;
+    };
+    const first = await send('Vegetable ragout');
+    assert.equal(first.postDataJSON().context, undefined);
+    assert.deepEqual(first.postDataJSON().candidates, []);
+    await expect(button(page, 'Відкрити рецепт').first()).toBeVisible({ timeout: 10000 });
+    await button(page, 'Відкрити рецепт').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Запитати про заміну' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await button(page, 'Додати до меню').click();
+    await expect(button(page, 'Підтвердити додавання до меню')).toBeVisible();
+    await button(page, 'Закрити').click();
+
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 780 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    }
+    if (mobile) {
+      await button(page, 'EN').click();
+      await expect(page.getByRole('heading', { name: 'Cooking assistant' })).toBeVisible();
+      await button(page, 'Switch to dark theme').click();
+      await expect(page.locator('html')).toHaveClass(/dark/);
+      await page.setViewportSize({ width: 320, height: 780 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      assert.deepEqual(errors, []);
+      return;
+    }
+
+    await button(page, 'Переглянути покупки').click();
+    await expect(page.getByRole('heading', { name: 'Покупки для рецепта' })).toBeVisible();
+    await expect(page.getByText('Упаковки додано до списку покупок.')).toHaveCount(0);
+    await button(page, 'Підтвердити додавання упаковок').click();
+    await expect(page.getByText('Упаковки додано до списку покупок.')).toBeVisible();
+
+    await page.getByText('Історія розмов', { exact: true }).click();
+    await page.getByLabel('Зберігати історію').click();
+    await expect(page.getByLabel('Зберігати історію')).toBeChecked();
+    await button(page, 'Перейменувати').click();
+    await page.getByRole('textbox', { name: 'Назва розмови' }).fill('Перша розмова');
+    await button(page, 'Зберегти').click();
+    await expect(button(page, 'Перша розмова')).toBeVisible();
+    await button(page, 'Нова розмова').click();
+
+    await page.getByLabel('Врахувати мої дані').check();
+    const draft = await send('Make a carrot draft');
+    assert.ok(draft.postDataJSON().context);
+    assert.ok(draft.postDataJSON().candidates.length <= 8);
+    await expect(page.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' })).toBeVisible();
+    await button(page, 'Зберегти в кулінарну книгу').click();
+    await button(page, 'Підтвердити збереження').click();
+    await expect(page.getByText('Збережено на цьому пристрої.', { exact: true })).toBeVisible();
+    await page.goto(origin + '/cookbook');
+    await page.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
+    await expect(page.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' })).toBeVisible();
+
+    await page.goto(origin + '/assistant?intent=plan');
+    await button(page, 'Надіслати').click();
+    await button(page, 'Розрахувати попереднє меню').click();
+    await expect(page.getByRole('heading', { name: 'Попереднє меню' })).toBeVisible();
+    await button(page, 'Підтвердити додавання страв').click();
+    await expect(page.getByText('Меню збережено. Список покупок оновлено.', { exact: true })).toBeVisible();
+    await page.goto(origin + '/assistant?intent=shopping');
+    await button(page, 'Надіслати').click();
+    await expect(page.getByRole('heading', { name: 'Порівняння поточного кошика' })).toBeVisible();
+    await expect(button(page, 'Відкрити список і порівняння')).toBeVisible();
+
+    await page.goto(origin + '/assistant');
+    await send('simulate failure');
+    await expect(page.getByRole('alert').getByText('Помічник не відповів. Спробуй ще раз.')).toBeVisible();
+    await button(page, 'Повторити').click();
+    await expect(button(page, 'Відкрити рецепт').first()).toBeVisible();
+    await context.setOffline(true);
+    await page.getByRole('textbox', { name: 'Твоє запитання' }).fill('offline prompt');
+    await button(page, 'Надіслати').click();
+    await expect(page.getByRole('alert').getByText('Немає підключення до інтернету.')).toBeVisible();
+    await context.setOffline(false);
+    const beforeSlow = count;
+    await send('slow reply');
+    await expect.poll(() => count).toBeGreaterThan(beforeSlow);
+    await button(page, 'Зупинити').click();
+    await expect(page.getByText('Генерацію зупинено.')).toBeVisible();
+
+    // The cancelled request still occupies its server lease until the outcome is known.
+    await page.goto(origin + '/assistant');
+    await page.getByText('Історія розмов', { exact: true }).click();
+    await expect(button(page, 'Перша розмова')).toBeVisible();
+    await button(page, 'Перша розмова').click();
+    await button(page, 'Видалити розмову').click();
+    await button(page, 'Підтвердити видалення').click();
+    await expect(button(page, 'Перша розмова')).toHaveCount(0);
+    await button(page, 'Очистити історію').click();
+    await button(page, 'Підтвердити').click();
+    await expect(button(page, 'Очистити історію')).toHaveCount(0);
+    await page.goto(origin + '/account');
+    await button(page, 'Вийти з акаунта').click();
+    await page.getByLabel('Електронна пошта', { exact: true }).fill(otherEmail);
+    await page.getByLabel('Пароль', { exact: true }).fill(password);
+    await button(page, 'Увійти').click();
+    await expect(page.getByRole('heading', { name: 'Мій профіль' })).toBeVisible();
+    await page.goto(origin + '/cookbook');
+    await page.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
+    await expect(page.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' })).toHaveCount(0);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); await browser.close(); }
+}
+
+try {
+  const primary = 'assistant-browser@example.test';
+  const secondary = 'assistant-webkit@example.test';
+  await verifiedAccount(primary);
+  await verifiedAccount(secondary);
+  await runUi(chromium, false, primary, secondary);
+  if (process.env.SMAKOTA_TEST_WEBKIT === '1') {
+    await runUi(webkit, true, secondary);
+  }
+  assert.ok(count >= 5);
+  console.log('Assistant browser scenarios passed against Auth/Firestore Emulators and controlled model responses.');
+} finally {
+  await deleteApp(firebase);
+  await new Promise((resolve) => server.close(resolve));
+  quota.close();
+}

@@ -41,6 +41,7 @@ export const NAV_EN: Record<NavItem['href'], string> = {
   '/menu': 'My Menu',
   '/account': 'My profile',
   '/shopping-list': 'Shopping List',
+  '/assistant': 'Cooking assistant',
 };
 
 export const HERO_EN = {

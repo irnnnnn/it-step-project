@@ -1,0 +1,52 @@
+import { WEEK_DAYS } from '@/src/data/planner';
+import { SUPERMARKETS } from '@/src/data/supermarkets';
+import { calculateGroceries, getPlannedServings } from '@/src/lib/groceryRequirements';
+import { accountGenerationPreferences } from '@/src/lib/accountPlanning';
+import { assessMenuCoverage, fillEmptyMenuSlots, getMenuSlots, getResolvedMenuSelections, resolveMenuEntries, type AutoMenuOptions } from '@/src/lib/mealPlan';
+import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
+import { totalRecipeMinutes } from '@/src/lib/menuPreferences';
+import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
+import type { useCart } from '@/src/context/CartContext';
+import type { usePlanner } from '@/src/context/PlannerContext';
+import type { usePersonalization } from '@/src/context/PersonalizationContext';
+import type { useRecommendations } from '@/src/context/useRecommendations';
+import type { PlanRequest } from './contract';
+import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
+import { assistantCatalog, compatible } from './food';
+
+export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRestrictions,
+  planner: ReturnType<typeof usePlanner>, cart: ReturnType<typeof useCart>, profile: ReturnType<typeof usePersonalization>,
+  model: ReturnType<typeof useRecommendations>) {
+  const { menuEntries, recipeRestrictions, selectedDays, selectedMeals, diners, plannedServings, weeklyBudget } = planner;
+  const days = request.days ? WEEK_DAYS.slice(0, request.days).map(({ id }) => id) : selectedDays;
+  const meals = request.meals.length ? request.meals : selectedMeals;
+  const alteredDiners = request.adults !== undefined || request.children !== undefined;
+  const servings = request.servings ?? (alteredDiners ? getPlannedServings({ adults: request.adults ?? diners.adults,
+    children: request.children ?? diners.children }) : plannedServings);
+  const budget = request.budget ?? weeklyBudget;
+  const store = cart.selectedStore ?? SUPERMARKETS[0];
+  const evaluate = createMenuBudgetEvaluator(cart.planningPantryStock, store, cart.budgetBasket);
+  const rows = resolveMenuEntries(menuEntries, assistantCatalog, recipeRestrictions, undefined, cart.preparedMenuBatches);
+  const existingIncompatible = rows.filter(({ recipe }) => recipe && !compatible(recipe, restrictions)).length;
+  const recipes = [...assistantCatalog.values()].flatMap((original) => {
+    if (request.maxMinutes && totalRecipeMinutes(original) > request.maxMinutes) return [];
+    const recipe = compatible(original, recipeRestrictions, restrictions);
+    return recipe ? [applyRecipeSubstitutions(recipe, planner.recipeSubstitutions[recipe.id], recipeRestrictions)]
+      .filter((item) => compatible(item, recipeRestrictions, restrictions)) : [];
+  });
+  const options: AutoMenuOptions = {
+    slots: getMenuSlots(days, meals), recipes, servings, evaluate, weeklyBudget: budget,
+    resolvedEntries: rows, excludedRecipeIds: planner.excludedRecipeIds, children: request.children ?? diners.children,
+    selectedVibes: planner.selectedVibes, preferences: accountGenerationPreferences(planner.menuPreferences, profile.food),
+    recipePreference: (recipe) => (model.evaluate(recipe)?.score ?? 0) / 8, preparedBatches: cart.preparedMenuBatches,
+  };
+  const draft = fillEmptyMenuSlots(menuEntries, options);
+  const original = new Set(menuEntries.map(({ id }) => id));
+  const added = draft.filter(({ id }) => !original.has(id));
+  const updated = resolveMenuEntries(draft, assistantCatalog, recipeRestrictions, undefined, cart.preparedMenuBatches);
+  const selections = getResolvedMenuSelections(updated, undefined, cart.preparedMenuBatches);
+  const quote = withMenuConflicts(evaluate(selections), updated.filter(({ conflict }) => conflict).length);
+  const coverage = assessMenuCoverage(draft, { ...options, resolvedEntries: updated });
+  const groceries = calculateGroceries(selections, cart.planningPantryStock, store);
+  return { draft, added, quote, coverage, budget, groceries, store, existingIncompatible };
+}

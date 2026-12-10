@@ -1,3 +1,4 @@
+import { AssistantLink } from '@/src/components/assistant/AssistantLink';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, Copy, ListChecks, PackageCheck, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
@@ -148,6 +149,7 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
           </Button>
         </div>
       </header>
+      {!inStore && <AssistantLink intent="shopping">{t("Як оптимізувати покупки?", "How can I optimize shopping?")}</AssistantLink>}
 
       {!inStore && <StoreBasketComparison stores={stores} selectedStore={activeStore}
         comparison={storeComparison} customCount={customItems.length} loading={planLoading}

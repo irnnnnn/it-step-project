@@ -1,3 +1,4 @@
+import { AssistantLink } from '@/src/components/assistant/AssistantLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Clock, CookingPot, Minus, Plus, RefreshCw, Users } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -294,6 +295,10 @@ function RecipeDetails({
               <DialogDescription className="mt-3 text-[15px]">
                 {localized.shortDescription}
               </DialogDescription>
+              <div className="mt-2 flex flex-wrap gap-x-2">
+                <AssistantLink intent="recipe" recipeId={recipe.id}>{t('Запитати про приготування', 'Ask about cooking')}</AssistantLink>
+                <AssistantLink intent="substitute" recipeId={recipe.id}>{t('Запитати про заміну', 'Ask about substitutions')}</AssistantLink>
+              </div>
 
               {localized.steps.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2">
                 {!menuCooked && <Button ref={startButton} type="button" disabled={starting} onClick={() => void prepareAttempt('cook')}>

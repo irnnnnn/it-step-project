@@ -47,7 +47,7 @@ interface PlannerContextValue extends PlannerState {
   clearMenuExclusions: () => void;
   confirmPantryForPlan: (usePantry: boolean) => void;
   updateMenu: PlannerSetter<'menuEntries'>;
-  commitGeneratedMenu: (expected: MenuEntry[], generated: MenuEntry[]) => Promise<boolean>;
+  commitGeneratedMenu: (expected: MenuEntry[], generated: MenuEntry[], confirmedBudget?: number) => Promise<boolean>;
   selectMenuWeek: (week: string) => void;
   copyPreviousWeek: () => Promise<boolean>;
   saveMenuEntry: (draft: MenuEntryDraft) => void;
@@ -172,12 +172,14 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       clearMenuExclusions: () => setState((prev) => ({ ...prev, excludedRecipeIds: [] })),
       confirmPantryForPlan: (usePantryForPlan: boolean) => setState((prev) => ({ ...prev, usePantryForPlan, activeStep: 'budget' })),
       updateMenu,
-      commitGeneratedMenu: async (expected, generated) => {
+      commitGeneratedMenu: async (expected, generated, confirmedBudget) => {
+        if (confirmedBudget !== undefined && !isBoundedInteger(confirmedBudget, 0, 15000)) return false;
         const before = JSON.stringify(restoreMenuEntries(expected));
         const saved = await persist((previous) => {
           if (previous.menuWeek !== state.menuWeek ||
+              (confirmedBudget !== undefined && previous.weeklyBudget !== state.weeklyBudget) ||
               JSON.stringify(restoreMenuEntries(previous.menuEntries)) !== before) return previous;
-          return { ...previous, menuEntries: generated, hasInitializedPlan: true };
+          return { ...previous, menuEntries: generated, hasInitializedPlan: true, weeklyBudget: confirmedBudget ?? previous.weeklyBudget };
         });
         return saved.menuEntries === generated && saved.hasInitializedPlan;
       },
@@ -256,7 +258,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         return enabled ? applyAccountMenuDefaults(next, food, household, shopping, goals.goal) : next;
       }),
     };
-  }, [persist, state.menuWeek, cartKey, storage, enabled, food, goals.goal, household, shopping]);
+  }, [persist, state.menuWeek, state.weeklyBudget, cartKey, storage, enabled, food, goals.goal, household, shopping]);
 
   const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances } = state;
   const recipeRestrictions = useMemo<RecipeRestrictions>(() => {
