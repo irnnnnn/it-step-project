@@ -41,8 +41,8 @@ assert.equal(html.includes('AssistantPage-'), false);
 let count = 0;
 let simulatedFailures = 0;
 const assistantEnv = {
-  NODE_ENV: 'development', ASSISTANT_ENABLED: '1', ASSISTANT_AUTH_EMULATOR: '1', ASSISTANT_AUTH_PROJECT_ID: 'demo-smakota',
-  ASSISTANT_QUOTA_PROJECT_ID: 'demo-smakota-quota', ASSISTANT_QUOTA_BACKEND: 'firestore', ASSISTANT_AUTH_API_KEY: apiKey,
+  NODE_ENV: 'development', ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0', ASSISTANT_AUTH_EMULATOR: '1',
+  VITE_FIREBASE_API_KEY: apiKey, VITE_FIREBASE_PROJECT_ID: 'demo-smakota',
 };
 const quotaClient = createQuotaFirestore(assistantEnv);
 assert.ok(quotaClient);

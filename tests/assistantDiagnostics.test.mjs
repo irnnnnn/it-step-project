@@ -1,18 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runAssistantDiagnostics } from '../server/assistantDiagnostics.ts';
+import { readAssistantConfig } from '../server/assistantConfig.ts';
 
 const env = {
   NODE_ENV: 'production',
-  ASSISTANT_AUTH_PROJECT_ID: 'smakota2026-9ab79',
-  ASSISTANT_AUTH_API_KEY: 'test-private-web-api-marker',
-  ASSISTANT_QUOTA_PROJECT_ID: 'smakota-ai-quota',
-  ASSISTANT_QUOTA_BACKEND: 'firestore',
+  VITE_FIREBASE_API_KEY: 'AIza' + 'b'.repeat(35),
   GEMINI_API_KEY: 'test-private-gemini-marker',
 };
 const privateToken = 'test-private-access-token-marker';
 const privateError = 'private-error-marker';
-const stages = ['environment', 'gemini_config', 'auth_project', 'quota_project', 'adc_init', 'adc_access_token',
+const stages = ['environment', 'runtime_controls', 'gemini_config', 'auth_project', 'quota_project', 'auth_api', 'adc_init', 'adc_access_token',
   'firestore_sdk', 'firestore_api', 'document_read', 'transaction', 'document_delete', 'firestore_close', 'readiness'];
 
 function fixture(failStage, failure, stalled = false) {
@@ -54,13 +52,18 @@ function fixture(failStage, failure, stalled = false) {
       return call('firestore_api');
     },
   };
-  return { backend, calls, writes, probe };
+  const checkAuthKey = async (key) => {
+    assert.equal(key, env.VITE_FIREBASE_API_KEY);
+    return call('auth_api');
+  };
+  return { backend, calls, writes, probe, checkAuthKey };
 }
 
 async function diagnose(testFixture, options = {}, config = env) {
   const events = [];
   const result = await runAssistantDiagnostics(config, {
     loadBackend: async () => testFixture.backend,
+    checkAuthKey: testFixture.checkAuthKey,
     emit: (event) => events.push(event),
     ...options,
   });
@@ -69,7 +72,7 @@ async function diagnose(testFixture, options = {}, config = env) {
     assert.equal(event.event, 'assistant_diagnostics');
   }
   const report = JSON.stringify(events);
-  for (const secret of [privateToken, privateError, env.GEMINI_API_KEY, env.ASSISTANT_AUTH_API_KEY]) {
+  for (const secret of [privateToken, privateError, env.GEMINI_API_KEY, env.VITE_FIREBASE_API_KEY]) {
     assert.equal(report.includes(secret), false);
   }
   return { result, events };
@@ -83,9 +86,14 @@ test('diagnostics emit every step before starting the next operation and commit 
     assert.equal(events.at(-1).stage, 'firestore_sdk');
     return original(...args);
   };
-  const result = await runAssistantDiagnostics(env, { loadBackend: async () => mock.backend, emit: (event) => events.push(event) });
+  const result = await runAssistantDiagnostics(env, {
+    loadBackend: async () => mock.backend, checkAuthKey: mock.checkAuthKey, emit: (event) => events.push(event),
+  });
   assert.equal(result.ready, true);
   assert.deepEqual(events.map(({ stage }) => stage), stages);
+  assert.equal(events[0].authKeySource, 'VITE_FIREBASE_API_KEY');
+  assert.equal(Object.keys(events[0].sources).length, 12);
+  assert.ok(Object.values(events[0].sources).every((source) => source === 'default'));
   assert.equal(events.find(({ stage }) => stage === 'firestore_api').transport, 'rest');
   assert.equal(events.find(({ stage }) => stage === 'document_read').transport, 'grpc');
   assert.deepEqual(mock.writes, [['create', mock.probe], ['delete', mock.probe]]);
@@ -95,6 +103,7 @@ test('diagnostics classify access, configuration, provider and network failures 
   const cases = [
     ['PERMISSION_DENIED', 'document_read', { code: 7 }],
     ['PERMISSION_DENIED', 'firestore_api', { response: { status: 403 } }],
+    ['PERMISSION_DENIED', 'auth_api', { status: 403 }],
     ['UNAUTHENTICATED', 'adc_access_token', { response: { status: 401 } }],
     ['DEADLINE_EXCEEDED', 'transaction', { code: 4 }],
     ['UNAVAILABLE', 'document_read', { code: 14 }],
@@ -115,6 +124,7 @@ test('diagnostics classify access, configuration, provider and network failures 
       assert.deepEqual(result, { ready: false, code, failedStage: stage });
       assert.equal(events.find((event) => event.stage === stage).status, 'error');
       assert.equal(events.at(-1).code, code);
+      if (stage === 'auth_api') assert.equal(events.find((event) => event.stage === 'transaction').status, 'ok');
     });
   }
 });
@@ -138,6 +148,48 @@ test('an invalid Firestore transport fails closed before ADC', async () => {
   const { result } = await diagnose(mock, {}, { ...env, ASSISTANT_FIRESTORE_TRANSPORT: 'invalid' });
   assert.deepEqual(result, { ready: false, failedStage: 'quota_project', code: 'CONFIG_INVALID' });
   assert.deepEqual(mock.calls, []);
+});
+
+test('configuration uses central defaults and reports safe overrides without altering project isolation', () => {
+  const config = readAssistantConfig(env);
+  assert.equal(config.enabled, false);
+  assert.equal(config.diagnostics, true);
+  assert.equal(config.model, 'gemini-3.1-flash-lite');
+  assert.equal(config.authProject, 'smakota2026-9ab79');
+  assert.equal(config.quotaProject, 'smakota-ai-quota');
+  assert.equal(config.firestore, true);
+  assert.equal(config.transport, 'grpc');
+  assert.deepEqual(config.limits, { perUser: 5, service: 50, intervalMs: 5000, parallel: 4 });
+  assert.deepEqual(config.missing, []);
+  assert.deepEqual(config.invalid, []);
+  assert.deepEqual(readAssistantConfig({ GEMINI_API_KEY: env.GEMINI_API_KEY }).missing,
+    ['ASSISTANT_AUTH_API_KEY or VITE_FIREBASE_API_KEY']);
+  const key = 'AIza' + 'c'.repeat(35);
+  const overrides = readAssistantConfig({ ...env, ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0',
+    ASSISTANT_AUTH_API_KEY: key, GEMINI_MODEL: 'gemini-override', ASSISTANT_FIRESTORE_TRANSPORT: 'rest',
+    ASSISTANT_USER_DAILY: '3', ASSISTANT_SERVICE_DAILY: '40', ASSISTANT_INTERVAL_MS: '8000', ASSISTANT_PARALLEL: '2' });
+  assert.equal(overrides.enabled, true);
+  assert.equal(overrides.diagnostics, false);
+  assert.equal(overrides.authKeySource, 'ASSISTANT_AUTH_API_KEY');
+  assert.equal(overrides.authApiKey, key);
+  assert.equal(overrides.model, 'gemini-override');
+  assert.equal(overrides.transport, 'rest');
+  assert.equal(overrides.sources.ASSISTANT_QUOTA_PROJECT_ID, 'default');
+  assert.equal(overrides.sources.ASSISTANT_USER_DAILY, 'environment');
+  assert.deepEqual(overrides.limits, { perUser: 3, service: 40, intervalMs: 8000, parallel: 2 });
+});
+
+test('explicit invalid controls, limits, keys or routing cannot silently fall back', async () => {
+  const mock = fixture();
+  const invalid = { ASSISTANT_ENABLED: 'yes', ASSISTANT_RUN_DIAGNOSTICS: '', ASSISTANT_QUOTA_PROJECT_ID: 'smakota2026-9ab79',
+    ASSISTANT_USER_DAILY: '0', ASSISTANT_SERVICE_DAILY: '100001', ASSISTANT_INTERVAL_MS: '5', ASSISTANT_PARALLEL: '1.5',
+    ASSISTANT_AUTH_API_KEY: '', GEMINI_MODEL: '' };
+  const { result, events } = await diagnose(mock, {}, { ...env, ...invalid });
+  assert.deepEqual(result, { ready: false, failedStage: 'runtime_controls', code: 'CONFIG_INVALID' });
+  assert.deepEqual(new Set(events.at(-1).invalid), new Set(Object.keys(invalid)));
+  assert.equal(events[0].sources.ASSISTANT_RUN_DIAGNOSTICS, 'environment');
+  assert.deepEqual(mock.calls, []);
+  assert.ok(readAssistantConfig({ ...env, GEMINI_API_KEY: env.VITE_FIREBASE_API_KEY }).invalid.includes('GEMINI_API_KEY'));
 });
 
 test('stage deadline logs the timeout immediately, aborts HTTPS and skips the writes', async () => {

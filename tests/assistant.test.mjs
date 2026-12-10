@@ -109,7 +109,7 @@ test('endpoint checks authorization, hides sensitive text and handles malformed 
   };
   const knownToken = 'fixture-valid-firebase-token';
   let modelRequests = 0;
-  const { app } = createAssistantApp({ ASSISTANT_ENABLED: '1' }, {
+  const { app } = createAssistantApp({ ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0' }, {
     quota,
     verify: async (token) => token === knownToken ? 'specific-private-uid' : null,
     generate: async (input) => {
@@ -143,9 +143,10 @@ test('endpoint checks authorization, hides sensitive text and handles malformed 
   } finally { await new Promise((resolve) => server.close(resolve)); quota.close(); }
 });
 
-test('disabled assistant needs no key, emulator auth cannot be enabled in production, and storage is explicit', () => {
+test('disabled assistant needs no key and emulator auth cannot be enabled in production', async () => {
   const app = createAssistantApp({});
   assert.equal(typeof app.app, 'function');
+  assert.equal((await app.diagnostics).ready, false);
   assert.equal(createFirebaseVerifier({ NODE_ENV: 'production', ASSISTANT_AUTH_EMULATOR: '1',
     ASSISTANT_AUTH_PROJECT_ID: 'demo-smakota', ASSISTANT_AUTH_API_KEY: 'test' }), undefined);
   assert.deepEqual(assistantHistorySchema.restore({ enabled: false, items: [{ id: 'saved', title: 'old', messages: [] }] }),
@@ -162,14 +163,15 @@ test('assistant uses conservative default limits and fails closed on authorizati
 
   const config = [
     { env: {}, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
+    { env: { ASSISTANT_RUN_DIAGNOSTICS: '0' }, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
     { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '1' }, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
-    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_QUOTA_BACKEND: 'firestore', ASSISTANT_QUOTA_DB: '/tmp/not-a-fallback.sqlite' },
-      dependencies: { verify, generate }, error: 'disabled' },
+    { env: { ASSISTANT_ENABLED: '1' }, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
     { env: { ASSISTANT_ENABLED: '1', ASSISTANT_QUOTA_BACKEND: 'sqlite', ASSISTANT_QUOTA_DB: '/tmp/not-a-fallback.sqlite',
-      ASSISTANT_AUTH_PROJECT_ID: 'smakota2026-9ab79', ASSISTANT_QUOTA_PROJECT_ID: 'smakota-ai-quota' },
-      dependencies: { verify, generate }, error: 'disabled' },
-    { env: { ASSISTANT_ENABLED: '1' }, dependencies: { verify, generate, quota: broken }, error: 'unavailable' },
-    { env: { ASSISTANT_ENABLED: '1' }, dependencies: { verify, generate,
+      ASSISTANT_RUN_DIAGNOSTICS: '0' }, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
+    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0', ASSISTANT_USER_DAILY: '0' },
+      dependencies: { verify, generate, quota: broken }, error: 'disabled' },
+    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0' }, dependencies: { verify, generate, quota: broken }, error: 'unavailable' },
+    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0' }, dependencies: { verify, generate,
       quota: { acquire: () => ({ expiresAt: Date.now() + 500, release() {} }), close() {} } }, error: 'unavailable' },
   ];
   for (const item of config) {
@@ -191,7 +193,7 @@ test('assistant uses conservative default limits and fails closed on authorizati
 const productionConfig = {
   NODE_ENV: 'production',
   ASSISTANT_AUTH_PROJECT_ID: 'smakota2026-9ab79',
-  ASSISTANT_AUTH_API_KEY: 'test-web-key',
+  VITE_FIREBASE_API_KEY: 'AIza' + 'a'.repeat(35),
   ASSISTANT_QUOTA_PROJECT_ID: 'smakota-ai-quota',
   ASSISTANT_QUOTA_BACKEND: 'firestore',
   GEMINI_API_KEY: 'secret-present-only-in-test',
@@ -207,8 +209,9 @@ test('only authentic, unexpired ID tokens for the main Firebase project can reac
     const compact = encoded(header) + '.' + encoded({ ...claims, ...patch });
     return compact + '.' + sign('RSA-SHA256', Buffer.from(compact), privateKey).toString('base64url');
   };
-  let certReads = 0, lookups = 0, disabled = false;
-  const verifier = createFirebaseVerifier(productionConfig, async (url) => {
+  let certReads = 0, projectReads = 0, lookups = 0, disabled = false;
+  let projectNumber = '000000000000';
+  const verifier = createFirebaseVerifier(productionConfig, async (url, options) => {
     if (new URL(url).hostname === 'www.googleapis.com') {
       certReads++;
       assert.match(url, /securetoken@system\.gserviceaccount\.com$/);
@@ -216,10 +219,19 @@ test('only authentic, unexpired ID tokens for the main Firebase project can reac
         { headers: { 'cache-control': 'public, max-age=180' } });
     }
     assert.equal(new URL(url).hostname, 'identitytoolkit.googleapis.com');
+    if (new URL(url).pathname === '/v1/projects') {
+      assert.equal(options.headers['x-goog-api-key'], productionConfig.VITE_FIREBASE_API_KEY);
+      assert.equal(options.body, undefined);
+      projectReads++;
+      return Response.json({ projectId: projectNumber });
+    }
     lookups++;
     return Response.json({ users: [{ localId: 'verified', disabled, emailVerified: true }] });
   }, () => now * 1000);
   assert.ok(verifier);
+  await assert.rejects(verifier(ticket()), { code: 'CONFIG_INVALID' });
+  assert.equal(lookups, 0);
+  projectNumber = '457979148570';
   assert.equal(await verifier(ticket()), 'verified');
   assert.equal(await verifier(ticket({ aud: 'smakota-ai-quota', iss: 'https://securetoken.google.com/smakota-ai-quota' })), null);
   assert.equal(await verifier(ticket({ iss: 'https://securetoken.google.com/unrelated-app' })), null);
@@ -233,15 +245,15 @@ test('only authentic, unexpired ID tokens for the main Firebase project can reac
   assert.equal(await verifier(parts.join('.')), null);
   assert.equal(await verifier(ticket({}, { alg: 'RS256', kid: 'unknown' })), null);
   assert.equal(certReads, 1);
+  assert.equal(projectReads, 2);
   assert.equal(lookups, 1);
   disabled = true;
   assert.equal(await verifier(ticket()), null);
 });
 
-test('explicit project configuration rejects legacy, swapped and credential-file configurations', () => {
-  assert.equal(createFirebaseVerifier({ ...productionConfig, ASSISTANT_AUTH_PROJECT_ID: undefined,
-    ASSISTANT_FIREBASE_PROJECT_ID: 'smakota2026-9ab79', VITE_FIREBASE_PROJECT_ID: 'smakota2026-9ab79' }), undefined);
-  assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_QUOTA_PROJECT_ID: undefined }), undefined);
+test('project configuration rejects mismatched web config, swapped projects and credential files', () => {
+  assert.equal(createFirebaseVerifier({ ...productionConfig, VITE_FIREBASE_PROJECT_ID: 'smakota-ai-quota' }), undefined);
+  assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_QUOTA_PROJECT_ID: '' }), undefined);
   assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_QUOTA_PROJECT_ID: 'smakota2026-9ab79' }), undefined);
   assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_AUTH_PROJECT_ID: 'smakota-ai-quota' }), undefined);
   assert.equal(createQuotaFirestore({ ...productionConfig, ASSISTANT_QUOTA_BACKEND: 'sqlite' }), undefined);

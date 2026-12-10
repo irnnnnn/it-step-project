@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Firestore } from '@google-cloud/firestore';
-import { readAssistantConfig } from './assistantConfig';
+import { verifyAuthKeyProject } from './assistantAuth';
+import { readAssistantConfig, type AuthKeySource, type SettingSource } from './assistantConfig';
 import { DiagnosticFailure, safeDiagnosticError, type DiagnosticCode } from './assistantDiagnosticErrors';
 
 const stages = {
-  environment: 1000, gemini_config: 1000, auth_project: 1000, quota_project: 1000,
+  environment: 1000, runtime_controls: 1000, gemini_config: 1000, auth_project: 1000, quota_project: 1000,
+  auth_api: 5000,
   adc_init: 10_000, adc_access_token: 14_000, firestore_sdk: 3000, firestore_api: 8000,
   document_read: 10_000, transaction: 16_000, document_delete: 8000, firestore_close: 2000,
 };
@@ -22,6 +24,9 @@ export interface DiagnosticEvent {
   transport?: 'grpc' | 'rest';
   deadline?: 'stage' | 'overall';
   missing?: string[];
+  invalid?: string[];
+  sources?: Record<string, SettingSource>;
+  authKeySource?: AuthKeySource;
   ready?: boolean;
   failedStage?: Stage;
 }
@@ -33,6 +38,7 @@ export function logAssistantDiagnostic(event: DiagnosticEvent) {
 interface DiagnosticOptions {
   emit?: (event: DiagnosticEvent) => void;
   loadBackend?: () => Promise<Backend>;
+  checkAuthKey?: typeof verifyAuthKeyProject;
   timeoutMs?: number;
   stageTimeouts?: Partial<Record<Stage, number>>;
 }
@@ -42,7 +48,7 @@ function configured(valid: unknown) {
 }
 
 export async function runAssistantDiagnostics(env: NodeJS.ProcessEnv, options: DiagnosticOptions = {}) {
-  const { emit = logAssistantDiagnostic, loadBackend = () => import('./assistantQuotaFirestore'),
+  const { emit = logAssistantDiagnostic, loadBackend = () => import('./assistantQuotaFirestore'), checkAuthKey = verifyAuthKeyProject,
     timeoutMs = diagnosticsTimeoutMs, stageTimeouts } = options;
   const config = readAssistantConfig(env);
   const start = performance.now();
@@ -54,7 +60,8 @@ export async function runAssistantDiagnostics(env: NodeJS.ProcessEnv, options: D
   function report(stage: Stage, item: Pick<DiagnosticEvent, 'status' | 'code' | 'durationMs' | 'deadline' | 'missing'>) {
     reported.add(stage);
     emit({ event: 'assistant_diagnostics', severity: item.status === 'error' ? 'WARNING' : 'INFO',
-      stage, transport: stage === 'firestore_api' ? 'rest' : config.transport, ...item });
+      stage, transport: stage === 'firestore_api' ? 'rest' : config.transport, ...item,
+      ...(stage === 'environment' && { sources: config.sources, authKeySource: config.authKeySource }) });
   }
 
   async function step<T>(stage: Stage, operation: (signal: AbortSignal) => T | Promise<T>, missing?: string[]): Promise<T> {
@@ -85,15 +92,22 @@ export async function runAssistantDiagnostics(env: NodeJS.ProcessEnv, options: D
     } finally { clearTimeout(timer); }
   }
 
-  const missing = ['GEMINI_API_KEY', 'ASSISTANT_AUTH_PROJECT_ID', 'ASSISTANT_AUTH_API_KEY', 'ASSISTANT_QUOTA_PROJECT_ID',
-    'ASSISTANT_QUOTA_BACKEND'].filter((name) => !env[name]?.trim());
+  const { missing, invalid } = config;
   await step('environment', () => configured(missing.length === 0), missing).catch(() => {});
-  await step('gemini_config', () => configured(config.key && config.validModel)).catch(() => {});
+  await step('runtime_controls', () => configured(config.enabled !== undefined && config.diagnostics !== undefined)).catch(() => {});
+  await step('gemini_config', () => configured(config.key && config.model && !invalid.includes('GEMINI_API_KEY'))).catch(() => {});
   await step('auth_project', () => configured(config.authProject && config.authApiKey)).catch(() => {});
-  await step('quota_project', () => configured(config.quotaProject && config.firestore && config.transport)).catch(() => {});
+  await step('quota_project', () => configured(config.quotaProject && config.firestore && config.transport && config.limits)).catch(() => {});
 
   let db: Firestore | undefined;
-  if (!failed) {
+  const authApiKey = config.authApiKey;
+  if (!failed && authApiKey) {
+    if (config.emulator) {
+      report('auth_api', { status: 'skipped', code: 'EMULATOR', durationMs: 0 });
+    } else {
+      // A failed Auth API check must not hide an independent result for the quota project.
+      await step('auth_api', (signal) => checkAuthKey(authApiKey, signal)).catch(() => {});
+    }
     try {
       const { backend, identity } = await step('adc_init', async () => {
         const backend = await loadBackend();
@@ -151,6 +165,7 @@ export async function runAssistantDiagnostics(env: NodeJS.ProcessEnv, options: D
   const ready = !failed;
   emit({ event: 'assistant_diagnostics', severity: ready ? 'INFO' : 'WARNING', stage: 'readiness',
     transport: config.transport, ready, status: ready ? 'ok' : 'error',
-    code: failed?.code ?? 'OK', failedStage: failed?.stage, durationMs: duration(start) });
+    code: failed?.code ?? 'OK', failedStage: failed?.stage, durationMs: duration(start),
+    invalid: invalid.length ? invalid : undefined });
   return { ready, failedStage: failed?.stage, code: failed?.code ?? 'OK' };
 }
