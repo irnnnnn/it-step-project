@@ -7,13 +7,15 @@ import { chromium, devices, expect, webkit } from 'playwright/test';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { applyActionCode, connectAuthEmulator, createUserWithEmailAndPassword, getAuth, sendEmailVerification } from 'firebase/auth';
 import { createAssistantApp } from '../../server/assistant.ts';
-import { freeLimits, openAssistantQuota } from '../../server/assistantQuota.ts';
+import { freeLimits } from '../../server/assistantQuotaPolicy.ts';
+import { createQuotaFirestore, openFirestoreQuota, quotaCollection } from '../../server/assistantQuotaFirestore.ts';
 
 assert.equal(process.env.GCLOUD_PROJECT, 'demo-smakota');
 const emulator = 'http://127.0.0.1:9099';
 const apiKey = 'AIza' + 'a'.repeat(35);
 const secret = 'TEST_SERVER_SECRET_SHOULD_NEVER_BE_IN_PUBLIC_ASSETS';
-Object.assign(process.env, { GEMINI_API_KEY: secret, VITE_FIREBASE_API_KEY: apiKey,
+const legacySecret = 'TEST_WRONG_CLIENT_PREFIX_SHOULD_NEVER_BE_IN_PUBLIC_ASSETS';
+Object.assign(process.env, { GEMINI_API_KEY: secret, VITE_GEMINI_API_KEY: legacySecret, VITE_FIREBASE_API_KEY: apiKey,
   VITE_FIREBASE_PROJECT_ID: 'demo-smakota', VITE_FIREBASE_AUTH_DOMAIN: 'demo-smakota.firebaseapp.com',
   VITE_FIREBASE_APP_ID: '1:123:web:abc', VITE_FIREBASE_USE_EMULATORS: 'true' });
 
@@ -25,6 +27,7 @@ assert.ok(js.some((file) => file.startsWith('AssistantPage-')));
 for (const file of js) {
   const text = await readFile(join(assets, file), 'utf8');
   assert.equal(text.includes(secret), false);
+  assert.equal(text.includes(legacySecret), false);
   assert.equal(text.includes('generativelanguage.googleapis.com'), false);
 }
 const html = await readFile(join(out, 'index.html'), 'utf8');
@@ -32,11 +35,15 @@ assert.equal(html.includes('AssistantPage-'), false);
 
 let count = 0;
 let simulatedFailures = 0;
-const quota = openAssistantQuota(':memory:', { ...freeLimits, intervalMs: 0, perUser: 28 });
-const { app } = createAssistantApp({
+const assistantEnv = {
   NODE_ENV: 'development', ASSISTANT_ENABLED: '1', ASSISTANT_AUTH_EMULATOR: '1', VITE_FIREBASE_PROJECT_ID: 'demo-smakota',
   VITE_FIREBASE_API_KEY: apiKey,
-}, { quota, generate: async (input, signal) => {
+};
+const quotaDb = createQuotaFirestore(assistantEnv);
+assert.ok(quotaDb);
+await quotaDb.recursiveDelete(quotaDb.collection(quotaCollection));
+const quota = openFirestoreQuota(quotaDb, { ...freeLimits, intervalMs: 0, perUser: 28 });
+const { app } = createAssistantApp(assistantEnv, { quota, generate: async (input, signal) => {
   count++;
   const serialized = JSON.stringify(input);
   assert.ok(!serialized.includes('@example.test') && !serialized.includes(secret));
@@ -232,5 +239,5 @@ try {
 } finally {
   await deleteApp(firebase);
   await new Promise((resolve) => server.close(resolve));
-  quota.close();
+  await quota.close();
 }

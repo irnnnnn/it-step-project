@@ -1,9 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-interface Limits { perUser: number; service: number; intervalMs: number; parallel: number }
-export const freeLimits: Limits = { perUser: 12, service: 500, intervalMs: 3500, parallel: 4 };
-const leaseDuration = 65_000;
+import { freeLimits, leaseDuration, quotaOwner } from './assistantQuotaPolicy';
+
+export { freeLimits } from './assistantQuotaPolicy';
 
 export function openAssistantQuota(path: string, limits = freeLimits) {
   const db = new DatabaseSync(path);
@@ -22,7 +22,7 @@ export function openAssistantQuota(path: string, limits = freeLimits) {
   const finish = db.prepare('DELETE FROM leases WHERE owner=? AND token=?');
   return {
     acquire(uid: string, now = Date.now()) {
-      const owner = createHash('sha256').update(uid).digest('hex');
+      const owner = quotaOwner(uid);
       const day = new Date(now).toISOString().slice(0, 10);
       const previousDay = new Date(now - 86_400_000).toISOString().slice(0, 10);
       const token = randomUUID();
@@ -46,7 +46,7 @@ export function openAssistantQuota(path: string, limits = freeLimits) {
         inc.run(day, owner, now);
         inc.run(day, '*', now);
         db.exec('COMMIT');
-        return { release: () => { finish.run(owner, token); } } as const;
+        return { expiresAt: now + leaseDuration, release: () => { finish.run(owner, token); } } as const;
       } catch (error) {
         db.exec('ROLLBACK');
         throw error;

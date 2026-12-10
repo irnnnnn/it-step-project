@@ -10,14 +10,37 @@ import { acceptsGenerated, assistantCatalog, commonIngredients, compatible, empt
   rankAssistantCandidates, verifiedSubstitutions } from '@/src/lib/assistant/food';
 import { createFirebaseVerifier } from './assistantAuth';
 import { createGeminiModel } from './assistantModel';
-import { freeLimits, openAssistantQuota } from './assistantQuota';
+import { generationTimeout, readQuotaLimits, type AssistantQuota, type QuotaDecision } from './assistantQuotaPolicy';
 
 type Generate = (input: object, signal: AbortSignal) => Promise<unknown>;
 type Verify = (token: string) => Promise<string | null>;
-type Quota = ReturnType<typeof openAssistantQuota>;
-
-const count = (raw: string | undefined, fallback: number, max: number) => /^\d{1,7}$/.test(raw ?? '') ? Math.min(Number(raw), max) : fallback;
 const defaultModel = 'gemini-3.1-flash-lite';
+const quotaTimeout = 3000;
+
+function quotaBackend(env: NodeJS.ProcessEnv): Promise<AssistantQuota | undefined> | undefined {
+  const path = env.ASSISTANT_QUOTA_DB;
+  const backend = env.ASSISTANT_QUOTA_BACKEND ?? (path ? 'sqlite' : undefined);
+  const limits = readQuotaLimits(env);
+  if (backend === 'firestore') {
+    return import('./assistantQuotaFirestore').then(({ createQuotaFirestore, openFirestoreQuota }) => {
+      const db = createQuotaFirestore(env);
+      return db && openFirestoreQuota(db, limits);
+    }).catch(() => undefined);
+  }
+  if (backend === 'sqlite' && path && isAbsolute(path)) {
+    return import('./assistantQuota').then(({ openAssistantQuota }) => openAssistantQuota(path, limits)).catch(() => undefined);
+  }
+}
+
+async function acquireBeforeDeadline(quota: AssistantQuota, uid: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      quota.acquire(uid),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('quota-timeout')), quotaTimeout); }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
 
 const enumIds = {
   allergens: MAJOR_ALLERGENS.map(({ id, label }) => [id, label]),
@@ -109,7 +132,7 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
       .map(({ index, rule }) => ({ recipeId: source.id, index, ruleId: rule.id })) : undefined };
 }
 
-type Dependencies = { verify?: Verify; generate?: Generate; quota?: Quota };
+type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuota };
 
 export function createAssistantRouter(env = process.env, overrides: Dependencies = {}) {
   const router = express.Router();
@@ -118,23 +141,14 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
   const enabled = env.ASSISTANT_ENABLED === '1' && /^[a-z][a-z0-9.-]{1,70}$/.test(model) && Boolean(overrides.generate || key);
   const verify = enabled ? overrides.verify ?? createFirebaseVerifier(env) : undefined;
   const generate = enabled && verify ? overrides.generate ?? createGeminiModel(key!, model) : undefined;
-  const quotaPath = env.ASSISTANT_QUOTA_DB;
-  let quota = overrides.quota;
-  if (generate && !quota && quotaPath && isAbsolute(quotaPath)) {
-    try { quota = openAssistantQuota(quotaPath, {
-      perUser: count(env.ASSISTANT_USER_DAILY, freeLimits.perUser, 500), service: count(env.ASSISTANT_SERVICE_DAILY, freeLimits.service, 100_000),
-      intervalMs: Math.max(1000, count(env.ASSISTANT_INTERVAL_MS, freeLimits.intervalMs, 60_000)),
-      parallel: Math.max(1, count(env.ASSISTANT_PARALLEL, freeLimits.parallel, 20)),
-    }); } catch { /* The feature stays unavailable if its durable counter cannot be opened. */ }
-  }
-  const currentQuota = quota;
+  const quota = generate ? (overrides.quota ? Promise.resolve(overrides.quota) : quotaBackend(env)) : undefined;
   router.use((_req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     next();
   });
   router.post('/assistant', express.json({ limit: MAX_REQUEST_BYTES, strict: true, inflate: false }), async (req, res) => {
     if (req.get('sec-fetch-site') === 'cross-site') return res.status(403).json({ error: 'auth' });
-    if (!verify || !generate || !currentQuota) return res.status(503).json({ error: 'disabled' });
+    if (!verify || !generate || !quota) return res.status(503).json({ error: 'disabled' });
     const token = /^Bearer ([A-Za-z0-9._-]{20,8192})$/.exec(req.get('authorization') ?? '')?.[1];
     if (!token) return res.status(401).json({ error: 'auth' });
     let input: AssistantRequest;
@@ -149,12 +163,21 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
     input.message = redact(input.message);
     input.history = input.history.map((turn) => ({ ...turn, text: redact(turn.text) }));
     if (res.destroyed) return;
-    let lease: ReturnType<Quota['acquire']>;
-    try { lease = currentQuota.acquire(uid); } catch { return res.status(503).json({ error: 'unavailable' }); }
+    let lease: QuotaDecision;
+    try {
+      const backend = await quota;
+      if (!backend) return res.status(503).json({ error: 'disabled' });
+      lease = await acquireBeforeDeadline(backend, uid);
+    } catch {
+      if (!res.destroyed) return res.status(503).json({ error: 'unavailable' });
+      return;
+    }
+    if (res.destroyed) return;
     if (lease.error) return res.status(429).json({ error: lease.error });
+    if (Date.now() + generationTimeout >= lease.expiresAt) return res.status(503).json({ error: 'unavailable' });
     const disconnect = new AbortController();
     res.once('close', () => disconnect.abort());
-    const signal = AbortSignal.any([disconnect.signal, AbortSignal.timeout(30_000)]);
+    const signal = AbortSignal.any([disconnect.signal, AbortSignal.timeout(generationTimeout)]);
     try {
       const data = await answerAssistant(input, generate, signal);
       if (!res.destroyed) res.json(data);
@@ -167,7 +190,7 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
       });
     } finally {
       // Keep the lease through its deadline when the upstream outcome is unknown after cancellation.
-      if (!signal.aborted) { try { lease.release(); } catch { /* Deadline remains enforced. */ } }
+      if (!signal.aborted) { try { await lease.release(); } catch { /* Deadline remains enforced. */ } }
     }
   });
   router.use('/assistant', (_req, res) => res.status(405).json({ error: 'input' }));
@@ -175,7 +198,9 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
     const large = error.type === 'entity.too.large';
     res.status(large ? 413 : 400).json({ error: 'input' });
   });
-  return { router, close: () => { if (!overrides.quota) currentQuota?.close(); } };
+  return { router, close: () => {
+    if (!overrides.quota) void quota?.then((backend) => backend?.close()).catch(() => {});
+  } };
 }
 
 export function createAssistantApp(env = process.env, overrides: Dependencies = {}) {

@@ -1,5 +1,9 @@
+export function assistantFirebaseProject(env: NodeJS.ProcessEnv) {
+  return env.ASSISTANT_FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID;
+}
+
 export function createFirebaseVerifier(env: NodeJS.ProcessEnv) {
-  const project = env.ASSISTANT_FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID;
+  const project = assistantFirebaseProject(env);
   const apiKey = env.ASSISTANT_FIREBASE_API_KEY || env.VITE_FIREBASE_API_KEY;
   const emulator = env.NODE_ENV !== 'production' && project === 'demo-smakota' && env.ASSISTANT_AUTH_EMULATOR === '1';
   if (!project || !apiKey || (project === 'demo-smakota' && !emulator)) return;
