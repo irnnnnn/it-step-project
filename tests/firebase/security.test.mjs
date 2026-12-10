@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { createQuotaFirestore, openFirestoreQuota, quotaCollection } from '../../server/assistantQuotaFirestore.ts';
+import { freeLimits, quotaOwner } from '../../server/assistantQuotaPolicy.ts';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -13,6 +18,14 @@ import { createUserRepository } from '../../src/lib/firebase/repository.ts';
 import { previewGuestImport } from '../../src/lib/firebase/guestImport.ts';
 
 const projectId = 'demo-smakota';
+const assistantQuotaEnv = { NODE_ENV: 'test', ASSISTANT_AUTH_EMULATOR: '1', ASSISTANT_FIREBASE_PROJECT_ID: projectId };
+const runWorker = promisify(execFile);
+async function acquireInWorker(uid, now, limits) {
+  const worker = fileURLToPath(new URL('../fixtures/assistantQuotaWorker.mjs', import.meta.url));
+  const { stdout } = await runWorker(process.execPath,
+    ['--import', 'tsx', worker, uid, String(now), JSON.stringify(limits)], { timeout: 20_000 });
+  return JSON.parse(stdout);
+}
 const monday = '2026-12-07';
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -589,4 +602,118 @@ test('isolates recommendation preferences and merges independently hidden recipe
   const reset = record({ dishBudget: 120, learnAfter: '2026-12-09T09:00:00.000Z' });
   await second.applySync(changes(reset, record(saved.data)), { operationId: 'reset-recommendations', kind: 'adjust' });
   assert.deepEqual((await first.get('recommendationPreferences', 'main')).data, reset.data);
+});
+
+test('assistant quota is server-only even when the browser knows the precise document path', async () => {
+  const db = createQuotaFirestore(assistantQuotaEnv);
+  assert.ok(db);
+  const quota = openFirestoreQuota(db);
+  const uid = 'assistant-verified';
+  const owner = quotaOwner(uid);
+  try {
+    const lease = await quota.acquire(uid);
+    assert.equal(lease.error, undefined);
+    await lease.release();
+    const service = db.collection(quotaCollection).doc('service');
+    const userId = 'user-' + owner;
+    const stored = (await service.get()).data();
+    assert.deepEqual(Object.keys(stored).sort(), ['count', 'day', 'leases']);
+    assert.equal(stored.count, 1);
+    assert.deepEqual(stored.leases, []);
+    const userData = (await db.collection(quotaCollection).doc(userId).get()).data();
+    assert.deepEqual(Object.keys(userData).sort(), ['count', 'day', 'last']);
+    assert.equal(JSON.stringify({ stored, userData }).includes(uid), false);
+
+    for (const context of [env.unauthenticatedContext(), env.authenticatedContext(uid, { email_verified: true, admin: true })]) {
+      const client = context.firestore();
+      for (const id of ['service', userId]) {
+        const ref = doc(client, quotaCollection, id);
+        await assertFails(getDoc(ref));
+        await assertFails(updateDoc(ref, { count: 0 }));
+        await assertFails(deleteDoc(ref));
+      }
+      await assertFails(setDoc(doc(client, quotaCollection, 'fake-user'), { count: 0 }));
+      await assertFails(getDocs(query(collection(client, quotaCollection), limit(2))));
+    }
+    assert.equal((await service.get()).data().count, 1);
+  } finally { await quota.close(); }
+});
+
+test('independent server processes share the global count and persist reservations after exit', async () => {
+  const now = Date.parse('2026-12-10T15:00:00Z');
+  const limits = { ...freeLimits, service: 2 };
+  const attempts = await Promise.all([
+    acquireInWorker('session-uid', now, limits), acquireInWorker('session-uid', now, limits),
+  ]);
+  assert.equal(attempts.filter((result) => result.admitted).length, 1);
+  assert.equal(attempts.filter(({ error }) => error === 'rate').length, 1);
+  assert.deepEqual(await acquireInWorker('session-uid', now + 5001, limits), { error: 'rate' });
+  const remaining = await Promise.all([
+    acquireInWorker('another-user', now + 5001, limits), acquireInWorker('third-user', now + 5001, limits),
+  ]);
+  assert.equal(remaining.filter((result) => result.admitted).length, 1);
+  assert.equal(remaining.filter(({ error }) => error === 'quota').length, 1);
+  assert.deepEqual(await acquireInWorker('new-process', now + 70_000, limits), { error: 'quota' });
+});
+
+test('Firestore quota enforces UTC windows, cooldown, global concurrency, and fenced release', async () => {
+  const start = Date.parse('2026-12-10T23:59:58Z');
+  let now = start;
+  const db = createQuotaFirestore(assistantQuotaEnv);
+  assert.ok(db);
+  const quota = openFirestoreQuota(db, { ...freeLimits, perUser: 2, parallel: 1 }, () => now);
+  try {
+    const first = await quota.acquire('alice');
+    assert.equal(first.error, undefined);
+    now = start + 3000;
+    assert.equal((await quota.acquire('bob')).error, 'rate', 'a lease remains active across midnight');
+    await first.release();
+    assert.equal((await quota.acquire('alice')).error, 'rate', 'cooldown remains active across midnight');
+    now = start + 5000;
+    const second = await quota.acquire('alice');
+    assert.equal(second.error, undefined);
+    await first.release();
+    assert.equal((await quota.acquire('bob')).error, 'rate', 'an old release cannot free a new lease');
+    now += 65_001;
+    const third = await quota.acquire('alice');
+    assert.equal(third.error, undefined, 'an abandoned lease expires');
+    await third.release();
+    now += 6000;
+    assert.equal((await quota.acquire('alice')).error, 'quota');
+    now = start + 600;
+    assert.equal((await quota.acquire('alice')).error, 'quota', 'a backward clock cannot reset usage');
+    await second.release();
+  } finally { await quota.close(); }
+});
+
+test('backend selection rejects an emulator endpoint for production and a mismatched Firebase project', () => {
+  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, NODE_ENV: 'production' }), undefined);
+  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_FIREBASE_PROJECT_ID: 'smakota2026-9ab79' }), undefined);
+  assert.equal(createQuotaFirestore({ ...assistantQuotaEnv, ASSISTANT_AUTH_EMULATOR: '0' }), undefined);
+});
+
+test('the HTTP route selects Firestore and cannot reset usage by changing body identity', async () => {
+  let modelCalls = 0;
+  const config = { ...assistantQuotaEnv, ASSISTANT_ENABLED: '1', ASSISTANT_QUOTA_BACKEND: 'firestore', ASSISTANT_USER_DAILY: '1' };
+  const { createAssistantApp } = await import('../../server/assistant.ts');
+  const { app, close } = createAssistantApp(config, {
+    verify: async (token) => token === 'signed-test-identity-eeee' ? 'server-verified-patron' : null,
+    generate: async () => { modelCalls++; return { answer: 'Try this dish.', recipeIds: [] }; },
+  });
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await new Promise((resolve) => server.once('listening', resolve));
+    const url = 'http://127.0.0.1:' + server.address().port + '/api/assistant';
+    const send = (token, uid) => fetch(url, { method: 'POST', headers: {
+      'content-type': 'application/json', authorization: 'Bearer ' + token,
+    }, body: JSON.stringify({ message: 'Ideas', language: 'en', intent: 'ideas', uid }) });
+    const unauthorized = await send('unknown-and-invalid-test-token', 'someone');
+    assert.equal(unauthorized.status, 401);
+    const accepted = await send('signed-test-identity-eeee', 'not-the-verified-uid');
+    assert.equal(accepted.status, 200, await accepted.clone().text());
+    const rejected = await send('signed-test-identity-eeee', 'new-body-identity');
+    assert.equal(rejected.status, 429);
+    assert.deepEqual(await rejected.json(), { error: 'quota' });
+    assert.equal(modelCalls, 1);
+  } finally { await new Promise((resolve) => server.close(resolve)); close(); }
 });

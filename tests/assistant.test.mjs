@@ -117,7 +117,7 @@ test('durable quotas arbitrate concurrent processes and survive restart', async 
     assert.equal(other.acquire('alice', now + 15).error, 'rate');
     db.close();
     db = openAssistantQuota(path, limit);
-    db.acquire('alice', now + 4000).release();
+    db.acquire('alice', now + 5000).release();
     assert.equal(db.acquire('alice', now + 8000).error, 'quota');
     db.acquire('bob', now + 9000).release();
     assert.equal(other.acquire('new-uid', now + 9001).error, 'quota');
@@ -171,4 +171,35 @@ test('disabled assistant needs no key, emulator auth cannot be enabled in produc
   assert.deepEqual(assistantHistorySchema.restore({ enabled: false, items: [{ id: 'saved', title: 'old', messages: [] }] }),
     { enabled: false, items: [] });
   assert.deepEqual(assistantRecipesSchema.restore({ recipes: [{ id: 'saved', recipe: { ...generated, servings: -3 } }] }), { recipes: [] });
+});
+
+test('assistant uses conservative default limits and fails closed on authorization or quota storage errors', async () => {
+  assert.deepEqual(freeLimits, { perUser: 5, service: 50, intervalMs: 5000, parallel: 4 });
+  let generated = 0;
+  const generate = async () => { generated++; return { answer: 'One idea.', recipeIds: [] }; };
+  const verify = async () => 'verified-uid';
+  const broken = { acquire: async () => { throw Object.assign(new Error('private IAM failure'), { code: 7 }); }, close() {} };
+
+  const config = [
+    { env: {}, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
+    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_QUOTA_BACKEND: 'firestore', ASSISTANT_QUOTA_DB: '/tmp/not-a-fallback.sqlite' },
+      dependencies: { verify, generate }, error: 'disabled' },
+    { env: { ASSISTANT_ENABLED: '1' }, dependencies: { verify, generate, quota: broken }, error: 'unavailable' },
+    { env: { ASSISTANT_ENABLED: '1' }, dependencies: { verify, generate,
+      quota: { acquire: () => ({ expiresAt: Date.now() + 500, release() {} }), close() {} } }, error: 'unavailable' },
+  ];
+  for (const item of config) {
+    const { app, close } = createAssistantApp(item.env, item.dependencies);
+    const server = app.listen(0, '127.0.0.1');
+    try {
+      await new Promise((resolve) => server.once('listening', resolve));
+      const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/assistant', {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer fictional-valid-firebase-token' },
+        body: JSON.stringify(idea),
+      });
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), { error: item.error });
+    } finally { await new Promise((resolve) => server.close(resolve)); close(); }
+  }
+  assert.equal(generated, 0);
 });

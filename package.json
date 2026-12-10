@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
@@ -20,10 +23,12 @@
     "test:firebase:guest": "node tests/browser/firebaseGuestFlow.mjs",
     "test:firebase:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx tests/browser/firebaseAuthFlow.mjs\"",
     "test:assistant:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx tests/browser/assistantFlow.mjs\"",
+    "assistant:check-firestore": "node --env-file-if-exists=.env --import tsx server/checkAssistantFirestore.ts",
     "recipes:index": "node scripts/build-recipe-index.mjs",
     "recipes:content": "node scripts/recipes/build-expansion.mjs && npm run recipes:index"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "@google/genai": "^2.4.0",
     "@radix-ui/react-dialog": "^1.3.1",
     "@tailwindcss/vite": "^4.3.3",
@@ -38,6 +43,7 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "tailwind-merge": "^3.7.1",
+    "tsx": "^4.21.0",
     "vite": "^8.3.0"
   },
   "devDependencies": {
@@ -51,7 +57,6 @@
     "firebase-tools": "^15.38.1",
     "playwright": "1.65.1",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
     "typescript": "^7.0.2"
   }
 }
