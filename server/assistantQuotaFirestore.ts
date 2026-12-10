@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Firestore } from '@google-cloud/firestore';
-import { assistantFirebaseProject } from './assistantAuth';
+import { Compute, GoogleAuth } from 'google-auth-library';
+import { readAssistantConfig } from './assistantConfig';
 import { freeLimits, leaseDuration, quotaOwner, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
 
 export const quotaCollection = '_assistantQuota';
 const dayMs = 86_400_000;
+const retentionDays = 30;
+const cleanupLimit = 100;
 
 interface Daily { day: number; count: number }
 interface Lease { owner: string; id: string; until: number }
@@ -34,22 +37,58 @@ function readUser(data?: Record<string, unknown>): User {
   return { ...readDay(data), last: data.last };
 }
 
-/** The Node SDK uses ADC. Deliberately target the same project as ID-token verification. */
-export function createQuotaFirestore(env: NodeJS.ProcessEnv): Firestore | undefined {
-  const projectId = assistantFirebaseProject(env);
-  if (!projectId || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) return;
-  // The SDK recognizes FIRESTORE_EMULATOR_HOST from the process, independently of the passed config.
+/** Explicit project routing and the runtime's attached identity are independent. */
+export function createQuotaFirestore(env: NodeJS.ProcessEnv) {
+  const { authProject, quotaProject, emulator, firestore } = readAssistantConfig(env);
+  if (!authProject || !quotaProject || !firestore) return;
   const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
   if (env.FIRESTORE_EMULATOR_HOST && env.FIRESTORE_EMULATOR_HOST !== emulatorHost) return;
-  if (emulatorHost || env.ASSISTANT_AUTH_EMULATOR === '1' || projectId === 'demo-smakota') {
-    if (env.NODE_ENV === 'production' || projectId !== 'demo-smakota' ||
-        emulatorHost !== '127.0.0.1:8088' || env.ASSISTANT_AUTH_EMULATOR !== '1') return;
+  if (emulator) {
+    if (emulatorHost !== '127.0.0.1:8088') return;
+    return { db: new Firestore({ projectId: quotaProject }), checkAdc: undefined };
   }
-  return new Firestore({ projectId });
+  if (emulatorHost || process.env.GOOGLE_APPLICATION_CREDENTIALS || env.GOOGLE_APPLICATION_CREDENTIALS) return;
+  // Compute obtains keyless ADC from the attached service account through the metadata server.
+  // Explicit auth also prevents the SDK from selecting a local gcloud or JSON credential.
+  const auth = new GoogleAuth({
+    projectId: quotaProject,
+    authClient: new Compute({ scopes: ['https://www.googleapis.com/auth/datastore'] }),
+  });
+  return {
+    db: new Firestore({ projectId: quotaProject, auth }),
+    async checkAdc() { if (!await auth.getAccessToken()) throw new Error('adc-unavailable'); },
+  };
+}
+
+async function pruneInactiveUsers(db: Firestore, now: number) {
+  const cutoff = now - retentionDays * dayMs;
+  const docs = await db.collection(quotaCollection).where('last', '<', cutoff).limit(cleanupLimit).get();
+  const refs = docs.docs.filter(({ id }) => /^user-[a-f0-9]{64}$/.test(id)).map(({ ref }) => ref);
+  if (!refs.length) return;
+  await db.runTransaction(async (tx) => {
+    for (const doc of await tx.getAll(...refs)) {
+      const data = doc.data();
+      if (data && numeric(data.last) && data.last < cutoff && numeric(data.day) && data.day < Math.floor(now / dayMs)) {
+        tx.delete(doc.ref);
+      }
+    }
+  }, { maxAttempts: 3 });
+}
+
+export async function checkQuotaTransaction(db: Firestore) {
+  const collection = db.collection(quotaCollection);
+  const probe = collection.doc('probe-' + randomUUID());
+  await db.runTransaction(async (tx) => {
+    await tx.get(collection.doc('service'));
+    // Commit both writes atomically. No diagnostic document or quota increment is left behind.
+    tx.create(probe, { check: true });
+    tx.delete(probe);
+  }, { maxAttempts: 1 });
 }
 
 export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimits, clock = Date.now) {
   const serviceRef = db.collection(quotaCollection).doc('service');
+  let cleanup: Promise<void> | undefined;
 
   async function acquire(uid: string): Promise<QuotaDecision> {
     const owner = quotaOwner(uid);
@@ -72,9 +111,13 @@ export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimi
       const expiresAt = now + leaseDuration;
       tx.set(serviceRef, { day, count: serviceCount + 1, leases: [...leases, { owner, id, until: expiresAt }] });
       tx.set(userRef, { day, count: userCount + 1, last: now });
-      return { expiresAt };
+      return { expiresAt, cleanupAt: service.day < day ? now : null };
     }, { maxAttempts: 4 });
     if (decision.error) return { error: decision.error };
+    if (decision.cleanupAt !== null) {
+      // Once per UTC day at the first reservation. Maintenance never changes admission.
+      cleanup = pruneInactiveUsers(db, decision.cleanupAt).catch(() => {});
+    }
     return {
       expiresAt: decision.expiresAt,
       async release() {
@@ -90,6 +133,6 @@ export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimi
   return {
     acquire,
     async check() { await serviceRef.get(); },
-    close: () => db.terminate(),
+    async close() { await cleanup; await db.terminate(); },
   };
 }

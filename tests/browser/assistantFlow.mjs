@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import { readFile, readdir } from 'node:fs/promises';
+import { Firestore } from '@google-cloud/firestore';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import { chromium, devices, expect, webkit } from 'playwright/test';
@@ -15,7 +16,9 @@ const emulator = 'http://127.0.0.1:9099';
 const apiKey = 'AIza' + 'a'.repeat(35);
 const secret = 'TEST_SERVER_SECRET_SHOULD_NEVER_BE_IN_PUBLIC_ASSETS';
 const legacySecret = 'TEST_WRONG_CLIENT_PREFIX_SHOULD_NEVER_BE_IN_PUBLIC_ASSETS';
+const authServerMarker = 'TEST_ASSISTANT_AUTH_SERVER_ONLY';
 Object.assign(process.env, { GEMINI_API_KEY: secret, VITE_GEMINI_API_KEY: legacySecret, VITE_FIREBASE_API_KEY: apiKey,
+  ASSISTANT_AUTH_API_KEY: authServerMarker, ASSISTANT_QUOTA_PROJECT_ID: 'demo-smakota-quota',
   VITE_FIREBASE_PROJECT_ID: 'demo-smakota', VITE_FIREBASE_AUTH_DOMAIN: 'demo-smakota.firebaseapp.com',
   VITE_FIREBASE_APP_ID: '1:123:web:abc', VITE_FIREBASE_USE_EMULATORS: 'true' });
 
@@ -28,6 +31,8 @@ for (const file of js) {
   const text = await readFile(join(assets, file), 'utf8');
   assert.equal(text.includes(secret), false);
   assert.equal(text.includes(legacySecret), false);
+  assert.equal(text.includes(authServerMarker), false);
+  assert.equal(text.includes('demo-smakota-quota'), false);
   assert.equal(text.includes('generativelanguage.googleapis.com'), false);
 }
 const html = await readFile(join(out, 'index.html'), 'utf8');
@@ -36,11 +41,12 @@ assert.equal(html.includes('AssistantPage-'), false);
 let count = 0;
 let simulatedFailures = 0;
 const assistantEnv = {
-  NODE_ENV: 'development', ASSISTANT_ENABLED: '1', ASSISTANT_AUTH_EMULATOR: '1', VITE_FIREBASE_PROJECT_ID: 'demo-smakota',
-  VITE_FIREBASE_API_KEY: apiKey,
+  NODE_ENV: 'development', ASSISTANT_ENABLED: '1', ASSISTANT_AUTH_EMULATOR: '1', ASSISTANT_AUTH_PROJECT_ID: 'demo-smakota',
+  ASSISTANT_QUOTA_PROJECT_ID: 'demo-smakota-quota', ASSISTANT_QUOTA_BACKEND: 'firestore', ASSISTANT_AUTH_API_KEY: apiKey,
 };
-const quotaDb = createQuotaFirestore(assistantEnv);
-assert.ok(quotaDb);
+const quotaClient = createQuotaFirestore(assistantEnv);
+assert.ok(quotaClient);
+const quotaDb = quotaClient.db;
 await quotaDb.recursiveDelete(quotaDb.collection(quotaCollection));
 const quota = openFirestoreQuota(quotaDb, { ...freeLimits, intervalMs: 0, perUser: 28 });
 const { app } = createAssistantApp(assistantEnv, { quota, generate: async (input, signal) => {
@@ -235,6 +241,11 @@ try {
     await runUi(webkit, true, secondary);
   }
   assert.ok(count >= 5);
+  const quotaService = (await quotaDb.doc(quotaCollection + '/service').get()).data();
+  assert.ok(quotaService.count >= count);
+  const mainDb = new Firestore({ projectId: 'demo-smakota' });
+  try { assert.equal((await mainDb.doc(quotaCollection + '/service').get()).exists, false); }
+  finally { await mainDb.terminate(); }
   console.log('Assistant browser scenarios passed against Auth/Firestore Emulators and controlled model responses.');
 } finally {
   await deleteApp(firebase);
