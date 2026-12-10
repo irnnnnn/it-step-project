@@ -7,7 +7,7 @@ export const quotaCollection = '_assistantQuota';
 const dayMs = 86_400_000;
 
 interface Daily { day: number; count: number }
-interface Lease { owner: string; token: string; until: number }
+interface Lease { owner: string; id: string; until: number }
 type Service = Daily & { leases: Lease[] };
 type User = Daily & { last: number };
 
@@ -24,7 +24,7 @@ function readService(data?: Record<string, unknown>): Service {
   if (!data) return { day: 0, count: 0, leases: [] };
   if (!Array.isArray(data.leases) || data.leases.length > 20 || data.leases.some((lease) =>
     !lease || typeof lease.owner !== 'string' || !/^[a-f0-9]{64}$/.test(lease.owner) ||
-    typeof lease.token !== 'string' || !/^[a-f0-9-]{36}$/.test(lease.token) || !numeric(lease.until))) throw new Error('invalid-quota-record');
+    typeof lease.id !== 'string' || !/^[a-f0-9-]{36}$/.test(lease.id) || !numeric(lease.until))) throw new Error('invalid-quota-record');
   return { ...readDay(data), leases: data.leases };
 }
 
@@ -53,7 +53,7 @@ export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimi
 
   async function acquire(uid: string): Promise<QuotaDecision> {
     const owner = quotaOwner(uid);
-    const token = randomUUID();
+    const id = randomUUID();
     const userRef = db.collection(quotaCollection).doc('user-' + owner);
     const decision = await db.runTransaction(async (tx) => {
       const [serviceSnapshot, userSnapshot] = await tx.getAll(serviceRef, userRef);
@@ -70,7 +70,7 @@ export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimi
           now - user.last < limits.intervalMs) return { error: 'rate' } as const;
 
       const expiresAt = now + leaseDuration;
-      tx.set(serviceRef, { day, count: serviceCount + 1, leases: [...leases, { owner, token, until: expiresAt }] });
+      tx.set(serviceRef, { day, count: serviceCount + 1, leases: [...leases, { owner, id, until: expiresAt }] });
       tx.set(userRef, { day, count: userCount + 1, last: now });
       return { expiresAt };
     }, { maxAttempts: 4 });
@@ -80,7 +80,7 @@ export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimi
       async release() {
         await db.runTransaction(async (tx) => {
           const service = readService((await tx.get(serviceRef)).data());
-          const active = service.leases.filter((lease) => lease.token !== token || lease.owner !== owner);
+          const active = service.leases.filter((lease) => lease.id !== id || lease.owner !== owner);
           if (active.length !== service.leases.length) tx.update(serviceRef, { leases: active });
         }, { maxAttempts: 3 });
       },
