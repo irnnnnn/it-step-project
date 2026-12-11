@@ -2,7 +2,7 @@ import { asRecord } from '@/src/lib/localStorage';
 import { readGenerated, readReply, type GeneratedRecipe, type Intent, type Reply } from './contract';
 import { intents } from './contract';
 
-export type ConversationMessage = { text: string; intent: Intent; reply?: Reply };
+export type ConversationMessage = { text: string; intent: Intent; reply?: Reply; recipeId?: string; personalized?: boolean };
 export type Conversation = { id: string; title: string; messages: ConversationMessage[] };
 
 function restoreConversations(value: Record<string, unknown>) {
@@ -12,12 +12,14 @@ function restoreConversations(value: Record<string, unknown>) {
     const { id, title, messages } = asRecord(row);
     if (typeof id !== 'string' || id.length > 100 || typeof title !== 'string' || !Array.isArray(messages)) continue;
     items.push({ id, title: title.slice(0, 90), messages: messages.slice(-24).flatMap((row): ConversationMessage[] => {
-      const { text, intent, reply } = asRecord(row);
+      const { text, intent, reply, recipeId, personalized } = asRecord(row);
       if (typeof text !== 'string' || !intents.includes(intent as Intent)) return [];
       try {
         // Stored drafts remain displayable. Action IDs are resolved against the current app data.
         const stored = reply ? readReply(reply) : undefined;
-        return [{ text: text.slice(0, 1200), intent: intent as Intent, reply: stored }];
+        return [{ text: text.slice(0, 1200), intent: intent as Intent, reply: stored,
+          recipeId: typeof recipeId === 'string' && /^[a-z0-9][a-z0-9_-]{0,119}$/.test(recipeId) ? recipeId : undefined,
+          personalized: typeof personalized === 'boolean' ? personalized : undefined }];
       } catch { return []; }
     }) });
   }

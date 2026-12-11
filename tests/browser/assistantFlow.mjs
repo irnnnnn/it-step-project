@@ -58,6 +58,11 @@ const { app } = createAssistantApp(assistantEnv, { quota, generate: async (input
     signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
   });
   if (input.request.includes('simulate failure') && simulatedFailures++ === 0) throw new Error('private provider failure');
+  if (input.request.includes('simulate failure')) return {
+    answer: 'Якщо овочі підсихають, додай трохи води.',
+    sections: [{ title: 'Тушкування', items: ['Зменш вогонь.', 'Накрий сковорідку кришкою.'] }],
+    recipeIds: [],
+  };
   if (input.intent === 'plan') return { answer: 'Ready to calculate a preview.', recipeIds: [], plan: { days: 1, meals: ['dinner'], budget: 1500, servings: 3 } };
   if (input.request.includes('carrot draft')) return {
     answer: 'A draft with apple and carrot.', recipeIds: [],
@@ -173,8 +178,16 @@ async function runUi(engine, mobile, email, otherEmail) {
     assert.ok(draft.postDataJSON().context);
     assert.ok(draft.postDataJSON().candidates.length <= 8);
     await expect(page.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' })).toBeVisible();
-    await button(page, 'Зберегти в кулінарну книгу').click();
-    await button(page, 'Підтвердити збереження').click();
+    const beforeScaling = count;
+    await page.getByRole('textbox', { name: 'Твоє запитання' }).fill('Перерахуй попередній рецепт на чотири порції.');
+    await button(page, 'Надіслати').click();
+    const scaled = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' }) }).last();
+    await expect(scaled.getByText('4 порції', { exact: true })).toBeVisible();
+    await scaled.getByText('Інгредієнти та кроки', { exact: true }).click();
+    await expect(scaled.getByRole('listitem').filter({ hasText: 'Морква' }).getByText('300 г', { exact: true })).toBeVisible();
+    assert.equal(count, beforeScaling, 'local scaling must not make a Gemini request');
+    await button(scaled, 'Зберегти в кулінарну книгу').click();
+    await button(scaled, 'Підтвердити збереження').click();
     await expect(page.getByText('Збережено на цьому пристрої.', { exact: true })).toBeVisible();
     await page.goto(origin + '/cookbook');
     await page.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
@@ -195,7 +208,8 @@ async function runUi(engine, mobile, email, otherEmail) {
     await send('simulate failure');
     await expect(page.getByRole('alert').getByText('Помічник не відповів. Спробуй ще раз.')).toBeVisible();
     await button(page, 'Повторити').click();
-    await expect(button(page, 'Відкрити рецепт').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Тушкування' })).toBeVisible();
+    await expect(page.getByText('Накрий сковорідку кришкою.')).toBeVisible();
     await context.setOffline(true);
     await page.getByRole('textbox', { name: 'Твоє запитання' }).fill('offline prompt');
     await button(page, 'Надіслати').click();

@@ -1,19 +1,15 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { getIngredient } from '@/src/data/ingredients';
-import { loadRecipeDetails } from '@/src/data/loadRecipeDetails';
-import { COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS } from '@/src/data/planner';
-import { pantryDate } from '@/src/lib/pantryDetails';
-import { MAX_REQUEST_BYTES, readModelReply, readRequest, type AssistantRequest, type Reply } from '@/src/lib/assistant/contract';
-import { acceptsGenerated, assistantCatalog, commonIngredients, compatible, emptyRestrictions, explicitRestrictions, findNamedRecipe, mergeRestrictions,
-  rankAssistantCandidates, verifiedSubstitutions } from '@/src/lib/assistant/food';
+import { MAX_REQUEST_BYTES, readRequest, type AssistantRequest } from '@/src/lib/assistant/contract';
+import { inferIntent } from '@/src/lib/assistant/food';
+import { answerAssistant, type AnswerEvent, type Generate } from './assistantAnswer';
+export { answerAssistant } from './assistantAnswer';
 import { createFirebaseVerifier } from './assistantAuth';
 import { readAssistantConfig } from './assistantConfig';
 import { logAssistantDiagnostic, runAssistantDiagnostics } from './assistantDiagnostics';
 import { createGeminiModel } from './assistantModel';
 import { generationTimeout, type AssistantQuota, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
 
-type Generate = (input: object, signal: AbortSignal) => Promise<unknown>;
 type Verify = (token: string) => Promise<string | null>;
 const quotaTimeout = 3000;
 
@@ -34,97 +30,12 @@ async function acquireBeforeDeadline(quota: AssistantQuota, uid: string) {
   } finally { clearTimeout(timer); }
 }
 
-const enumIds = {
-  allergens: MAJOR_ALLERGENS.map(({ id, label }) => [id, label]),
-  dislikes: COMMON_DISLIKES.map(({ id, label }) => [id, label]),
-  diets: DIET_STYLES.map(({ id, label }) => [id, label]),
-  appliances: KITCHEN_APPLIANCES.map(({ id, name }) => [id, name]),
-  meals: ['breakfast', 'lunch', 'dinner', 'snack'],
-};
-
-export async function answerAssistant(input: AssistantRequest, generate: Generate, signal: AbortSignal): Promise<Reply> {
-  const { language, intent, message, history, context } = input;
-  const requested = explicitRestrictions([...history.filter(({ role }) => role === 'user').map(({ text }) => text), message].join('\n'));
-  const restrictions = mergeRestrictions(context?.restrictions ?? emptyRestrictions, requested);
-  const selected = input.recipeId ? assistantCatalog.get(input.recipeId)
-    : intent === 'substitute' || intent === 'recipe' ? findNamedRecipe(message) : undefined;
-  const source = selected && compatible(selected, restrictions);
-  const ids = input.candidates.length ? input.candidates : rankAssistantCandidates(message, (recipe) => compatible(recipe, restrictions) ? 0 : null);
-  const candidates = intent === 'plan' || intent === 'shopping' ? [] : ids.flatMap((id) => {
-    const recipe = assistantCatalog.get(id);
-    return recipe && compatible(recipe, restrictions) ? [recipe] : [];
-  });
-  const knownIds = new Set(candidates.map(({ id }) => id).concat(source ? source.id : []));
-  const inStock = (context?.pantry ?? []).filter(({ expiresOn }) => !expiresOn || expiresOn >= pantryDate());
-  const names = (id: string) => {
-    const item = getIngredient(id);
-    return item ? (language === 'uk' ? item.label : item.labelEn) : id;
-  };
-  const listId = (recipe: typeof candidates[number]) => ({ id: recipe.id,
-    title: language === 'uk' ? recipe.title : recipe.english.title, minutes: recipe.cookingTimeMinutes,
-    ingredients: recipe.ingredients.map(({ ingredientId, pantryId }) => ingredientId ?? pantryId).filter(Boolean),
-    appliances: recipe.appliances, diets: recipe.diets, allergens: recipe.allergens });
-  const toApi = (recipe: typeof candidates[number]) => {
-    const data = listId(recipe);
-    return { ...data, ingredients: data.ingredients.map((id) => [id, names(id!)]) };
-  };
-  const subs = source && intent === 'substitute' ? verifiedSubstitutions(source, restrictions) : [];
-  const details = source && intent === 'recipe' ? await loadRecipeDetails(source).catch(() => null) : null;
-  const draftAllowed = intent === 'ideas' && !source && restrictions.selectedDiet === 'no_limits' &&
-    (!restrictions.accountDiet || restrictions.accountDiet === 'no_limits') && !restrictions.selectedDislikes.length;
-  const stockDraftIngredients = inStock.map(({ ingredient }) => ingredient).filter((id) => commonIngredients.includes(id));
-  const draftIngredients = draftAllowed ? [...new Set([...stockDraftIngredients, ...commonIngredients])]
-    .filter((id) => !restrictions.avoidedIngredients?.includes(id) &&
-      !getIngredient(id)?.allergens?.some((allergen) => restrictions.selectedAllergens.includes(allergen)) &&
-      getIngredient(id)?.kind !== 'supply').slice(0, 28) : [];
-  const settings = context ? {
-    restrictions,
-    pantry: inStock.map(({ ingredient, ...rest }) => ({ id: ingredient, label: names(ingredient), ...rest })),
-    ...(intent === 'plan' ? { adults: context.adults, children: context.children, servings: context.servings,
-      budget: context.budget, goals: context.goals, menu: context.menu.filter((id) => assistantCatalog.has(id)) } : {}),
-    ...(intent === 'ideas' ? { liked: context.liked, favorites: context.favorites.filter((id) => knownIds.has(id)),
-      servings: context.servings, goals: context.goals } : {}),
-  } : { restrictions };
-  const response = readModelReply(await generate({
-    language, intent, request: message, history, settings, enums: enumIds,
-    candidates: candidates.map(toApi), recipe: source ? toApi(source) : undefined,
-    steps: details ? (language === 'uk' ? details.steps : details.english.steps).map(({ instruction }) => instruction.slice(0, 300)).slice(0, 12) : undefined,
-    substitutions: subs.map(({ rule }) => ({ from: names(rule.from), to: names(rule.to), ratio: rule.ratio })),
-    draftIngredients: draftIngredients.length ? draftIngredients.map((id) => ({ id, name: names(id) })) : undefined,
-  }, signal));
-  const modelRestrictions = mergeRestrictions(requested, response.restrictions);
-  const finalRestrictions = mergeRestrictions(restrictions, response.restrictions);
-  const recipeIds = response.recipeIds.filter((id) => {
-    const entry = assistantCatalog.get(id);
-    return knownIds.has(id) && entry && compatible(entry, restrictions, response.restrictions, finalRestrictions);
-  });
-  const generated = !recipeIds.length && draftIngredients.length && response.generated &&
-    acceptsGenerated(response.generated, finalRestrictions) && response.generated.ingredients.every(({ id }) => draftIngredients.includes(id)) &&
-    ![...assistantCatalog.values()].some((recipe) => [recipe.title, recipe.english.title].some((title) =>
-      title.toLocaleLowerCase(language) === response.generated!.title.toLocaleLowerCase(language)))
-    ? response.generated : undefined;
-  // Use structured projections for restrictions, substitutions, plans, and prices. Model copy must not contradict them.
-  let answer = response.answer;
-  if (intent === 'ideas' && recipeIds.length) answer = language === 'uk' ? 'Ці страви є в каталозі «Смакоти».'
-    : 'These dishes are in the Smakota catalog.';
-  if (intent === 'ideas' && !recipeIds.length && !generated) answer = language === 'uk' ? 'Можу пошукати за назвою страви або інгредієнтом.'
-    : 'I can search by dish name or ingredient.';
-  if (intent === 'substitute') answer = language === 'uk' ? 'Перевірені заміни та їхні пропорції наведено нижче.'
-    : 'See the verified substitutions and their ratios below.';
-  if (intent === 'plan' || intent === 'shopping') answer = language === 'uk' ? 'Ось попередній розрахунок «Смакоти».'
-    : 'Here is a preview calculated by Smakota.';
-  if ((intent === 'ideas' || intent === 'recipe') && (finalRestrictions.selectedAllergens.length || finalRestrictions.avoidedIngredients?.length ||
-      finalRestrictions.selectedDislikes.length || finalRestrictions.selectedDiet !== 'no_limits' || finalRestrictions.accountDiet)) {
-    answer = language === 'uk' ? 'Добірка враховує зазначені обмеження. За алергії перевіряйте етикетки й можливий перехресний контакт.'
-      : 'The selection respects the stated restrictions. For allergies, check product labels and possible cross-contact.';
-  }
-  return { answer, recipeIds, restrictions: modelRestrictions,
-    plan: intent === 'plan' ? response.plan : undefined, generated,
-    substitution: source && intent === 'substitute' ? verifiedSubstitutions(source, finalRestrictions)
-      .map(({ index, rule }) => ({ recipeId: source.id, index, ruleId: rule.id })) : undefined };
-}
-
-type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuota };
+type RequestOutcome = { outcome: 'provider_error' | 'provider_quota' | 'provider_blocked' | 'context_limit' |
+  'invalid_response' | 'timeout' | 'cancelled' |
+  'request_quota' | 'cooldown' | 'quota_unavailable' };
+type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuota;
+  log?: (event: { event: 'assistant_request'; provider: 'gemini' | 'fixture'; durationMs: number;
+    intent: AssistantRequest['intent'] } & (AnswerEvent | RequestOutcome)) => void };
 
 export function createAssistantRouter(env = process.env, overrides: Dependencies = {}) {
   const router = express.Router();
@@ -154,28 +65,50 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
     input.message = redact(input.message);
     input.history = input.history.map((turn) => ({ ...turn, text: redact(turn.text) }));
     if (res.destroyed) return;
+    const started = performance.now();
+    if (input.intent === 'ideas') input.intent = inferIntent(input.message);
+    const report = (stage: AnswerEvent | RequestOutcome) => {
+      const event = { event: 'assistant_request' as const, provider: overrides.generate ? 'fixture' as const : 'gemini' as const,
+        durationMs: Math.round(performance.now() - started), intent: input.intent, ...stage };
+      if (overrides.log) overrides.log(event);
+      else if (!overrides.generate) console.info(JSON.stringify(event));
+    };
     let lease: QuotaDecision;
     try {
       const backend = await quota;
-      if (!backend) return res.status(503).json({ error: 'disabled' });
+      if (!backend) {
+        report({ outcome: 'quota_unavailable' });
+        return res.status(503).json({ error: 'disabled' });
+      }
       lease = await acquireBeforeDeadline(backend, uid);
     } catch {
+      report({ outcome: 'quota_unavailable' });
       if (!res.destroyed) return res.status(503).json({ error: 'unavailable' });
       return;
     }
     if (res.destroyed) return;
-    if (lease.error) return res.status(429).json({ error: lease.error });
-    if (Date.now() + generationTimeout >= lease.expiresAt) return res.status(503).json({ error: 'unavailable' });
+    if (lease.error) {
+      report({ outcome: lease.error === 'quota' ? 'request_quota' : 'cooldown' });
+      return res.status(429).json({ error: lease.error });
+    }
+    if (Date.now() + generationTimeout >= lease.expiresAt) {
+      report({ outcome: 'quota_unavailable' });
+      return res.status(503).json({ error: 'unavailable' });
+    }
     const disconnect = new AbortController();
     res.once('close', () => disconnect.abort());
     const signal = AbortSignal.any([disconnect.signal, AbortSignal.timeout(generationTimeout)]);
     try {
-      const data = await answerAssistant(input, generate, signal);
+      const data = await answerAssistant(input, generate, signal, report);
       if (!res.destroyed) res.json(data);
     } catch (error) {
-      if (res.destroyed) return;
       const status = (error as { status?: number } | undefined)?.status;
-      const invalid = error instanceof SyntaxError || (error instanceof Error && error.message === 'invalid');
+      const reason = error instanceof Error ? error.message : undefined;
+      const invalid = error instanceof SyntaxError || reason === 'invalid';
+      report({ outcome: res.destroyed ? 'cancelled' : signal.aborted ? 'timeout' : status === 429 ? 'provider_quota'
+        : invalid ? 'invalid_response' : reason === 'provider-blocked' ? 'provider_blocked'
+          : reason === 'context-limit' ? 'context_limit' : 'provider_error' });
+      if (res.destroyed) return;
       res.status(status === 429 ? 429 : invalid ? 502 : 503).json({
         error: status === 429 ? 'provider-quota' : invalid ? 'response' : 'unavailable',
       });

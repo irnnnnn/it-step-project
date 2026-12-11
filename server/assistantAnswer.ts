@@ -1,0 +1,182 @@
+import { getIngredient } from '@/src/data/ingredients';
+import { loadRecipeDetails } from '@/src/data/loadRecipeDetails';
+import { COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS } from '@/src/data/planner';
+import { pantryDate } from '@/src/lib/pantryDetails';
+import { prepareRecipeSearch } from '@/src/lib/recipeSearch';
+import { MAX_MODEL_BYTES, readModelReply, readPlan, type AssistantRequest, type Reply } from '@/src/lib/assistant/contract';
+import { acceptsGenerated, assistantCatalog, commonIngredients, compatible, emptyRestrictions, explicitRestrictions, findNamedRecipe,
+  inferIntent, mergeRestrictions, rankAssistantCandidates, standaloneSubstitutions, verifiedSubstitutions } from '@/src/lib/assistant/food';
+import { asksForNewRecipe, asksForOnlyIngredients, proteinGroups, readPlanFromMessage, requestedDishCount, requestedIngredients, requestedServings,
+} from '@/src/lib/assistant/query';
+
+export type Generate = (input: object, signal: AbortSignal) => Promise<unknown>;
+export type AnswerEvent = {
+  outcome: 'provider_ok' | 'optional_field_rejected' | 'draft_rejected' | 'catalog_fallback' | 'no_catalog_match' | 'reply';
+  field?: string; count?: number; catalog?: number; drafts?: number;
+};
+
+const enumIds = {
+  allergens: MAJOR_ALLERGENS.map(({ id, label }) => [id, label]),
+  dislikes: COMMON_DISLIKES.map(({ id, label }) => [id, label]),
+  diets: DIET_STYLES.map(({ id, label }) => [id, label]),
+  appliances: KITCHEN_APPLIANCES.map(({ id, name }) => [id, name]),
+  meals: ['breakfast', 'lunch', 'dinner', 'snack'],
+};
+const staples = ['water', 'salt', 'black_pepper', 'oil'];
+
+export async function answerAssistant(input: AssistantRequest, generate: Generate, signal: AbortSignal,
+  emit?: (event: AnswerEvent) => void): Promise<Reply> {
+  const { language, message, history, context } = input;
+  const intent = input.intent === 'ideas' ? inferIntent(message) : input.intent;
+  const copy = (uk: string, en: string) => language === 'uk' ? uk : en;
+  const requested = explicitRestrictions([...history.filter(({ role }) => role === 'user').map(({ text }) => text), message].join('\n'));
+  const restrictions = mergeRestrictions(context?.restrictions ?? emptyRestrictions, requested);
+  const newRecipe = asksForNewRecipe(message) && (intent === 'ideas' || intent === 'recipe');
+  const groups = requestedIngredients(message);
+  const proteins = proteinGroups(groups);
+  const specified = [...new Set(groups.flat())];
+  const explicitPlan = readPlanFromMessage(message);
+  const servings = requestedServings(message);
+  const desired = requestedDishCount(message) ?? (newRecipe ? 1 : 3);
+  const selected = input.recipeId ? assistantCatalog.get(input.recipeId) : findNamedRecipe(message);
+
+  const inStock = (context?.pantry ?? []).filter(({ expiresOn }) => !expiresOn || expiresOn >= pantryDate());
+  const stockIds = inStock.filter(({ quantity }) => quantity !== null).map(({ ingredient }) => ingredient);
+  const source = !newRecipe && selected ? compatible(selected, restrictions) ?? undefined : undefined;
+  const candidates = intent === 'ideas' || intent === 'recipe' ? rankAssistantCandidates(message, (recipe) =>
+    compatible(recipe, restrictions) ? input.candidates.includes(recipe.id) ? 8 : 0 : null, 8, stockIds)
+    .flatMap((id) => compatible(assistantCatalog.get(id)!, restrictions) ?? []) : [];
+  const knownIds = new Set(candidates.map(({ id }) => id).concat(source ? source.id : []));
+  const name = (id: string) => {
+    const ingredient = getIngredient(id);
+    return ingredient ? copy(ingredient.label, ingredient.labelEn) : id;
+  };
+  const toApi = (recipe: NonNullable<typeof source>) => ({
+    id: recipe.id, title: copy(recipe.title, recipe.english.title),
+    minutes: recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0), servings: recipe.baseServings, difficulty: recipe.difficulty,
+    ingredients: recipe.ingredients.flatMap(({ ingredientId, pantryId }) => {
+      const id = ingredientId ?? pantryId;
+      return id ? [[id, name(id)]] : [];
+    }).slice(0, 14),
+    appliances: recipe.appliances, allergens: recipe.allergens,
+  });
+  const substitutions = intent === 'substitute' ? source
+    ? verifiedSubstitutions(source, restrictions).filter(({ rule }) => !specified.length || specified.includes(rule.from)).map(({ rule }) => rule)
+    : standaloneSubstitutions(specified, restrictions) : [];
+  const details = source && intent === 'recipe' ? await loadRecipeDetails(source).catch(() => null) : null;
+  const sourceSteps = details ? (language === 'uk' ? details.steps : details.english.steps)
+    .map(({ instruction }) => instruction.slice(0, 300)).slice(0, 8) : [];
+  const draftAllowed = (intent === 'ideas' || newRecipe) && !source && restrictions.selectedDiet === 'no_limits' &&
+    (!restrictions.accountDiet || restrictions.accountDiet === 'no_limits') && !restrictions.selectedDislikes.length;
+  const pantryOnly = asksForOnlyIngredients(message);
+  const available = pantryOnly ? [...specified, ...stockIds, ...staples] : [...specified, ...stockIds, ...commonIngredients];
+  const draftIngredients = draftAllowed ? [...new Set(available)].filter((id) => {
+    const ingredient = getIngredient(id);
+    return ingredient && ingredient.kind !== 'supply' && !restrictions.avoidedIngredients?.includes(id) &&
+      !ingredient.allergens?.some((allergen) => restrictions.selectedAllergens.includes(allergen));
+  }).slice(0, 36) : [];
+  const settings = context ? {
+    restrictions,
+    pantry: inStock.map(({ ingredient, ...rest }) => ({ id: ingredient, label: name(ingredient), ...rest })),
+    ...(intent === 'plan' ? { adults: context.adults, children: context.children, servings: context.servings,
+      budget: context.budget, goals: context.goals, menu: context.menu.filter((id) => assistantCatalog.has(id)) } : {}),
+    ...(intent === 'ideas' ? { liked: context.liked, favorites: context.favorites.filter((id) => knownIds.has(id)),
+      servings: context.servings, goals: context.goals } : {}),
+  } : { restrictions };
+
+  const prompt = {
+    language, intent, request: message, history: history.map((turn) => ({ ...turn, text: turn.text.slice(0, 850) })),
+    settings, enums: enumIds, servings, desired, newRecipe, pantryOnly, planParameters: explicitPlan,
+    requestedIngredients: groups.map((group) => group.map((id) => [id, name(id)])),
+    candidates: candidates.map(toApi), recipe: source ? toApi(source) : undefined,
+    steps: sourceSteps.length ? sourceSteps : undefined,
+    substitutions: substitutions.map((rule) => ({
+      from: name(rule.from), to: rule.name[language], ratio: rule.ratio, instructions: rule.instructions[language],
+    })),
+    draftIngredients: draftIngredients.map((id) => ({ id, name: name(id) })),
+  };
+  while (prompt.history.length && Buffer.byteLength(JSON.stringify(prompt)) > MAX_MODEL_BYTES) prompt.history.shift();
+  const raw = await generate(prompt, signal);
+  emit?.({ outcome: 'provider_ok' });
+  const response = readModelReply(raw, (field) => emit?.({ outcome: 'optional_field_rejected', field }));
+  const modelRestrictions = mergeRestrictions(requested, response.restrictions);
+  const finalRestrictions = mergeRestrictions(restrictions, response.restrictions);
+  const validCatalogIds = (ids: string[]) => [...new Set(ids)].filter((id) => {
+    const recipe = assistantCatalog.get(id);
+    return knownIds.has(id) && recipe && compatible(recipe, finalRestrictions);
+  });
+  const showsRecipes = intent === 'ideas' || intent === 'recipe';
+  let recipeIds = showsRecipes ? validCatalogIds([...(source ? [source.id] : []), ...response.recipeIds]).slice(0, desired) : [];
+  const rawDrafts = response.generatedRecipes?.length ? response.generatedRecipes : response.generated ? [response.generated] : [];
+  const seenDrafts = new Set<string>();
+  const validatedDrafts = rawDrafts.filter((draft) => {
+    const title = prepareRecipeSearch(draft.title).phrase;
+    const used = new Set(draft.ingredients.map(({ id }) => id));
+    if (!draftAllowed || !acceptsGenerated(draft, finalRestrictions) || !draft.ingredients.every(({ id }) => draftIngredients.includes(id)) ||
+        groups.filter((group) => group.some((id) => used.has(id))).length < Math.ceil(groups.length / 2) ||
+        proteins.some((group) => !group.some((id) => used.has(id))) ||
+        (explicitPlan.maxMinutes && draft.minutes > explicitPlan.maxMinutes) ||
+        !title || seenDrafts.has(title) || [...assistantCatalog.values()].some((recipe) => [recipe.title, recipe.english.title]
+          .some((catalogTitle) => prepareRecipeSearch(catalogTitle).phrase === title))) return false;
+    seenDrafts.add(title);
+    return true;
+  });
+  const drafts = validatedDrafts.slice(0, Math.max(0, desired - recipeIds.length));
+  if (validatedDrafts.length < rawDrafts.length) emit?.({ outcome: 'draft_rejected', count: rawDrafts.length - validatedDrafts.length });
+
+  let answer = response.answer;
+  let sections = response.sections;
+  let catalogFallback = false;
+  if (intent === 'ideas' && !recipeIds.length && !drafts.length && !newRecipe) {
+    recipeIds = validCatalogIds(candidates.map(({ id }) => id)).slice(0, desired);
+    if (recipeIds.length) {
+      catalogFallback = true;
+      emit?.({ outcome: 'catalog_fallback', catalog: recipeIds.length });
+    }
+  }
+  if (showsRecipes && !newRecipe && !recipeIds.length) emit?.({ outcome: 'no_catalog_match' });
+
+  const strict = finalRestrictions.selectedAllergens.length || finalRestrictions.selectedDislikes.length ||
+    finalRestrictions.avoidedIngredients?.length || finalRestrictions.selectedDiet !== 'no_limits' ||
+    (finalRestrictions.accountDiet && finalRestrictions.accountDiet !== 'no_limits');
+  if (strict && showsRecipes) {
+    answer = recipeIds.length || drafts.length
+      ? copy('Нижче страви, які пройшли перевірку за обмеженнями. За алергії перевір етикетки й можливий перехресний контакт.',
+        'These dishes passed the restriction checks. For allergies, verify labels and possible cross-contact.')
+      : copy('Зараз немає варіанта, який вдалося перевірити за всіма обмеженнями. Можеш уточнити інгредієнти або спосіб приготування.',
+        'I could not verify an option against all the restrictions. You can specify the ingredients or cooking method.');
+    sections = undefined;
+  }
+
+  const recipeSwaps = source && intent === 'substitute' ? verifiedSubstitutions(source, finalRestrictions)
+    .filter(({ rule }) => !specified.length || specified.includes(rule.from)) : [];
+  const ingredientSwaps = !selected && intent === 'substitute' ? standaloneSubstitutions(specified, finalRestrictions)
+    .filter((rule) => rule.id !== 'plain-greek-yogurt' || !/(?:соус|тушку|кип'ят|кипят|горяч|гаряч|запі|запе|hot|bake|simmer|boil)/iu.test(message)) : [];
+  if (intent === 'substitute') {
+    answer = recipeSwaps.length || ingredientSwaps.length
+      ? copy('Ось перевірений варіант заміни й умови, за яких він підходить.', 'Here is a verified substitution and when it works.')
+      : copy('Для цього інгредієнта або способу приготування підтвердженої заміни не знайдено. Уточни страву й на якому етапі додаєш продукт.',
+        'I could not verify a replacement for this ingredient or cooking method. Tell me the dish and when the ingredient is added.');
+    sections = undefined;
+  }
+  if (intent === 'shopping' || intent === 'plan') {
+    answer = intent === 'plan' ? copy('Перевір параметри та розрахуй меню за даними «Смакоти».',
+      'Review the parameters and calculate a menu with Smakota’s data.')
+      : copy('Нижче порівняння за даними «Смакоти» для поточного списку покупок.',
+        'Below is Smakota’s comparison for your current shopping list.');
+    sections = undefined;
+  }
+  if (!strict && intent === 'recipe' && recipeIds[0] === source?.id && sourceSteps.length && !sections?.length) {
+    sections = [{ title: copy('Кроки з каталогу', 'Steps from the catalog'), items: sourceSteps }];
+  }
+  const plan = intent === 'plan' && (response.plan || explicitPlan.days || explicitPlan.meals.length ||
+    explicitPlan.servings || explicitPlan.budget !== undefined) ? readPlan({
+      ...response.plan,
+      ...Object.fromEntries(Object.entries(explicitPlan).filter(([, value]) => value !== undefined && (!Array.isArray(value) || value.length))),
+    }) : undefined;
+  emit?.({ outcome: 'reply', catalog: recipeIds.length, drafts: drafts.length });
+  return { answer, sections, servings, recipeIds, catalogFallback: catalogFallback || undefined, restrictions: modelRestrictions, plan,
+    generated: drafts[0], generatedRecipes: drafts.length ? drafts : undefined,
+    substitution: recipeSwaps.length && source ? recipeSwaps.map(({ index, rule }) => ({ recipeId: source.id, index, ruleId: rule.id })) : undefined,
+    ingredientSubstitutions: ingredientSwaps.length ? ingredientSwaps.map(({ id }) => id) : undefined };
+}

@@ -1,32 +1,44 @@
 import { useState } from 'react';
-import { ChefHat, Clock, Users } from 'lucide-react';
+import { ChefHat, Clock, Minus, Plus, Users } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { getIngredient } from '@/src/data/ingredients';
 import { KITCHEN_APPLIANCES, MAJOR_ALLERGENS } from '@/src/data/planner';
 import { localizeAllergen, localizeAppliance } from '@/src/data/translations';
 import { formatIngredientAmount, formatServings } from '@/src/lib/recipePortions';
-import { generatedAllergens, generatedGarnishSwap, generatedNutrition } from '@/src/lib/assistant/food';
+import { cookingSafety, generatedAllergens, generatedNutrition, generatedServingSubstitutions, scaleGeneratedRecipe } from '@/src/lib/assistant/food';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
-import type { GeneratedRecipe } from '@/src/lib/assistant/contract';
+import { readGenerated, type GeneratedRecipe } from '@/src/lib/assistant/contract';
 import { Button } from '@/src/components/ui/button';
 
-export function GeneratedRecipeCard({ recipe, onSave, onRemove, restrictions }: { recipe: GeneratedRecipe; restrictions?: RecipeRestrictions;
-  onSave?: () => Promise<boolean>; onRemove?: () => void }) {
+export function GeneratedRecipeCard({ recipe: original, onSave, onRemove, restrictions }: { recipe: GeneratedRecipe; restrictions?: RecipeRestrictions;
+  onSave?: (recipe: GeneratedRecipe) => Promise<boolean>; onRemove?: () => void }) {
   const { language, t } = useSettings();
   const [saved, setSaved] = useState<boolean>();
   const [confirming, setConfirming] = useState(false);
+  const [servings, setServings] = useState(original.servings);
+  const recipe = scaleGeneratedRecipe(original, servings, language);
+  const safety = cookingSafety(recipe, language);
   const nutrition = generatedNutrition(recipe);
   const allergens = generatedAllergens(recipe);
-  const swap = generatedGarnishSwap(recipe, restrictions);
+  const swaps = generatedServingSubstitutions(recipe, restrictions);
   return <article className="min-w-0 space-y-3 rounded-2xl border border-border bg-background p-4 [overflow-wrap:anywhere] sm:p-5">
     <p className="flex items-center gap-2 text-sm font-semibold text-primary"><ChefHat size={16} aria-hidden="true" />
       {t('Рецепт, створений ШІ', 'AI-generated recipe')}</p>
     <h3 className="font-serif text-2xl font-semibold">{recipe.title}</h3>
     <p className="text-sm text-muted-foreground">{recipe.description}</p>
-    <p className="flex flex-wrap gap-4 text-sm">
-      <span className="inline-flex items-center gap-1.5"><Users size={15} aria-hidden="true" />{formatServings(recipe.servings, language)}</span>
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      <div className="inline-flex items-center gap-2">
+        <Button type="button" variant="outline" size="icon" className="size-11" disabled={servings <= 1}
+          aria-label={t('Зменшити кількість порцій', 'Decrease servings')}
+          onClick={() => { setServings(servings - 1); setSaved(undefined); setConfirming(false); }}><Minus aria-hidden="true" /></Button>
+        <span className="inline-flex items-center gap-1.5" aria-live="polite"><Users size={15} aria-hidden="true" />
+          {formatServings(recipe.servings, language)}</span>
+        <Button type="button" variant="outline" size="icon" className="size-11" disabled={servings >= 24}
+          aria-label={t('Збільшити кількість порцій', 'Increase servings')}
+          onClick={() => { setServings(servings + 1); setSaved(undefined); setConfirming(false); }}><Plus aria-hidden="true" /></Button>
+      </div>
       <span className="inline-flex items-center gap-1.5"><Clock size={15} aria-hidden="true" />{recipe.minutes} {t('хв', 'min')}</span>
-    </p>
+    </div>
     {!!recipe.appliances.length && <p className="text-sm">{KITCHEN_APPLIANCES.filter(({ id }) => recipe.appliances.includes(id))
       .map((item) => localizeAppliance(item, language).name).join(', ')}</p>}
     <details className="border-t border-border">
@@ -43,16 +55,27 @@ export function GeneratedRecipeCard({ recipe, onSave, onRemove, restrictions }: 
       {allergens.length > 0 && <p>{t('Можливі алергени', 'Possible allergens')} · {MAJOR_ALLERGENS
         .filter(({ id }) => allergens.includes(id)).map((item) => localizeAllergen(item, language).label).join(', ')}</p>}
       <p>{t('Перевір етикетки й умови підготовки продуктів.', 'Check labels and how the ingredients were prepared.')}</p>
+      {!!safety.length && <div>
+        <h4 className="font-semibold">{t('Безпечне приготування', 'Cooking safely')}</h4>
+        <ul className="list-disc space-y-1 pl-5">{safety.map((tip) => <li key={tip}>{tip}</li>)}</ul>
+      </div>}
       {nutrition && <p>{t('Орієнтовно на порцію', 'Estimated per serving')} · {Math.round(nutrition.kcal)} {t('ккал', 'kcal')} · {[
         [t('Білки', 'Protein'), nutrition.proteinG], [t('Жири', 'Fat'), nutrition.fatG], [t('Вуглеводи', 'Carbs'), nutrition.carbsG],
       ].map(([key, value]) => key + ' ' + Number(value).toFixed(1) + ' ' + t('г', 'g')).join(' · ')}</p>}
-      {swap ? <p>{t('Заміна зелені для подачі', 'Garnish substitution')} · {t(swap.rule.name.uk, swap.rule.name.en)} · {
-        formatIngredientAmount(swap.amount, language)}. {swap.rule.effect[language]}</p>
+      {swaps.length ? <div>
+        <h4 className="font-semibold">{t('Заміни для подачі', 'Substitutions for serving')}</h4>
+        <ul className="space-y-1">{swaps.map(({ rule, amount }) => <li key={rule.id}>
+          {rule.name[language]} · {formatIngredientAmount(amount, language)}. {rule.instructions[language]}
+        </li>)}</ul>
+      </div>
         : <p>{t('Для цієї чернетки перевірені заміни поки відсутні.', 'This draft has no verified substitutions yet.')}</p>}
     </div>
     {onSave && saved !== true && <div className="flex flex-wrap gap-2">
       {confirming ? <>
-        <Button onClick={() => void onSave().then((ok) => { setSaved(ok); setConfirming(false); })}>
+        <Button onClick={async () => {
+          setConfirming(false);
+          try { setSaved(await onSave(readGenerated(recipe))); } catch { setSaved(false); }
+        }}>
           {t('Підтвердити збереження', 'Confirm save')}
         </Button>
         <Button variant="ghost" onClick={() => setConfirming(false)}>{t('Скасувати', 'Cancel')}</Button>
