@@ -11,8 +11,10 @@ import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { getIngredient } from '@/src/data/ingredients';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import { usablePantryStock } from '@/src/lib/pantryDetails';
-import { intents, MAX_MESSAGE, MAX_TURNS, readReply, type Intent, type Turn } from '@/src/lib/assistant/contract';
-import { assistantCatalog, compatible, inferIntent, rankAssistantCandidates } from '@/src/lib/assistant/food';
+import { intents, MAX_MESSAGE, MAX_TURNS, readReply, replyDrafts, type Intent, type Reply, type Turn } from '@/src/lib/assistant/contract';
+import { assistantCatalog, compatible, inferIntent, rankAssistantCandidates, scaleGeneratedRecipe } from '@/src/lib/assistant/food';
+import { asksForNewRecipe, asksToScale, isRecipeFollowUp } from '@/src/lib/assistant/query';
+import { formatServings } from '@/src/lib/recipePortions';
 import { assistantHistorySchema, type Conversation, type ConversationMessage } from '@/src/lib/assistant/storage';
 import type { AppRoute } from '@/src/types/navigation';
 import { Button } from '@/src/components/ui/button';
@@ -116,11 +118,34 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
     const message = prompt.trim();
     if (running.current || !message || message.length > MAX_MESSAGE) return;
     retryPrompt.current = { text: message, replaceLast: retry };
-    if (!navigator.onLine) { setError('offline'); return; }
     const last = chat.messages.at(-1);
-    const intent = retry && last ? last.intent : selected.intent ?? inferIntent(message);
+    const inferred = inferIntent(message);
+    const intent = retry && last ? last.intent : inferred === 'ideas' ? selected.intent ?? inferred : inferred;
     const before = retry ? chat.messages.slice(0, -1) : chat.messages;
-    const row: ConversationMessage = { text: message, intent };
+    const previous = [...before].reverse().find(({ reply }) => reply && (reply.recipeIds.length > 0 || replyDrafts(reply).length > 0));
+    const servings = asksToScale(message);
+    const recipeId = asksForNewRecipe(message) ? undefined : retry ? last?.recipeId
+      : selected.recipe?.id ?? (isRecipeFollowUp(message) && (consent || previous?.personalized === false) ? previous?.reply?.recipeIds[0] : undefined);
+    const previousDrafts = previous?.reply ? replyDrafts(previous.reply) : [];
+    const scaleSource = previous?.reply ?? (recipeId ? {
+      recipeIds: [recipeId], restrictions: planner.recipeRestrictions,
+    } : undefined);
+    if (servings && scaleSource) {
+      const generatedRecipes = previousDrafts.map((recipe) => scaleGeneratedRecipe(recipe, servings, language));
+      const reply: Reply = { recipeIds: scaleSource.recipeIds, restrictions: scaleSource.restrictions, servings,
+        generatedRecipes: generatedRecipes.length ? generatedRecipes : undefined,
+        answer: t('Кількості перераховано для кожного рецепта нижче.', 'The amounts are scaled for each recipe below.') +
+          ' · ' + formatServings(servings, language) };
+      const row: ConversationMessage = { text: message, intent: 'recipe', reply, recipeId, personalized: previous?.personalized };
+      setSelected({});
+      setInput('');
+      setError(undefined);
+      retryPrompt.current = undefined;
+      await persist({ ...chat, title: chat.title || message.slice(0, 80), messages: [...before, row].slice(-24) });
+      return;
+    }
+    if (!navigator.onLine) { setError('offline'); return; }
+    const row: ConversationMessage = { text: message, intent, recipeId, personalized: consent };
     const next = { ...chat, title: chat.title || message.slice(0, 80), messages: [...before, row].slice(-24) };
     const controller = new AbortController();
     running.current = controller;
@@ -130,8 +155,8 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
     setInput('');
     void persist(next);
 
-    const recent: Turn[] = before.flatMap(({ text, reply }) => !reply ? [] : [
-      { role: 'user' as const, text }, ...(consent ? [{ role: 'assistant' as const, text: reply.answer }] : []),
+    const recent: Turn[] = before.flatMap(({ text, reply, personalized }) => !reply ? [] : [
+      { role: 'user' as const, text }, ...(consent || personalized === false ? [{ role: 'assistant' as const, text: reply.answer }] : []),
     ]).slice(-MAX_TURNS);
     const candidates = consent && (intent === 'ideas' || intent === 'recipe' || intent === 'substitute')
       ? rankAssistantCandidates(message, (recipe) => recommendations.evaluate(recipe)?.score ?? null) : [];
@@ -157,7 +182,7 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
       if (controller.signal.aborted) return;
       const response = await fetch('/api/assistant', {
         method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + idToken },
-        body: JSON.stringify({ message, intent, language, history: recent, recipeId: selected.recipe?.id,
+        body: JSON.stringify({ message, intent, language, history: recent, recipeId,
           candidates: consent ? candidates : [], context }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(39_000)]),
       });
@@ -167,6 +192,7 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
       if (!data) { setError('disabled'); return; }
       let reply;
       try { reply = readReply(data); } catch { setError('response'); return; }
+      setSelected({});
       await persist({ ...next, messages: [...before, { ...row, reply }].slice(-24) });
     } catch {
       if (!controller.signal.aborted && running.current === controller) setError(navigator.onLine ? 'unavailable' : 'offline');
@@ -209,7 +235,8 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
         <h1 className="flex items-center gap-3 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
           <ChefHat className="size-7 shrink-0 text-primary" aria-hidden="true" />{t('Кулінарний помічник', 'Cooking assistant')}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t('Рецепти, меню та покупки з даними «Смакоти».', 'Recipes, menus and shopping using Smakota’s data.')}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t('Кулінарні поради, рецепти та планування зі «Смакотою».',
+          'Cooking advice, recipes and meal planning with Smakota.')}</p>
       </div>
       <Button type="button" variant="outline" className="min-h-11" onClick={() => selectChat(newConversation())}>
         <Plus className="size-4" aria-hidden="true" />{t('Нова розмова', 'New conversation')}
@@ -290,6 +317,13 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
             <p className="ml-auto w-fit max-w-[94%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-secondary px-4 py-3 text-sm [overflow-wrap:anywhere]">{text}</p>
             {reply && <div className="space-y-3 rounded-2xl border border-border px-3 py-4 sm:p-5">
               <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{reply.answer}</p>
+              {reply.sections?.map(({ title, items }, sectionIndex) => <section key={sectionIndex}
+                className="min-w-0 space-y-2 rounded-xl bg-secondary/60 p-3 text-sm [overflow-wrap:anywhere] sm:p-4">
+                <h3 className="font-semibold">{title}</h3>
+                <ol className="list-decimal space-y-1.5 pl-5 leading-relaxed">
+                  {items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
+                </ol>
+              </section>)}
               <AssistantActions reply={reply} intent={intent} onNavigate={onNavigate} />
             </div>}
           </div>)}

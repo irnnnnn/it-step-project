@@ -58,7 +58,8 @@ test('validates generated recipes and does not accept an unlisted product or res
     async () => ({ answer: 'Try this draft.', generated: recipe, recipeIds: [] }), signal);
   assert.equal(vegan.generated, undefined);
   const unsupported = { ...recipe, ingredients: [{ id: 'carrot', quantity: 90, unit: 'cup' }, recipe.ingredients[0]] };
-  await assert.rejects(() => answerAssistant(input, async () => ({ answer: 'Draft', generated: unsupported, recipeIds: [] }), signal));
+  const invalidDraft = await answerAssistant(input, async () => ({ answer: 'Use gentle heat.', generated: unsupported, recipeIds: [] }), signal);
+  assert.equal(invalidDraft.generated, undefined);
   assert.equal(generatedNutrition({ ...recipe, ingredients: [{ id: 'oil', quantity: 1, unit: 'tbsp' }] }), null);
 });
 

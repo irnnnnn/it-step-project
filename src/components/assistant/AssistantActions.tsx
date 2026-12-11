@@ -5,6 +5,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import { usePersonalization } from '@/src/context/PersonalizationContext';
 import { useRecommendations } from '@/src/context/useRecommendations';
 import { getIngredient } from '@/src/data/ingredients';
+import { ingredientSubstitutionRules } from '@/src/data/ingredientSubstitutionRules';
 import { WEEK_DAYS, MEAL_OPTIONS } from '@/src/data/planner';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { localizeWeekDay, localizeMeal } from '@/src/data/translations';
@@ -23,8 +24,8 @@ import { packCostKopiykas } from '@/src/lib/retailMath';
 import { usablePantryStock } from '@/src/lib/pantryDetails';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import type { AppRoute } from '@/src/types/navigation';
-import type { Intent, Reply } from '@/src/lib/assistant/contract';
-import { acceptsGenerated, assistantCatalog, compatible, mergeRestrictions, verifiedSubstitutions } from '@/src/lib/assistant/food';
+import { replyDrafts, type Intent, type Reply } from '@/src/lib/assistant/contract';
+import { acceptsGenerated, assistantCatalog, compatible, mergeRestrictions, standaloneSubstitutions, verifiedSubstitutions } from '@/src/lib/assistant/food';
 import { assistantRecipesSchema } from '@/src/lib/assistant/storage';
 import { buildAssistantMenu } from '@/src/lib/assistant/planning';
 import { GeneratedRecipeCard } from './GeneratedRecipe';
@@ -78,7 +79,7 @@ function RecipeShopping({ recipe, servings, onNavigate }: { recipe: PlannerRecip
   </div>;
 }
 
-function CatalogCard({ recipe, onNavigate }: { recipe: PlannerRecipe; onNavigate: (route: AppRoute) => void }) {
+function CatalogCard({ recipe, servings, onNavigate }: { recipe: PlannerRecipe; servings?: number; onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
   const planner = usePlanner();
   const [open, setOpen] = useState(false);
@@ -86,13 +87,14 @@ function CatalogCard({ recipe, onNavigate }: { recipe: PlannerRecipe; onNavigate
   const [status, setStatus] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const title = t(recipe.title, recipe.english.title);
-  const draft = getRecipeMenuDraft(recipe, getMenuSlots(planner.selectedDays, planner.selectedMeals), planner.menuEntries, planner.plannedServings);
+  const draft = getRecipeMenuDraft(recipe, getMenuSlots(planner.selectedDays, planner.selectedMeals), planner.menuEntries, servings ?? planner.plannedServings);
   return <article className={panel}>
     <div className="flex flex-wrap items-start gap-3">
       <FoodImage src={recipe.imageSrc} alt={title} className="size-20 shrink-0 rounded-xl object-cover" />
       <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium text-primary">{t('Рецепт із каталогу', 'Catalog recipe')}</p>
         <h3 className="font-serif text-lg font-semibold">{title}</h3>
-        <p className="my-1 text-muted-foreground">{recipe.cookingTimeMinutes} {t('хв', 'min')} · {formatServings(recipe.baseServings, language)}</p>
+        <p className="my-1 text-muted-foreground">{recipe.cookingTimeMinutes} {t('хв', 'min')} · {formatServings(servings ?? recipe.baseServings, language)}</p>
         <p className="text-muted-foreground">{(language === 'uk' ? recipe.ingredients : recipe.english.ingredients).slice(0, 5)
           .map(({ name }) => name).join(', ')}</p>
       </div>
@@ -118,8 +120,8 @@ function CatalogCard({ recipe, onNavigate }: { recipe: PlannerRecipe; onNavigate
       {status !== undefined && <p role="status">{status ? t('Страву додано до меню.', 'Dish added to the menu.')
         : t('Меню змінилося або запис не збережено.', 'The menu changed or the entry could not be saved.')}</p>}
     </div>}
-    {action === 'shopping' && <RecipeShopping recipe={recipe} servings={planner.plannedServings} onNavigate={onNavigate} />}
-    {open && <RecipeStepsDialog recipe={recipe} open onOpenChange={setOpen} />}
+    {action === 'shopping' && <RecipeShopping recipe={recipe} servings={servings ?? planner.plannedServings} onNavigate={onNavigate} />}
+    {open && <RecipeStepsDialog recipe={recipe} initialServings={servings} open onOpenChange={setOpen} />}
   </article>;
 }
 
@@ -207,6 +209,10 @@ function Substitutions({ reply }: { reply: Reply }) {
   const cart = useCart();
   const filters = mergeRestrictions(recipeRestrictions, reply.restrictions);
   const pantry = usablePantryStock(cart.pantryStock, cart.pantryDetails, cart.pantryDay);
+  const general = (reply.ingredientSubstitutions ?? []).flatMap((id) => {
+    const rule = ingredientSubstitutionRules.find((item) => item.id === id);
+    return rule ? standaloneSubstitutions([rule.from], filters).filter((item) => item.id === id) : [];
+  });
   const matching = (reply.substitution ?? []).flatMap(({ recipeId, index, ruleId }) => {
     const recipe = assistantCatalog.get(recipeId);
     if (!recipe || !compatible(recipe, filters)) return [];
@@ -214,9 +220,13 @@ function Substitutions({ reply }: { reply: Reply }) {
     if (!verified) return [];
     return [{ recipe, index, rule: verified.rule }];
   });
-  if (!matching.length) return <p className="text-sm text-muted-foreground">{t('Для цього рецепта немає підтвердженої заміни. Відкрий потрібний рецепт і запитай з його картки.',
-    'No verified substitution is available. Open the relevant recipe and ask from its details.')}</p>;
-  return <div className="space-y-2">{matching.map(({ recipe, index, rule }) => {
+  if (!matching.length && !general.length) return null;
+  return <div className="space-y-2">{general.map((rule) => <section className={panel} key={rule.id}>
+    <h3 className="font-semibold">{rule.name[language]}</h3>
+    <p>{t('Пропорція за вагою або об’ємом відповідно до рецепта', 'Ratio by weight or volume as specified in the recipe')}
+      {' · '}{rule.ratio}:1</p>
+    <p>{rule.instructions[language]}</p><p>{rule.effect[language]}</p>
+  </section>)}{matching.map(({ recipe, index, rule }) => {
     const from = getIngredient(rule.from)!, to = getIngredient(rule.to)!;
     const amount = getSubstituteAmount(recipe.ingredients[index].amount!, rule);
     const stock = getSubstituteStock(amount, pantry[rule.to]);
@@ -237,27 +247,31 @@ export function AssistantActions({ reply, intent, onNavigate }: { reply: Reply; 
   const { t } = useSettings();
   const { recipeRestrictions } = usePlanner();
   const [, update] = useStoredUserState(assistantRecipesSchema);
-  const generated = reply.generated;
+  const restrictions = mergeRestrictions(recipeRestrictions, reply.restrictions);
   const cards = reply.recipeIds.flatMap((id) => {
     const recipe = assistantCatalog.get(id);
     const matched = recipe && compatible(recipe, recipeRestrictions, reply.restrictions, mergeRestrictions(recipeRestrictions, reply.restrictions));
     return matched ? [matched] : [];
   });
-  const acceptable = generated && acceptsGenerated(generated, mergeRestrictions(recipeRestrictions, reply.restrictions));
+  const drafts = replyDrafts(reply).filter((recipe) => acceptsGenerated(recipe, restrictions));
   return <div className="space-y-3">
-    {cards.map((recipe) => <CatalogCard recipe={recipe} key={recipe.id} onNavigate={onNavigate} />)}
-    {acceptable && <GeneratedRecipeCard recipe={generated} restrictions={mergeRestrictions(recipeRestrictions, reply.restrictions)} onSave={async () => {
+    {cards.length > 0 && reply.catalogFallback && <h3 className="text-sm font-semibold">
+      {t('Найближчі рецепти з каталогу', 'Closest recipes in the catalog')}
+    </h3>}
+    {cards.map((recipe) => <CatalogCard recipe={recipe} servings={reply.servings} key={recipe.id} onNavigate={onNavigate} />)}
+    {drafts.map((generated) =>
+      <GeneratedRecipeCard recipe={generated} key={generated.title} restrictions={restrictions} onSave={async (draft) => {
       const id = crypto.randomUUID();
-      const sameRecipe = (item: { recipe: typeof generated }) => JSON.stringify(item.recipe) === JSON.stringify(generated);
+      const sameRecipe = (item: { recipe: typeof draft }) => JSON.stringify(item.recipe) === JSON.stringify(draft);
       return (await update((previous) => previous.recipes.length >= 60 || previous.recipes.some(sameRecipe) ? previous :
-        { recipes: [{ id, recipe: generated }, ...previous.recipes] })).recipes.some(sameRecipe);
-    }} />}
+        { recipes: [{ id, recipe: draft }, ...previous.recipes] })).recipes.some(sameRecipe);
+    }} />)}
     {intent === 'plan' && (reply.plan ? <MenuPreview plan={reply.plan} restrictions={reply.restrictions} onNavigate={onNavigate} /> :
       <p>{t('Вкажи кількість днів або прийоми їжі, які потрібно запланувати.', 'Tell me how many days or which meals to plan.')}</p>)}
     {intent === 'shopping' && <BasketOverview onNavigate={onNavigate} />}
     {intent === 'substitute' && <Substitutions reply={reply} />}
-    {!cards.length && !acceptable && intent === 'ideas' && <p className="text-sm text-muted-foreground">
-      {t('Немає доречного рецепта з підтвердженими даними. Спробуй уточнити страву або інгредієнти.', 'No suitable recipe with confirmed details. Try specifying a dish or ingredients.')}
-    </p>}
+    {!cards.length && !drafts.length && (reply.recipeIds.length || replyDrafts(reply).length) > 0 &&
+      <p className="text-sm text-muted-foreground">{t('Картки приховано через твої поточні харчові обмеження.',
+        'Cards are hidden because of your current dietary restrictions.')}</p>}
   </div>;
 }

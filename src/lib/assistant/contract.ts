@@ -7,6 +7,7 @@ import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 
 export const MAX_MESSAGE = 1200;
 export const MAX_REQUEST_BYTES = 16_384;
+export const MAX_MODEL_BYTES = 28_000;
 export const MAX_TURNS = 6;
 export const MAX_CANDIDATES = 8;
 export const intents = ['ideas', 'recipe', 'substitute', 'plan', 'shopping'] as const;
@@ -104,14 +105,21 @@ export type AssistantRequest = ReturnType<typeof readRequest>;
 
 export function safeCopy(value: unknown, max: number) {
   const content = text(value, max);
-  if (!content || /(?:https?:\/\/|www\.|<\/?[a-z]|(?:\d[\d\s.,]*\s*(?:₴|грн|UAH|USD|EUR)|[$€]\s*\d))/iu.test(content)) return undefined;
+  if (!content || /(?:https?:\/\/|www\.|<\/?[a-z]|\d[\d\s.,]*\s*(?:₴|грн|UAH|USD|EUR)|[$€]\s*\d)/iu.test(content)) return undefined;
   return content;
 }
 
-export function readGenerated(value: unknown) {
+function modelCopy(value: unknown, max: number) {
+  const content = safeCopy(value, max);
+  if (!content || /\d[\d\s.,]*\s*(?:грив(?:ень|ні|ня)|ккал|kcal|calories|калорій|калорий)/iu.test(content) ||
+      /\d+\s*(?:g|г)\s+(?:of\s+)?(?:protein|fat|carbs|білк\p{L}*|жир\p{L}*|вуглевод\p{L}*)/iu.test(content)) return undefined;
+  return content;
+}
+
+export function readGenerated(value: unknown, copy = safeCopy) {
   const v = asRecord(value);
-  const title = safeCopy(v.title, 100);
-  const description = safeCopy(v.description, 360);
+  const title = copy(v.title, 100);
+  const description = copy(v.description, 360);
   const servings = integer(v.servings, 1, 24);
   const minutes = integer(v.minutes, 1, 360);
   const ingredients = list(v.ingredients, 18, (item) => {
@@ -120,7 +128,7 @@ export function readGenerated(value: unknown) {
     const quantity = decimal(row.quantity, 0.05, 15000);
     if (ingredient && quantity !== undefined && enumValue(row.unit, units)) return { id: ingredient, quantity, unit: row.unit };
   });
-  const steps = list(v.steps, 12, (step) => safeCopy(step, 420));
+  const steps = list(v.steps, 12, (step) => copy(step, 420));
   if (!title || !description || !servings || !minutes || ingredients.length < 2 || steps.length < 3 ||
       new Set(ingredients.map(({ id }) => id)).size !== ingredients.length) throw new Error('invalid');
   return { title, description, servings, minutes, ingredients, steps, appliances: pick(appliances, v.appliances) };
@@ -141,29 +149,69 @@ export function readPlan(value: unknown) {
 }
 export type PlanRequest = ReturnType<typeof readPlan>;
 
-export function readModelReply(raw: unknown) {
+type OptionalField = 'recipeIds' | 'plan' | 'generated' | 'generatedRecipes' | 'sections';
+
+function readSection(value: unknown, copy: typeof safeCopy) {
+  const { title, items } = asRecord(value);
+  const heading = copy(title, 80);
+  const points = list(items, 8, (item) => copy(item, 320));
+  if (!heading || !points.length) throw new Error('invalid');
+  return { title: heading, items: points };
+}
+
+function readAnswer(raw: unknown, copy: typeof safeCopy, onInvalid?: (field: OptionalField) => void) {
   const v = asRecord(raw);
-  const answer = safeCopy(v.answer, MAX_MESSAGE);
+  const answer = copy(v.answer, MAX_MESSAGE);
   if (!answer) throw new Error('invalid');
+  const restrictions = asRecord(v.restrictions);
+  if (restrictions.selectedDiet != null && !enumValue(restrictions.selectedDiet, diets)) throw new Error('invalid');
+  function optional<T>(field: OptionalField, read: () => T): T | undefined {
+    try { return read(); } catch (error) {
+      if (!onInvalid) throw error;
+      onInvalid(field);
+    }
+  }
+  const generated = v.generated == null ? undefined : optional('generated', () => readGenerated(v.generated, copy));
+  const generatedRecipes = v.generatedRecipes == null ? undefined : optional('generatedRecipes', () => {
+    if (!Array.isArray(v.generatedRecipes) || v.generatedRecipes.length > 3) throw new Error('invalid');
+    return v.generatedRecipes.flatMap((row) => optional('generatedRecipes', () => readGenerated(row, copy)) ?? []);
+  });
   return {
     answer,
-    recipeIds: unique(list(v.recipeIds ?? [], 4, id)),
-    restrictions: readRestrictions(v.restrictions),
-    plan: v.plan == null ? undefined : readPlan(v.plan),
-    generated: v.generated == null ? undefined : readGenerated(v.generated),
+    recipeIds: optional('recipeIds', () => unique(list(v.recipeIds ?? [], 4, id))) ?? [],
+    restrictions: readRestrictions(restrictions),
+    plan: v.plan == null ? undefined : optional('plan', () => readPlan(v.plan)),
+    sections: v.sections == null ? undefined : optional('sections', () => list(v.sections, 3, (row) => readSection(row, copy))),
+    generated, generatedRecipes,
   };
+}
+
+export function readModelReply(raw: unknown, onInvalid?: (field: OptionalField) => void) {
+  return readAnswer(raw, modelCopy, onInvalid);
 }
 
 export type Reply = {
   answer: string; recipeIds: string[]; restrictions: RecipeRestrictions; plan?: PlanRequest;
   generated?: GeneratedRecipe;
+  generatedRecipes?: GeneratedRecipe[];
+  sections?: ReturnType<typeof readSection>[];
+  servings?: number;
+  catalogFallback?: boolean;
+  ingredientSubstitutions?: string[];
   substitution?: { recipeId: string; index: number; ruleId: string }[];
 };
 
+export function replyDrafts(reply: Reply) {
+  return reply.generatedRecipes ?? (reply.generated ? [reply.generated] : []);
+}
+
 export function readReply(raw: unknown): Reply {
-  const parsed = readModelReply(raw);
-  const rows = asRecord(raw).substitution;
-  return { ...parsed, substitution: rows === undefined ? undefined : list(rows, 36, (item) => {
+  const parsed = readAnswer(raw, safeCopy);
+  const { substitution: rows, servings, ingredientSubstitutions, catalogFallback } = asRecord(raw);
+  return { ...parsed, servings: optionalInteger(servings, 1, 24),
+    catalogFallback: catalogFallback === true ? true : undefined,
+    ingredientSubstitutions: ingredientSubstitutions === undefined ? undefined : list(ingredientSubstitutions, 8, id),
+    substitution: rows === undefined ? undefined : list(rows, 36, (item) => {
     const row = asRecord(item);
     const recipeId = id(row.recipeId), ruleId = id(row.ruleId), index = integer(row.index, 0, 40);
     if (recipeId && ruleId && index !== undefined) return { recipeId, ruleId, index };
