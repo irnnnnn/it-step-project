@@ -10,6 +10,7 @@ const projectRoot = fileURLToPath(new URL('.', import.meta.url));
 export default defineConfig(({ mode }) => {
   let buildConfig: ResolvedConfig;
   return {
+    root: projectRoot,
     envPrefix: 'VITE_FIREBASE_',
     plugins: [
       react(),
