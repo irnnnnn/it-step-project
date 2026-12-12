@@ -1,4 +1,5 @@
-import { getIngredient } from '@/src/data/ingredients';
+import { canonicalIngredientId, getIngredient } from '@/src/data/ingredients';
+import type { AppLanguage } from '@/src/context/SettingsContext';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage, requiredPackCount } from '@/src/lib/measurementUnits';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { RecipeSummary, RecipeAmount, RecipeUnit } from '@/src/types/navigation';
@@ -19,6 +20,12 @@ export interface GroceryNeed {
   manualReview?: true;
   unknownStock?: true;
   reviewReason?: 'no-price' | 'incompatible-pack' | 'quantity';
+}
+
+export function groceryNeedLabel({ pantryId, label }: Pick<GroceryNeed, 'pantryId' | 'label'>, language: AppLanguage) {
+  const ingredient = getIngredient(canonicalIngredientId(pantryId));
+  return language === 'uk' ? (label?.uk || ingredient?.label || 'Невідомий продукт')
+    : (label?.en || ingredient?.labelEn || 'Unknown ingredient');
 }
 
 export interface GroceryPurchase {

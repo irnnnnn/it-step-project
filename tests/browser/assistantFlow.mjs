@@ -10,6 +10,7 @@ import { applyActionCode, connectAuthEmulator, createUserWithEmailAndPassword, g
 import { createAssistantApp } from '../../server/assistant.ts';
 import { freeLimits } from '../../server/assistantQuotaPolicy.ts';
 import { createQuotaFirestore, openFirestoreQuota, quotaCollection } from '../../server/assistantQuotaFirestore.ts';
+import { INGREDIENTS } from '../../src/data/ingredients.ts';
 
 assert.equal(process.env.GCLOUD_PROJECT, 'demo-smakota');
 const emulator = 'http://127.0.0.1:9099';
@@ -84,6 +85,18 @@ connectAuthEmulator(auth, emulator, { disableWarnings: true });
 const password = 'DemoAssistant1!';
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
+async function expectReadableShoppingList(page, language) {
+  const title = language === 'uk' ? 'Потрібні покупки' : 'Required purchases';
+  const shopping = page.locator('details').filter({ has: page.getByText(title, { exact: true }) });
+  await shopping.getByText(title, { exact: true }).click();
+  await expect(shopping.getByRole('listitem').first()).toBeVisible();
+  const names = await shopping.locator('li > span:first-child').allTextContents();
+  const labels = new Set(INGREDIENTS.map((ingredient) => language === 'uk' ? ingredient.label : ingredient.labelEn));
+  const ids = new Set(INGREDIENTS.map(({ id }) => id));
+  assert.ok(names.some((name) => labels.has(name)), 'shopping preview should show names in the interface language');
+  assert.ok(names.every((name) => labels.has(name) || !ids.has(name)), 'shopping preview should never expose a bare ingredient ID');
+}
+
 async function verifiedAccount(email) {
   const { user } = await createUserWithEmailAndPassword(auth, email, password);
   await sendEmailVerification(user);
@@ -153,6 +166,10 @@ async function runUi(engine, mobile, email, otherEmail) {
       await button(page, 'Switch to dark theme').click();
       await expect(page.locator('html')).toHaveClass(/dark/);
       await page.setViewportSize({ width: 320, height: 780 });
+      await page.goto(origin + '/assistant?intent=plan');
+      await button(page, 'Send').click();
+      await button(page, 'Calculate menu preview').click();
+      await expectReadableShoppingList(page, 'en');
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       assert.deepEqual(errors, []);
       return;
@@ -197,6 +214,7 @@ async function runUi(engine, mobile, email, otherEmail) {
     await button(page, 'Надіслати').click();
     await button(page, 'Розрахувати попереднє меню').click();
     await expect(page.getByRole('heading', { name: 'Попереднє меню' })).toBeVisible();
+    await expectReadableShoppingList(page, 'uk');
     await button(page, 'Підтвердити додавання страв').click();
     await expect(page.getByText('Меню збережено. Список покупок оновлено.', { exact: true })).toBeVisible();
     await page.goto(origin + '/assistant?intent=shopping');

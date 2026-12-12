@@ -13,7 +13,7 @@ import { FoodImage } from '@/src/components/common/FoodImage';
 import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeButton';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { Button } from '@/src/components/ui/button';
-import { calculateGroceries } from '@/src/lib/groceryRequirements';
+import { calculateGroceries, groceryNeedLabel, type GroceryNeed } from '@/src/lib/groceryRequirements';
 import { createGroceryQuote } from '@/src/lib/menuBudget';
 import { getMenuSlots, getRecipeMenuDraft, type MenuEntry } from '@/src/lib/mealPlan';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
@@ -65,8 +65,7 @@ function RecipeShopping({ recipe, servings, onNavigate }: { recipe: PlannerRecip
       {!priceIndex.get(product.pantryMatchId)?.verified && ' · ' + t('оцінка', 'estimate')}
     </li>)}</ul>
     {groceries.review.length > 0 && <p className="text-muted-foreground">
-      {t('Потрібно перевірити вручну', 'Needs manual review')} · {groceries.review.map(({ pantryId, label }) =>
-        label ? t(label.uk, label.en) : (getIngredient(pantryId)?.[language === 'uk' ? 'label' : 'labelEn'] ?? pantryId)).join(', ')}
+      {t('Потрібно перевірити вручну', 'Needs manual review')} · {groceries.review.map((need) => groceryNeedLabel(need, language)).join(', ')}
     </p>}
     {!items.length && !groceries.review.length && <p>{t('Домашніх запасів достатньо.', 'The pantry covers this recipe.')}</p>}
     {items.length > 0 && saved !== true && <Button disabled={pending} onClick={async () => {
@@ -125,6 +124,34 @@ function CatalogCard({ recipe, servings, onNavigate }: { recipe: PlannerRecipe; 
   </article>;
 }
 
+function RequiredGroceries({ needs }: { needs: readonly GroceryNeed[] }) {
+  const { language, t } = useSettings();
+  const items = new Map<string, { name: string; amounts: Set<string> }>();
+  for (const need of needs) {
+    if (!need.manualReview && !need.shortage?.value) continue;
+    const name = groceryNeedLabel(need, language);
+    const key = `${need.pantryId}:${name}`;
+    const item = items.get(key) ?? { name, amounts: new Set<string>() };
+    item.amounts.add(need.shortage ? formatIngredientAmount(need.shortage, language, 'measured')
+      : t('Уточнити кількість', 'Confirm quantity'));
+    items.set(key, item);
+  }
+
+  return <details className="rounded-xl border border-border px-3 sm:px-4">
+    <summary className="min-h-11 cursor-pointer py-3 font-medium">{t('Потрібні покупки', 'Required purchases')}</summary>
+    {items.size ? <ul className="divide-y divide-border border-t border-border">
+      {[...items].map(([key, { name, amounts }]) => <li key={key} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+        <span className="min-w-0 font-medium">{name}</span>
+        <span className="flex flex-wrap gap-x-2 text-muted-foreground tabular-nums">
+          {[...amounts].map((amount) => <span className="whitespace-nowrap" key={amount}>{amount}</span>)}
+        </span>
+      </li>)}
+    </ul> : <p className="border-t border-border py-3 text-muted-foreground">
+      {t('Для цього меню немає додаткових покупок.', 'No additional groceries are needed for this menu.')}
+    </p>}
+  </details>;
+}
+
 function MenuPreview({ plan, restrictions, onNavigate }: { plan: NonNullable<Reply['plan']>; restrictions: Reply['restrictions'];
   onNavigate: (route: AppRoute) => void }) {
   const planner = usePlanner(), cart = useCart(), profile = usePersonalization();
@@ -162,12 +189,7 @@ function MenuPreview({ plan, restrictions, onNavigate }: { plan: NonNullable<Rep
         localizeMeal(MEAL_OPTIONS.find((item) => item.id === meal)!, language).label} · {t(
         assistantCatalog.get(recipeId)?.title ?? '', assistantCatalog.get(recipeId)?.english.title ?? '')} · {formatServings(servings, language)}
     </li>)}</ul>
-    <details>
-      <summary className="min-h-11 cursor-pointer py-2">{t('Потрібні покупки', 'Required purchases')}</summary>
-      <ul className="space-y-1">{preview.groceries.needs.filter(({ shortage, manualReview }) => shortage || manualReview)
-        .map(({ pantryId, label, shortage }, index) => <li key={pantryId + index}>{label ? t(label.uk, label.en) : pantryId} · {
-          shortage ? formatIngredientAmount(shortage, language) : t('уточнити', 'review')}</li>)}</ul>
-    </details>
+    <RequiredGroceries needs={preview.groceries.needs} />
     {added.length > 0 && saved !== true && <div className={controls}>
       <Button disabled={busy || quote.unresolved > 0 || quote.amountUah > budget} onClick={async () => {
         setBusy(true);
