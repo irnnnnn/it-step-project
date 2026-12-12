@@ -2,7 +2,7 @@ import { WEEK_DAYS } from '@/src/data/planner';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { calculateGroceries, getPlannedServings } from '@/src/lib/groceryRequirements';
 import { accountGenerationPreferences } from '@/src/lib/accountPlanning';
-import { assessMenuCoverage, fillEmptyMenuSlots, getMenuSlots, getResolvedMenuSelections, resolveMenuEntries, type AutoMenuOptions } from '@/src/lib/mealPlan';
+import { assessMenuCoverage, fillEmptyMenuSlots, getMenuSlots, getResolvedMenuSelections, isCompleteMeal, resolveMenuEntries, type AutoMenuOptions } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { totalRecipeMinutes } from '@/src/lib/menuPreferences';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
@@ -17,7 +17,7 @@ import { assistantCatalog, compatible } from './food';
 export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRestrictions,
   planner: ReturnType<typeof usePlanner>, cart: ReturnType<typeof useCart>, profile: ReturnType<typeof usePersonalization>,
   model: ReturnType<typeof useRecommendations>) {
-  const { menuEntries, recipeRestrictions, selectedDays, selectedMeals, diners, plannedServings, weeklyBudget } = planner;
+  const { menuEntries, menuWeek, recipeRestrictions, selectedDays, selectedMeals, diners, plannedServings, weeklyBudget } = planner;
   const days = request.days ? WEEK_DAYS.slice(0, request.days).map(({ id }) => id) : selectedDays;
   const meals = request.meals.length ? request.meals : selectedMeals;
   const alteredDiners = request.adults !== undefined || request.children !== undefined;
@@ -46,7 +46,16 @@ export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRes
   const updated = resolveMenuEntries(draft, assistantCatalog, recipeRestrictions, undefined, cart.preparedMenuBatches);
   const selections = getResolvedMenuSelections(updated, undefined, cart.preparedMenuBatches);
   const quote = withMenuConflicts(evaluate(selections), updated.filter(({ conflict }) => conflict).length);
-  const coverage = assessMenuCoverage(draft, { ...options, resolvedEntries: updated });
+  const eligibleRows = updated.map((row) => row.recipe && !compatible(row.recipe, restrictions)
+    ? { ...row, recipe: null, conflict: 'restrictions' as const } : row);
+  const coverage = assessMenuCoverage(draft, { ...options, resolvedEntries: eligibleRows, requireCompleteMeals: true });
+  const mealsPreview = options.slots.map((slot) => {
+    const rows = eligibleRows.filter(({ entry }) => entry.day === slot.day && entry.meal === slot.meal);
+    return { ...slot,
+      complete: isCompleteMeal(slot.meal, rows.flatMap(({ recipe }) => recipe ? [recipe] : [])),
+      dishes: rows.map(({ entry }) => ({ entry, isNew: !original.has(entry.id) })),
+    };
+  });
   const groceries = calculateGroceries(selections, cart.planningPantryStock, store);
-  return { draft, added, quote, coverage, budget, groceries, store, existingIncompatible };
+  return { draft, added, quote, coverage, budget, groceries, store, existingIncompatible, menuWeek, mealsPreview };
 }

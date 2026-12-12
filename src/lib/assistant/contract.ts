@@ -10,6 +10,8 @@ export const MAX_REQUEST_BYTES = 16_384;
 export const MAX_MODEL_BYTES = 28_000;
 export const MAX_TURNS = 6;
 export const MAX_CANDIDATES = 8;
+export const MAX_RECIPE_CARDS = 4;
+export const MAX_GENERATED_RECIPES = 3;
 export const intents = ['ideas', 'recipe', 'substitute', 'plan', 'shopping'] as const;
 export type Intent = typeof intents[number];
 export type Turn = { role: 'user' | 'assistant'; text: string };
@@ -173,12 +175,22 @@ function readAnswer(raw: unknown, copy: typeof safeCopy, onInvalid?: (field: Opt
   }
   const generated = v.generated == null ? undefined : optional('generated', () => readGenerated(v.generated, copy));
   const generatedRecipes = v.generatedRecipes == null ? undefined : optional('generatedRecipes', () => {
-    if (!Array.isArray(v.generatedRecipes) || v.generatedRecipes.length > 3) throw new Error('invalid');
+    if (!Array.isArray(v.generatedRecipes) || v.generatedRecipes.length > MAX_GENERATED_RECIPES) throw new Error('invalid');
     return v.generatedRecipes.flatMap((row) => optional('generatedRecipes', () => readGenerated(row, copy)) ?? []);
   });
   return {
     answer,
-    recipeIds: optional('recipeIds', () => unique(list(v.recipeIds ?? [], 4, id))) ?? [],
+    recipeIds: optional('recipeIds', () => {
+      const values = v.recipeIds ?? [];
+      if (!Array.isArray(values) || values.length > MAX_RECIPE_CARDS) throw new Error('invalid');
+      return unique(values.flatMap((value) => {
+        const parsed = id(value);
+        if (parsed) return [parsed];
+        if (!onInvalid) throw new Error('invalid');
+        onInvalid('recipeIds');
+        return [];
+      }));
+    }) ?? [],
     restrictions: readRestrictions(restrictions),
     plan: v.plan == null ? undefined : optional('plan', () => readPlan(v.plan)),
     sections: v.sections == null ? undefined : optional('sections', () => list(v.sections, 3, (row) => readSection(row, copy))),
@@ -196,6 +208,7 @@ export type Reply = {
   generatedRecipes?: GeneratedRecipe[];
   sections?: ReturnType<typeof readSection>[];
   servings?: number;
+  requestedRecipeCount?: number;
   catalogFallback?: boolean;
   ingredientSubstitutions?: string[];
   substitution?: { recipeId: string; index: number; ruleId: string }[];
@@ -207,8 +220,9 @@ export function replyDrafts(reply: Reply) {
 
 export function readReply(raw: unknown): Reply {
   const parsed = readAnswer(raw, safeCopy);
-  const { substitution: rows, servings, ingredientSubstitutions, catalogFallback } = asRecord(raw);
+  const { substitution: rows, servings, ingredientSubstitutions, catalogFallback, requestedRecipeCount } = asRecord(raw);
   return { ...parsed, servings: optionalInteger(servings, 1, 24),
+    requestedRecipeCount: optionalInteger(requestedRecipeCount, 1, 99999),
     catalogFallback: catalogFallback === true ? true : undefined,
     ingredientSubstitutions: ingredientSubstitutions === undefined ? undefined : list(ingredientSubstitutions, 8, id),
     substitution: rows === undefined ? undefined : list(rows, 36, (item) => {

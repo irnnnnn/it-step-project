@@ -171,6 +171,7 @@ export interface AutoMenuOptions {
   recipePreference?: (recipe: PlannerRecipe) => number;
   avoidEntries?: readonly MenuEntry[];
   preparedBatches?: PreparedBatches;
+  requireCompleteMeals?: boolean;
 }
 
 const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
@@ -243,6 +244,17 @@ export function canServeSolo(recipe: PlannerRecipe, meal: MealTypeId) {
   }
 }
 
+const canPairAsMain = (recipe: PlannerRecipe) => (recipe.dishType === 'main' || recipe.dishType === 'soup') &&
+  !hasBuiltInSide(recipe) && kcal(recipe) >= 130 && kcal(recipe) < 335;
+const canPairAsSide = (recipe: PlannerRecipe) => ['side', 'salad'].includes(recipe.dishType) && kcal(recipe) >= 80;
+
+export function isCompleteMeal(meal: MealTypeId, recipes: readonly PlannerRecipe[]) {
+  if (recipes.some((recipe) => canServeSolo(recipe, meal))) return true;
+  if (!mealsWithMain.has(meal)) return false;
+  return recipes.some((main) => main.meals.includes(meal) && canPairAsMain(main) &&
+    recipes.some((side) => side.meals.includes(meal) && canPairAsSide(side) && kcal(main) + kcal(side) >= 285));
+}
+
 function mealChoices(meal: MealTypeId, options: AutoMenuOptions, selections: readonly RecipeSelection[], evaluate: QuoteItems) {
   const { preferences = DEFAULT_MENU_PREFERENCES, children = 0, selectedVibes = [], month = currentMenuMonth(), servings } = options;
   const excluded = new Set(options.excludedRecipeIds);
@@ -256,12 +268,10 @@ function mealChoices(meal: MealTypeId, options: AutoMenuOptions, selections: rea
   });
   const choices = ranked.filter((recipe) => canServeSolo(recipe, meal)).map((recipe) => costly([recipe]));
   if (!mealsWithMain.has(meal)) return choices;
-  const sides = ranked.filter((recipe) => ['side', 'salad'].includes(recipe.dishType) && kcal(recipe) >= 80)
-    .map((recipe) => costly([recipe]));
+  const sides = ranked.filter(canPairAsSide).map((recipe) => costly([recipe]));
   const byPrice = [...sides].sort((a, b) => a.firstQuote.unresolved - b.firstQuote.unresolved || a.firstQuote.amountUah - b.firstQuote.amountUah);
   const complements = new Set([...sides.slice(0, 4), ...byPrice.slice(0, 4)].map(({ dishes }) => dishes[0]));
-  const pairingMains = ranked.filter((recipe) => (recipe.dishType === 'main' || recipe.dishType === 'soup') &&
-    !hasBuiltInSide(recipe) && kcal(recipe) >= 130 && kcal(recipe) < 335).slice(0, 14);
+  const pairingMains = ranked.filter(canPairAsMain).slice(0, 14);
   for (const main of pairingMains) {
     for (const side of complements) {
       if (kcal(main) + kcal(side) < 285 ||
@@ -450,7 +460,10 @@ export function assessMenuCoverage(entries: readonly MenuEntry[], options: AutoM
   const selections = getCookSelections(resolved, undefined, options.preparedBatches);
   const conflicts = resolved.filter(({ conflict }) => conflict).length;
   const quote = withMenuConflicts(evaluate(selections), conflicts);
-  const remaining = slots.filter((slot) => !resolved.some(({ entry, recipe }) => recipe && sameSlot(entry, slot)));
+  const remaining = slots.filter((slot) => {
+    const dishes = resolved.flatMap(({ entry, recipe }) => recipe && sameSlot(entry, slot) ? [recipe] : []);
+    return options.requireCompleteMeals ? !isCompleteMeal(slot.meal, dishes) : !dishes.length;
+  });
   const counts = { restrictions: 0, pricing: 0, budget: 0, replace: 0, available: 0 };
   let suggestion: { slot: MealSlot; recipe: PlannerRecipe; quote: MenuBudgetQuote } | undefined;
   let closestOverBudgetUah: number | undefined;

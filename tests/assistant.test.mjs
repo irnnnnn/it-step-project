@@ -102,6 +102,50 @@ test('planner preview uses package prices, respects the budget and keeps existin
   assert.ok(restricted.added.every(({ recipeId }) => !assistantCatalog.get(recipeId).allergens.includes('dairy')));
 });
 
+test('five requested dinners keep distinct days and show full, empty and partially scheduled menus', async () => {
+  const request = readRequest({ ...idea, language: 'uk', message: "Склади меню вечерь на п'ять днів для двох людей до 1500 грн" });
+  const { plan } = await answerAssistant(request, async (prompt) => {
+    assert.equal(prompt.intent, 'plan');
+    return { answer: 'Параметри плану.', recipeIds: [], plan: { days: 2, servings: 4, budget: 2500 } };
+  }, signal);
+  assert.deepEqual([plan.days, plan.meals, plan.servings, plan.budget], [5, ['dinner'], 2, 1500]);
+
+  const planner = { menuWeek: '2026-12-07', recipeRestrictions: emptyRestrictions, selectedDays: ['sat'],
+    selectedMeals: ['lunch'], plannedServings: 4, diners: { adults: 4, children: 0 }, weeklyBudget: 2500,
+    excludedRecipeIds: [], recipeSubstitutions: {}, selectedVibes: [],
+    menuPreferences: { mode: 'balanced', useLeftovers: false, maxMinutes: 0, maxDifficulty: 'hard' } };
+  const cart = { selectedStore: SUPERMARKETS[0], planningPantryStock: {}, budgetBasket: { entries: {}, customCount: 0 }, preparedMenuBatches: new Map() };
+  const profile = { food: { maxMinutes: null, maxDifficulty: null } };
+  const view = (menuEntries) => buildAssistantMenu(plan, emptyRestrictions, { ...planner, menuEntries },
+    cart, profile, { evaluate: () => null });
+  const empty = view([]);
+  const days = ['mon', 'tue', 'wed', 'thu', 'fri'];
+  assert.deepEqual(empty.mealsPreview.map(({ day }) => day), days);
+  assert.equal(empty.coverage.filled, 5);
+  assert.ok(empty.quote.amountUah <= plan.budget && empty.quote.unresolved === 0);
+  assert.ok(empty.mealsPreview.every(({ meal, complete }) => meal === 'dinner' && complete));
+  assert.ok(empty.added.every(({ servings }) => servings === 2));
+  const before = empty.draft.filter(({ day }) => day === 'mon' || day === 'tue');
+  const partial = view(before);
+  assert.equal(partial.coverage.filled, 5);
+  assert.deepEqual(partial.draft.slice(0, before.length), before);
+  assert.equal(partial.mealsPreview.filter(({ dishes }) => dishes.some(({ isNew }) => isNew)).length, 3);
+  assert.deepEqual(partial.mealsPreview.flatMap(({ dishes }) => dishes.filter(({ isNew }) => isNew).map(({ entry }) => entry)), partial.added);
+
+  const full = view(empty.draft);
+  assert.equal(full.coverage.filled, 5);
+  assert.deepEqual(full.draft, empty.draft);
+  assert.deepEqual(full.added, []);
+  const side = [...assistantCatalog.values()].find((recipe) => recipe.dishType === 'side' && recipe.meals.includes('dinner'));
+  const sideOnly = { day: 'mon', meal: 'dinner', id: 'existing-side', recipeId: side.id, servings: 2, source: 'manual' };
+  const occupied = view([sideOnly]);
+  assert.deepEqual(occupied.draft[0], sideOnly);
+  assert.equal(occupied.mealsPreview[0].complete, false);
+  assert.equal(occupied.coverage.counts.replace, 1);
+  assert.equal(occupied.coverage.filled, 4);
+  assert.ok(occupied.added.every(({ day }) => day !== 'mon'));
+});
+
 test('endpoint checks authorization, hides sensitive text and handles malformed replies, quota and oversized requests', async () => {
   let remaining = 3;
   const quota = {
