@@ -75,6 +75,7 @@ export function proteinGroups(groups: readonly (readonly string[])[]) {
 
 export const asksForNewRecipe = (message: string) => /(?:створи|вигад|згенер|новий рецепт|якого немає|придум|создай|новый рецепт|нет в каталоге|(?:create|invent|generate).{0,50}recipe|new recipe|not in (?:the )?catalog)/iu.test(message);
 export const asksForOnlyIngredients = (message: string) => /(?:тільки з|лише з|только из|only (?:with|using)|without (?:adding|buying))/iu.test(message);
+export const asksAboutPantry = (message: string) => /(?:холодильник|\b(?:my|our) (?:fridge|pantry)\b)/iu.test(message);
 
 const numberWords = new Map(Object.entries({
   один: 1, однієї: 1, одна: 1, одну: 1, one: 1, два: 2, дві: 2, двох: 2, двух: 2, two: 2,
@@ -94,13 +95,16 @@ export function requestedServings(message: string) {
 
 export function requestedDishCount(message: string) {
   const { phrase } = prepareRecipeSearch(message);
-  const match = phrase.match(/([\p{L}'0-9]+) (?:[\p{L}]+ )?(?:страв\p{L}*|блюд\p{L}*|dishes|ideas|recipes)(?!\p{L})/u);
-  return inRange(number(match?.[1]), 1, 4);
+  for (const [, value] of phrase.matchAll(/(?<![\p{L}\p{N}'])(?=([\p{L}'0-9]+) (?:[\p{L}]+ )?(?:страв\p{L}*|рецепт\p{L}*|блюд\p{L}*|dishes|ideas|recipes?)(?!\p{L}))/gu)) {
+    const count = inRange(number(value), 1, 99999);
+    if (count) return count;
+  }
 }
 
 export function readPlanFromMessage(message: string) {
   const { phrase } = prepareRecipeSearch(message);
-  const days = phrase.match(/([\p{L}'0-9]+) (?:дні\p{L}*|день|дня|дней|days?)(?!\p{L})/u);
+  const days = phrase.match(/([\p{L}'0-9]+) (?:дні\p{L}*|день|дня|дней|days?)(?!\p{L})/u)
+    ?? phrase.match(/([\p{L}'0-9]+) (?:вечер\p{L}*|ужин\p{L}*|dinners|suppers)(?!\p{L})/u);
   const budget = phrase.match(/(\d[\d ]{0,7}) ?(?:грн|грив\p{L}*|uah)(?!\p{L})/u) ?? message.match(/(\d[\d ]{0,7})\s*₴/u);
   const maxMinutes = phrase.match(/(?:до|within|under|in|за) (\d{1,3}) (?:хв\p{L}*|мин\p{L}*|min\p{L}*)(?!\p{L})/u);
   const meals: PlanRequest['meals'] = [];

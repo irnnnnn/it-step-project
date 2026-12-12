@@ -3,15 +3,15 @@ import { loadRecipeDetails } from '@/src/data/loadRecipeDetails';
 import { COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS } from '@/src/data/planner';
 import { pantryDate } from '@/src/lib/pantryDetails';
 import { prepareRecipeSearch } from '@/src/lib/recipeSearch';
-import { MAX_MODEL_BYTES, readModelReply, readPlan, type AssistantRequest, type Reply } from '@/src/lib/assistant/contract';
+import { MAX_MODEL_BYTES, MAX_RECIPE_CARDS, readModelReply, readPlan, type AssistantRequest, type Reply } from '@/src/lib/assistant/contract';
 import { acceptsGenerated, assistantCatalog, commonIngredients, compatible, emptyRestrictions, explicitRestrictions, findNamedRecipe,
   inferIntent, mergeRestrictions, rankAssistantCandidates, standaloneSubstitutions, verifiedSubstitutions } from '@/src/lib/assistant/food';
-import { asksForNewRecipe, asksForOnlyIngredients, proteinGroups, readPlanFromMessage, requestedDishCount, requestedIngredients, requestedServings,
+import { asksAboutPantry, asksForNewRecipe, asksForOnlyIngredients, proteinGroups, readPlanFromMessage, requestedDishCount, requestedIngredients, requestedServings,
 } from '@/src/lib/assistant/query';
 
 export type Generate = (input: object, signal: AbortSignal) => Promise<unknown>;
 export type AnswerEvent = {
-  outcome: 'provider_ok' | 'optional_field_rejected' | 'draft_rejected' | 'catalog_fallback' | 'no_catalog_match' | 'reply';
+  outcome: 'provider_ok' | 'optional_field_rejected' | 'draft_rejected' | 'catalog_fallback' | 'no_catalog_match' | 'pantry_clarification' | 'reply';
   field?: string; count?: number; catalog?: number; drafts?: number;
 };
 
@@ -37,10 +37,18 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   const specified = [...new Set(groups.flat())];
   const explicitPlan = readPlanFromMessage(message);
   const servings = requestedServings(message);
-  const desired = requestedDishCount(message) ?? (newRecipe ? 1 : 3);
+  const showsRecipes = intent === 'ideas' || intent === 'recipe';
+  const requestedRecipeCount = showsRecipes ? requestedDishCount(message) : undefined;
+  const desired = Math.min(requestedRecipeCount ?? (newRecipe ? 1 : 3), MAX_RECIPE_CARDS);
   const selected = input.recipeId ? assistantCatalog.get(input.recipeId) : findNamedRecipe(message);
 
   const inStock = (context?.pantry ?? []).filter(({ expiresOn }) => !expiresOn || expiresOn >= pantryDate());
+  if (intent === 'ideas' && asksAboutPantry(message) && !inStock.length && !specified.length) {
+    emit?.({ outcome: 'pantry_clarification' });
+    return { recipeIds: [], restrictions: requested, answer: context
+      ? copy('Додай продукти в холодильник або напиши, що маєш удома.', 'Add pantry ingredients or tell me what you have.')
+      : copy('Увімкни «Врахувати мої дані» або напиши, які продукти маєш удома.', 'Turn on “Use my context” or tell me what ingredients you have.') };
+  }
   const stockIds = inStock.filter(({ quantity }) => quantity !== null).map(({ ingredient }) => ingredient);
   const source = !newRecipe && selected ? compatible(selected, restrictions) ?? undefined : undefined;
   const candidates = intent === 'ideas' || intent === 'recipe' ? rankAssistantCandidates(message, (recipe) =>
@@ -101,11 +109,11 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   const response = readModelReply(raw, (field) => emit?.({ outcome: 'optional_field_rejected', field }));
   const modelRestrictions = mergeRestrictions(requested, response.restrictions);
   const finalRestrictions = mergeRestrictions(restrictions, response.restrictions);
+  const matchesAll = (recipe: NonNullable<typeof source>) => groups.every((group) => recipe.pantryIds.some((id) => group.includes(id)));
   const validCatalogIds = (ids: string[]) => [...new Set(ids)].filter((id) => {
     const recipe = assistantCatalog.get(id);
-    return knownIds.has(id) && recipe && compatible(recipe, finalRestrictions);
+    return knownIds.has(id) && recipe && compatible(recipe, finalRestrictions) && (!requestedRecipeCount || matchesAll(recipe));
   });
-  const showsRecipes = intent === 'ideas' || intent === 'recipe';
   let recipeIds = showsRecipes ? validCatalogIds([...(source ? [source.id] : []), ...response.recipeIds]).slice(0, desired) : [];
   const rawDrafts = response.generatedRecipes?.length ? response.generatedRecipes : response.generated ? [response.generated] : [];
   const seenDrafts = new Set<string>();
@@ -113,7 +121,7 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
     const title = prepareRecipeSearch(draft.title).phrase;
     const used = new Set(draft.ingredients.map(({ id }) => id));
     if (!draftAllowed || !acceptsGenerated(draft, finalRestrictions) || !draft.ingredients.every(({ id }) => draftIngredients.includes(id)) ||
-        groups.filter((group) => group.some((id) => used.has(id))).length < Math.ceil(groups.length / 2) ||
+        groups.filter((group) => group.some((id) => used.has(id))).length < (requestedRecipeCount ? groups.length : Math.ceil(groups.length / 2)) ||
         proteins.some((group) => !group.some((id) => used.has(id))) ||
         (explicitPlan.maxMinutes && draft.minutes > explicitPlan.maxMinutes) ||
         !title || seenDrafts.has(title) || [...assistantCatalog.values()].some((recipe) => [recipe.title, recipe.english.title]
@@ -127,12 +135,19 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   let answer = response.answer;
   let sections = response.sections;
   let catalogFallback = false;
-  if (intent === 'ideas' && !recipeIds.length && !drafts.length && !newRecipe) {
-    recipeIds = validCatalogIds(candidates.map(({ id }) => id)).slice(0, desired);
-    if (recipeIds.length) {
+  const remaining = desired - recipeIds.length - drafts.length;
+  if (intent === 'ideas' && !newRecipe && remaining > 0 &&
+      (requestedRecipeCount ? groups.length > 0 : !recipeIds.length && !drafts.length)) {
+    const additional = validCatalogIds(candidates.map(({ id }) => id)).filter((id) => !recipeIds.includes(id)).slice(0, remaining);
+    if (additional.length) {
+      recipeIds = [...recipeIds, ...additional];
       catalogFallback = true;
-      emit?.({ outcome: 'catalog_fallback', catalog: recipeIds.length });
+      emit?.({ outcome: 'catalog_fallback', catalog: additional.length });
     }
+  }
+  if (requestedRecipeCount) {
+    answer = copy('Ось результат перевірки рецептів за твоїм запитом.', 'Here are the results for your recipe request.');
+    sections = undefined;
   }
   if (showsRecipes && !newRecipe && !recipeIds.length) emit?.({ outcome: 'no_catalog_match' });
 
@@ -175,7 +190,7 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
       ...Object.fromEntries(Object.entries(explicitPlan).filter(([, value]) => value !== undefined && (!Array.isArray(value) || value.length))),
     }) : undefined;
   emit?.({ outcome: 'reply', catalog: recipeIds.length, drafts: drafts.length });
-  return { answer, sections, servings, recipeIds, catalogFallback: catalogFallback || undefined, restrictions: modelRestrictions, plan,
+  return { answer, sections, servings, requestedRecipeCount, recipeIds, catalogFallback: catalogFallback || undefined, restrictions: modelRestrictions, plan,
     generated: drafts[0], generatedRecipes: drafts.length ? drafts : undefined,
     substitution: recipeSwaps.length && source ? recipeSwaps.map(({ index, rule }) => ({ recipeId: source.id, index, ruleId: rule.id })) : undefined,
     ingredientSubstitutions: ingredientSwaps.length ? ingredientSwaps.map(({ id }) => id) : undefined };

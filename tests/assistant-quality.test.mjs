@@ -4,7 +4,7 @@ import { answerAssistant, createAssistantApp } from '../server/assistant.ts';
 import { createGeminiModel } from '../server/assistantModel.ts';
 import { readReply, readRequest, replyDrafts } from '../src/lib/assistant/contract.ts';
 import { assistantCatalog, cookingSafety, generatedServingSubstitutions, rankAssistantCandidates, scaleGeneratedRecipe } from '../src/lib/assistant/food.ts';
-import { asksToScale, requestedIngredients } from '../src/lib/assistant/query.ts';
+import { asksToScale, requestedDishCount, requestedIngredients } from '../src/lib/assistant/query.ts';
 
 const signal = new AbortController().signal;
 const query = (message, options = {}) => readRequest({ message, language: 'uk', intent: 'ideas', ...options });
@@ -85,6 +85,53 @@ test('three simple chicken and potato ideas stay distinct and contain both produ
   }
 });
 
+test('explicit counts survive the answer pipeline without catalog padding or extra model requests', async () => {
+  const text = 'Запропонуй три страви з курячих стегон, картоплі, сметани, цибулі та моркви';
+  for (const prompt of [text, 'Запропонуй три рецепти', 'Предложи три рецепта', 'Suggest three recipes']) {
+    assert.equal(requestedDishCount(prompt), 3, prompt);
+  }
+  const alternateDrafts = [pantryDraft,
+    { ...pantryDraft, title: 'Стегна, тушковані з овочами', appliances: ['stove'],
+      steps: ['Підрум’янь стегна.', 'Тушкуй їх з овочами до 74 °C всередині птиці.', 'Подай сметану окремо.'] },
+    { ...pantryDraft, title: 'Запіканка з курятини й картоплі',
+      steps: ['Наріж овочі тонкими скибками.', 'Поклади нарізане м’ясо між шарами овочів.', 'Запечи до 74 °C всередині м’яса. Подай зі сметаною.'] },
+  ];
+  let calls = 0;
+  const run = (drafts) => answerAssistant(query(text), async (prompt) => {
+    calls++;
+    assert.equal(prompt.desired, 3);
+    return modelReply('Три перевірені варіанти.', { generatedRecipes: drafts, sections: [{ title: 'Три страви', items: ['Спробуй кожну.'] }] });
+  }, signal);
+  const full = readReply(await run(alternateDrafts));
+  assert.equal(full.requestedRecipeCount, 3);
+  assert.equal(replyDrafts(full).length, 3);
+  const incomplete = readReply(await run([...alternateDrafts.slice(0, 2), { ...alternateDrafts[2], servings: 0 }]));
+  assert.equal(incomplete.requestedRecipeCount, 3);
+  assert.equal(replyDrafts(incomplete).length, 2);
+  assert.deepEqual(incomplete.recipeIds, []);
+  assert.doesNotMatch(incomplete.answer, /Три/);
+  assert.equal(incomplete.sections, undefined);
+  assert.equal(calls, 2);
+});
+
+test('fridge requests use only explicitly shared stock and preserve the active thread', async () => {
+  const text = 'Що можна приготувати з продуктів у моєму холодильнику?';
+  const events = [];
+  const noConsent = await answerAssistant(query(text), () => assert.fail('No provider request is needed without ingredients'),
+    signal, (event) => events.push(event.outcome));
+  assert.match(noConsent.answer, /Врахувати мої дані/);
+  assert.deepEqual(events, ['pantry_clarification']);
+  const reply = await answerAssistant(query(text, {
+    history: [{ role: 'user', text: 'Покажи простий спосіб приготування.' }],
+    context: { pantry: [{ ingredient: 'carrot', quantity: 300, unit: 'g' }] },
+  }), async (prompt) => {
+    assert.deepEqual(prompt.settings.pantry.map(({ id }) => id), ['carrot']);
+    assert.equal(prompt.history.length, 1);
+    return modelReply('Спробуй запекти моркву.');
+  }, signal);
+  assert.match(reply.answer, /моркву/);
+});
+
 test('new drafts can use requested sour cream and thighs, accept several options and do not imitate catalog names', async () => {
   const sauce = { ...pantryDraft, title: 'Курячі стегна під сметанною підливою' };
   const second = { ...pantryDraft, title: 'Овочевий сотейник зі стегнами' };
@@ -136,7 +183,7 @@ test('five dinners for two with a budget use explicit request parameters and ver
   assert.deepEqual([plan.plan.days, plan.plan.servings, plan.plan.meals, plan.plan.budget], [5, 2, ['dinner'], 1500]);
   const ask = async (text, options) => answerAssistant(query(text, options),
     async () => modelReply('Запропоную відповідний варіант.'), signal);
-  assert.deepEqual((await ask('Чим замінити сметану?')).ingredientSubstitutions, ['plain-greek-yogurt']);
+  assert.deepEqual((await ask('Чим можна замінити сметану?')).ingredientSubstitutions, ['plain-greek-yogurt']);
   assert.equal((await ask('Чим замінити сметану в гарячому соусі?')).ingredientSubstitutions, undefined);
   assert.equal((await ask('Чим замінити сметану?', { context: { restrictions: { selectedAllergens: ['dairy'] } } })).ingredientSubstitutions, undefined);
 });
@@ -164,7 +211,7 @@ test('Gemini SDK adapter sends one structured request and parses the model text'
   assert.equal(requests.length, 1);
   assert.match(requests[0].url, /gemini-3\.1-flash-lite:generateContent/u);
   assert.equal(requests[0].body.generationConfig.responseMimeType, 'application/json');
-  assert.equal(requests[0].body.generationConfig.responseJsonSchema.properties.generatedRecipes.maxItems, 2);
+  assert.equal(requests[0].body.generationConfig.responseJsonSchema.properties.generatedRecipes.maxItems, 3);
 });
 
 test('rejects unsafe optional fields independently and emits events without private text or provider errors', async () => {

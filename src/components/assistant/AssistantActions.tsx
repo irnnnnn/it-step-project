@@ -16,6 +16,7 @@ import { Button } from '@/src/components/ui/button';
 import { calculateGroceries, groceryNeedLabel, type GroceryNeed } from '@/src/lib/groceryRequirements';
 import { createGroceryQuote } from '@/src/lib/menuBudget';
 import { getMenuSlots, getRecipeMenuDraft, type MenuEntry } from '@/src/lib/mealPlan';
+import { formatMenuWeek } from '@/src/lib/menuWeeks';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { getSubstituteAmount, getSubstituteStock } from '@/src/lib/recipeSubstitutions';
 import { formatIngredientAmount, formatServings } from '@/src/lib/recipePortions';
@@ -160,15 +161,22 @@ function MenuPreview({ plan, restrictions, onNavigate }: { plan: NonNullable<Rep
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<boolean>();
-  const preview = useMemo(() => show ? buildAssistantMenu(plan, restrictions, planner, cart, profile, model) : null,
-    [show, plan, restrictions, planner, cart, profile, model]);
+  const [committed, setCommitted] = useState<ReturnType<typeof buildAssistantMenu>>();
+  const calculated = useMemo(() => show && !committed ? buildAssistantMenu(plan, restrictions, planner, cart, profile, model) : null,
+    [show, committed, plan, restrictions, planner, cart, profile, model]);
+  const preview = committed ?? calculated;
   if (!preview) return <Button variant="outline" onClick={() => setShow(true)}>{t('Розрахувати попереднє меню', 'Calculate menu preview')}</Button>;
-  const { added, draft, quote, budget, store, coverage } = preview;
+  const { added, draft, quote, budget, store, coverage, mealsPreview } = preview;
+  const existingMeals = mealsPreview.filter(({ complete, dishes }) => complete && dishes.every(({ isNew }) => !isNew)).length;
+  const newMeals = mealsPreview.filter(({ complete, dishes }) => complete && dishes.some(({ isNew }) => isNew)).length;
   return <section className={panel}>
     <h3 className="font-serif text-xl font-semibold">{t('Попереднє меню', 'Menu preview')}</h3>
+    <p>{formatMenuWeek(preview.menuWeek, language)}</p>
     <p>{store.name} · {t('Бюджет для розрахунку', 'Budget for this preview')} {hryvnias(budget, language)}</p>
     <p>{statusLabel(quote.status, t)} · {hryvnias(quote.amountUah, language)}</p>
     <p>{t('Заповнено прийомів їжі', 'Meal slots filled')} · {coverage.filled}/{coverage.total}</p>
+    <p>{t(`Вже заплановано: ${existingMeals} · ${saved ? 'Додано' : 'Запропоновано'}: ${newMeals}`,
+      `Already planned: ${existingMeals} · ${saved ? 'Added' : 'Proposed'}: ${newMeals}`)}</p>
     {preview.existingIncompatible > 0 && <p role="alert" className="rounded-lg bg-secondary p-3">
       {t(`${preview.existingIncompatible} наявних страв не відповідають обмеженням із запиту. Перевір їх у тижневому меню.`,
         `${preview.existingIncompatible} existing dishes do not match the requested restrictions. Review them in the weekly menu.`)}
@@ -184,16 +192,32 @@ function MenuPreview({ plan, restrictions, onNavigate }: { plan: NonNullable<Rep
         'Some meal slots have no eligible dishes for the cooking time, appliances and dietary restrictions.')}</li>}
       {coverage.counts.replace > 0 && <li>{t('Наявні страви з конфліктами можна відредагувати в меню.', 'Review conflicting dishes in the menu.')}</li>}
     </ul>}
-    <ul className="space-y-1">{added.map(({ id, day, meal, recipeId, servings }) => <li key={id}>
-      {localizeWeekDay(WEEK_DAYS.find((item) => item.id === day)!, language).fullLabel} · {
-        localizeMeal(MEAL_OPTIONS.find((item) => item.id === meal)!, language).label} · {t(
-        assistantCatalog.get(recipeId)?.title ?? '', assistantCatalog.get(recipeId)?.english.title ?? '')} · {formatServings(servings, language)}
-    </li>)}</ul>
+    <ul aria-label={t('Прийоми їжі в попередньому меню', 'Meals in the preview')} className="divide-y divide-border border-y border-border">
+      {mealsPreview.map(({ day, meal, complete, dishes }) => <li key={`${day}/${meal}`} className="space-y-1 py-2">
+        <h4 className="font-medium">{localizeWeekDay(WEEK_DAYS.find((item) => item.id === day)!, language).fullLabel} · {
+          localizeMeal(MEAL_OPTIONS.find((item) => item.id === meal)!, language).label}</h4>
+        {dishes.length ? <ul className="space-y-1">{dishes.map(({ entry, isNew }) => {
+          const recipe = assistantCatalog.get(entry.recipeId);
+          return <li key={entry.id} className="flex flex-wrap items-baseline gap-x-2">
+            <span>{recipe ? t(recipe.title, recipe.english.title) : t('Рецепт недоступний', 'Recipe unavailable')}</span>
+            <span className="text-muted-foreground">{formatServings(entry.servings, language)} · {isNew
+              ? saved ? t('Додано', 'Added') : t('Запропоновано', 'Proposed')
+              : t('Вже заплановано', 'Already planned')}</span>
+          </li>;
+        })}</ul> : <p className="text-muted-foreground">{t('Не заплановано', 'Not planned')}</p>}
+        {dishes.length > 0 && !complete && <p className="text-muted-foreground">{t('Цей прийом їжі потрібно доповнити або перевірити у тижневому меню.',
+          'Complete or review this meal in the weekly menu.')}</p>}
+      </li>)}
+    </ul>
     <RequiredGroceries needs={preview.groceries.needs} />
     {added.length > 0 && saved !== true && <div className={controls}>
       <Button disabled={busy || quote.unresolved > 0 || quote.amountUah > budget} onClick={async () => {
         setBusy(true);
-        try { setSaved(await planner.commitGeneratedMenu(planner.menuEntries, draft, plan.budget)); } finally { setBusy(false); }
+        try {
+          const ok = await planner.commitGeneratedMenu(planner.menuEntries, draft, plan.budget);
+          if (ok) setCommitted(preview);
+          setSaved(ok);
+        } finally { setBusy(false); }
       }}>{t('Підтвердити додавання страв', 'Confirm adding dishes')}</Button>
       <Button variant="ghost" onClick={() => setShow(false)}>{t('Скасувати', 'Cancel')}</Button>
     </div>}
@@ -276,13 +300,21 @@ export function AssistantActions({ reply, intent, onNavigate }: { reply: Reply; 
     return matched ? [matched] : [];
   });
   const drafts = replyDrafts(reply).filter((recipe) => acceptsGenerated(recipe, restrictions));
+  const visibleCount = cards.length + drafts.length;
   return <div className="space-y-3">
+    {reply.requestedRecipeCount !== undefined && <p className="text-sm text-muted-foreground">
+      {visibleCount < reply.requestedRecipeCount
+        ? t(`Вдалося показати ${visibleCount} із ${reply.requestedRecipeCount} запитаних рецептів.`,
+          `Showing ${visibleCount} of ${reply.requestedRecipeCount} requested recipes.`)
+        : t(`Показано рецептів: ${visibleCount}.`, `Recipes shown: ${visibleCount}.`)}
+    </p>}
     {cards.length > 0 && reply.catalogFallback && <h3 className="text-sm font-semibold">
       {t('Найближчі рецепти з каталогу', 'Closest recipes in the catalog')}
     </h3>}
     {cards.map((recipe) => <CatalogCard recipe={recipe} servings={reply.servings} key={recipe.id} onNavigate={onNavigate} />)}
     {drafts.map((generated) =>
-      <GeneratedRecipeCard recipe={generated} key={generated.title} restrictions={restrictions} onSave={async (draft) => {
+      <GeneratedRecipeCard recipe={generated} key={generated.title} restrictions={restrictions} onOpenCookbook={() => onNavigate('/cookbook')}
+        onSave={async (draft) => {
       const id = crypto.randomUUID();
       const sameRecipe = (item: { recipe: typeof draft }) => JSON.stringify(item.recipe) === JSON.stringify(draft);
       return (await update((previous) => previous.recipes.length >= 60 || previous.recipes.some(sameRecipe) ? previous :

@@ -10,8 +10,9 @@ import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import { readGenerated, type GeneratedRecipe } from '@/src/lib/assistant/contract';
 import { Button } from '@/src/components/ui/button';
 
-export function GeneratedRecipeCard({ recipe: original, onSave, onRemove, restrictions }: { recipe: GeneratedRecipe; restrictions?: RecipeRestrictions;
-  onSave?: (recipe: GeneratedRecipe) => Promise<boolean>; onRemove?: () => void }) {
+export function GeneratedRecipeCard({ recipe: original, onSave, onRemove, onOpenCookbook, restrictions }: { recipe: GeneratedRecipe;
+  restrictions?: RecipeRestrictions; onSave?: (recipe: GeneratedRecipe) => Promise<boolean>; onRemove?: () => void;
+  onOpenCookbook?: () => void }) {
   const { language, t } = useSettings();
   const [saved, setSaved] = useState<boolean>();
   const [confirming, setConfirming] = useState(false);
@@ -83,6 +84,9 @@ export function GeneratedRecipeCard({ recipe: original, onSave, onRemove, restri
     </div>}
     {saved !== undefined && <p role="status" className="text-sm">{saved ? t('Збережено на цьому пристрої.', 'Saved on this device.')
       : t('Не вдалося зберегти рецепт.', 'Could not save the recipe.')}</p>}
+    {saved && onOpenCookbook && <Button variant="outline" onClick={onOpenCookbook}>
+      {t('Відкрити кулінарну книгу', 'Open cookbook')}
+    </Button>}
     {onRemove && <Button variant="ghost" onClick={onRemove}>{t('Видалити рецепт', 'Remove recipe')}</Button>}
   </article>;
 }

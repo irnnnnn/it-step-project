@@ -11,6 +11,16 @@ import { createAssistantApp } from '../../server/assistant.ts';
 import { freeLimits } from '../../server/assistantQuotaPolicy.ts';
 import { createQuotaFirestore, openFirestoreQuota, quotaCollection } from '../../server/assistantQuotaFirestore.ts';
 import { INGREDIENTS } from '../../src/data/ingredients.ts';
+import { assistantCatalog } from '../../src/lib/assistant/food.ts';
+
+const thighPrompt = 'Запропонуй три страви з курячих стегон, картоплі, сметани, цибулі та моркви';
+const thighDrafts = ['Стегна з картоплею в духовці', 'Тушковані стегна зі сметаною', 'Картопляна запіканка зі стегнами'].map((title) => ({
+  title, description: 'Курятина з картоплею, цибулею й морквою.', servings: 2, minutes: 50, appliances: ['stove'],
+  ingredients: ['chicken_thigh', 'potato', 'sour_cream', 'onion', 'carrot'].map((id, index) => ({
+    id, quantity: [450, 350, 100, 80, 100][index], unit: 'g',
+  })),
+  steps: ['Підготуй овочі.', 'Приготуй курятину до 74 °C у центрі.', 'Подай зі сметаною.'],
+}));
 
 assert.equal(process.env.GCLOUD_PROJECT, 'demo-smakota');
 const emulator = 'http://127.0.0.1:9099';
@@ -65,6 +75,8 @@ const { app } = createAssistantApp(assistantEnv, { quota, generate: async (input
     recipeIds: [],
   };
   if (input.intent === 'plan') return { answer: 'Ready to calculate a preview.', recipeIds: [], plan: { days: 1, meals: ['dinner'], budget: 1500, servings: 3 } };
+  if (input.request.includes('курячих стегон')) return { answer: 'Ось три рецепти.', recipeIds: [],
+    generatedRecipes: input.request.includes('три рецепти') ? thighDrafts.slice(0, 2) : thighDrafts };
   if (input.request.includes('carrot draft')) return {
     answer: 'A draft with apple and carrot.', recipeIds: [],
     generated: { title: 'Салат із моркви та яблук по-домашньому', description: 'Соковитий салат із двох інгредієнтів.',
@@ -206,17 +218,60 @@ async function runUi(engine, mobile, email, otherEmail) {
     await button(scaled, 'Зберегти в кулінарну книгу').click();
     await button(scaled, 'Підтвердити збереження').click();
     await expect(page.getByText('Збережено на цьому пристрої.', { exact: true })).toBeVisible();
-    await page.goto(origin + '/cookbook');
+    await button(scaled, 'Відкрити кулінарну книгу').click();
     await page.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
-    await expect(page.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' })).toBeVisible();
+    const savedDraft = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' }) });
+    await expect(savedDraft.getByText('4 порції', { exact: true })).toBeVisible();
+    await savedDraft.getByText('Інгредієнти та кроки', { exact: true }).click();
+    await expect(savedDraft.getByRole('listitem').filter({ hasText: 'Морква' }).getByText('300 г', { exact: true })).toBeVisible();
+
+    await page.goto(origin + '/assistant');
+    await send(thighPrompt);
+    await expect(page.getByText('Показано рецептів: 3.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Рецепт, створений ШІ', { exact: true })).toHaveCount(3);
+    await button(page, 'Нова розмова').click();
+    await send(thighPrompt.replace('три страви', 'три рецепти'));
+    await expect(page.getByText('Вдалося показати 2 із 3 запитаних рецептів.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Рецепт, створений ШІ', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('Ось три рецепти.', { exact: true })).toHaveCount(0);
 
     await page.goto(origin + '/assistant?intent=plan');
     await button(page, 'Надіслати').click();
     await button(page, 'Розрахувати попереднє меню').click();
     await expect(page.getByRole('heading', { name: 'Попереднє меню' })).toBeVisible();
+    const meals = page.getByRole('list', { name: 'Прийоми їжі в попередньому меню' });
+    await expect(meals.locator(':scope > li')).toHaveCount(5);
+    const mealHeadings = await meals.getByRole('heading', { level: 4 }).allTextContents();
+    assert.equal(new Set(mealHeadings).size, 5);
+    const proposed = await meals.locator('li > ul > li').filter({ hasText: 'Запропоновано' }).locator('span:first-child').allTextContents();
+    assert.ok(proposed.length > 0);
     await expectReadableShoppingList(page, 'uk');
     await button(page, 'Підтвердити додавання страв').click();
     await expect(page.getByText('Меню збережено. Список покупок оновлено.', { exact: true })).toBeVisible();
+    assert.deepEqual(await meals.locator('li > ul > li').filter({ hasText: 'Додано' }).locator('span:first-child').allTextContents(), proposed);
+
+    const secondDevice = await browser.newContext();
+    try {
+      const second = await secondDevice.newPage();
+      await second.goto(origin + '/account');
+      await second.getByLabel('Електронна пошта', { exact: true }).fill(email);
+      await second.getByLabel('Пароль', { exact: true }).fill(password);
+      await button(second, 'Увійти').click();
+      await expect(second.getByRole('heading', { name: 'Мій профіль' })).toBeVisible();
+      await expect.poll(async () => {
+        const rows = await second.evaluate(() => {
+          const key = Object.keys(localStorage).find((item) => item.endsWith('"cloud-sync:v1"]'));
+          const cache = key && JSON.parse(localStorage.getItem(key));
+          const planner = cache?.snapshots['smakota-planner'];
+          return planner ? JSON.parse(planner).data.menuEntries.map(({ recipeId }) => recipeId) : [];
+        });
+        return rows.map((id) => assistantCatalog.get(id)?.title).sort();
+      }, { timeout: 20000 }).toEqual([...proposed].sort());
+      await second.goto(origin + '/cookbook');
+      await second.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
+      await expect(second.getByText('Доступні в цьому браузері для поточного акаунта.', { exact: true })).toBeVisible();
+      await expect(second.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' })).toHaveCount(0);
+    } finally { await secondDevice.close(); }
     await page.goto(origin + '/assistant?intent=shopping');
     await button(page, 'Надіслати').click();
     await expect(page.getByRole('heading', { name: 'Порівняння поточного кошика' })).toBeVisible();
