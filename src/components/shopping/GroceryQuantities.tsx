@@ -1,11 +1,7 @@
 import { useSettings } from '@/src/context/SettingsContext';
-import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
-import { localizePantryItem } from '@/src/data/translations';
-import type { GroceryNeed, GroceryPurchase } from '@/src/lib/groceryRequirements';
+import { groceryNeedLabel, type GroceryNeed, type GroceryPurchase } from '@/src/lib/groceryRequirements';
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { getPackRemainder } from '@/src/lib/shoppingBasket';
-
-const pantryItems = new Map(HOME_PANTRY_ITEMS.map((item) => [item.id, item]));
 
 export function GroceryQuantities({
   need,
@@ -64,18 +60,15 @@ export function GroceryNeedsList({ needs, className, showReviewReason = false }:
   };
   return (
     <ul className={className}>
-      {needs.map((need) => {
-        const item = pantryItems.get(need.pantryId);
-        return (
-          <li key={`${need.pantryId}-${need.manualReview ? 'review' : 'known'}-${need.required?.unit ?? 'taste'}`} className="py-2">
-            <p className="mb-1 text-sm font-medium text-[#222B24] dark:text-[#F1F5F1]">
-              {need.label?.[language] ?? (item ? localizePantryItem(item, language).label : need.pantryId)}
-            </p>
-            <GroceryQuantities need={need} />
-            {showReviewReason && need.reviewReason && <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">{reason[need.reviewReason]}</p>}
-          </li>
-        );
-      })}
+      {needs.map((need) => (
+        <li key={`${need.pantryId}-${need.manualReview ? 'review' : 'known'}-${need.required?.unit ?? 'taste'}`} className="py-2">
+          <p className="mb-1 text-sm font-medium text-[#222B24] dark:text-[#F1F5F1]">
+            {groceryNeedLabel(need, language)}
+          </p>
+          <GroceryQuantities need={need} />
+          {showReviewReason && need.reviewReason && <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">{reason[need.reviewReason]}</p>}
+        </li>
+      ))}
     </ul>
   );
 }
