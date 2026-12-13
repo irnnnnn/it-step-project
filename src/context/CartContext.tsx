@@ -35,6 +35,7 @@ import { getCookedMenuBatches, inventoryAmount, isInventoryQuantity, newInventor
 } from '@/src/lib/inventoryTransactions';
 import { getPurchasedItems, getUnpricedPurchaseRows, transferPurchaseLots } from '@/src/lib/purchaseTransfers';
 
+import { UserDataError } from '@/src/lib/firebase/userDataError';
 import { sameValue } from '@/src/lib/firebase/syncRecords';
 import { stableDigest } from '@/src/lib/firebase/operations';
 import { useUserDataScope } from './UserDataScope';
@@ -121,10 +122,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const guest = ownsKey(CART_STORAGE_KEY);
   const ensurePantryLots = useCallback(async () => {
     if (state.pantryLots) return true;
-    if (cloud) {
-      try { return await cloud.ensurePantryLots(); } catch { return false; }
-    }
-    if (!guest) return false;
+    if (cloud) return cloud.ensurePantryLots();
+    if (!guest) throw new UserDataError('signed-out');
     const saved = await setState((prev) => prev.pantryLots ? prev : withPantryLots(prev, legacyLots(prev)), true);
     return saved.pantryLots !== null;
   }, [state.pantryLots, cloud, guest, setState]);
@@ -377,26 +376,35 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const savePantryLot = useCallback<CartContextValue['savePantryLot']>(async (draft, previous) => {
     const lot = readPantryLot(draft);
-    if (!lot || (lot.depleted && !previous) || !(await ensurePantryLots())) return false;
+    if (!lot || (lot.depleted && !previous)) throw new UserDataError('invalid-data');
+    if (!(await ensurePantryLots())) throw new UserDataError('storage');
+    let stale = false;
     const next = await setState((prev) => {
       if (!prev.pantryLots) return prev;
       const current = prev.pantryLots[lot.id];
-      if (current?.depleted || !sameValue(current, previous)) return prev;
-      if (current && current.ingredientId !== lot.ingredientId) return prev;
+      stale = Boolean(current?.depleted || !sameValue(current, previous) || (current && current.ingredientId !== lot.ingredientId));
+      if (stale) return prev;
       return withPantryLots(prev, { ...prev.pantryLots, [lot.id]: lot });
     });
-    return sameValue(next.pantryLots?.[lot.id], lot);
+    if (stale) throw new UserDataError('conflict');
+    if (!sameValue(next.pantryLots?.[lot.id], lot)) throw new UserDataError('storage');
+    return true;
   }, [ensurePantryLots, setState]);
 
   const removePantryLot = useCallback<CartContextValue['removePantryLot']>(async (lot) => {
-    if (!(await ensurePantryLots())) return false;
+    if (!(await ensurePantryLots())) throw new UserDataError('storage');
+    let stale = false;
     const next = await setState((prev) => {
-      if (!prev.pantryLots || !sameValue(prev.pantryLots[lot.id], lot)) return prev;
+      if (!prev.pantryLots) return prev;
+      stale = !sameValue(prev.pantryLots[lot.id], lot);
+      if (stale) return prev;
       const lots = { ...prev.pantryLots };
       delete lots[lot.id];
       return withPantryLots(prev, lots);
     });
-    return next.pantryLots !== null && !Object.hasOwn(next.pantryLots, lot.id);
+    if (stale) throw new UserDataError('conflict');
+    if (!next.pantryLots || Object.hasOwn(next.pantryLots, lot.id)) throw new UserDataError('storage');
+    return true;
   }, [ensurePantryLots, setState]);
 
   const addItem = useCallback((id: string) => changeQuantity(id, (quantity) => quantity + 1), [changeQuantity]);
@@ -528,7 +536,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [setState]);
 
   const transferPurchasedItems = useCallback<CartContextValue['transferPurchasedItems']>(async (transfers) => {
-    if (!transfers.length || !(await ensurePantryLots())) return false;
+    if (!transfers.length || !(await ensurePantryLots().catch(() => false))) return false;
     const lotIds = await Promise.all(transfers.map(async ({ source, id, token }) =>
       `purchase-${await stableDigest(JSON.stringify([source, id, token]))}`));
     const now = new Date();

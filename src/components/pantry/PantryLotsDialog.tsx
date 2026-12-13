@@ -9,6 +9,8 @@ import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { normalizeQuantity } from '@/src/lib/measurementUnits';
 import { isPantryDate, isPantryExpired } from '@/src/lib/pantryDetails';
 import { makePantryLot, type PantryLot } from '@/src/lib/pantryLots';
+import { UserDataError, type UserDataFailure } from '@/src/lib/firebase/userDataError';
+import { syncErrorMessage } from '@/src/components/account/syncMessages';
 
 type Product = { product: string; label: string; startAdding?: boolean };
 type Draft = { lot?: PantryLot; quantity: string; unit: PantryUnit; acquiredOn: string; expiresOn: string; openedOn: string };
@@ -27,13 +29,14 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
   pending: boolean; setPending: (pending: boolean) => void; onReturn?: (saved: boolean) => void;
 }) {
   const { language, t } = useSettings();
-  const { pantryLots, pantryLotGroups, pantryStock, pantryDay, savePantryLot, removePantryLot } = useCart();
+  const { pantryLotGroups, pantryStock, pantryDay, savePantryLot, removePantryLot } = useCart();
   const group = pantryLotGroups.get(product) ?? [];
   const ingredientId = HOME_PANTRY_ITEMS.some(({ id }) => id === product) ? product : null;
   const heading = useRef<HTMLHeadingElement>(null);
   const editor = useRef<HTMLFormElement>(null);
   const unitId = useId();
   const saving = useRef(false);
+  const lastAttempt = useRef<() => Promise<boolean>>(undefined);
   const newDraft = (lot?: PantryLot): Draft => ({
     lot, quantity: lot?.stock.quantity == null ? '' : formatPantryQuantity(lot.stock.quantity, language),
     unit: lot?.stock.unit ?? pantryStock[product]?.unit ?? 'g', expiresOn: lot?.expiresOn ?? '',
@@ -42,7 +45,9 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
   const [draft, setDraft] = useState<Draft | undefined>(() => onReturn || startAdding ? newDraft() : undefined);
   const [removal, setRemoval] = useState<{ action: 'use' | 'remove'; lot: PantryLot }>();
   const [used, setUsed] = useState('');
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<UserDataFailure>();
+  const editedLot = draft?.lot ?? removal?.lot;
+  const currentLot = group.find(({ id }) => id === editedLot?.id);
 
   const editing = Boolean(draft);
   useEffect(() => {
@@ -54,23 +59,27 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
 
   function edit(lot?: PantryLot) {
     setRemoval(undefined);
-    setFailed(false);
+    setFailure(undefined);
     setDraft(newDraft(lot));
   }
 
   async function commit(apply: () => Promise<boolean>) {
     if (saving.current) return;
     saving.current = true;
+    lastAttempt.current = apply;
     setPending(true);
-    setFailed(false);
+    setFailure(undefined);
     try {
       if (await apply()) {
         setDraft(undefined);
         setRemoval(undefined);
         onReturn?.(true);
-      } else setFailed(true);
-    } catch { setFailed(true); }
-    finally {
+      } else setFailure('unknown');
+    } catch (error) {
+      const code = error instanceof UserDataError ? error.code : 'unknown';
+      console.warn('[pantry-save]', { code, action: removal?.action ?? (draft?.lot ? 'edit' : 'add') });
+      setFailure(code);
+    } finally {
       saving.current = false;
       setPending(false);
     }
@@ -80,7 +89,10 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
     if (!draft || pending) return;
     const quantity = parsePantryQuantity(draft.quantity, draft.unit);
     if ((draft.quantity.trim() && quantity === null) ||
-      [draft.expiresOn, draft.openedOn, draft.acquiredOn].some((date) => date && !isPantryDate(date))) return;
+      [draft.expiresOn, draft.openedOn, draft.acquiredOn].some((date) => date && !isPantryDate(date))) {
+      setFailure('invalid-data');
+      return;
+    }
     const now = new Date();
     const stock = quantity !== null ? { quantity, unit: draft.unit } : { quantity: null, unit: null } as const;
     const original = draft.lot;
@@ -116,10 +128,10 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
           <div className="mt-1 flex flex-wrap gap-1">
             <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => edit(lot)}>{t('Редагувати', 'Edit')}</Button>
             <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => {
-              setFailed(false); setDraft(undefined); setUsed(''); setRemoval({ action: 'use', lot });
+              setFailure(undefined); setDraft(undefined); setUsed(''); setRemoval({ action: 'use', lot });
             }}>{t('Списати', 'Write off')}</Button>
             <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => {
-              setFailed(false); setDraft(undefined); setRemoval({ action: 'remove', lot });
+              setFailure(undefined); setDraft(undefined); setRemoval({ action: 'remove', lot });
             }}>{t('Видалити', 'Remove')}</Button>
           </div>
         </li>)}
@@ -130,11 +142,11 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
         onSubmit={(event) => { event.preventDefault(); save(); }}>
         {!onReturn && <h3 className="font-semibold">{draft.lot ? t('Редагувати наявну партію', 'Edit existing lot') : t('Нова партія', 'New lot')}</h3>}
         <div className="grid grid-cols-2 gap-2">
-          <label>{t('Кількість', 'Quantity')}<input inputMode="decimal" className={field} value={draft.quantity}
+          <label>{t('Кількість', 'Quantity')}<input inputMode="decimal" readOnly={pending} className={field} value={draft.quantity}
             onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} /></label>
           <div>
             <label htmlFor={unitId}>{t('Одиниця', 'Unit')}</label>
-            <select id={unitId} className={field} value={draft.unit}
+            <select id={unitId} className={field} disabled={pending} value={draft.unit}
             onChange={(event) => setDraft({ ...draft, unit: event.target.value as PantryUnit })}>
             {Object.entries(PANTRY_UNITS).map(([unit, labels]) => <option key={unit} value={unit}>{labels[language]}</option>)}
             </select>
@@ -142,12 +154,12 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
         </div>
         {(['acquiredOn', 'expiresOn', 'openedOn'] as const).map((key) => <label className="block" key={key}>
           {{ acquiredOn: t('Дата придбання', 'Acquired on'), expiresOn: t('Термін придатності', 'Expiry date'), openedOn: t('Відкрито', 'Opened on') }[key]}
-          <input type="date" min="2000-01-01" max="2099-12-31" className={field} value={draft[key]}
+          <input type="date" readOnly={pending} min="2000-01-01" max="2099-12-31" className={field} value={draft[key]}
             onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
         </label>)}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending || Boolean(draft.quantity.trim() && parsePantryQuantity(draft.quantity, draft.unit) === null)}>{t('Зберегти', 'Save')}</Button>
-          <Button type="button" variant="outline" disabled={pending} onClick={() => onReturn ? onReturn(false) : setDraft(undefined)}>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => { setFailure(undefined); if (onReturn) onReturn(false); else setDraft(undefined); }}>
             {onReturn ? t('До каталогу', 'Back to catalog') : t('Скасувати', 'Cancel')}
           </Button>
         </div>
@@ -165,7 +177,7 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
               const stock = lot.stock;
               if (stock.quantity === null) return;
               const amount = parsePantryQuantity(used, stock.unit);
-              if (amount === null || amount >= stock.quantity) { setFailed(true); return; }
+              if (amount === null || amount >= stock.quantity) { setFailure('invalid-data'); return; }
               void commit(() => savePantryLot({ ...lot, stock: { ...stock, quantity: normalizeQuantity(stock.quantity - amount) },
                 updatedAt: new Date().toISOString() }, lot));
             }}>{t('Списати частину', 'Write off amount')}</Button>}
@@ -174,12 +186,21 @@ export function PantryLotsContent({ product, label, startAdding, pending, setPen
             void commit(() => removal.action === 'use' && lot.stock.quantity !== null
               ? savePantryLot({ ...lot, depleted: true, updatedAt: new Date().toISOString() }, lot) : removePantryLot(lot));
           }}>{removal.action === 'remove' ? t('Підтвердити видалення', 'Confirm removal') : t('Списати всю партію', 'Write off entire lot')}</Button>
-          <Button type="button" variant="ghost" disabled={pending} onClick={() => setRemoval(undefined)}>{t('Скасувати', 'Cancel')}</Button>
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => { setFailure(undefined); setRemoval(undefined); }}>{t('Скасувати', 'Cancel')}</Button>
         </div>
       </div>}
-      {failed && <p role="alert" className="mt-2 text-sm text-destructive">{!pantryLots
-        ? t('Партію не збережено. Для першого збереження в акаунті перевірте з’єднання та стан синхронізації запасів.',
-          'The lot was not saved. For the first save in an account, check your connection and pantry sync status.')
-        : t('Перевірте кількість, з’єднання й стан синхронізації запасів.', 'Check the amount, connection and pantry sync status.')}</p>}
+      {failure && <div className="mt-2 space-y-2">
+        <p role="alert" className="text-sm text-destructive">{t('Партію не збережено.', 'The lot was not saved.')}{' '}
+          {failure === 'invalid-data'
+            ? t('Перевірте введену кількість і дати.', 'Check the amount and dates you entered.')
+            : t(...syncErrorMessage({ code: failure }))}</p>
+        {failure === 'conflict' && currentLot && <Button type="button" variant="outline" disabled={pending} onClick={() => edit(currentLot)}>
+          {t('Відкрити актуальну партію', 'Open the current lot')}
+        </Button>}
+        {failure !== 'conflict' && failure !== 'invalid-data' && <Button type="button" variant="outline" disabled={pending}
+          onClick={() => { if (draft) save(); else if (lastAttempt.current) void commit(lastAttempt.current); }}>
+          {t('Повторити', 'Retry')}
+        </Button>}
+      </div>}
   </>;
 }

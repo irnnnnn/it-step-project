@@ -1,4 +1,4 @@
-import type { UserDataFailure } from '@/src/lib/firebase/repository';
+import type { UserDataFailure } from '@/src/lib/firebase/userDataError';
 
 const messages: Record<UserDataFailure, [string, string]> = {
   'permission-denied': ['Акаунт не має доступу до хмарного збереження. Спробуй увійти знову.',
@@ -11,7 +11,13 @@ const messages: Record<UserDataFailure, [string, string]> = {
     'Cloud storage is temporarily busy. Try again later.'],
   storage: ['Не вдалося прочитати або зберегти дані в локальному сховищі браузера.',
     'Could not read or save data in the browser’s local storage.'],
-  conflict: ['Запис змінився на іншому пристрої. Перевірте актуальні дані.', 'The record changed on another device. Review the current data.'],
+  conflict: ['Збережений запис відрізняється від версії, яку ви редагували. Звірте зміни.', 'The saved record differs from the version you edited. Review the changes.'],
+  'pantry-queue-pending': ['Спочатку синхронізуйте незавершені зміни запасів або вирішіть їхні конфлікти у профілі.',
+    'First sync the pending pantry changes or resolve their conflicts in your profile.'],
+  'pantry-migration-pending': ['Перенесення старих запасів у партії ще триває. Спробуйте зберегти знову.',
+    'The move to pantry lots is still running. Try saving again.'],
+  'pantry-migration-review': ['Не вдалося звірити старі запаси з початим перенесенням. Повторіть перевірку. Якщо повідомлення з’явиться знову, зверніться до підтримки.',
+    'The old pantry could not be matched to the migration in progress. Retry the check. If this persists, contact support.'],
   'review-required': ['Пов’язані дані змінилися. Перевірте їх перед підтвердженням дії.',
     'Related data changed. Review it before confirming the action.'],
   'signed-out': ['Сеанс завершився. Увійдіть у цей акаунт знову.', 'The session ended. Sign in to this account again.'],

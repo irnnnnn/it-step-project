@@ -13,7 +13,7 @@ import { PERSONAL_COLLECTIONS, PERSONAL_KEYS } from '@/src/lib/accountOptions';
 import { legacyLotRecords, pantryLotFingerprint } from './pantryRecords';
 import { stableDigest } from './operations';
 import { previewGuestImport } from './guestImport';
-import { encodeRecords, isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord,
+import { encodeRecords, isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord, sameValue,
   snapshotChanges, storedReader, SETTINGS_KEYS, SYNC_KEYS, COOKBOOK_KEY, type RecordChange, type RecordResolution, type SnapshotMap, type SyncRecord, type SyncRecordConflict } from './syncRecords';
 
 export type SyncStatus = 'saved' | 'syncing' | 'offline' | 'pending' | 'error' | 'conflict' | 'review';
@@ -107,6 +107,19 @@ async function operationChanges(operation: Operation, cloud: Cache['cloud']) {
   return snapshotChanges(before, after, operation.week, operation.key);
 }
 
+async function hasUnfinishedPantryWork(cache: Cache) {
+  for (const operation of cache.operations) {
+    if (operation.critical) return true;
+    if (operation.key !== CART_STORAGE_KEY) continue;
+    const changes = await operationChanges(operation, cache.cloud).catch(() => null);
+    if (!changes || changes.some(({ before, after }) => {
+      const collection = (after ?? before)?.collection;
+      return collection === 'pantry' || collection === 'pantryDetails';
+    })) return true;
+  }
+  return false;
+}
+
 function grouped<T>(items: readonly T[], size: number) {
   const result: T[][] = [];
   for (let start = 0; start < items.length; start += size) result.push(items.slice(start, start + size));
@@ -135,6 +148,10 @@ function errorCode(error: unknown): UserDataFailure {
 }
 
 const syncEvent = 'smakota-cloud-sync';
+const markerKey = 'pantryMigration/main';
+const isPantrySnapshotRecord = (key: string) => /^(pantry|pantryDetails|pantryMigration|pantryLots)\//.test(key);
+const pantrySnapshot = (cloud: Cache['cloud']) =>
+  Object.fromEntries(Object.entries(cloud).filter(([key]) => isPantrySnapshotRecord(key)));
 
 export class CloudSync {
   readonly cacheKey: string;
@@ -381,25 +398,28 @@ export class CloudSync {
     return this.busy;
   }
 
-  private async reconcile(nextSignal: SyncSignal | null, completed?: string, confirmed = false) {
+  private async reconcile(nextSignal: SyncSignal | null, completed?: string, confirmed = false, refreshPantry = false) {
     while (!this.closed) {
       const { raw, cache } = this.read();
       const olderSignal = cache.signal && (!nextSignal || cache.signal.revision > nextSignal.revision);
       const signal = olderSignal ? cache.signal : nextSignal;
       const changed = SYNC_COLLECTIONS.filter((name) => !isLotCollection(name) && (!cache.synced ||
+        (refreshPantry && (name === 'pantry' || name === 'pantryDetails')) ||
         (name === 'pantry' && !cache.stockRevisions) ||
         (isSingletonCollection(name) && PERSONAL_COLLECTIONS.some((collection) => collection === name) &&
           !Object.hasOwn(cache.cloud, `${name}/main`)) ||
         (signal?.versions[signalCollection(name)] ?? 0) !== (cache.signal?.versions[signalCollection(name)] ?? 0)));
-      const markerKey = 'pantryMigration/main';
-      const pantryChanged = !this.lotRulesUnavailable && (!Object.hasOwn(cache.cloud, markerKey) ||
-        signal?.versions.pantryDetails !== cache.signal?.versions.pantryDetails);
+      const pantryChanged = refreshPantry || (!this.lotRulesUnavailable && (!Object.hasOwn(cache.cloud, markerKey) ||
+        signal?.versions.pantryDetails !== cache.signal?.versions.pantryDetails));
       const receiptsChanged = signal?.versions.cookingDeductions !== cache.signal?.versions.cookingDeductions;
       const operations = completed ? cache.operations.filter(({ id }) => id !== completed) : cache.operations;
       if (!changed.length && !pantryChanged && operations.length === cache.operations.length) return;
 
       const cloud = { ...cache.cloud };
-      const stockRevisions = { ...cache.stockRevisions };
+      const stockRevisions = refreshPantry ? {} : { ...cache.stockRevisions };
+      if (refreshPantry) {
+        for (const key of Object.keys(cloud).filter(isPantrySnapshotRecord)) delete cloud[key];
+      }
       // Paginate each collection; older cooking history is already in the UID cache on subsequent opens.
       const readCollection = async (name: SyncCollection, full = false) => {
         let after: { time: NonNullable<SyncSignal>['time']; id: string } | undefined;
@@ -413,17 +433,19 @@ export class CloudSync {
           after = page.next;
         } while (after && !this.closed);
       };
-      await Promise.all([...changed.map((name) => readCollection(name)), (async () => {
+      await Promise.all([...changed.map((name) =>
+        readCollection(name, refreshPantry && (name === 'pantry' || name === 'pantryDetails'))), (async () => {
         if (pantryChanged) {
           try {
             const marker = await this.repo.get('pantryMigration', 'main');
             cloud[markerKey] = marker ? { collection: 'pantryMigration', id: 'main', data: marker.data } : null;
+            this.lotRulesUnavailable = false;
           } catch (error) {
             if (errorCode(error) !== 'permission-denied' || cache.cloud[markerKey]) throw error;
             this.lotRulesUnavailable = true;
             return;
           }
-          if (cloud[markerKey]) await readCollection('pantryLots', !cache.cloud[markerKey]);
+          if (cloud[markerKey]) await readCollection('pantryLots', refreshPantry || !cache.cloud[markerKey]);
         }
         const marker = cloud[markerKey];
         const previous = cache.cloud[markerKey];
@@ -488,7 +510,10 @@ export class CloudSync {
     try {
       const { cache } = this.read();
       if (cache.operations.length || !cache.synced) this.setStatus('syncing');
-      await this.reconcile(this.observedSignal === undefined ? await this.repo.readSignal() : this.observedSignal);
+      const marker = cache.cloud[markerKey];
+      const refreshPantry = marker?.collection === 'pantryMigration' && !marker.data.complete;
+      await this.reconcile(refreshPantry || this.observedSignal === undefined ? await this.repo.readSignal() : this.observedSignal,
+        undefined, false, refreshPantry);
       this.connectionIssue = undefined;
 
       while (!this.closed) {
@@ -506,13 +531,20 @@ export class CloudSync {
         });
         if (!active) {
           const { cache: latest } = this.read();
-          const marker = latest.cloud['pantryMigration/main'];
+          const marker = latest.cloud[markerKey];
           const resumingMigration = marker?.collection === 'pantryMigration' && !marker.data.complete;
-          const canBegin = this.pantryMigrationRequested && !failure && !delayed.size &&
-            !latest.operations.some(({ key }) => operationScope(key) === PLANNER_STORAGE_KEY);
-          if (!this.lotRulesUnavailable && (resumingMigration || canBegin)) {
-            if (await this.advancePantryMigration(latest)) continue;
+          const canBegin = this.pantryMigrationRequested && !marker && !(await hasUnfinishedPantryWork(latest));
+          // Old writes can change inventory without moving the sync cursor. Also
+          // re-probe for the marker if Rules were unavailable on a previous run.
+          if (canBegin) {
+            await this.reconcile(await this.repo.readSignal(), undefined, false, true);
+            if (this.lotRulesUnavailable) throw new UserDataError('permission-denied');
           }
+          const refreshed = this.read().cache;
+          const migrationReady = resumingMigration || (canBegin &&
+            (Boolean(refreshed.cloud[markerKey]) || !(await hasUnfinishedPantryWork(refreshed))));
+          if (migrationReady && await this.advancePantryMigration(refreshed)) continue;
+          if (marker?.collection === 'pantryMigration' && marker.data.complete) this.pantryMigrationRequested = false;
           this.setStatus(failure?.status ?? (delayed.size ? 'pending' : 'saved'));
           if (delayed.size) this.schedule(1000);
           return;
@@ -555,22 +587,29 @@ export class CloudSync {
   }
 
   async ensurePantryLots() {
-    if (this.closed || !navigator.onLine) return false;
-    this.pantryMigrationRequested = true;
-    this.lotRulesUnavailable = false;
-    // Re-probe after rules are published, even if this tab previously detected the legacy rules.
-    await this.runWithTimeout();
+    if (this.closed) throw new UserDataError('signed-out');
     const ready = () => {
-      const marker = this.read().cache.cloud['pantryMigration/main'];
+      const marker = this.read().cache.cloud[markerKey];
       return marker?.collection === 'pantryMigration' && marker.data.complete;
     };
+    if (ready()) return true;
+    if (!navigator.onLine) throw new UserDataError('unavailable');
+    this.pantryMigrationRequested = true;
+    await this.runWithTimeout();
+    // A worker might have been running when the request arrived.
     if (!ready() && !this.busy && !this.lotRulesUnavailable && !this.connectionIssue) await this.runWithTimeout();
-    return ready();
+    if (ready()) return true;
+    if (this.connectionIssue) throw new UserDataError(this.connectionIssue);
+    if (this.lotRulesUnavailable) throw new UserDataError('permission-denied');
+    if (await hasUnfinishedPantryWork(this.read().cache)) {
+      throw new UserDataError('pantry-queue-pending');
+    }
+    throw new UserDataError('pantry-migration-pending');
   }
 
   private async advancePantryMigration(cache: Cache) {
     if (!cache.synced) return false;
-    const existing = cache.cloud['pantryMigration/main'];
+    const existing = cache.cloud[markerKey];
     const marker = existing?.collection === 'pantryMigration' ? existing : null;
     if (marker?.data.complete) {
       this.pantryMigrationRequested = false;
@@ -581,12 +620,12 @@ export class CloudSync {
     const oldStock = cache.signal?.versions.pantry ?? 0;
     const oldDetails = cache.signal?.versions.pantryDetails ?? 0;
     if (marker && (marker.data.fingerprint !== fingerprint || marker.data.count !== expected.length ||
-        marker.data.stockVersion !== oldStock)) throw new UserDataError('review-required');
+        marker.data.stockVersion !== oldStock)) return this.recheckPantryMigration(cache);
 
     const existingLots = Object.values(cache.cloud).filter((item): item is (typeof expected)[number] => item?.collection === 'pantryLots');
     const existingById = new Map(existingLots.map((item) => [item.id, item]));
     const expectedById = new Map(expected.map((item) => [item.id, item]));
-    if (existingLots.some((item) => !sameRecord(item, expectedById.get(item.id) ?? null))) throw new UserDataError('review-required');
+    if (existingLots.some((item) => !sameRecord(item, expectedById.get(item.id) ?? null))) return this.recheckPantryMigration(cache);
     const missing = expected.filter(({ id }) => !existingById.has(id));
     const changes: RecordChange[] = !marker ? [{ before: null, after: { collection: 'pantryMigration', id: 'main',
       data: { count: expected.length, fingerprint, complete: false, stockVersion: oldStock, detailsVersion: oldDetails },
@@ -597,13 +636,24 @@ export class CloudSync {
         strictVersions: { pantry: oldStock, pantryDetails: oldDetails } });
     } catch (error) {
       if (errorCode(error) !== 'conflict' && errorCode(error) !== 'review-required') throw error;
-      const latest = await this.repo.readSignal();
-      if (latest?.revision === cache.signal?.revision) throw error;
-      await this.reconcile(latest);
-      return true;
+      return this.recheckPantryMigration(cache);
     }
-    await this.reconcile(await this.repo.readSignal());
+    const latest = await this.repo.readSignal();
+    if (latest?.revision === cache.signal?.revision) return this.recheckPantryMigration(cache, latest);
+    // Validate the frozen source before uploading the first batch.
+    await this.reconcile(latest, undefined, false, !marker);
     return true;
+  }
+
+  private async recheckPantryMigration(cache: Cache, latest?: SyncSignal | null) {
+    // Collection reads can straddle a concurrent migration commit. A stale
+    // revision or a no-op must re-read the actual records before giving up.
+    await this.reconcile(latest === undefined ? await this.repo.readSignal() : latest, undefined, false, true);
+    const refreshed = this.read().cache;
+    if (!sameValue(pantrySnapshot(refreshed.cloud), pantrySnapshot(cache.cloud)) ||
+        refreshed.signal?.versions.pantry !== cache.signal?.versions.pantry ||
+        refreshed.signal?.versions.pantryDetails !== cache.signal?.versions.pantryDetails) return true;
+    throw new UserDataError('pantry-migration-review');
   }
 
   private async send(operation: Operation) {
