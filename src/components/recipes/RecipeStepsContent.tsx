@@ -220,6 +220,12 @@ function RecipeDetails({
         ) : cooking ? (
           <CookingMode recipe={localized} presets={presets} session={session} setSession={setSession} formatInstruction={formatInstruction}
             recorded={recorded} transient={transient} blockedChoice={blockedChoice} onRecord={() => void prepareAttempt('record')}
+            recordedDish={recorded ? cookingHistory.find(({ id }) => id === attemptId) ?? (menuCooked ? cookedRecord : undefined) : undefined}
+            onServingsChange={(value) => {
+              if (!Number.isInteger(value) || value < 1 || value > MAX_SERVINGS) return;
+              setServings(value);
+              setSession((previous) => ({ ...previous, servings: value }));
+            }}
             onSubstitute={(index) => setSubstitutionIndex(index)}
             canSubstitute={(index) => Boolean(choices?.[index] || getSubstitutionRules(source, index).length)}
             onBack={() => {

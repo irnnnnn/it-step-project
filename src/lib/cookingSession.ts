@@ -5,7 +5,12 @@ import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
 import type { DemoRecipe, RecipeStep } from '@/src/types/navigation';
 
-export type StepTimer = { seconds: number } & ({ endsAt: number } | { remainingMs: number });
+/**
+ * A kitchen timer. `seconds` is the full duration (it grows when time is added); a running timer stores the wall-clock
+ * moment it ends, so background throttling, a locked screen or a reload never loses time.
+ * Timers keyed by a step number are that step's own timer; extra timers use a `custom-…` key and name their step.
+ */
+export type StepTimer = { seconds: number; label?: string; step?: string; alerted?: true } & ({ endsAt: number } | { remainingMs: number });
 
 export interface CookingSession {
   index: number;
@@ -13,9 +18,17 @@ export interface CookingSession {
   servings: number | null;
   finished: boolean;
   timers: Record<string, StepTimer>;
+  /** Ingredient positions the cook has already measured out. */
+  prepared?: string[];
+  muted?: true;
   attemptId?: string;
   substitutions?: RecipeSubstitutionChoices;
 }
+
+export const MAX_TIMER_SECONDS = 24 * 3600;
+export const MAX_COOKING_TIMERS = 8;
+export const MAX_TIMER_LABEL = 40;
+const customTimerKey = /^custom-[a-z0-9]{1,24}$/;
 
 const durationUnits = String.raw`секунд(?:[аиу])?|хвилин(?:[аиу])?|годин(?:[аиу])?|сек\.|хв\.|год\.`;
 const numericDuration = String.raw`(?<![\d.,])(\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d+(?:[.,]\d+)?))?\s*(${durationUnits})(?!\p{L})`;
@@ -51,6 +64,53 @@ export function getTimerRemainingMs(timer: StepTimer, now: number): number {
   return 'endsAt' in timer ? Math.max(0, Math.min(timer.seconds * 1000, timer.endsAt - now)) : timer.remainingMs;
 }
 
+export function isTimerRunning(timer: StepTimer, now: number): boolean {
+  return 'endsAt' in timer && timer.endsAt > now;
+}
+
+/** Running timers that have reached zero and have not signalled yet. */
+export function dueTimers(timers: Record<string, StepTimer>, now: number): string[] {
+  return Object.entries(timers).filter(([, timer]) => 'endsAt' in timer && timer.endsAt <= now && !timer.alerted).map(([id]) => id);
+}
+
+export function startTimer(timer: StepTimer, now: number): StepTimer {
+  const left = getTimerRemainingMs(timer, now);
+  const { alerted: _alerted, ...rest } = withoutState(timer);
+  return { ...rest, endsAt: now + (left || timer.seconds * 1000) } as StepTimer;
+}
+
+export function pauseTimer(timer: StepTimer, now: number): StepTimer {
+  return { ...withoutState(timer), remainingMs: getTimerRemainingMs(timer, now) } as StepTimer;
+}
+
+export function resetTimer(timer: StepTimer, seconds = timer.seconds): StepTimer {
+  const { alerted: _alerted, ...rest } = withoutState(timer);
+  return { ...rest, seconds, remainingMs: seconds * 1000 } as StepTimer;
+}
+
+/** Adds time to a timer. A finished timer restarts with the added time; a paused one stays paused. */
+export function addTimerTime(timer: StepTimer, addSeconds: number, now: number): StepTimer {
+  const left = getTimerRemainingMs(timer, now);
+  const add = Math.min(addSeconds, MAX_TIMER_SECONDS - Math.ceil(left / 1000));
+  if (add <= 0) return timer;
+  const { alerted: _alerted, ...rest } = withoutState(timer);
+  if ('endsAt' in timer && left > 0) {
+    return { ...rest, seconds: Math.min(MAX_TIMER_SECONDS, timer.seconds + add), endsAt: timer.endsAt + add * 1000 } as StepTimer;
+  }
+  const remainingMs = left + add * 1000;
+  const seconds = Math.min(MAX_TIMER_SECONDS, Math.max(timer.seconds, Math.ceil(remainingMs / 1000)));
+  return 'endsAt' in timer ? { ...rest, seconds, endsAt: now + remainingMs } as StepTimer : { ...rest, seconds, remainingMs } as StepTimer;
+}
+
+function withoutState(timer: StepTimer) {
+  const { endsAt: _endsAt, remainingMs: _remainingMs, ...rest } = timer as StepTimer & { endsAt?: number; remainingMs?: number };
+  return rest;
+}
+
+export function newCustomTimerId(): string {
+  return `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function formatTimer(remainingMs: number): string {
   const total = Math.ceil(remainingMs / 1000);
   const hours = Math.floor(total / 3600);
@@ -59,7 +119,7 @@ export function formatTimer(remainingMs: number): string {
   return hours ? `${hours}:${minutes}:${seconds}` : `${minutes}:${seconds}`;
 }
 
-export function restoreCookingSession(value: unknown, steps: readonly RecipeStep[], recipeId = ''): CookingSession {
+export function restoreCookingSession(value: unknown, steps: readonly RecipeStep[], recipeId = '', ingredientCount = 0): CookingSession {
   const saved = asRecord(value);
   const servings = isServingCount(saved.servings) ? saved.servings : null;
   const savedTimers = asRecord(saved.timers);
@@ -68,16 +128,25 @@ export function restoreCookingSession(value: unknown, steps: readonly RecipeStep
     ? [...new Set(saved.completed.filter((id): id is string => typeof id === 'string' && stepIds.has(id)))]
     : [];
   const timers: CookingSession['timers'] = {};
-  for (const step of steps) {
-    if (!servings || !Object.hasOwn(savedTimers, step.stepNumber)) continue;
-    const timer = asRecord(savedTimers[step.stepNumber]);
-    const seconds = readInteger(timer.seconds, 1, Number.MAX_SAFE_INTEGER);
-    if (!seconds || !getStepTimerPresets(step).includes(seconds)) continue;
+  for (const [id, value] of servings ? Object.entries(savedTimers) : []) {
+    if (Object.keys(timers).length >= MAX_COOKING_TIMERS) break;
+    const custom = customTimerKey.test(id);
+    if (!custom && !stepIds.has(id)) continue;
+    const timer = asRecord(value);
+    const seconds = readInteger(timer.seconds, 1, MAX_TIMER_SECONDS);
+    if (!seconds) continue;
+    const step = custom ? timer.step : undefined;
+    if (custom && (typeof step !== 'string' || !stepIds.has(step))) continue;
+    const label = typeof timer.label === 'string' && timer.label.trim() ? timer.label.trim().slice(0, MAX_TIMER_LABEL) : undefined;
+    const meta = { seconds, ...(label ? { label } : {}), ...(custom ? { step: step as string } : {}), ...(timer.alerted === true ? { alerted: true as const } : {}) };
     const endsAt = readInteger(timer.endsAt, 1, Number.MAX_SAFE_INTEGER);
     const remainingMs = readInteger(timer.remainingMs, 0, seconds * 1000);
-    if (endsAt !== undefined) timers[step.stepNumber] = { seconds, endsAt };
-    else if (remainingMs !== undefined) timers[step.stepNumber] = { seconds, remainingMs };
+    if (endsAt !== undefined) timers[id] = { ...meta, endsAt };
+    else if (remainingMs !== undefined) timers[id] = { ...meta, remainingMs };
   }
+  const prepared = Array.isArray(saved.prepared)
+    ? [...new Set(saved.prepared.filter((id): id is string => typeof id === 'string' && /^\d{1,3}$/.test(id) && Number(id) < ingredientCount))]
+    : [];
   const finished = Boolean(servings && saved.finished === true && steps.length && completed.length === steps.length);
   return {
     index: finished ? steps.length - 1 : readInteger(saved.index, 0, steps.length - 1) ?? 0,
@@ -85,6 +154,8 @@ export function restoreCookingSession(value: unknown, steps: readonly RecipeStep
     servings,
     finished,
     timers,
+    ...(prepared.length ? { prepared } : {}),
+    ...(saved.muted === true ? { muted: true as const } : {}),
     ...(saved.substitutions !== undefined ? { substitutions: restoreSubstitutionChoices(recipeId, saved.substitutions) } : {}),
     ...(typeof saved.attemptId === 'string' && saved.attemptId ? { attemptId: saved.attemptId } : {}),
   };
@@ -102,7 +173,7 @@ function readCookingSnapshot(recipe: DemoRecipe, key: string, storage: UserStora
     return null;
   }
   const original = parseStoredState(raw, COOKING_VERSIONS);
-  const session = restoreCookingSession(original, recipe.steps, recipe.id);
+  const session = restoreCookingSession(original, recipe.steps, recipe.id, recipe.ingredients.length);
   const damaged = !preservesSavedValues(session, original);
   if (damaged) reportStorageFailure(key, 'damaged');
   return { raw, session, damaged };
@@ -142,7 +213,7 @@ export async function beginCookingAttempt(
       if (cookingAttemptId(recipe, saved, menuEntryId) !== cookingAttemptId(recipe, current, menuEntryId)) return saved;
       const choices = restoreSubstitutionChoices(recipe.id, substitutions);
       const next = restart
-        ? { ...createCookingSession(servings), attemptId: newInventoryId(), substitutions: choices }
+        ? { ...createCookingSession(servings), attemptId: newInventoryId(), substitutions: choices, ...(saved.muted ? { muted: true as const } : {}) }
         : {
           ...saved,
           index: saved.servings === null ? Math.max(0, recipe.steps.findIndex(({ stepNumber }) => !saved.completed.includes(stepNumber))) : saved.index,
@@ -168,6 +239,12 @@ function mergeChangedEntries<T>(saved: Record<string, T>, before: Record<string,
   return merged;
 }
 
+function mergeChangedList(saved: readonly string[], before: readonly string[], after: readonly string[]) {
+  const removed = new Set(before.filter((id) => !after.includes(id)));
+  const added = after.filter((id) => !before.includes(id));
+  return [...new Set([...saved.filter((id) => !removed.has(id)), ...added])];
+}
+
 export async function persistCookingProgress(
   recipe: DemoRecipe, before: CookingSession, session: CookingSession, menuEntryId?: string, keyFor = unscoped, storage = userStorage,
 ) {
@@ -178,9 +255,7 @@ export async function persistCookingProgress(
       if (!saved || cookingAttemptId(recipe, saved, menuEntryId) !== cookingAttemptId(recipe, session, menuEntryId)) return;
 
       // Apply only this tab's changes, leaving progress from other tabs intact.
-      const removed = new Set(before.completed.filter((id) => !session.completed.includes(id)));
-      const added = session.completed.filter((id) => !before.completed.includes(id));
-      const completed = [...new Set([...saved.completed.filter((id) => !removed.has(id)), ...added])];
+      const completed = mergeChangedList(saved.completed, before.completed, session.completed);
       const finished = (session.finished !== before.finished ? session.finished : saved.finished) &&
         completed.length === recipe.steps.length;
       const next: CookingSession = {
@@ -191,6 +266,12 @@ export async function persistCookingProgress(
         completed,
         timers: mergeChangedEntries(saved.timers, before.timers, session.timers),
       };
+      const prepared = mergeChangedList(saved.prepared ?? [], before.prepared ?? [], session.prepared ?? []);
+      if (prepared.length) next.prepared = prepared;
+      else delete next.prepared;
+      const muted = session.muted !== before.muted ? session.muted : saved.muted;
+      if (muted) next.muted = true;
+      else delete next.muted;
       if (session.substitutions !== before.substitutions) {
         next.substitutions = mergeChangedEntries(saved.substitutions ?? {}, before.substitutions ?? {}, session.substitutions ?? {});
       }

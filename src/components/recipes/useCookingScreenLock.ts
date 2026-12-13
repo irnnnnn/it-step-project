@@ -53,5 +53,10 @@ export function useCookingScreenLock() {
     setEnabled((current) => !current);
   }
 
-  return { supported: Boolean(wakeLock), enabled, status, toggle };
+  function release() {
+    setStatus('pending');
+    setEnabled(false);
+  }
+
+  return { supported: Boolean(wakeLock), enabled, status, toggle, release };
 }

@@ -6,7 +6,7 @@ import { Button } from '@/src/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
 import { CookingRating } from '@/src/components/recipes/CookingRating';
 import { formatIngredientAmount, isValidServingCount, scaleIngredientAmount } from '@/src/lib/recipePortions';
-import { convertInventoryQuantity, isInventoryQuantity, previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
+import { convertInventoryQuantity, isInventoryQuantity, pantryItemIds, previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
 import type { RecipeSummary } from '@/src/types/navigation';
 import { useCriticalAction } from '@/src/components/account/criticalMessages';
 
@@ -46,6 +46,12 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
   const invalidAmount = rows.some(({ quantity, unit }) => quantity.trim() !== '' &&
     Number(quantity) !== 0 && !isInventoryQuantity(Number(quantity), unit));
   const preview = previewConsumption(pantryStock, amounts, { details: pantryDetails, today: pantryDay, lots: pantryLots });
+  const summary = preview.lines.reduce((counts, { used, deducted, needsConfirmation }, index) => {
+    if (used && deducted > 0) counts.deducted += 1;
+    else if (used && !needsConfirmation && rows[index].pantryId && pantryItemIds.has(rows[index].pantryId!)) counts.missing += 1;
+    if (used && deducted > 0 && deducted < used.value) counts.short += 1;
+    return counts;
+  }, { deducted: 0, short: 0, missing: 0 });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,6 +81,15 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
           <input className={`${fieldClass} mt-1`} type="number" inputMode="numeric" min="1" step="1" required value={portionInput}
             onChange={(event) => setPortionInput(event.target.value)} />
         </label>
+        <p role="status" className="rounded-2xl border border-[#D2DDD4] px-3 py-2.5 text-sm dark:border-[#3A4B3E]">
+          {t(`Буде списано продуктів: ${summary.deducted}.`, `Products to deduct: ${summary.deducted}.`)}
+          {summary.short > 0 && <span className="font-semibold text-[#8E4234] dark:text-[#F0A698]">
+            {' '}{t(`Не вистачає: ${summary.short}.`, `Short: ${summary.short}.`)}
+          </span>}
+          {summary.missing > 0 && <>{' '}{t(`Немає придатних у запасах: ${summary.missing}.`, `Not available in the pantry: ${summary.missing}.`)}</>}
+          {pantryLots && <>{' '}{t('Прострочені партії не використовуються; першими списуються партії з найближчим терміном.',
+            'Expired lots are never used; lots expiring soonest are deducted first.')}</>}
+        </p>
         <div className="divide-y divide-[#E3EAE4] rounded-2xl bg-[#EDF4EE]/60 px-3 dark:divide-[#3A4B3E] dark:bg-[#202A22]">
           {rows.map((row, index) => {
             const { item, quantity, unit } = row;
@@ -89,9 +104,13 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
                       `From pantry −${formatIngredientAmount({ ...used, value: deducted }, language, 'measured')}`)
                       : expired ? t('Термін придатності минув. Списання немає.', 'Past its expiry date. Nothing will be deducted.')
                       : needsConfirmation ? t('Уточніть кількість або одиниці запасу. Списання немає.', 'Confirm the pantry quantity or unit. Nothing will be deducted.')
-                        : t('Без списання', 'No deduction')}
-                    {used && deducted > 0 && deducted < used.value && ` · ${t('частково', 'partial')}`}
+                        : used && row.pantryId && pantryItemIds.has(row.pantryId) ? t('Немає в запасах. Списання немає.', 'Not in your pantry. Nothing will be deducted.')
+                          : t('Без списання', 'No deduction')}
                   </p>
+                  {used && deducted > 0 && deducted < used.value && <p className="mt-0.5 text-xs font-semibold text-[#8E4234] dark:text-[#F0A698]">
+                    {t(`Не вистачає ${formatIngredientAmount({ ...used, value: used.value - deducted }, language, 'measured')}`,
+                      `Short by ${formatIngredientAmount({ ...used, value: used.value - deducted }, language, 'measured')}`)}
+                  </p>}
                 </div>
                 <div className="grid min-w-0 grid-cols-2 gap-2">
                   <input aria-label={t(`Використано · ${item.name}`, `Used · ${item.name}`)} className={fieldClass}

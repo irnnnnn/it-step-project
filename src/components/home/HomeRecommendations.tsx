@@ -117,7 +117,7 @@ export function HomeRecommendations({ restrictions, substitutions, onSelectRecip
     <div className="flex flex-wrap gap-2">
       {groups.length > 3 && <Button type="button" variant="outline" aria-expanded={showAll} aria-controls="suggested-recipes"
         onClick={() => setShowAll(!showAll)}>{showAll ? t('Згорнути добірки', 'Show fewer collections') : t('Більше добірок', 'Show more collections')} <ArrowRight aria-hidden="true" /></Button>}
-      {!confirmReset && <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirmReset(true)}>
+      {!confirmReset && <Button type="button" variant="ghost" className="h-auto min-h-9 max-w-full whitespace-normal text-left" disabled={pending} onClick={() => setConfirmReset(true)}>
         <RotateCcw aria-hidden="true" />{t('Скинути підбір', 'Reset recommendation learning')}
       </Button>}
     </div>
