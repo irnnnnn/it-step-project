@@ -4,7 +4,7 @@ import { PLANNER_RECIPES } from '../src/data/plannerRecipes.ts';
 import { loadRecipeDetails } from '../src/data/loadRecipeDetails.ts';
 import { calculateGroceries } from '../src/lib/groceryRequirements.ts';
 import { getCompatibleRecipe } from '../src/lib/recipeMatching.ts';
-import { getResolvedMenuSelections, resolveMenuEntries } from '../src/lib/mealPlan.ts';
+import { canServeSolo, getResolvedMenuSelections, resolveMenuEntries } from '../src/lib/mealPlan.ts';
 import { summarizeMenuNutrition } from '../src/lib/menuNutrition.ts';
 import { copyCatalogRecipe, decodePersonalRecipe, encodePersonalRecipe, PERSONAL_RECIPES_KEY, readOwnRecipe, restorePersonalRecipes } from '../src/lib/personalRecipes.ts';
 import { personalRecipeSummary } from '../src/lib/personalRecipeCatalog.ts';
@@ -59,6 +59,8 @@ test('personal and archived recipes resolve in menu and cooking without inventin
   assert.equal(summarizeMenuNutrition(rows, 2).complete, false);
   const recipe = catalog.get(ownId);
   assert.equal(recipe.nutrition, null);
+  assert.equal(canServeSolo(recipe, 'dinner'), false);
+  assert.equal(canServeSolo(personalRecipeSummary('ai-salad', { kind: 'ai', archived: false, recipe: generated }), 'dinner'), false);
   assert.equal((await loadRecipeDetails(recipe)).steps[1].minutes, 12);
   assert.equal(getCompatibleRecipe(recipe, { ...restrictions, selectedAllergens: ['milk'] }), null, 'free-text ingredients cannot satisfy an allergen constraint');
   assert.equal(getCompatibleRecipe(recipe, { ...restrictions, selectedAppliances: [] }), null);
