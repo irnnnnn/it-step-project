@@ -9,6 +9,7 @@ import { inventoryAmount, type PurchaseTransfer } from '@/src/lib/inventoryTrans
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
+import { useCriticalAction } from '@/src/components/account/criticalMessages';
 
 const field = 'min-h-11 w-full min-w-0 rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
 
@@ -17,7 +18,8 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
   const { purchasedItems, transferPurchasedItems } = useCart();
   const [edits, setEdits] = useState<Record<string, { pantryId: string; quantity: string; unit: PantryUnit; expiresOn: string }>>({});
   const [pending, setPending] = useState(false);
-  const [stale, setStale] = useState(false);
+  const [stale, setStale] = useState<[string, string] | null>(null);
+  const critical = useCriticalAction('purchase');
   const options = useMemo(() => HOME_PANTRY_ITEMS.map((item) => localizePantryItem(item, language))
     .sort((a, b) => a.label.localeCompare(b.label, language)), [language]);
   const transfers: PurchaseTransfer[] = [];
@@ -35,10 +37,11 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
     event.preventDefault();
     if (pending || transfers.length === 0) return;
     setPending(true);
-    setStale(false);
+    setStale(null);
+    critical.begin();
     try {
       if (await transferPurchasedItems(transfers)) onSuccess(transfers.length);
-      else setStale(true);
+      else setStale(critical.explain());
     } finally { setPending(false); }
   }
 
@@ -96,7 +99,7 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
             </ul>
           </div>
           <div className="shrink-0 border-t border-[#E3EAE4] p-4 dark:border-[#2A372D] sm:px-6">
-            {stale && <p role="alert" className="mb-2 text-sm">{t('Список або запаси змінилися. Перевірте їх і підтвердьте ще раз.', 'The list or pantry changed. Review the items and confirm again.')}</p>}
+            {stale && <p role="alert" className="mb-2 text-sm">{t(...stale)}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onClose}>{t('Скасувати', 'Cancel')}</Button>
               <Button type="submit" size="sm" disabled={pending || transfers.length === 0}>

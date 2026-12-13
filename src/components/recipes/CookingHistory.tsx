@@ -4,6 +4,7 @@ import { useCart } from '@/src/context/CartContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import { Button } from '@/src/components/ui/button';
 import { CookingRating } from '@/src/components/recipes/CookingRating';
+import { useCriticalAction } from '@/src/components/account/criticalMessages';
 import { formatServings } from '@/src/lib/recipePortions';
 import type { CookedDish } from '@/src/lib/inventoryTransactions';
 import type { RecipeSummary } from '@/src/types/navigation';
@@ -43,13 +44,16 @@ function HistoryEntry({ dish, title, onOpenRecipe }: { dish: CookedDish; title: 
   const [rating, setRating] = useState(dish.rating);
   const [note, setNote] = useState(dish.note);
   const [pending, setPending] = useState(false);
-  const [undoError, setUndoError] = useState(false);
+  const [undoError, setUndoError] = useState<[string, string] | null>(null);
+  const critical = useCriticalAction('undo-cook');
 
   const legacyDeduction = Boolean(pantryLots && dish.deductions.some((deduction) => !deduction.lotId));
 
   async function undo() {
     setPending(true);
-    try { setUndoError(!await undoCookingDeduction(dish.id)); }
+    setUndoError(null);
+    critical.begin();
+    try { setUndoError(await undoCookingDeduction(dish.id) ? null : critical.explain()); }
     finally { setPending(false); }
   }
 
@@ -100,8 +104,7 @@ function HistoryEntry({ dish, title, onOpenRecipe }: { dish: CookedDish; title: 
         {t('Це списання збережено до переходу на партії. За потреби відкоригуйте запас вручну.',
           'This deduction predates pantry lots. Adjust the stock manually if needed.')}
       </p>}
-      {undoError && !dish.reversed && <p role="alert" className="text-sm">{t('Запас змінився після приготування. Перевірте актуальні партії та кількості.',
-        'Stock has changed since cooking. Check the current lots and amounts.')}</p>}
+      {undoError && !dish.reversed && <p role="alert" className="text-sm">{t(...undoError)}</p>}
     </li>
   );
 }

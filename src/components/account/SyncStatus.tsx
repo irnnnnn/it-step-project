@@ -2,8 +2,8 @@ import { useState, useSyncExternalStore } from 'react';
 import { CircleAlert, Cloud, CloudOff } from 'lucide-react';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { useSettings } from '@/src/context/SettingsContext';
-import type { SyncFailure, SyncStatus as Status } from '@/src/lib/firebase/cloudSync';
-import type { UserDataFailure } from '@/src/lib/firebase/repository';
+import type { QueueSummary, SyncStatus as Status } from '@/src/lib/firebase/cloudSync';
+import { syncHealth } from '@/src/lib/firebase/syncIssues';
 import { Button } from '@/src/components/ui/button';
 import { cn } from '@/src/lib/utils';
 
@@ -20,18 +20,24 @@ const emptySubscription = () => () => {};
 const unavailable = () => 'error' as const;
 const hideNotice = () => false;
 const noFailures = () => '';
-const emptyFailures = { failures: [] };
-type SyncFailures = { connection?: UserDataFailure; failures: SyncFailure[] };
+const emptyFailures: QueueSummary = { failures: [], pending: 0, attempts: 0 };
 
 export function useSyncStatus() {
   const { cloud } = useUserDataScope();
   return useSyncExternalStore(cloud?.subscribe ?? emptySubscription, cloud?.getStatus ?? unavailable);
 }
 
-export function useSyncFailures(): SyncFailures {
+export function useSyncFailures(): QueueSummary {
   const { cloud } = useUserDataScope();
   const snapshot = useSyncExternalStore(cloud?.subscribeFailures ?? emptySubscription, cloud?.getFailures ?? noFailures);
   return snapshot ? JSON.parse(snapshot) : emptyFailures;
+}
+
+/** One state for the whole account: saved, saving, offline, needs attention, conflict or re-login. */
+export function useSyncHealth() {
+  const status = useSyncStatus();
+  const summary = useSyncFailures();
+  return { health: syncHealth({ status, connection: summary.connection, failures: summary.failures }), status, summary };
 }
 
 export function SyncIndicator() {
@@ -55,7 +61,8 @@ export function SyncAttentionNotice({ onOpen, showOffline = false, className }: 
   const { t } = useSettings();
   if (!cloud && !showOffline) return null;
 
-  const issue = status === 'conflict' || failures.some(({ status }) => status === 'conflict') ? 'conflict'
+  const reauth = syncHealth({ status, connection, failures }) === 'reauth';
+  const issue = reauth ? 'reauth' : status === 'conflict' || failures.some(({ status }) => status === 'conflict') ? 'conflict'
     : status === 'review' || failures.some(({ status }) => status === 'review') ? 'review'
     : status === 'error' || failures.length > 0 || (connection && connection !== 'unavailable') ? 'error'
     : showOffline && status === 'offline' ? 'offline' : null;
@@ -64,7 +71,9 @@ export function SyncAttentionNotice({ onOpen, showOffline = false, className }: 
   const offline = issue === 'offline';
   const Icon = offline ? CloudOff : CircleAlert;
   const message = !cloud ? t('Хмарне збереження недоступне. Спробуй оновити сторінку.',
-    'Cloud storage is unavailable. Try reloading this page.') : issue === 'error'
+    'Cloud storage is unavailable. Try reloading this page.') : issue === 'reauth'
+    ? t('Потрібно увійти знову. Незбережені зміни залишаються на цьому пристрої.',
+      'You need to sign in again. Unsaved changes stay on this device.') : issue === 'error'
     ? t('Не вдалося зберегти зміни. Перевір стан синхронізації та повтори спробу.',
       'Could not save changes. Check sync status and try again.')
     : t(...labels[issue]);

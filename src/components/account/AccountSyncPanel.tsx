@@ -2,9 +2,9 @@ import { useState, useSyncExternalStore } from 'react';
 import { Button } from '@/src/components/ui/button';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { useSettings } from '@/src/context/SettingsContext';
-import { SyncIndicator, useSyncFailures, useSyncStatus } from './SyncStatus';
+import { useSyncStatus } from './SyncStatus';
+import { SyncRecoveryPanel } from './SyncRecoveryPanel';
 import type { ImportReview, ImportSource } from '@/src/lib/firebase/cloudSync';
-import { SyncConflictDetails } from './SyncConflictDetails';
 import { syncErrorMessage } from './syncMessages';
 import type { SyncRecord } from '@/src/lib/firebase/syncRecords';
 
@@ -23,15 +23,6 @@ const groupLabel: Partial<Record<SyncRecord['collection'], [string, string]>> = 
   cookingHistory: ['Історія приготування', 'Cooking history'],
 };
 
-const queueLabel: Record<string, [string, string]> = {
-  'smakota-cart': ['Домашні запаси й покупки', 'Pantry and shopping'],
-  'smakota-planner': ['Планувальник меню', 'Menu planner'],
-  'smakota-cookbook': ['Кулінарна книга', 'Cookbook'],
-  'smakota-account-goals': ['Цілі харчування', 'Nutrition goals'],
-  'smakota-account-food': ['Харчові вподобання', 'Food preferences'],
-  'smakota-account-profile': ['Профіль', 'Profile'],
-  'smakota-account-recommendations': ['Рекомендації рецептів', 'Recipe recommendations'],
-};
 const idle = () => () => {};
 const noGuestData = () => false;
 
@@ -45,8 +36,6 @@ export function AccountSyncPanel() {
   const [unacknowledgedImport, setUnacknowledgedImport] = useState<string[]>();
   const prompt = cloud?.getImportPrompt();
   const newGuestData = useSyncExternalStore(cloud?.subscribe ?? idle, cloud?.getGuestNotice ?? noGuestData);
-  const { connection, failures } = useSyncFailures();
-  const [deferred, setDeferred] = useState<string[]>([]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -92,41 +81,7 @@ export function AccountSyncPanel() {
 
   const actionsLocked = busy || status === 'offline';
   return <div className="min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
-    {status !== 'conflict' && status !== 'review' && status !== 'error' && status !== 'offline' && <SyncIndicator />}
-    {cloud && connection && <div className="space-y-2">
-      <p className="text-sm text-[var(--text-secondary)]">{t(...syncErrorMessage({ code: connection }))}</p>
-      {status !== 'offline' && <Button variant="outline" disabled={actionsLocked} onClick={() => void run(() => cloud.resolve('retry'))}>
-        {t('Повторити', 'Retry')}
-      </Button>}
-    </div>}
-    {cloud && failures.map((failure) => {
-      const postponed = deferred.includes(failure.operationId);
-      const conflict = failure.status === 'conflict' || failure.status === 'review';
-      return <div key={failure.operationId} className="space-y-2 rounded-xl border border-border p-3">
-        <h3 className="font-medium">{t(...(queueLabel[failure.key] ?? ['Зміна в черзі', 'Queued change']))}</h3>
-        {postponed ? <Button variant="outline" onClick={() => setDeferred(deferred.filter((id) => id !== failure.operationId))}>
-          {t('Переглянути конфлікт', 'Review conflict')}
-        </Button> : <>
-          <p className="text-sm text-[var(--text-secondary)]">{t(...syncErrorMessage(failure))}</p>
-          {failure.records?.length ? <SyncConflictDetails records={failure.records} stagedAt={failure.stagedAt}
-            critical={failure.critical} locked={actionsLocked} onChoice={(key, choice) =>
-              void run(() => cloud.resolveRecord(failure.operationId, key, choice))} /> : null}
-          <div className="flex flex-wrap gap-2">
-            {failure.status === 'review' && failure.critical &&
-              <Button variant="outline" disabled={actionsLocked} onClick={() =>
-                void run(() => cloud.resolve('discard-critical', failure.operationId))}>
-                {t('Відхилити підготовлену дію', 'Discard the pending action')}
-              </Button>}
-            {conflict ? <Button variant="ghost" onClick={() => setDeferred([...deferred, failure.operationId])}>
-              {t('Вирішити пізніше', 'Resolve later')}
-            </Button> : <Button variant="outline" disabled={actionsLocked} onClick={() =>
-              void run(() => cloud.resolve('retry', failure.operationId))}>
-              {failure.code === 'operation-collision' ? t('Повторно перевірити квитанцію', 'Check the receipt again') : t('Повторити', 'Retry')}
-            </Button>}
-          </div>
-        </>}
-      </div>;
-    })}
+    <SyncRecoveryPanel busy={busy} run={run} />
     {cloud && (prompt?.guest || prompt?.previous) && <div className="space-y-3">
       <h3 className="font-serif text-lg font-semibold">{t('Дані в цьому браузері', 'Data in this browser')}</h3>
       <div className="flex flex-wrap gap-2">

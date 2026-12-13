@@ -12,6 +12,10 @@ import { withStorageTransaction } from '@/src/lib/storageTransaction';
 import { PERSONAL_COLLECTIONS, PERSONAL_KEYS } from '@/src/lib/accountOptions';
 import { legacyLotRecords, pantryLotFingerprint } from './pantryRecords';
 import { stableDigest } from './operations';
+import { classifySyncFailure, OPERATION_AUTO_RETRIES, retryDelay } from './syncIssues';
+import { buildSyncDiagnostics, syncArea } from './syncDiagnostics';
+import { CART_STORAGE_VERSION } from '@/src/lib/cartStorage';
+import { PLANNER_STORAGE_VERSION } from '@/src/lib/plannerStorage';
 import { previewGuestImport } from './guestImport';
 import { encodeRecords, isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord, sameValue,
   snapshotChanges, storedReader, SETTINGS_KEYS, SYNC_KEYS, COOKBOOK_KEY, type RecordChange, type RecordResolution, type SnapshotMap, type SyncRecord, type SyncRecordConflict } from './syncRecords';
@@ -25,8 +29,25 @@ const criticalDependencies = {
 } as const;
 type Revisions = Partial<SyncSignal['versions']>;
 type Failure = { operationId: string; status: 'error' | 'conflict' | 'review'; code: UserDataFailure; records?: SyncRecordConflict[];
-  stagedAt?: string };
-export type SyncFailure = Failure & { key: string; critical: boolean };
+  stagedAt?: string; attempts?: number; retryAt?: number };
+export type SyncFailure = Failure & { key: string; critical: boolean; discard: DiscardCheck };
+/** Whether one problem operation can be discarded without breaking server consistency. */
+export type DiscardCheck = 'allowed' | 'server-result-unknown' | 'dependent-changes' | 'critical-action';
+/** Why a pantry, cooking or purchase action was not confirmed by the server. */
+export type CriticalIssue =
+  | { reason: 'offline' | 'not-synced' | 'queue-busy' | 'still-saving' | 'stock-changed' | 'signed-out' | 'storage' | 'unknown' }
+  | { reason: 'rejected'; code: UserDataFailure };
+export type QueueSummary = {
+  connection?: UserDataFailure;
+  failures: SyncFailure[];
+  /** Local changes not yet confirmed by the server. */
+  pending: number;
+  /** Device time of the last full confirmation from the server, if known. */
+  lastSyncedAt?: string;
+  /** Next automatic attempt for a temporary connection problem. */
+  retryAt?: number;
+  attempts: number;
+};
 type Operation = {
   id: string;
   key: string;
@@ -43,6 +64,8 @@ type Operation = {
   claimedBeforeReceiptUpgrade?: boolean;
   menuUndo?: MenuUndo;
   claimed?: boolean;
+  /** Automatic retries already spent on a temporary failure of this operation. */
+  autoRetries?: number;
 };
 type Cache = {
   version: 1;
@@ -55,6 +78,7 @@ type Cache = {
   acknowledged?: string[];
   failures: Record<string, Failure>;
   failure?: Omit<Failure, 'code'> & { reviewRequired?: boolean };
+  lastSyncedAt?: string;
 };
 export type ImportReview = Awaited<ReturnType<CloudSync['reviewImport']>>;
 type EditableImport = {
@@ -143,6 +167,15 @@ function nextOperation(cache: Cache, delayed: ReadonlySet<string>) {
   return undefined;
 }
 
+/** Failures whose automatic retry is due: they are cleared, the operation is kept as is. */
+function dueRetries(cache: Cache, now: number) {
+  return Object.values(cache.failures).filter(({ retryAt }) => retryAt !== undefined && retryAt <= now).map(({ operationId }) => operationId);
+}
+
+function changedKeys(changes: RecordChange[]) {
+  return new Set(changes.map((change) => recordKey((change.after ?? change.before)!)));
+}
+
 function errorCode(error: unknown): UserDataFailure {
   return error instanceof UserDataError ? error.code : 'unknown';
 }
@@ -172,6 +205,11 @@ export class CloudSync {
   private pantryMigrationRequested = false;
   private guestRequest = 0;
   private decoded?: { raw: string; cache: Cache };
+  private criticalIssues: Partial<Record<CriticalKind | 'lots', CriticalIssue>> = {};
+  /** Consecutive failed worker runs caused by a temporary connection problem. */
+  private connectionAttempts = 0;
+  private connectionRetryAt?: number;
+  private contentionAttempts = 0;
 
   constructor(readonly uid: string, services: FirebaseServices) {
     if (services.auth.currentUser?.uid !== uid) throw new UserDataError('signed-out');
@@ -245,7 +283,15 @@ export class CloudSync {
 
   private stage(key: string, value: string, kind?: CriticalKind, menuUndo?: MenuUndo) {
     const { cache } = this.read();
-    if (this.closed || (kind && (!navigator.onLine || !cache.synced || cache.operations.some((item) => operationScope(item.key) === operationScope(key)) || this.status === 'offline'))) return null;
+    if (kind) {
+      const reason = this.closed ? 'signed-out' : !navigator.onLine || this.status === 'offline' ? 'offline' : !cache.synced ? 'not-synced'
+        : cache.operations.some((item) => operationScope(item.key) === operationScope(key)) ? 'queue-busy' : undefined;
+      if (reason) {
+        this.criticalIssues[kind] = { reason };
+        return null;
+      }
+    }
+    if (this.closed) return null;
     const relevantKeys = isCookingKey(key) ? [key] : key === CART_STORAGE_KEY || key === PLANNER_STORAGE_KEY
       ? [CART_STORAGE_KEY, PLANNER_STORAGE_KEY] : SETTINGS_KEYS.some((setting) => setting === key) ? SETTINGS_KEYS : [key];
     const before = Object.fromEntries(relevantKeys.flatMap((name) => {
@@ -272,6 +318,7 @@ export class CloudSync {
         this.connectionIssue = 'storage';
         this.setStatus('error');
       }
+      if (kind) this.criticalIssues[kind] = { reason: 'storage' };
       return null;
     }
     if (!Object.keys(cache.failures).length) this.setStatus(navigator.onLine ? 'pending' : 'offline');
@@ -324,20 +371,59 @@ export class CloudSync {
   async waitForOperation(id: string) {
     if (id === 'unchanged') return true;
     await this.runWithTimeout();
-    if (this.closed) return false;
+    const operation = this.read().cache.operations.find((item) => item.id === id);
+    const kind = operation?.critical?.kind;
+    if (this.closed) {
+      if (kind) this.criticalIssues[kind] = { reason: 'signed-out' };
+      return false;
+    }
     const { cache } = this.read();
-    return cache.acknowledged?.includes(id) ?? false;
+    if (cache.acknowledged?.includes(id)) return true;
+    if (!operation || !kind) return false;
+    const failure = cache.failures[id];
+    if (!failure) {
+      // The server has not answered yet. The operation stays queued under the same ID,
+      // so the server applies it at most once; the user must not repeat the action.
+      this.criticalIssues[kind] = { reason: 'still-saving' };
+      return false;
+    }
+    if (failure.status === 'review') {
+      // Strict versions did not match, so the server applied nothing. Release the queue
+      // so the user can confirm again with the refreshed quantities.
+      await this.resolve('discard-critical', id).catch(() => undefined);
+      this.criticalIssues[kind] = { reason: 'stock-changed' };
+      return false;
+    }
+    this.criticalIssues[kind] = { reason: 'rejected', code: failure.code };
+    return false;
+  }
+
+  /** Clear the stored outcome before a new pantry, cooking or purchase action. */
+  beginCritical(kind: CriticalKind) {
+    delete this.criticalIssues[kind];
+    delete this.criticalIssues.lots;
+  }
+
+  /** Why the last action of this kind was not saved; undefined if the app has no sync-specific reason. */
+  getCriticalIssue(kind: CriticalKind): CriticalIssue | undefined {
+    return this.criticalIssues[kind] ?? this.criticalIssues.lots;
   }
 
   start() {
     const wake = () => this.schedule();
+    const online = () => {
+      // The network is back: temporary connection failures may retry at once.
+      this.connectionAttempts = 0;
+      this.connectionRetryAt = undefined;
+      wake();
+    };
     const otherTab = (event: StorageEvent) => {
       if (event.key === this.cacheKey) wake();
       if (event.key === null || (event.key && (guestKeys.includes(event.key) || isCookingKey(event.key) ||
           event.key === accountStorageKey(this.uid, guestReviewKey)))) void this.refreshGuestNotice();
     };
     window.addEventListener('storage', otherTab);
-    window.addEventListener('online', wake);
+    window.addEventListener('online', online);
     window.addEventListener('offline', wake);
     let stopListening: (() => void) | undefined;
     this.restartObserver = () => {
@@ -355,19 +441,22 @@ export class CloudSync {
         this.observedSignal = undefined;
         this.setStatus(code === 'unavailable' ? 'offline' : 'error');
         if (code === 'unavailable') this.schedule();
+        // A listener stopped by an expired session or changed Rules does not restart on its own.
+        else if (classifySyncFailure(code).reauth) stopListening?.();
       });
     };
     this.restartObserver();
     this.schedule(0);
     void this.refreshGuestNotice();
     const fallback = window.setInterval(() => {
+      if (this.connectionRetryAt !== undefined && Date.now() < this.connectionRetryAt) return;
       if (!['saved', 'conflict', 'review'].includes(this.status)) this.schedule(0);
     }, 15000);
     return () => {
       this.closed = true;
       clearTimeout(this.timer);
       window.clearInterval(fallback);
-      window.removeEventListener('online', wake);
+      window.removeEventListener('online', online);
       window.removeEventListener('offline', wake);
       window.removeEventListener('storage', otherTab);
       this.restartObserver = undefined;
@@ -518,7 +607,14 @@ export class CloudSync {
 
       while (!this.closed) {
         const { active, failure } = await this.lock(() => {
-          const { cache } = this.read();
+          let { cache } = this.read();
+          const due = dueRetries(cache, Date.now());
+          if (due.length) {
+            const failures = { ...cache.failures };
+            for (const id of due) delete failures[id];
+            cache = { ...cache, failures };
+            this.persist(cache);
+          }
           const active = nextOperation(cache, delayed);
           if (!active || this.closed) {
             return { failure: cache.operations.map(({ id }) => cache.failures[id]).find(Boolean) };
@@ -545,8 +641,23 @@ export class CloudSync {
             (Boolean(refreshed.cloud[markerKey]) || !(await hasUnfinishedPantryWork(refreshed))));
           if (migrationReady && await this.advancePantryMigration(refreshed)) continue;
           if (marker?.collection === 'pantryMigration' && marker.data.complete) this.pantryMigrationRequested = false;
+          this.connectionAttempts = 0;
+          this.connectionRetryAt = undefined;
+          if (!delayed.size) this.contentionAttempts = 0;
+          const settled = this.read().cache;
+          // Throttled: every write wakes the worker in other tabs through a storage event.
+          const recorded = settled.lastSyncedAt ? Date.parse(settled.lastSyncedAt) : 0;
+          if (!failure && !delayed.size && !settled.operations.length && !(Date.now() - recorded < 60_000)) {
+            await this.lock(() => {
+              if (this.closed) return;
+              const { cache } = this.read();
+              if (!cache.operations.length) this.persist({ ...cache, lastSyncedAt: new Date().toISOString() });
+            });
+          }
           this.setStatus(failure?.status ?? (delayed.size ? 'pending' : 'saved'));
-          if (delayed.size) this.schedule(1000);
+          if (delayed.size) this.schedule(retryDelay(this.contentionAttempts++) / 2);
+          const nextRetry = Math.min(...Object.values(settled.failures).map(({ retryAt }) => retryAt ?? Infinity));
+          if (Number.isFinite(nextRetry)) this.schedule(Math.max(0, nextRetry - Date.now()));
           return;
         }
         this.setStatus('syncing');
@@ -555,7 +666,7 @@ export class CloudSync {
           sentRevision = await this.send(active);
         } catch (error) {
           const code = errorCode(error);
-          if (!navigator.onLine || ['unavailable', 'resource-exhausted', 'storage', 'signed-out'].includes(code)) throw error;
+          if (!navigator.onLine || ['unavailable', 'timeout', 'resource-exhausted', 'storage', 'signed-out', 'unauthenticated'].includes(code)) throw error;
           if (code === 'retryable') {
             delayed.add(operationScope(active.key));
             continue;
@@ -566,9 +677,15 @@ export class CloudSync {
             if (this.closed) return;
             const { cache } = this.read();
             if (!cache.operations.some(({ id }) => id === active.id)) return;
-            const failure: Failure = { operationId: active.id, code, records, stagedAt: active.stagedAt,
-              status: review ? 'review' : records?.length ? 'conflict' : 'error' };
-            this.persist({ ...cache, failures: { ...cache.failures, [active.id]: failure } });
+            const status = review ? 'review' : records?.length ? 'conflict' : 'error';
+            const attempts = cache.operations.find(({ id }) => id === active.id)?.autoRetries ?? 0;
+            // A temporary failure retries on its own a few times; the operation ID makes it idempotent on the server.
+            const retry = status === 'error' && classifySyncFailure(code).autoRetry && attempts < OPERATION_AUTO_RETRIES;
+            const failure: Failure = { operationId: active.id, code, records, stagedAt: active.stagedAt, status,
+              attempts, ...(retry && { retryAt: Date.now() + retryDelay(attempts + 1) }) };
+            const operations = retry ? cache.operations.map((item) => item.id === active.id ? { ...item, autoRetries: attempts + 1 } : item)
+              : cache.operations;
+            this.persist({ ...cache, operations, failures: { ...cache.failures, [active.id]: failure } });
           });
           continue;
         }
@@ -582,11 +699,28 @@ export class CloudSync {
       if (this.closed) return;
       this.connectionIssue = navigator.onLine ? errorCode(error) : 'unavailable';
       this.observedSignal = undefined;
+      const issue = classifySyncFailure(this.connectionIssue, navigator.onLine);
+      let delay: number | undefined;
+      if (issue.autoRetry && navigator.onLine) {
+        // Back off instead of hammering an unavailable or overloaded server.
+        delay = retryDelay(this.connectionAttempts++, issue.code);
+        this.connectionRetryAt = Date.now() + delay;
+      } else this.connectionRetryAt = undefined;
       this.setStatus(this.connectionIssue === 'unavailable' ? 'offline' : 'error');
+      if (delay !== undefined) this.schedule(delay);
     }
   }
 
   async ensurePantryLots() {
+    try {
+      return await this.prepareLots();
+    } catch (error) {
+      this.criticalIssues.lots = { reason: 'rejected', code: errorCode(error) };
+      throw error;
+    }
+  }
+
+  private async prepareLots() {
     if (this.closed) throw new UserDataError('signed-out');
     const ready = () => {
       const marker = this.read().cache.cloud[markerKey];
@@ -708,11 +842,101 @@ export class CloudSync {
       const { cache } = this.read();
       const failures: SyncFailure[] = cache.operations.flatMap(({ id, key, critical }) => {
         const failure = cache.failures[id];
-        return failure ? [{ ...failure, key, critical: Boolean(critical) }] : [];
+        return failure ? [{ ...failure, key, critical: Boolean(critical), discard: this.discardCheck(cache, id) }] : [];
       });
-      return JSON.stringify({ connection: this.connectionIssue, failures });
-    } catch { return JSON.stringify({ connection: 'storage', failures: [] }); }
+      const summary: QueueSummary = { connection: this.connectionIssue, failures, pending: cache.operations.length,
+        lastSyncedAt: cache.lastSyncedAt, retryAt: this.connectionRetryAt, attempts: this.connectionAttempts };
+      return JSON.stringify(summary);
+    } catch { return JSON.stringify({ connection: 'storage', failures: [], pending: 0, attempts: 0 } satisfies QueueSummary); }
   };
+
+  /** A support report without personal or food data. */
+  getDiagnostics() {
+    const { cache } = this.read();
+    const marker = cache.cloud[markerKey];
+    const now = Date.now();
+    return buildSyncDiagnostics({
+      status: this.status, online: navigator.onLine, connection: this.connectionIssue, connectionAttempts: this.connectionAttempts,
+      synced: cache.synced, lastSyncedAt: cache.lastSyncedAt,
+      migration: marker === undefined ? 'unknown' : marker?.collection !== 'pantryMigration' ? 'none' : marker.data.complete ? 'complete' : 'in-progress',
+      operations: cache.operations.map((operation) => {
+        const failure = cache.failures[operation.id];
+        const staged = operation.stagedAt ? Date.parse(operation.stagedAt) : NaN;
+        return { area: syncArea(operation.key),
+          kind: operation.critical?.kind ?? (operation.menuUndo ? 'menu-undo' : 'edit'),
+          sentParts: operation.sentParts ?? 0, totalParts: operation.preparedParts?.length,
+          ageMinutes: Number.isFinite(staged) ? Math.max(0, Math.round((now - staged) / 60_000)) : undefined,
+          failure: failure && { code: failure.code, status: failure.status, attempts: failure.attempts,
+            autoRetryPending: failure.retryAt !== undefined } };
+      }),
+      schema: { syncCache: cache.version, cart: CART_STORAGE_VERSION, planner: PLANNER_STORAGE_VERSION },
+      appVersion: import.meta.env?.VITE_APP_VERSION ?? 'dev',
+    });
+  }
+
+  /** Pending work that would stay on this device after sign-out. */
+  getUnsavedSummary() {
+    const summary: QueueSummary = JSON.parse(this.getFailures());
+    const conflicts = summary.failures.filter(({ status }) => status !== 'error').length;
+    return { pending: summary.pending, failed: summary.failures.length - conflicts, conflicts,
+      syncing: this.status === 'syncing' || Boolean(this.busy), connection: summary.connection, lastSyncedAt: summary.lastSyncedAt };
+  }
+
+  /** Try to send everything that is queued now, waiting a bounded time. */
+  async syncNow() {
+    this.connectionAttempts = 0;
+    this.connectionRetryAt = undefined;
+    if (this.closed || !navigator.onLine) return this.getUnsavedSummary();
+    await this.runWithTimeout();
+    return this.getUnsavedSummary();
+  }
+
+  private discardCheck(cache: Cache, operationId: string): DiscardCheck {
+    const operation = cache.operations.find(({ id }) => id === operationId);
+    const failure = cache.failures[operationId];
+    if (!operation || !failure) return 'server-result-unknown';
+    if (operation.critical) return failure.status === 'review' ? 'allowed' : 'critical-action';
+    // The receipt could not be matched, so the server may already hold part of this change.
+    if (failure.code === 'operation-collision') return 'server-result-unknown';
+    return 'allowed';
+  }
+
+  /** Later queued edits of the same records were built on top of this operation. */
+  private async hasDependents(cache: Cache, operationId: string) {
+    const index = cache.operations.findIndex(({ id }) => id === operationId);
+    const operation = cache.operations[index];
+    const scope = operationScope(operation.key);
+    const later = cache.operations.slice(index + 1).filter((item) => operationScope(item.key) === scope);
+    if (!later.length) return false;
+    try {
+      const touched = changedKeys(await operationChanges(operation, cache.cloud));
+      for (const item of later) {
+        if ([...changedKeys(await operationChanges(item, cache.cloud))].some((key) => touched.has(key))) return true;
+      }
+      return false;
+    } catch { return true; }
+  }
+
+  /**
+   * Discard one problem operation after the user confirmed it. The rest of the
+   * queue is kept, and local data is rebuilt from a fresh server state.
+   */
+  async discardOperation(operationId: string) {
+    if (this.closed) throw new UserDataError('signed-out');
+    if (!navigator.onLine) throw new UserDataError('unavailable');
+    const { cache } = this.read();
+    const check = this.discardCheck(cache, operationId);
+    if (check !== 'allowed') return check;
+    if (await this.hasDependents(cache, operationId)) return 'dependent-changes';
+    if (cache.operations.find(({ id }) => id === operationId)?.critical) {
+      await this.resolve('discard-critical', operationId);
+      return 'allowed';
+    }
+    // Read the server state first: the local copy must match the cloud after the discard.
+    await this.reconcile(await this.repo.readSignal(), operationId);
+    this.schedule(0);
+    return 'allowed';
+  }
 
   subscribeFailures = (listener: () => void) => {
     const stopStatus = this.subscribe(listener);
@@ -737,7 +961,9 @@ export class CloudSync {
 
   async resolve(action: 'retry' | 'discard-critical', operationId?: string) {
     if (!operationId) {
-      if (this.connectionIssue === 'permission-denied') this.restartObserver?.();
+      if (this.connectionIssue && classifySyncFailure(this.connectionIssue).reauth) this.restartObserver?.();
+      this.connectionAttempts = 0;
+      this.connectionRetryAt = undefined;
       this.observedSignal = undefined;
       this.schedule(0);
       return;
@@ -753,7 +979,9 @@ export class CloudSync {
       }
       const failures = { ...cache.failures };
       delete failures[operationId];
-      this.persist({ ...cache, failures });
+      // A manual retry starts a fresh series of automatic attempts.
+      const operations = cache.operations.map((item) => item.id === operationId ? { ...item, autoRetries: 0 } : item);
+      this.persist({ ...cache, operations, failures });
     });
     if (discard) await this.reconcile(await this.repo.readSignal(), operationId);
     this.schedule(0);
