@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Firestore } from '@google-cloud/firestore';
+import type { RestFirestore } from './firestoreRest';
 import { verifyAuthKeyProject } from './assistantAuth';
 import { readAssistantConfig, type AuthKeySource, type SettingSource } from './assistantConfig';
 import { DiagnosticFailure, safeDiagnosticError, type DiagnosticCode } from './assistantDiagnosticErrors';
@@ -99,7 +99,7 @@ export async function runAssistantDiagnostics(env: NodeJS.ProcessEnv, options: D
   await step('auth_project', () => configured(config.authProject && config.authApiKey)).catch(() => {});
   await step('quota_project', () => configured(config.quotaProject && config.firestore && config.transport && config.limits)).catch(() => {});
 
-  let db: Firestore | undefined;
+  let db: RestFirestore | undefined;
   const authApiKey = config.authApiKey;
   if (!failed && authApiKey) {
     if (config.emulator) {

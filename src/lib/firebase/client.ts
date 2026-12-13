@@ -1,6 +1,6 @@
-import type { FirebaseApp, FirebaseOptions } from 'firebase/app';
-import type { Auth } from 'firebase/auth';
-import type { Firestore } from 'firebase/firestore';
+import type { FirebaseApp, FirebaseOptions } from '@firebase/app';
+import type { Auth } from '@firebase/auth';
+import type { Firestore } from '@firebase/firestore';
 
 type WebEnvironment = Readonly<Record<string, unknown>>;
 type FirebaseAuthServices = { app: FirebaseApp; auth: Auth };
@@ -45,7 +45,7 @@ let pending: {
 
 async function initializeAuth(config: FirebaseOptions, emulated: boolean): Promise<FirebaseConnection<FirebaseAuthServices>> {
   try {
-    const [appSdk, authSdk] = await Promise.all([import('firebase/app'), import('firebase/auth')]);
+    const [appSdk, authSdk] = await Promise.all([import('@firebase/app'), import('@firebase/auth')]);
     const existing = appSdk.getApps().find(({ name }) => name === appName);
     if (existing && Object.entries(config).some(([key, value]) => Reflect.get(existing.options, key) !== value)) {
       return { status: 'guest', reason: 'invalid-config' };
@@ -80,7 +80,7 @@ export async function getFirebaseServices(env?: WebEnvironment): Promise<Firebas
   const connection = await getFirebaseAuth(env);
   if (connection.status === 'guest') return connection;
   const runtime = pending!;
-  runtime.services ??= import('firebase/firestore').then((sdk): FirebaseConnection => {
+  runtime.services ??= import('@firebase/firestore').then((sdk): FirebaseConnection => {
     const db = sdk.getFirestore(connection.services.app);
     if (runtime.emulated) sdk.connectFirestoreEmulator(db, '127.0.0.1', 8088);
     return { status: 'ready', services: { ...connection.services, db } };

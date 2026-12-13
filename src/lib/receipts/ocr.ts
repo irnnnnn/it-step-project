@@ -3,7 +3,7 @@
 // device: the photo is not uploaded anywhere and no paid or AI API is used. The module is imported only
 // when the user starts recognition, so it does not add to the app's start-up bundle.
 
-export const OCR_BASE = '/ocr/v7/';
+import { OCR_BASE, OCR_WORKER_PATH } from './assetPaths';
 export const RECEIPT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 /** Phone photos are 2–8 MB; anything larger is not a receipt photo we can process comfortably on a phone. */
 export const RECEIPT_IMAGE_MAX_BYTES = 15 * 1024 * 1024;
@@ -49,19 +49,6 @@ function corePath() {
   let simd = false;
   try { simd = WebAssembly.validate(SIMD_PROBE); } catch { simd = false; }
   return `${OCR_BASE}${simd ? 'tesseract-core-simd-lstm' : 'tesseract-core-lstm'}.js`;
-}
-
-/**
- * WebAssembly may be switched off by the site's Content-Security-Policy (it needs 'wasm-unsafe-eval').
- * Compiling an empty module is enough to find out; the worker gets the same policy.
- */
-export function canCompileWebAssembly() {
-  try {
-    new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** Downloading ~8 MB on first use can be slow; a worker that never answers must not leave the user waiting. */
@@ -145,13 +132,13 @@ export async function recognizeReceiptImage(
   const started = performance.now();
   const cancelled = () => new OcrError('cancelled');
   if (signal?.aborted) throw cancelled();
-  if (typeof WebAssembly !== 'object' || !canCompileWebAssembly()) throw new OcrError('blocked');
+  if (typeof WebAssembly !== 'object' || typeof Worker !== 'function') throw new OcrError('engine');
   onProgress?.({ stage: 'preparing', progress: 0 });
   const canvas = await prepareReceiptImage(image, rotation);
   if (signal?.aborted) throw cancelled();
   onProgress?.({ stage: 'loading', progress: 0 });
 
-  const { createWorker, OEM, PSM } = await import('tesseract.js');
+  const { default: { createWorker, OEM, PSM } } = await import('@/vendor/ocr/tesseract.esm.min.js');
   if (signal?.aborted) throw cancelled();
   let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
   let aborted = false;
@@ -165,7 +152,7 @@ export async function recognizeReceiptImage(
     const crashed = new Promise<never>((_, reject) => { failed = reject; });
     crashed.catch(() => undefined);
     worker = await within(Promise.race([crashed, createWorker(['ukr', 'eng'], OEM.LSTM_ONLY, {
-      workerPath: `${OCR_BASE}worker.min.js`, corePath: corePath(), langPath: OCR_BASE.replace(/\/$/u, ''),
+      workerPath: OCR_WORKER_PATH, corePath: corePath(), langPath: OCR_BASE.replace(/\/$/u, ''),
       workerBlobURL: false, gzip: true, cacheMethod: 'write',
       errorHandler: (error: unknown) => failed?.(error),
       logger: ({ status, progress }) => {
@@ -184,7 +171,10 @@ export async function recognizeReceiptImage(
   } catch (error) {
     if (error instanceof OcrError) throw error;
     if (aborted || signal?.aborted) throw cancelled();
-    throw new OcrError('engine', { cause: error });
+    const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+    const blocked = (error instanceof DOMException && error.name === 'SecurityError') ||
+      /wasm-unsafe-eval|content security policy/iu.test(message);
+    throw new OcrError(blocked ? 'blocked' : 'engine', { cause: error });
   } finally {
     signal?.removeEventListener('abort', abort);
     if (!aborted) await worker?.terminate().catch(() => undefined);

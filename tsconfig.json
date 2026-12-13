@@ -19,6 +19,9 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "lucide-react": [
+        "./src/components/ui/lucide-icons.tsx"
       ]
     },
     "allowImportingTsExtensions": true,

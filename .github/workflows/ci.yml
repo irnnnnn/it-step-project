@@ -53,6 +53,8 @@ jobs:
         run: npm test 2>&1 | tee "$RUNNER_TEMP/smakota-ci/unit.log"
       - name: Production build
         run: npm run build 2>&1 | tee "$RUNNER_TEMP/smakota-ci/build.log"
+      - name: Check production build size
+        run: node scripts/check-build-size.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/build-size.log"
       - name: Upload failure logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -96,6 +98,8 @@ jobs:
           SMAKOTA_PANTRY_BROWSER=webkit node tests/browser/persistentPantryLotsFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/pantry-webkit.log"
           node tests/browser/routeLayoutFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/layout.log"
           node tests/browser/recommendationsFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/recommendations.log"
+      - name: Production receipt OCR
+        run: node --import tsx tests/browser/receiptProductionFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/receipt-production.log"
       - name: Production response policy and client bundle
         run: node --import tsx tests/browser/productionSecurityFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/security-browser.log"
       - name: Upload failure logs

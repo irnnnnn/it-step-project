@@ -1,8 +1,8 @@
-import type { Auth } from 'firebase/auth';
+import type { Auth } from '@firebase/auth';
 import {
   Timestamp, collection, doc, documentId, getDocFromCache, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query,
   runTransaction, serverTimestamp, startAfter, where, type DocumentSnapshot, type Firestore, type Transaction,
-} from 'firebase/firestore';
+} from '@firebase/firestore';
 import { asRecord } from '@/src/lib/localStorage';
 import { isBoundedInteger } from '@/src/lib/domainValidation';
 import { PERSONAL_COLLECTIONS } from '@/src/lib/accountOptions';
