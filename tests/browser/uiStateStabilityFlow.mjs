@@ -99,6 +99,8 @@ try {
       await watch(page, 'planner');
       await button(page, loc('Далі: Хто буде їсти?', 'Next: Who is eating?')).click();
       await expect(page.getByRole('heading', { name: newHeading, exact: true })).toBeVisible();
+      // A locator can see the DOM before the first animation frame paints it.
+      await page.waitForFunction((heading) => window.uiStates.some(({ state }) => state.progress === '20' && state.heading === heading), newHeading);
       const planner = await stop(page);
       check(planner.some((state) => state.progress === '20') &&
         planner.filter((state) => state.progress === '20').every((state) => state.heading === newHeading && state.y < 1),
@@ -151,14 +153,17 @@ try {
       await search.fill('');
       const category = picker.getByRole('button', { name: loc(/Овочі/, /Vegetables/) }).first();
       await category.click();
+      await expect(category).toHaveAttribute('aria-expanded', 'true');
       const milk = button(picker, loc('Додати партію · Молоко', 'Add lot · Milk'));
-      await milk.scrollIntoViewIfNeeded();
       const scroller = milk.locator('xpath=ancestor::div[contains(@class,"overscroll-contain")][1]');
-      await milk.evaluate((element) => element.addEventListener('click', () => {
-        window.catalogScrollAtClick = element.closest('.overscroll-contain').scrollTop;
-      }, { capture: true, once: true }));
-      await milk.click();
-      const y = await page.evaluate(() => window.catalogScrollAtClick);
+      const y = await milk.evaluate((element) => {
+        const catalog = element.closest('.overscroll-contain');
+        catalog.scrollTop = 80;
+        const offset = catalog.scrollTop;
+        // Click without Playwright adjusting the scroll position for its pointer.
+        element.click();
+        return offset;
+      });
       const lot = page.getByRole('dialog', { name: loc('Додати партію · Молоко', 'Add lot · Milk'), exact: true });
       await expect(lot).toBeVisible();
       await button(lot, loc('До каталогу', 'Back to catalog')).click();

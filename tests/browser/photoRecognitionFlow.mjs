@@ -176,7 +176,7 @@ async function noHorizontalOverflow(page) {
 }
 const shots = process.env.SMAKOTA_PHOTO_SCREENSHOTS;
 const shot = (page, name) => shots ? page.screenshot({ path: join(shots, name + '.png'), fullPage: false }) : null;
-const today = () => new Date().toLocaleDateString('sv-SE');
+const kyivDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' });
 
 try {
   const owner = await verifiedAccount('photo-owner', 'photo-owner@example.test');
@@ -282,11 +282,14 @@ try {
   const kept = await first.page.evaluate(() => Object.entries(sessionStorage).find(([key]) => key.includes('smakota-photo-review')));
   assert.ok(kept && !kept[1].includes('base64') && kept[1].length < 20000, 'the saved review holds no photo data');
 
+  const acquiredOn = kyivDate.format(new Date());
+  await expect(dialog.getByText(`Дата покупки нових партій: ${acquiredOn}.`, { exact: false })).toBeVisible();
   await dialog.getByRole('button', { name: 'Підтвердити (6)' }).dblclick();
   await expect(dialog.getByText('Додано нових партій: 6. Скориговано: 0.')).toBeVisible({ timeout: 20000 });
   await expect.poll(async () => (await owner.lots()).length, { timeout: 20000 }).toBe(6);
   const stored = (await owner.lots()).map(({ id, data }) => ({ id, ...data, stock: { quantity: data.quantity, unit: data.unit } }));
-  assert.ok(stored.every((lot) => lot.id.startsWith('purchase-') && lot.acquiredOn === today()));
+  assert.ok(stored.every(({ id }) => id.startsWith('purchase-')), 'purchase lots use deterministic purchase IDs');
+  assert.deepEqual(new Set(stored.map((lot) => lot.acquiredOn)), new Set([acquiredOn]), 'purchases are dated in Kyiv');
   const byIngredient = Object.fromEntries(stored.filter((lot) => lot.ingredientId).map((lot) => [lot.ingredientId, lot]));
   assert.deepEqual(byIngredient.milk.stock, { quantity: 900, unit: 'ml' });
   assert.deepEqual(byIngredient.tomato.stock, { quantity: 4, unit: 'pcs' });
