@@ -6,12 +6,14 @@ import { prepareRecipeSearch } from '@/src/lib/recipeSearch';
 import { MAX_MODEL_BYTES, MAX_RECIPE_CARDS, readModelReply, readPlan, type AssistantRequest, type Reply } from '@/src/lib/assistant/contract';
 import { acceptsGenerated, assistantCatalog, commonIngredients, compatible, emptyRestrictions, explicitRestrictions, findNamedRecipe,
   inferIntent, mergeRestrictions, rankAssistantCandidates, standaloneSubstitutions, verifiedSubstitutions } from '@/src/lib/assistant/food';
-import { asksAboutPantry, asksForNewRecipe, asksForOnlyIngredients, proteinGroups, readPlanFromMessage, requestedDishCount, requestedIngredients, requestedServings,
-} from '@/src/lib/assistant/query';
+import { asksAboutPantry, asksForNewRecipe, asksForOnlyIngredients, proteinGroups, readPlanFromMessage, requestedDishCount, requestedIngredientGroups,
+  requestedServings } from '@/src/lib/assistant/query';
+import { parseFoodRequest } from '@/src/lib/food/request';
 
 export type Generate = (input: object, signal: AbortSignal) => Promise<unknown>;
 export type AnswerEvent = {
-  outcome: 'provider_ok' | 'optional_field_rejected' | 'draft_rejected' | 'catalog_fallback' | 'no_catalog_match' | 'pantry_clarification' | 'reply';
+  outcome: 'provider_ok' | 'optional_field_rejected' | 'draft_rejected' | 'catalog_fallback' | 'partial_match_fallback' | 'no_catalog_match' |
+    'pantry_clarification' | 'reply';
   field?: string; count?: number; catalog?: number; drafts?: number;
 };
 
@@ -29,10 +31,15 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   const { language, message, history, context } = input;
   const intent = input.intent === 'ideas' ? inferIntent(message) : input.intent;
   const copy = (uk: string, en: string) => language === 'uk' ? uk : en;
+  // Restrictions stated in this conversation are temporary: they are merged with the saved profile
+  // (profile allergens always stay) and returned for display only, never saved.
   const requested = explicitRestrictions([...history.filter(({ role }) => role === 'user').map(({ text }) => text), message].join('\n'));
   const restrictions = mergeRestrictions(context?.restrictions ?? emptyRestrictions, requested);
   const newRecipe = asksForNewRecipe(message) && (intent === 'ideas' || intent === 'recipe');
-  const groups = requestedIngredients(message);
+  const parsed = parseFoodRequest(message);
+  const namedGroups = requestedIngredientGroups(message, parsed);
+  const groups = namedGroups.map(({ ids }) => ids);
+  const missingAtHome = new Set(parsed.missingIds);
   const proteins = proteinGroups(groups);
   const specified = [...new Set(groups.flat())];
   const explicitPlan = readPlanFromMessage(message);
@@ -51,10 +58,17 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   }
   const stockIds = inStock.filter(({ quantity }) => quantity !== null).map(({ ingredient }) => ingredient);
   const source = !newRecipe && selected ? compatible(selected, restrictions) ?? undefined : undefined;
-  const candidates = intent === 'ideas' || intent === 'recipe' ? rankAssistantCandidates(message, (recipe) =>
-    compatible(recipe, restrictions) ? input.candidates.includes(recipe.id) ? 8 : 0 : null, 8, stockIds)
+  const preference = (recipe: NonNullable<typeof selected>) =>
+    compatible(recipe, restrictions) ? input.candidates.includes(recipe.id) ? 8 : 0 : null;
+  const candidates = intent === 'ideas' || intent === 'recipe' ? rankAssistantCandidates(message, preference, 8, stockIds, { parsed })
     .flatMap((id) => compatible(assistantCatalog.get(id)!, restrictions) ?? []) : [];
   const knownIds = new Set(candidates.map(({ id }) => id).concat(source ? source.id : []));
+  const matchesAll = (recipe: NonNullable<typeof source>) => groups.every((group) => recipe.pantryIds.some((id) => group.includes(id)));
+  // When no catalog recipe contains every named product, say so and offer recipes with part of them
+  // instead of silently dropping a requirement.
+  const fullMatch = groups.length < 2 || candidates.some(matchesAll);
+  const alternatives = !fullMatch && !newRecipe && intent === 'ideas' ? rankAssistantCandidates(message, preference, 6, stockIds, { parsed, relaxed: true })
+    .filter((id) => !knownIds.has(id)).flatMap((id) => compatible(assistantCatalog.get(id)!, restrictions) ?? []) : [];
   const name = (id: string) => {
     const ingredient = getIngredient(id);
     return ingredient ? copy(ingredient.label, ingredient.labelEn) : id;
@@ -80,7 +94,7 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   const available = pantryOnly ? [...specified, ...stockIds, ...staples] : [...specified, ...stockIds, ...commonIngredients];
   const draftIngredients = draftAllowed ? [...new Set(available)].filter((id) => {
     const ingredient = getIngredient(id);
-    return ingredient && ingredient.kind !== 'supply' && !restrictions.avoidedIngredients?.includes(id) &&
+    return ingredient && ingredient.kind !== 'supply' && !restrictions.avoidedIngredients?.includes(id) && !missingAtHome.has(id) &&
       !ingredient.allergens?.some((allergen) => restrictions.selectedAllergens.includes(allergen));
   }).slice(0, 36) : [];
   const settings = context ? {
@@ -95,7 +109,15 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   const prompt = {
     language, intent, request: message, history: history.map((turn) => ({ ...turn, text: turn.text.slice(0, 850) })),
     settings, enums: enumIds, servings, desired, newRecipe, pantryOnly, planParameters: explicitPlan,
-    requestedIngredients: groups.map((group) => group.map((id) => [id, name(id)])),
+    requestedIngredients: groups.map((group) => group.slice(0, 6).map((id) => [id, name(id)])),
+    requestDetails: {
+      excluded: parsed.concepts.exclude.map(({ label }) => label[language]),
+      missingAtHome: parsed.concepts.missing.map(({ label }) => label[language]),
+      optional: parsed.concepts.optional.map(({ label }) => label[language]),
+      allowed: parsed.concepts.allowed.map(({ label }) => label[language]),
+      statedAllergies: parsed.allergies, statedIntolerances: parsed.intolerances,
+      catalogHasAllRequested: fullMatch,
+    },
     candidates: candidates.map(toApi), recipe: source ? toApi(source) : undefined,
     steps: sourceSteps.length ? sourceSteps : undefined,
     substitutions: substitutions.map((rule) => ({
@@ -109,7 +131,6 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   const response = readModelReply(raw, (field) => emit?.({ outcome: 'optional_field_rejected', field }));
   const modelRestrictions = mergeRestrictions(requested, response.restrictions);
   const finalRestrictions = mergeRestrictions(restrictions, response.restrictions);
-  const matchesAll = (recipe: NonNullable<typeof source>) => groups.every((group) => recipe.pantryIds.some((id) => group.includes(id)));
   const validCatalogIds = (ids: string[]) => [...new Set(ids)].filter((id) => {
     const recipe = assistantCatalog.get(id);
     return knownIds.has(id) && recipe && compatible(recipe, finalRestrictions) && (!requestedRecipeCount || matchesAll(recipe));
@@ -149,6 +170,18 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
     answer = copy('Ось результат перевірки рецептів за твоїм запитом.', 'Here are the results for your recipe request.');
     sections = undefined;
   }
+  let partialNote: string | undefined;
+  if (showsRecipes && !newRecipe && !recipeIds.length && !drafts.length && alternatives.length) {
+    const fallback = alternatives.filter((recipe) => compatible(recipe, finalRestrictions)).map(({ id }) => id).slice(0, desired);
+    if (fallback.length) {
+      recipeIds = fallback;
+      catalogFallback = true;
+      const list = namedGroups.map(({ label }) => label[language]).join(language === 'uk' ? ' та ' : ' and ');
+      partialNote = copy(`У каталозі немає перевіреної страви, де є одночасно ${list}. Нижче — страви з частиною цих продуктів; можеш уточнити запит.`,
+        `The catalog has no verified dish with ${list} together. Below are dishes with some of them; you can refine the request.`);
+      emit?.({ outcome: 'partial_match_fallback', catalog: fallback.length });
+    }
+  }
   if (showsRecipes && !newRecipe && !recipeIds.length) emit?.({ outcome: 'no_catalog_match' });
 
   const strict = finalRestrictions.selectedAllergens.length || finalRestrictions.selectedDislikes.length ||
@@ -161,6 +194,15 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
       : copy('Зараз немає варіанта, який вдалося перевірити за всіма обмеженнями. Можеш уточнити інгредієнти або спосіб приготування.',
         'I could not verify an option against all the restrictions. You can specify the ingredients or cooking method.');
     sections = undefined;
+  }
+
+  if (partialNote) {
+    answer = strict ? `${partialNote} ${answer}` : partialNote;
+    sections = undefined;
+  } else if (showsRecipes && groups.length > 1 && recipeIds.length && !requestedRecipeCount) {
+    // Name the requested products that some shown dishes do not contain.
+    const lacking = namedGroups.filter(({ ids }) => recipeIds.some((id) => !assistantCatalog.get(id)?.pantryIds.some((item) => ids.includes(item))));
+    if (lacking.length) answer = `${answer} ${copy('Не в кожній страві є:', 'Not every dish includes:')} ${lacking.map(({ label }) => label[language]).join(', ')}.`;
   }
 
   const recipeSwaps = source && intent === 'substitute' ? verifiedSubstitutions(source, finalRestrictions)

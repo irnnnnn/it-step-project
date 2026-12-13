@@ -1,71 +1,33 @@
-import { INGREDIENTS } from '@/src/data/ingredients';
-import { ingredientSearchNames, prepareRecipeSearch } from '@/src/lib/recipeSearch';
+import { prepareRecipeSearch } from '@/src/lib/recipeSearch';
+import { parseFoodRequest, type ParsedFoodRequest } from '@/src/lib/food/request';
 import type { PlanRequest } from './contract';
 
 const chicken = ['chicken_fillet', 'chicken_thigh', 'chicken_thigh_fillet', 'whole_chicken'];
-const informalNames: ReadonlyArray<readonly [readonly string[], string]> = [
-  [['potato'], 'картоплі|картоплею|картоплю|бульба|бульби|картошка|картошки|картошку|картошкой|картофель|картофеля|картофелем|potato|potatoes'],
-  [chicken, 'курка|курки|курку|куркою|курица|курицы|курицу|курицей|курятина|курятини|курятину|курятина|chicken'],
-  [['chicken_thigh'], 'курячі стегна|курячих стегон|куряче стегно|куриные бедра|куриные бёдра|куриных бедер|куриных бёдер|куриное бедро|стегна|стегон|стегно|бедро|бедра|бедер|бёдра|бёдер|гомілки|гомілок|голень|голени|chicken thigh|chicken thighs|drumstick|drumsticks'],
-  [['chicken_thigh_fillet'], 'філе курячого стегна|филе куриного бедра|boneless chicken thighs'],
-  [['chicken_fillet'], 'курячого філе|куриное филе|куриного филе|куриная грудка|грудки|chicken breast'],
-  [['onion'], 'цибулі|цибулю|цибулею|лук|лука|луком|репчатый лук|onion|onions'],
-  [['carrot'], 'моркви|моркву|морквою|морковь|моркови|морковку|морковки|морковкой|carrot|carrots'],
-  [['sour_cream'], 'сметана|сметани|сметаны|сметану|сметаною|сметаной|сметанному соусі|сметанному соусе|sour cream'],
-  [['apples'], 'яблук|яблука|яблок|яблока|apple|apples'],
-  [['eggs'], 'яєць|яйця|яйца|яиц|egg|eggs'],
-  [['dill'], 'кропу|укроп|укропа'],
-  [['tomato'], 'помідорів|помидоры|помидоров|томатів|tomato|tomatoes'],
-  [['cabbage'], 'капусти|капусты|капусту'],
-  [['garlic'], 'часнику|чеснок|чеснока'],
-];
 
-const names = new Map<string, readonly string[]>();
-for (const { id, kind } of INGREDIENTS) {
-  if (kind === 'supply') continue;
-  for (const name of ingredientSearchNames(id)) {
-    const phrase = prepareRecipeSearch(name).phrase;
-    if (phrase.length >= 3 && !names.has(phrase)) names.set(phrase, [id]);
-  }
-}
-const informalWords = new Map<string, readonly string[]>();
-for (const [ids, aliases] of informalNames) {
-  for (const alias of aliases.split('|')) {
-    names.set(alias, ids);
-    if (!alias.includes(' ') && alias.length >= 5) informalWords.set(alias, ids);
-  }
-}
-const maxPhraseLength = Math.max(...[...names.keys()].map((name) => name.split(' ').length));
+export type IngredientGroup = { ids: readonly string[]; label: { uk: string; en: string } };
 
-function oneEdit(word: string, alias: string) {
-  if (Math.abs(word.length - alias.length) > 1) return false;
-  let index = 0;
-  while (index < word.length && word[index] === alias[index]) index++;
-  const a = word.slice(index), b = alias.slice(index);
-  if (word.length !== alias.length) return a.slice(1) === b || b.slice(1) === a;
-  return a.slice(1) === b.slice(1) || a.length > 1 && a[0] === b[1] && a[1] === b[0] && a.slice(2) === b.slice(2);
-}
-
-export function requestedIngredients(message: string): readonly (readonly string[])[] {
-  const words = prepareRecipeSearch(message).phrase.split(' ').filter(Boolean);
-  const groups = new Set<readonly string[]>();
-  for (let offset = 0; offset < words.length; offset++) {
-    let size = Math.min(maxPhraseLength, words.length - offset);
-    let match: readonly string[] | undefined;
-    for (; size > 0; size--) {
-      match = names.get(words.slice(offset, offset + size).join(' '));
-      if (match) break;
-    }
-    if (match) {
-      groups.add(match);
-      offset += size - 1;
-    } else if (words[offset].length >= 5) {
-      const similar = new Set([...informalWords].filter(([alias]) => oneEdit(words[offset], alias)).map(([, ids]) => ids));
-      if (similar.size === 1) groups.add([...similar][0]);
+/**
+ * Products the user wants to cook with (wanted, required or available at home), one "any of" group per named
+ * product, in the order they were named. Excluded, missing, merely allowed and optional products are not included.
+ */
+export function requestedIngredientGroups(message: string, parsed: ParsedFoodRequest = parseFoodRequest(message)): IngredientGroup[] {
+  const groups = new Map<string, IngredientGroup>();
+  for (const { role, concepts } of parsed.mentions) {
+    if (role !== 'want' && role !== 'required' && role !== 'have') continue;
+    for (const concept of concepts) {
+      const ids = parsed.wanted.find((group) => group.length && concept.ids.includes(group[0]) && group.every((id) => concept.ids.includes(id)));
+      if (ids && !groups.has(ids.join(','))) groups.set(ids.join(','), { ids, label: concept.label });
     }
   }
-  if ([...groups].some((ids) => ids !== chicken && ids.some((id) => chicken.includes(id)))) groups.delete(chicken);
-  return [...new Map([...groups].map((ids) => [ids.join(','), ids])).values()].slice(0, 16);
+  const list = [...groups.values()];
+  // «курка (стегно)»: the specific part replaces the generic chicken group.
+  const generic = list.find(({ ids }) => ids.length === chicken.length && ids.every((id, index) => id === chicken[index]));
+  const filtered = generic && list.some((group) => group !== generic && group.ids.some((id) => chicken.includes(id))) ? list.filter((group) => group !== generic) : list;
+  return filtered.slice(0, 16);
+}
+
+export function requestedIngredients(message: string, parsed?: ParsedFoodRequest): readonly (readonly string[])[] {
+  return requestedIngredientGroups(message, parsed).map(({ ids }) => ids);
 }
 
 export function proteinGroups(groups: readonly (readonly string[])[]) {

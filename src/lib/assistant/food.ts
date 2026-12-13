@@ -1,9 +1,10 @@
-import { getIngredient, INGREDIENTS } from '@/src/data/ingredients';
+import { getIngredient } from '@/src/data/ingredients';
 import { PLANNER_RECIPES, type PlannerRecipe } from '@/src/data/plannerRecipes';
 import { getCompatibleRecipe, type RecipeRestrictions } from '@/src/lib/recipeMatching';
-import { getRecipeSearchIndex, ingredientSearchNames, prepareRecipeSearch } from '@/src/lib/recipeSearch';
+import { getRecipeSearchIndex, prepareRecipeSearch } from '@/src/lib/recipeSearch';
+import { parseFoodRequest, type ParsedFoodRequest } from '@/src/lib/food/request';
 import { getSubstituteAmount, getSubstitutionRules, isSubstitutionCompatible } from '@/src/lib/recipeSubstitutions';
-import { readRestrictions, type GeneratedRecipe, type Intent } from './contract';
+import { MAX_AVOIDED_INGREDIENTS, readRestrictions, type GeneratedRecipe, type Intent } from './contract';
 import { ingredientSubstitutionRules } from '@/src/data/ingredientSubstitutionRules';
 import { asksForNewRecipe, asksForOnlyIngredients, asksToScale, proteinGroups, readPlanFromMessage, requestedIngredients } from './query';
 import { scaleIngredientAmount, scaleStepMeasurements } from '@/src/lib/recipePortions';
@@ -50,24 +51,19 @@ export function inferIntent(message: string): Intent {
   return 'ideas';
 }
 
-export function explicitRestrictions(message: string): RecipeRestrictions {
-  const exclusions = [...message.toLowerCase().matchAll(/(?:без\s+|without\s+|\bno\s+|allerg(?:ic to|y to)\s+|алергія на\s+)([^.!?;\n]+)/giu)]
-    .map(([, value]) => prepareRecipeSearch(value).phrase).join(' ');
-  const recognized = requestedIngredients(exclusions).flat();
-  const blocked = exclusions ? [...new Set([...recognized, ...INGREDIENTS.filter(({ id }) => ingredientSearchNames(id).some((name) => {
-    const term = prepareRecipeSearch(name).phrase;
-    return term.length >= 3 && (' ' + exclusions + ' ').includes(' ' + term + ' ');
-  })).map(({ id }) => id)])].slice(0, 60) : [];
-  const byText = [
-    ['dairy', /dairy|milk|молочн|молок/iu], ['eggs', /\beggs?\b|яєц|яйц/iu],
-    ['gluten', /gluten|глютен/iu], ['peanuts', /peanuts?|арахіс/iu], ['tree_nuts', /tree nuts|горіх/iu],
-    ['fish', /\bfish\b|риб/iu], ['shellfish', /shellfish|shrimp|кревет|молюск/iu], ['soy', /\bsoy\b|со(я|єв)/iu],
-    ['sesame', /sesame|кунжут/iu], ['mustard', /mustard|гірчиц/iu], ['celery', /celery|селер/iu], ['honey', /honey|мед(у|ом)?\b/iu],
-  ] as const;
+/**
+ * Restrictions stated in the request text, for this request only. They are merged with (never replace)
+ * the saved profile restrictions and are not written back to the profile.
+ *  - «без X», «не хочу X», «X не треба» exclude the product family of X (temporary);
+ *  - «без риби / морепродуктів / молочного / глютену» exclude the whole allergen group;
+ *  - «алергія на X», «непереносимість X» add the allergen group of X;
+ *  - «немає X вдома» does not exclude X (see parseFoodRequest().missingIds).
+ */
+export function explicitRestrictions(message: string, parsed: ParsedFoodRequest = parseFoodRequest(message)): RecipeRestrictions {
   return readRestrictions({
-    selectedAllergens: byText.filter(([, pattern]) => pattern.test(exclusions)).map(([id]) => id),
-    selectedDislikes: /mushroom|гриб/iu.test(exclusions) ? ['mushrooms'] : [],
-    avoidedIngredients: blocked,
+    selectedAllergens: [...new Set([...parsed.allergies, ...parsed.intolerances, ...parsed.excludedCategories])],
+    selectedDislikes: parsed.dislikes,
+    avoidedIngredients: parsed.excludedIds.filter((id) => getIngredient(id)).slice(0, MAX_AVOIDED_INGREDIENTS),
     selectedDiet: /\bvegan\b|веган/iu.test(message) ? 'vegan' : /vegetarian|вегетаріан/iu.test(message) ? 'vegetarian' : 'no_limits',
   });
 }
@@ -86,17 +82,23 @@ const filler = new Set('the an and for what cook today with using from can you i
 const staples = new Set(['water', 'salt', 'black_pepper', 'oil']);
 
 export function rankAssistantCandidates(message: string, score: (recipe: PlannerRecipe) => number | null, limit = 8,
-  stocked: readonly string[] = []) {
+  stocked: readonly string[] = [], options: { relaxed?: boolean; parsed?: ParsedFoodRequest } = {}) {
   if (asksForNewRecipe(message)) return [];
-  const tokens = prepareRecipeSearch(message).terms.filter((word) => word.length > 2 && !filler.has(word)).slice(0, 16);
-  const groups = requestedIngredients(message);
-  const proteins = proteinGroups(groups);
+  const parsed = options.parsed ?? parseFoodRequest(message);
+  const tokens = parsed.freeTokens.filter((word) => word.length > 2 && !filler.has(word)).slice(0, 16);
+  const groups = requestedIngredients(message, parsed);
+  // Optional wishes («бажано з овочами», «можна з грибами») rank recipes; they select them only when nothing is required.
+  const optional = parsed.optional;
+  const matchGroups = groups.length ? groups : optional;
+  const proteins = options.relaxed ? [] : proteinGroups(groups);
+  const missing = new Set(parsed.missingIds);
   const named = findNamedRecipe(message);
-  const { maxMinutes } = readPlanFromMessage(message);
+  const { maxMinutes, meals } = readPlanFromMessage(message);
   const stock = new Set(stocked);
   const available = new Set([...groups.flat(), ...stock, ...staples]);
   const only = asksForOnlyIngredients(message);
   const simple = /(?:прост[іийіеое]|нескладн|легкі|\beasy\b|\bsimple\b)/iu.test(message);
+  const needed = options.relaxed ? 1 : groups.length ? Math.min(2, groups.length) : 1;
   const results = PLANNER_RECIPES.flatMap((recipe) => {
     const rating = score(recipe);
     const minutes = recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0);
@@ -105,18 +107,21 @@ export function rankAssistantCandidates(message: string, score: (recipe: Planner
     const ids = new Set(recipe.ingredients.flatMap(({ ingredientId, pantryId }) => ingredientId ?? pantryId ?? []));
     if (only && recipe.ingredients.some(({ ingredientId, pantryId }) => !available.has(ingredientId ?? pantryId ?? ''))) return [];
     if (recipe.id !== named?.id && proteins.some((group) => !group.some((id) => ids.has(id)))) return [];
-    const matched = groups.filter((idsForProduct) => idsForProduct.some((id) => ids.has(id))).length;
+    const matched = matchGroups.filter((idsForProduct) => idsForProduct.some((id) => ids.has(id))).length;
+    const optionalHits = groups.length ? optional.filter((group) => group.some((id) => ids.has(id))).length : 0;
     const inStock = [...ids].filter((id) => stock.has(id)).length;
     const titleHit = tokens.filter((token) => titles.some((title) => title.includes(token))).length;
-    if (recipe.id !== named?.id && (groups.length ? matched < Math.min(2, groups.length) : !inStock && !titleHit)) return [];
+    const mealHit = meals.some((meal) => recipe.meals.includes(meal));
+    if (recipe.id !== named?.id && (matchGroups.length ? matched < needed : !inStock && !titleHit && !mealHit)) return [];
     const textHit = tokens.filter((token) => text.includes(token)).length;
     const extras = [...ids].filter((id) => !available.has(id)).length;
+    const needsMissing = [...ids].filter((id) => missing.has(id)).length;
     return [{ id: recipe.id, matched, named: recipe.id === named?.id,
-      rating: Math.max(-40, Math.min(40, rating)) + titleHit * 4 + textHit + inStock * 6 - extras * 2 - minutes / 50
-        + (recipe.difficulty === 'easy' ? 5 : 0) }];
+      rating: Math.max(-40, Math.min(40, rating)) + titleHit * 4 + textHit + inStock * 6 + optionalHits * 4 - needsMissing * 8
+        - extras * 2 - minutes / 50 + (mealHit ? 3 : 0) + (recipe.difficulty === 'easy' ? 5 : 0) }];
   });
   const best = Math.max(0, ...results.map(({ matched }) => matched));
-  return results.filter((row) => row.named || row.matched >= Math.min(Math.max(1, best - 1), groups.length))
+  return results.filter((row) => row.named || row.matched >= Math.min(Math.max(1, best - 1), matchGroups.length))
     .sort((a, b) => Number(b.named) - Number(a.named) || b.matched - a.matched ||
       b.rating - a.rating || a.id.localeCompare(b.id)).slice(0, limit).map(({ id }) => id);
 }
