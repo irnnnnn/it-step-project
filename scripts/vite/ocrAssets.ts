@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import type { Plugin, ResolvedConfig } from 'vite';
 
-export const OCR_BASE = '/ocr/v7/';
+import { OCR_BASE } from '../../src/lib/receipts/assetPaths.ts';
 
 const require = createRequire(import.meta.url);
 const packageDir = (name: string) => path.dirname(require.resolve(`${name}/package.json`));

@@ -44,7 +44,7 @@ export interface ParsedReceipt {
   receiptDiscount: number | null;
   /** Sum of line totals minus discounts, for comparing with the printed total. */
   linesTotal: number;
-  warnings: Array<'total-mismatch' | 'no-lines' | 'no-total'>;
+  warnings: Array<'total-mismatch' | 'no-lines' | 'no-total' | 'adjusted-items'>;
 }
 
 /** Retail chains recognised by name. A match only names the store; layouts are parsed generically. */
@@ -76,10 +76,11 @@ const SERVICE = [
   /^[-=_*.~\s]+$/u,
 ];
 const TOTAL = ur(/^(сума|разом|всього|до\s+сплати|підсумок|итого|total)\b[^\d-]*(-?\d+[.,]\d{2})/iu);
+const ADJUSTMENT = /^(?:сторно|скасован\p{L}*|скасування|повернення|корекція|void|cancelled|canceled|refund)(?![\p{L}\d])\s*[:—-]?\s*/iu;
 const DISCOUNT = ur(/^(знижка|знижки|дисконт|акція|акц\.?|скидка|discount)\b/iu);
 // Tax group letter printed after a line sum: "38,90 А".
 const MONEY_AT_END = /(-?\d{1,6}[.,]\d{2})\s*(?:грн\.?|uah|₴)?\s*(?:[АБВГДЕМAB]|\*)?\s*$/iu;
-const QUANTITY_LINE = /^(\d{1,4}(?:[.,]\d{1,3})?)\s*(кг|kg|шт\.?|pcs|г|л)?\s*[xх×*]\s*(\d{1,6}[.,]\d{2})(?:\s*=?\s*(\d{1,6}[.,]\d{2}))?\s*(?:[АБВГДЕМAB]|\*)?\s*$/iu;
+const QUANTITY_LINE = /^(-?\d{1,4}(?:[.,]\d{1,3})?)\s*(кг|kg|шт\.?|pcs|г|л)?\s*[xх×*]\s*(\d{1,6}[.,]\d{2})(?:\s*=?\s*(-?\d{1,6}[.,]\d{2}))?\s*(?:[АБВГДЕМAB]|\*)?\s*$/iu;
 const BARCODE = /^(?:#|арт\.?|артикул|код)?\s*:?\s*\d{6,14}\s*$/iu;
 
 const money = (text: string) => Math.round(Number(text.replace(',', '.')) * 100) / 100;
@@ -130,7 +131,7 @@ export function isCyrillicReceipt(text: string) {
 /** Typical OCR confusions: look-alike letters in words, letters inside numbers. */
 export function normalizeReceiptLine(line: string, cyrillicReceipt = isCyrillicReceipt(line)) {
   // Stray marks OCR finds at the paper edge ("| 1,120 x 42,00").
-  return fixLookalikes(line.replace(/[ \t]+/gu, ' ').replace(/^[|¦!:;'"`_~•·]+\s*/u, ''), cyrillicReceipt)
+  return fixLookalikes(line.replaceAll('−', '-').replace(/[ \t]+/gu, ' ').replace(/^[|¦!:;'"`_~•·]+\s*/u, ''), cyrillicReceipt)
     .replace(/(?<=\d[.,]?)[OoОо]+(?![a-zа-яіїєґ])/gu, (run) => '0'.repeat(run.length))
     .replace(/(?<![\p{L}\d])[OoОо](?=[.,]\d)/gu, '0')
     .replace(ur(/(?<=\d)\s*[,.]\s+(?=\d{2}\b)/gu), ',')
@@ -211,17 +212,40 @@ export function parseReceiptText(text: string): ParsedReceipt {
   const items: ReceiptLine[] = [];
   let total: number | null = null;
   let receiptDiscount = 0;
+  let adjustmentBalance = 0;
+  let hadAdjustment = false;
   let pendingName: string[] = [];
   let pendingQuantity: ReturnType<typeof quantityFrom> | null = null;
   let ended = false;
 
+  function adjust(name: string, quantity: ReturnType<typeof quantityFrom> | null, lineTotal: number | null) {
+    hadAdjustment = true;
+    const key = name.toLowerCase();
+    const candidates = items.filter((item) => item.name.toLowerCase() === key);
+    const exact = candidates.reverse().find((item) => item.total !== null && lineTotal !== null &&
+      Math.abs(item.total - Math.abs(lineTotal)) < 0.01 &&
+      (!quantity || item.quantity === round3(Math.abs(quantity.value))));
+    adjustmentBalance -= Math.abs(lineTotal ?? 0);
+    // Omit candidates with uncertain net quantities from the import. Keep
+    // their signed amounts in the reconciliation with the printed total.
+    for (const item of exact ? [exact] : candidates) {
+      adjustmentBalance += (item.total ?? 0) - (item.discount ?? 0);
+      items.splice(items.indexOf(item), 1);
+    }
+  }
+
   const push = (index: number, name: string, values: { quantity?: ReturnType<typeof quantityFrom> | null; total: number | null }) => {
-    const cleaned = cleanName(name);
-    if (!hasLetters(cleaned)) return;
+    const correction = ADJUSTMENT.test(name);
+    const cleaned = cleanName(name.replace(ADJUSTMENT, ''));
     const quantity = values.quantity ?? null;
+    const lineTotal = values.total ?? quantity?.total ?? null;
+    if (correction || (quantity && quantity.value < 0) || (lineTotal !== null && lineTotal < 0)) {
+      adjust(cleaned, quantity, lineTotal);
+      return;
+    }
+    if (!hasLetters(cleaned)) return;
     const packageAmount = packageAmountFromName(cleaned);
     const weighed = Boolean(quantity?.weighed || (WEIGHED.test(cleaned) && !packageAmount));
-    const lineTotal = values.total ?? quantity?.total ?? null;
     const uncertain: ReceiptField[] = [];
     if (quantity && lineTotal !== null && Math.abs(quantity.value * quantity.unitPrice - lineTotal) > 0.02 + lineTotal * 0.01) {
       uncertain.push('quantity', 'total');
@@ -243,7 +267,7 @@ export function parseReceiptText(text: string): ParsedReceipt {
     if (ended) return;
     const totalMatch = TOTAL.exec(line);
     if (totalMatch) {
-      if (items.length) {
+      if (items.length || hadAdjustment) {
         total = money(totalMatch[2]);
         ended = true;
       }
@@ -260,7 +284,7 @@ export function parseReceiptText(text: string): ParsedReceipt {
       }
       return;
     }
-    if (/^-\d+[.,]\d{2}\s*(?:[АБВГДЕМAB])?$/iu.test(line)) {
+    if (!pendingName.length && /^-\d+[.,]\d{2}\s*(?:[АБВГДЕМAB])?$/iu.test(line)) {
       // A bare negative sum under an item is its discount.
       const last = items.at(-1);
       if (last && last.discount === null) last.discount = Math.abs(money(line.replace(/[^\d.,-]/gu, '')));
@@ -278,6 +302,7 @@ export function parseReceiptText(text: string): ParsedReceipt {
         if (parsed.total !== null) {
           push(index, pendingName.join(' '), { quantity: parsed, total: parsed.total });
           pendingName = [];
+          pendingQuantity = null;
         } else pendingQuantity = parsed;
       } else {
         const last = items.at(-1);
@@ -294,7 +319,7 @@ export function parseReceiptText(text: string): ParsedReceipt {
       }
       return;
     }
-    const trailingQuantity = /(\d{1,4}(?:[.,]\d{1,3})?)\s*(кг|kg|шт\.?)?\s*[xх×*]\s*(\d{1,6}[.,]\d{2})\s*$/iu.exec(line);
+    const trailingQuantity = /(-?\d{1,4}(?:[.,]\d{1,3})?)\s*(кг|kg|шт\.?)?\s*[xх×*]\s*(\d{1,6}[.,]\d{2})\s*$/iu.exec(line);
     if (trailingQuantity && hasLetters(line.slice(0, trailingQuantity.index))) {
       // "Кефір 900г   2 шт x 32,50" with the sum on the next line.
       pendingName = [...pendingName, line.slice(0, trailingQuantity.index)].slice(-3);
@@ -305,7 +330,7 @@ export function parseReceiptText(text: string): ParsedReceipt {
     const before = sum ? line.slice(0, sum.index).trim() : line;
     if (sum && hasLetters(before)) {
       // "Name   2 x 25,90   51,80" on one line.
-      const inline = /(\d{1,4}(?:[.,]\d{1,3})?)\s*(кг|kg|шт\.?)?\s*[xх×*]\s*(\d{1,6}[.,]\d{2})\s*=?\s*$/iu.exec(before);
+      const inline = /(-?\d{1,4}(?:[.,]\d{1,3})?)\s*(кг|kg|шт\.?)?\s*[xх×*]\s*(\d{1,6}[.,]\d{2})\s*=?\s*$/iu.exec(before);
       const nameText = inline ? before.slice(0, inline.index) : before;
       const quantityValues = inline ? quantityFrom(inline) : pendingQuantity;
       push(index, [...pendingName, nameText].join(' '), { quantity: quantityValues, total: money(sum[1]) });
@@ -325,8 +350,9 @@ export function parseReceiptText(text: string): ParsedReceipt {
     }
   });
 
-  const linesTotal = Math.round(items.reduce((sum, item) => sum + (item.total ?? 0) - (item.discount ?? 0), 0) * 100 - receiptDiscount * 100) / 100;
+  const linesTotal = Math.round(items.reduce((sum, item) => sum + (item.total ?? 0) - (item.discount ?? 0), 0) * 100 + (adjustmentBalance - receiptDiscount) * 100) / 100;
   const warnings: ParsedReceipt['warnings'] = [];
+  if (hadAdjustment) warnings.push('adjusted-items');
   if (!items.length) warnings.push('no-lines');
   if (total === null) warnings.push('no-total');
   else if (Math.abs(total - linesTotal) > 0.05) warnings.push('total-mismatch');
