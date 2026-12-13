@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
 import { useSettings } from '@/src/context/SettingsContext';
@@ -9,6 +9,7 @@ import { getPantryAddSuggestions, groupPantryItems, searchPantryItems } from '@/
 import type { HomePantryItem } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
+import { PantryLotsContent } from '@/src/components/pantry/PantryLotsDialog';
 import { PantrySearch } from '@/src/components/pantry/PantrySearch';
 
 export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
@@ -18,6 +19,9 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
 }) {
   const { language, t } = useSettings();
   const { pantryStock, recentPantryIds, pantryAddCounts, cookingHistory, addPantryItems } = useCart();
+  const [lotProduct, setLotProduct] = useState<{ id: string; label: string }>();
+  const [lotAdded, setLotAdded] = useState(false);
+  const returning = useRef(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [amounts, setAmounts] = useState<Record<string, { input: string; unit: PantryUnit }>>({});
@@ -26,6 +30,17 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
   const [error, setError] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const returnToCatalog = useCallback((saved: boolean) => {
+    setLotAdded(saved);
+    returning.current = true;
+    setLotProduct(undefined);
+  }, []);
+  useEffect(() => {
+    if (lotProduct || !returning.current) return;
+    returning.current = false;
+    if (window.matchMedia('(pointer: coarse)').matches) heading.current?.focus();
+    else searchInput.current?.focus();
+  }, [lotProduct]);
   const searching = query.trim().length > 0;
   const suggestions = useMemo(() => {
     const usage = { ...pantryAddCounts };
@@ -61,17 +76,25 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {items.map(({ id, label }) => {
           const stocked = Object.hasOwn(pantryStock, id);
+          if (stocked) return (
+            <div key={id} className="flex min-w-0 flex-col items-start justify-between gap-1 rounded-xl border border-border px-2.5 py-2 text-sm">
+              <span className="min-w-0 break-words leading-snug">{label}</span>
+              <Button type="button" variant="secondary" size="sm" disabled={pending}
+                className="h-auto min-h-10 w-full whitespace-normal px-2 leading-tight"
+                aria-label={t(`Додати партію · ${label}`, `Add lot · ${label}`)}
+                onClick={() => { setLotAdded(false); setLotProduct({ id, label }); }}>
+                <Plus className="size-3.5 shrink-0" aria-hidden="true" />{t('Додати партію', 'Add lot')}
+              </Button>
+            </div>
+          );
           return (
-            <label key={id} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-[#E3EAE4] px-2.5 py-2 text-sm has-checked:border-[#568362] has-checked:bg-[#EDF4EE] has-disabled:cursor-default has-disabled:opacity-65 dark:border-[#3A4B3E] dark:has-checked:border-[#82B38E] dark:has-checked:bg-[#202A22]">
-              <input type="checkbox" disabled={stocked || pending} checked={stocked || selected.includes(id)}
+            <label key={id} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-[#E3EAE4] px-2.5 py-2 text-sm has-checked:border-[#568362] has-checked:bg-[#EDF4EE] dark:border-[#3A4B3E] dark:has-checked:border-[#82B38E] dark:has-checked:bg-[#202A22]">
+              <input type="checkbox" disabled={pending} checked={selected.includes(id)}
                 onChange={(event) => {
                   const checked = event.target.checked;
                   setSelected((previous) => checked ? [...previous, id] : previous.filter((value) => value !== id));
                 }} className="size-4 shrink-0 cursor-pointer accent-[#568362]" />
-              <span className="min-w-0 break-words leading-snug">
-                {label}
-                {stocked && <span className="mt-0.5 block text-xs text-[#5C695F] dark:text-[#A9B8AC]">{t('У запасах', 'In your pantry')}</span>}
-              </span>
+              <span className="min-w-0 break-words leading-snug">{label}</span>
             </label>
           );
         })}
@@ -80,15 +103,22 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-      <DialogContent className="h-[min(44rem,90dvh)] max-h-[calc(100dvh-1rem)] max-w-3xl max-sm:h-[calc(100dvh-1rem)] max-sm:w-[calc(100%-1rem)]"
+    <Dialog open onOpenChange={(open) => {
+      if (!open && !pending) {
+        if (lotProduct) returnToCatalog(false);
+        else onClose();
+      }
+    }}>
+      <DialogContent className={lotProduct ? 'max-w-lg overflow-y-auto p-4 sm:p-6' :
+        'h-[min(44rem,90dvh)] max-h-[calc(100dvh-1rem)] max-w-3xl max-sm:h-[calc(100dvh-1rem)] max-sm:w-[calc(100%-1rem)]'}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           if (window.matchMedia('(pointer: coarse)').matches) heading.current?.focus();
           else searchInput.current?.focus();
         }}
         onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}>
-        <form onSubmit={(event) => { void submit(event); }} onKeyDown={(event) => {
+        {lotProduct ? <PantryLotsContent product={lotProduct.id} label={lotProduct.label} pending={pending} setPending={setPending}
+          onReturn={returnToCatalog} /> : <form onSubmit={(event) => { void submit(event); }} onKeyDown={(event) => {
           if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'search') event.preventDefault();
         }} className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 space-y-3 border-b border-[#E3EAE4] px-4 pb-3 pt-5 dark:border-[#2A372D] sm:px-6">
@@ -96,6 +126,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
               <DialogTitle ref={heading} tabIndex={-1}>{t('Додати продукти', 'Add ingredients')}</DialogTitle>
               <DialogDescription>{t('Виберіть кілька продуктів. Кількість можна вказати пізніше.', 'Select one or more ingredients. You can enter amounts later.')}</DialogDescription>
             </div>
+            {lotAdded && <p role="status" className="text-sm font-medium">{t('Партію додано до запасів.', 'Lot added to your pantry.')}</p>}
             <PantrySearch value={query} onChange={setQuery} inputRef={searchInput} label={t('Пошук у каталозі продуктів', 'Search ingredient catalog')} />
           </div>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
@@ -181,7 +212,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
               </Button>
             </div>
           </div>
-        </form>
+        </form>}
       </DialogContent>
     </Dialog>
   );

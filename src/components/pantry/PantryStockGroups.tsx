@@ -4,7 +4,6 @@ import { Button } from '@/src/components/ui/button';
 import { useSettings } from '@/src/context/SettingsContext';
 import { formatPantryQuantity, PANTRY_UNITS, type PantryStock } from '@/src/data/pantryStock';
 import type { groupPantryItems } from '@/src/lib/pantryCatalog';
-import { isPantryExpired, type PantryProductDetails } from '@/src/lib/pantryDetails';
 import { formatPantryLotTotals, summarizePantryLots, type PantryLot } from '@/src/lib/pantryLots';
 import { cn } from '@/src/lib/utils';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
@@ -19,15 +18,14 @@ interface PantryStockGroupsProps {
   onToggleCategory: (category: HomePantryCategoryId) => void;
   onEdit: (id: string, trigger: HTMLButtonElement) => void;
   onRemove: (id: string) => void;
-  day?: string;
-  lotGroups?: ReadonlyMap<string, readonly PantryLot[]>;
-  onLots?: (id: string, trigger: HTMLButtonElement) => void;
-  details?: Readonly<Record<string, PantryProductDetails>>;
-  onDates?: (id: string, trigger: HTMLButtonElement) => void;
+  day: string;
+  lotGroups: ReadonlyMap<string, readonly PantryLot[]>;
+  onLots: (id: string, trigger: HTMLButtonElement) => void;
+  legacyActions: boolean;
 }
 
 export function PantryStockGroups({
-  groups, pantryStock, collapsed, compact = false, onToggleCategory, onEdit, onRemove, details, onDates, day, lotGroups, onLots,
+  groups, pantryStock, collapsed, compact = false, onToggleCategory, onEdit, onRemove, day, lotGroups, onLots, legacyActions,
 }: PantryStockGroupsProps) {
   const { language, t } = useSettings();
   const listId = useId();
@@ -54,43 +52,42 @@ export function PantryStockGroups({
               className="divide-y divide-[#E3EAE4] border-t border-[#E3EAE4] px-3 dark:divide-[#2A372D] dark:border-[#2A372D] sm:px-4">
               {open && items.map((item) => {
                 const stock = pantryStock[item.id];
-                const info = details?.[item.id];
-                const lots = lotGroups?.get(item.id);
-                const summary = day && lots ? summarizePantryLots(lots, day) : null;
-                const measured = summary && summary.count > 1 ? formatPantryLotTotals(summary, language) : '';
-                const usable = summary && summary.expiredCount > 0 ? formatPantryLotTotals(summary, language, 'usable') : '';
+                const lots = lotGroups.get(item.id) ?? [];
+                const summary = summarizePantryLots(lots, day);
+                const measured = summary.count > 1 ? formatPantryLotTotals(summary, language) : '';
+                const usable = summary.expiredCount > 0 ? formatPantryLotTotals(summary, language, 'usable') : '';
+                const expired = summary.expiredCount > 0 ? formatPantryLotTotals(summary, language, 'expired') : '';
                 const edit = t(`Редагувати · ${item.label}`, `Edit · ${item.label}`);
                 const removeLabel = t(`Видалити · ${item.label}`, `Remove · ${item.label}`);
                 return (
                   <li key={item.id} className={cn('flex min-w-0 items-center gap-1',
                     compact ? 'min-h-12 py-0.5 scroll-mb-32' : 'min-h-14 gap-2 py-1.5')}>
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-semibold">{item.label}</p>
-                      <p className="mt-0.5 text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
-                        {measured || (stock.quantity === null ? (compact ? t('Уточнити кількість', 'Confirm quantity') : t('Кількість не вказано', 'Quantity not specified'))
-                          : `${formatPantryQuantity(stock.quantity, language)} ${PANTRY_UNITS[stock.unit][language]}`)}
-                      </p>
-                      {summary && <p className="text-xs text-muted-foreground">
-                        {t(`Партій: ${summary.count}`, `Lots: ${summary.count}`)}
-                        {summary.expiredCount > 0 && ` · ${t('Є прострочені', 'Some expired')}`}
-                        {summary.unknownQuantity > 0 && measured && ` · ${t('Є невідомі залишки', 'Some amounts unknown')}`}
-                      </p>}
-                      {usable &&
-                        <p className="text-xs text-muted-foreground">{t('Без прострочених ·', 'Excluding expired ·')} {usable}</p>}
-                      {info?.expiresOn && <p className="text-xs text-muted-foreground">
-                        {day && isPantryExpired(info.expiresOn, day) ? t('Термін минув ·', 'Expired ·') : t('До', 'Expires')} {info.expiresOn}
-                      </p>}
-                      {info?.openedOn && <p className="text-xs text-muted-foreground">{t('Відкрито', 'Opened')} {info.openedOn}</p>}
-                    </div>
-                    {onLots && (lots || !onDates) && <Button type="button" variant="ghost" size="icon" aria-haspopup="dialog"
-                      aria-label={t(`Партії · ${item.label}`, `Lots · ${item.label}`)} onClick={(event) => onLots(item.id, event.currentTarget)}>
-                      <CalendarDays className="size-4 text-primary" aria-hidden="true" />
-                    </Button>}
-                    {!lots && onDates && <Button type="button" variant="ghost" size="icon" aria-haspopup="dialog"
-                      aria-label={t(`Дати · ${item.label}`, `Dates · ${item.label}`)} onClick={(event) => onDates(item.id, event.currentTarget)}>
-                      <CalendarDays className="size-4 text-primary" aria-hidden="true" />
-                    </Button>}
-                    {!lots && <><Button type="button" variant="ghost" size="icon" aria-label={edit} title={edit} aria-haspopup="dialog"
+                    <button type="button" aria-haspopup="dialog" aria-label={t(`Партії · ${item.label}`, `Lots · ${item.label}`)}
+                      onClick={(event) => onLots(item.id, event.currentTarget)}
+                      className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-1 text-left focus-visible:outline-2 focus-visible:outline-primary">
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-sm font-semibold">{item.label}</span>
+                        <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+                          {measured || (stock.quantity === null ? (compact ? t('Уточнити кількість', 'Confirm quantity') : t('Кількість не вказано', 'Quantity not specified'))
+                            : `${formatPantryQuantity(stock.quantity, language)} ${PANTRY_UNITS[stock.unit][language]}`)}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t(`Партій: ${summary.count}`, `Lots: ${summary.count}`)}
+                          {summary.expiredCount > 0 && ` · ${t('Є прострочені', 'Some expired')}`}
+                          {summary.unknownQuantity > 0 && measured && ` · ${t('Є невідомі залишки', 'Some amounts unknown')}`}
+                        </span>
+                        {summary.nextExpiry && <span className="block text-xs text-muted-foreground">
+                          {t('Найближчий термін ·', 'Next expiry ·')} <time dateTime={summary.nextExpiry}>{summary.nextExpiry}</time>
+                        </span>}
+                        {lots.length === 1 && summary.expiredCount > 0 && lots[0].expiresOn && <span className="block text-xs text-muted-foreground">
+                          {t('Термін минув ·', 'Expired ·')} {lots[0].expiresOn}
+                        </span>}
+                        {usable && <span className="block text-xs text-muted-foreground">{t('Без прострочених ·', 'Excluding expired ·')} {usable}</span>}
+                        {expired && <span className="block text-xs text-muted-foreground">{t('Прострочено ·', 'Expired stock ·')} {expired}</span>}
+                      </span>
+                      <CalendarDays className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                    </button>
+                    {legacyActions && <><Button type="button" variant="ghost" size="icon" aria-label={edit} title={edit} aria-haspopup="dialog"
                       onClick={(event) => onEdit(item.id, event.currentTarget)}>
                       <Pencil className="size-4 text-[#487253] dark:text-[#9AC9A6]" aria-hidden="true" />
                     </Button>

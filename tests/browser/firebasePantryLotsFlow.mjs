@@ -6,6 +6,7 @@ import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'fi
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { pantryDate } from '../../src/lib/pantryDetails.ts';
 import { createUserRepository } from '../../src/lib/firebase/repository.ts';
+import { addSecondMilkLot, checkMilkLots, editMilkLot, firstMilkDates, milkCard, openMilkLots, secondMilkDates } from './pantryMilkScenario.mjs';
 import { openAccountCloud } from './accountNavigation.mjs';
 
 const projectId = 'demo-smakota';
@@ -29,6 +30,7 @@ const database = getFirestore(app);
 connectFirestoreEmulator(database, '127.0.0.1', 8088);
 const email = 'persistent-pantry@example.test';
 const password = 'OriginalDemo1!';
+const manualEmail = 'manual-milk-lots@example.test';
 const firstExpiry = pantryDate();
 const freshExpiry = pantryDate(new Date(Date.now() + 30 * 86_400_000));
 const button = (root, name) => root.getByRole('button', { name, exact: true });
@@ -44,8 +46,19 @@ try {
     checkedQuantity: null, checkedUnit: null, checkedOfferId: null, checkToken: 'milk-purchase', basis: null, fulfilled: false } };
   await repo.applySync([legacy, details, purchase].map((after) => ({ before: null, after })), { kind: 'adjust', operationId: 'seed-pantry' });
 
-  async function device(guestLots = false) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  async function login(page, accountEmail) {
+    await page.goto(origin + '/account');
+    await page.getByLabel('Електронна пошта', { exact: true }).fill(accountEmail);
+    await page.getByLabel('Пароль', { exact: true }).fill(password);
+    await button(page, 'Увійти').click();
+    await openAccountCloud(page);
+    await expect(page.getByText('Усі зміни збережено')).toBeVisible({ timeout: 20000 });
+  }
+
+  async function device(guestLots = false, accountEmail = email, mobile = true) {
+    const context = await browser.newContext({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, isMobile: mobile, hasTouch: mobile,
+    });
     await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(error.message));
@@ -57,12 +70,7 @@ try {
         localStorage.setItem('smakota-cart', JSON.stringify({ version: 6, data: { pantryLots: { [lot.id]: lot } } }));
       });
     }
-    await page.goto(origin + '/account');
-    await page.getByLabel('Електронна пошта', { exact: true }).fill(email);
-    await page.getByLabel('Пароль', { exact: true }).fill(password);
-    await button(page, 'Увійти').click();
-    await openAccountCloud(page);
-    await expect(page.getByText('Усі зміни збережено')).toBeVisible({ timeout: 20000 });
+    await login(page, accountEmail);
     return { context, page };
   }
 
@@ -83,7 +91,7 @@ try {
     { timeout: 25000 }).toEqual([500, 1000]);
   for (const { page } of [first, second]) {
     await page.goto(origin + '/pantry');
-    await expect(page.getByText('1500 мл', { exact: true })).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText('1,5 л', { exact: true })).toBeVisible({ timeout: 20000 });
   }
   await button(second.page, 'Партії · Молоко').click();
   const lots = second.page.getByRole('dialog', { name: 'Партії · Молоко' });
@@ -94,9 +102,9 @@ try {
   await button(lots, 'Зберегти').click();
   await expect(fresh).toContainText('900 мл');
   await second.context.setOffline(false);
-  await expect(first.page.getByText('1400 мл', { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(first.page.getByText('1,4 л', { exact: true })).toBeVisible({ timeout: 20000 });
   await second.page.reload();
-  await expect(second.page.getByText('1400 мл', { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(second.page.getByText('1,4 л', { exact: true })).toBeVisible({ timeout: 20000 });
 
 
   await first.page.goto(origin + '/recipes');
@@ -127,8 +135,47 @@ try {
   await button(first.page, 'Переглянути гостьові дані').click();
   await expect(first.page.getByText(/Доступно для перенесення 0/)).toBeVisible({ timeout: 15000 });
   assert.equal((await repo.list('pantryLots')).records.filter(({ data }) => data.ingredientId === 'flour').length, 1);
+  await createUserWithEmailAndPassword(auth, manualEmail, password);
+  const manualRepo = createUserRepository(database, auth);
+  const originalMilk = { ...legacy, data: { ...legacy.data, quantity: 1, unit: 'l' } };
+  const originalDates = { ...details, data: { ...details.data, ...firstMilkDates } };
+  await manualRepo.applySync([originalMilk, originalDates].map((after) => ({ before: null, after })),
+    { kind: 'adjust', operationId: 'seed-manual-milk' });
+  const phone = await device(false, manualEmail);
+  const desktop = await device(false, manualEmail, false);
+  await Promise.all([phone, desktop].map(({ page }) => page.goto(origin + '/pantry')));
+  await expect(milkCard(phone.page)).toContainText('Партій: 1');
+  assert.equal(await manualRepo.get('pantryMigration', 'main'), null);
+  const manualPicker = await addSecondMilkLot(phone.page);
+  await button(manualPicker, 'Закрити вікно').click();
+  await expect(milkCard(desktop.page)).toContainText('1,5 л', { timeout: 20000 });
+  await expect(milkCard(desktop.page)).toHaveCount(1);
+  await desktop.page.reload();
+  const desktopLots = await openMilkLots(desktop.page);
+  await checkMilkLots(desktopLots);
+  const mobileLots = await openMilkLots(phone.page);
+  await checkMilkLots(mobileLots);
+  await phone.context.setOffline(true);
+  await Promise.all([
+    editMilkLot(mobileLots, firstMilkDates.expiresOn, { openedOn: '2026-12-13' }),
+    editMilkLot(desktopLots, secondMilkDates.expiresOn, { quantity: '450' }),
+  ]);
+  await phone.context.setOffline(false);
+  await expect.poll(async () => (await manualRepo.list('pantryLots')).records.map(({ data }) =>
+    [data.expiresOn, data.openedOn, data.quantity]).sort(), { timeout: 20000 }).toEqual([
+    ['2026-12-15', '2026-12-01', 450], ['2026-12-26', '2026-12-13', 1],
+  ]);
+  await desktop.page.goto(origin + '/account');
+  await button(desktop.page, 'Вийти з акаунта').click();
+  await login(desktop.page, manualEmail);
+  await desktop.page.goto(origin + '/pantry');
+  await expect(milkCard(desktop.page)).toContainText('1,45 л');
+  await button(desktop.page, 'EN').click();
+  const restoredLots = await openMilkLots(desktop.page, 'en');
+  await expect(restoredLots.getByRole('listitem').filter({ hasText: '2026-12-15' })).toContainText('450 mL');
+  await expect(restoredLots.getByRole('listitem').filter({ hasText: '2026-12-26' })).toContainText('Opened 2026-12-13');
   assert.deepEqual(errors, []);
-  console.log('Firebase pantry browser passed: live migration, concurrent transfer, two sessions, offline edit/reload, FEFO and undo, and idempotent guest lot import.');
+  console.log('Firebase pantry browser passed: live migration, concurrent transfer, two sessions, offline edit/reload, FEFO and undo, and idempotent guest lot import plus the exact manual two-lot case and re-login.');
 } finally {
   await browser.close();
   await deleteApp(app);

@@ -47,6 +47,7 @@ interface CartContextValue {
   selectedStore: SupermarketInfo | null;
   pantryStock: Record<string, PantryStock>;
   pantryLots: PantryLots | null;
+  pantryLotGroups: ReadonlyMap<string, readonly PantryLot[]>;
   usableStock: Readonly<Record<string, PantryStock>>;
   currentPantry: DatedPantry | undefined;
   ensurePantryLots: () => Promise<boolean>;
@@ -130,6 +131,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [catalog, setCatalog] = useState<PlannerRecipe[] | null>(null);
   const [planUnavailable, setPlanUnavailable] = useState(false);
   const { pantryStock, pantryDetails, pantryLots, unmatchedPantryStock, recentPantryIds, pantryAddCounts, customItems, cookingHistory } = state;
+  const pantryLotGroups = useMemo(() => groupPantryLots(pantryLots ?? legacyLots({ pantryStock, pantryDetails })),
+    [pantryLots, pantryStock, pantryDetails]);
   const entries = useMemo(() => getWeekCartEntries(state, menuWeek, legacyMenuWeek), [state, menuWeek, legacyMenuWeek]);
   const preparedMenuBatches = useMemo(() => getCookedMenuBatches(cookingHistory, menuWeek, legacyMenuWeek),
     [cookingHistory, menuWeek, legacyMenuWeek]);
@@ -579,14 +582,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const subtotalUah = sumShoppingPrices(cartItems);
   const basketMissing = activeProjection?.missing.length ?? 0;
   const value = useMemo<CartContextValue>(() => ({
-    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, pantryLotGroups, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
     setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket, shoppingFinance, unpricedPurchaseRows, toggleUnpricedPurchase,
     plannedGroceries, plannedSubstitutes, planLoading, menuConflictCount, planUnavailable: hasPlan && planUnavailable,
     addItem, addRecipePurchases, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, preparedMenuBatches, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,
   }), [
-    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, pantryLotGroups, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
     setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket, shoppingFinance, unpricedPurchaseRows, toggleUnpricedPurchase,
     plannedGroceries, plannedSubstitutes, planLoading, planUnavailable, hasPlan, menuConflictCount,
     addItem, addRecipePurchases, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
