@@ -773,15 +773,25 @@ try {
     assert.equal((await stored(page,'cart')).data.pantryStock.potato.quantity,325);
   }
   {
-    const raw = cartSnapshot({pantryStock:{potato:{quantity:1e12,unit:'g'}},customItems:[]});
+    const validMilk = stock(1,'l');
+    const raw = cartSnapshot({pantryStock:{potato:stock(1e12),milk:validMilk},customItems:[]});
     const {page,go} = await setup({cart:raw});
     await go('/pantry');
-    await expect(page.getByText(/Деякі поля збережених даних потребують відновлення/)).toBeVisible();
+    const recoveryNotice = page.getByText(/Деякі поля збережених даних потребують відновлення/);
+    await expect(page.getByRole('button',{name:'Партії · Картопля'})).toContainText('Кількість не вказано');
+    await expect(recoveryNotice).toBeVisible();
+    await page.reload();
+    await expect(recoveryNotice).toBeVisible();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('smakota-cart')),raw);
     await button(page,'Редагувати · Картопля').click();
     await page.getByRole('textbox',{name:'Кількість'}).fill('250');
     await button(page,'Готово').click();
     await expect.poll(async()=>(await stored(page,'cart')).data.pantryStock.potato.quantity).toBe(250);
     assert.equal(await page.evaluate(()=>localStorage.getItem('smakota-cart:backup:v5')),raw);
+    await page.reload();
+    await expect(page.getByRole('button',{name:'Партії · Картопля'})).toContainText('250 г');
+    await expect(recoveryNotice).toHaveCount(0);
+    assert.deepEqual((await stored(page,'cart')).data.pantryStock.milk,validMilk);
   }
   for (const mode of ['locks','fallback','mixed']) {
     const {page,go,context} = await setup({width:1440,cart:cartSnapshot({

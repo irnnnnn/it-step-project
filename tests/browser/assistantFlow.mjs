@@ -9,6 +9,7 @@ import { applyActionCode, connectAuthEmulator, createUserWithEmailAndPassword, g
 import { createAssistantApp } from '../../server/assistant.ts';
 import { freeLimits } from '../../server/assistantQuotaPolicy.ts';
 import { createQuotaFirestore, openFirestoreQuota, quotaCollection } from '../../server/assistantQuotaFirestore.ts';
+import { createRestFirestore } from '../../server/firestoreRest.ts';
 import { INGREDIENTS } from '../../src/data/ingredients.ts';
 import { assistantCatalog } from '../../src/lib/assistant/food.ts';
 
@@ -329,7 +330,7 @@ try {
   assert.ok(count >= 5);
   const quotaService = (await quotaDb.doc(quotaCollection + '/service').get()).data();
   assert.ok(quotaService.count >= count);
-  const mainDb = new Firestore({ projectId: 'demo-smakota' });
+  const mainDb = createRestFirestore({ projectId: 'demo-smakota', emulator: true });
   try { assert.equal((await mainDb.doc(quotaCollection + '/service').get()).exists, false); }
   finally { await mainDb.terminate(); }
   console.log('Assistant browser scenarios passed against Auth/Firestore Emulators and controlled model responses.');
