@@ -13,7 +13,7 @@ import { isMenuUndo, liveRecord, rebaseRecord, recordKey, sameRecord, sameStored
 import { ATOMIC_STOCK_LIMIT, PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, SIGNAL_COLLECTIONS, isSingletonCollection, signalCollection, type SignalCollection, type SyncCollection, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
   type EditableCollection, type PagedCollection, type UserCollection, type UserPayload, type UserRecord } from './userSchema';
 
-export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'review-required' | 'retryable' | 'unavailable' | 'resource-exhausted' | 'permission-denied' | 'storage' | 'unknown';
+export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'review-required' | 'retryable' | 'pantry-queue-pending' | 'pantry-migration-pending' | 'pantry-migration-review' | 'unavailable' | 'resource-exhausted' | 'permission-denied' | 'storage' | 'unknown';
 
 export class UserDataError extends Error {
   constructor(readonly code: UserDataFailure) {

@@ -47,9 +47,9 @@ export async function openMilkLots(page, language = 'uk') {
   return page.getByRole('dialog', { name: `${lots} · ${milk}`, exact: true });
 }
 
-export async function checkMilkLots(dialog, language = 'uk') {
+export async function checkMilkLots(dialog, language = 'uk', originalDates = firstMilkDates) {
   await expect(dialog.getByRole('listitem')).toHaveCount(2);
-  for (const [index, { expiresOn, openedOn }] of [firstMilkDates, secondMilkDates].entries()) {
+  for (const [index, { expiresOn, openedOn }] of [originalDates, secondMilkDates].entries()) {
     const lot = dialog.getByRole('listitem').filter({ hasText: expiresOn });
     await expect(lot).toContainText(openedOn);
     await expect(lot.getByText(names[language].quantities[index], { exact: true })).toBeVisible();
@@ -61,6 +61,7 @@ export async function editMilkLot(dialog, expiresOn, updates, language = 'uk') {
   const lot = dialog.getByRole('listitem').filter({ hasText: expiresOn });
   await button(lot, copy.edit).click();
   if (updates.quantity !== undefined) await dialog.getByLabel(copy.qty, { exact: true }).fill(updates.quantity);
+  if (updates.expiresOn) await dialog.getByLabel(copy.expires, { exact: true }).fill(updates.expiresOn);
   if (updates.openedOn) await dialog.getByLabel(copy.opened, { exact: true }).fill(updates.openedOn);
   await button(dialog, copy.save).click();
   await expect(dialog.getByRole('form')).toHaveCount(0);
