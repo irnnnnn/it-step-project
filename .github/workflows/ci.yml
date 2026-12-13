@@ -46,8 +46,7 @@ jobs:
         continue-on-error: true
         run: bun audit 2>&1 | tee "$RUNNER_TEMP/smakota-ci/audit.log"
       - name: Gate new high-severity production advisories
-        # Reviewed Firebase Node-only transitive advisory, see CI_SECURITY_REPORT.md.
-        run: bun audit --production --audit-level=high --ignore=GHSA-m9gg-hp2v-232j 2>&1 | tee "$RUNNER_TEMP/smakota-ci/audit-gate.log"
+        run: bun audit --production --audit-level=high 2>&1 | tee "$RUNNER_TEMP/smakota-ci/audit-gate.log"
       - name: TypeScript, lint, data and generated Firestore rules
         run: npm run lint 2>&1 | tee "$RUNNER_TEMP/smakota-ci/lint.log"
       - name: Unit and integration tests
