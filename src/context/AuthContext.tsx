@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Auth, User } from 'firebase/auth';
+import type { Auth, User } from '@firebase/auth';
 import { getFirebaseAuth, getFirebaseServices } from '@/src/lib/firebase/client';
 import type { AuthIssue } from '@/src/lib/firebase/auth';
 import { useSettings } from './SettingsContext';

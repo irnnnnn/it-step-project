@@ -3,30 +3,27 @@
 // never leave the device. In development the files are served from node_modules; a build copies them to dist.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import type { Plugin, ResolvedConfig } from 'vite';
 
-export const OCR_BASE = '/ocr/v7/';
+import { OCR_BASE } from '../../src/lib/receipts/assetPaths.ts';
 
-const require = createRequire(import.meta.url);
-const packageDir = (name: string) => path.dirname(require.resolve(`${name}/package.json`));
+const ocrSourceDir = fileURLToPath(new URL('../../vendor/ocr/v7', import.meta.url));
 
 /** Public file name -> source path. Only the LSTM cores are shipped: the app always uses OEM LSTM_ONLY. */
 function ocrFiles(): Record<string, string> {
-  const tesseract = packageDir('tesseract.js');
-  const core = packageDir('tesseract.js-core');
-  const files: Record<string, string> = {
-    'worker.min.js': path.join(tesseract, 'dist/worker.min.js'),
-    'tesseract.js.LICENSE.md': path.join(tesseract, 'LICENSE.md'),
-    'tesseract.js-core.LICENSE': path.join(core, 'LICENSE'),
-    'ukr.traineddata.gz': path.join(packageDir('@tesseract.js-data/ukr'), '4.0.0_best_int/ukr.traineddata.gz'),
-    'eng.traineddata.gz': path.join(packageDir('@tesseract.js-data/eng'), '4.0.0_best_int/eng.traineddata.gz'),
-  };
-  for (const variant of ['tesseract-core-simd-lstm', 'tesseract-core-lstm']) {
-    files[`${variant}.js`] = path.join(core, `${variant}.js`);
-    files[`${variant}.wasm`] = path.join(core, `${variant}.wasm`);
-  }
-  return files;
+  const fileNames = [
+    'worker.min.js',
+    'tesseract.js.LICENSE.md',
+    'tesseract.js-core.LICENSE',
+    'ukr.traineddata.gz',
+    'eng.traineddata.gz',
+    'tesseract-core-simd-lstm.js',
+    'tesseract-core-simd-lstm.wasm',
+    'tesseract-core-lstm.js',
+    'tesseract-core-lstm.wasm',
+  ];
+  return Object.fromEntries(fileNames.map((name) => [name, path.join(ocrSourceDir, name)]));
 }
 
 const types: Record<string, string> = {

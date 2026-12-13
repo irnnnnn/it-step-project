@@ -317,6 +317,10 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
                 {receipt.total !== null ? `${receipt.total.toFixed(2)} ₴` : t('Не знайдено', 'Not found')}</p>
             </div>
             {!receipt.purchasedOn && <p className={warn}>{t('Дату на чеку не знайдено: дата покупки залишиться невідомою, якщо не вказати її.', 'No date was found: the purchase date stays unknown unless you enter it.')}</p>}
+            {receipt.warnings.includes('adjusted-items') && <p className={warn}>
+              {t('Повернення, скасовані позиції та рядки з невизначеним залишком вилучено. Звірте покупки з чеком і додайте лише фактично придбані товари.',
+                'Returns, cancelled items and rows with an uncertain net quantity were left out. Review the list and add only the products you bought.')}
+            </p>}
             {receipt.warnings.includes('total-mismatch') && <p className={warn}>
               {t(`Сума позицій (${receipt.linesTotal.toFixed(2)} ₴) не збігається з підсумком чека. Можливо, якийсь рядок пропущено або прочитано з помилкою.`,
                 `The items add up to ${receipt.linesTotal.toFixed(2)} ₴, not the receipt total. A line may be missing or misread.`)}
