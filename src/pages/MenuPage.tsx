@@ -1,3 +1,4 @@
+import { useCookbook } from '@/src/context/CookbookContext';
 import { hasCalendarSensitiveStock } from '@/src/lib/groceryRequirements';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Plus, RotateCcw, ShoppingBag, SlidersHorizontal, Undo2 } from 'lucide-react';
@@ -36,7 +37,7 @@ import { cn } from '@/src/lib/utils';
 import type { AppRoute } from '@/src/types/navigation';
 import type { WeekDayId } from '@/src/types/supermarket';
 
-const catalogById = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe]));
+const publicCatalog = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe]));
 const dayIndex = new Map(WEEK_DAYS.map(({ id }, index) => [id, index]));
 const summaryClass = 'min-w-0 rounded-2xl bg-[#EDF4EE] p-3.5 dark:bg-[#202A22]';
 const summaryTitle = 'text-xs font-semibold text-[#487253] dark:text-[#9AC9A6]';
@@ -46,6 +47,10 @@ type DishDialog = { recipe: PlannerRecipe; servings: number; entryId: string; re
 
 export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
+  const { personal, personalCatalog } = useCookbook();
+  const catalogById = useMemo(() => new Map([...publicCatalog, ...personalCatalog]), [personalCatalog]);
+  const candidates = useMemo(() => [...PLANNER_RECIPES, ...[...personalCatalog.values()]
+    .filter(({ id }) => !personal.recipes[id].archived)], [personalCatalog, personal.recipes]);
   const { menuEntries, menuWeek, savedMenuWeeks, selectMenuWeek, copyPreviousWeek, updateMenu, commitGeneratedMenu, saveMenuEntry,
     recipeRestrictions, recipeSubstitutions, selectedDays, selectedMeals, selectedVibes, diners, weeklyBudget,
     menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval, plannedServings } = usePlanner();
@@ -83,11 +88,11 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const recommendationModel = useRecommendations(newMealRestrictions, true);
   const automaticExclusions = useMemo(() => [...new Set([...excludedRecipeIds, ...recommendations.hidden])],
     [excludedRecipeIds, recommendations.hidden]);
-  const recipes = useMemo(() => PLANNER_RECIPES.flatMap((recipe) =>
+  const recipes = useMemo(() => candidates.flatMap((recipe) =>
     getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], newMealRestrictions), newMealRestrictions) ?? []),
-    [newMealRestrictions, recipeSubstitutions]);
+    [candidates, newMealRestrictions, recipeSubstitutions]);
   const scopedRows = useMemo(() => resolveMenuEntries(menuEntries, catalogById, recipeRestrictions, undefined, preparedMenuBatches),
-    [menuEntries, recipeRestrictions, preparedMenuBatches]);
+    [menuEntries, catalogById, recipeRestrictions, preparedMenuBatches]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
   const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, priceStore, budgetBasket, datedPlanningPantry),
     [planningPantryStock, priceStore, budgetBasket, datedPlanningPantry]);
@@ -107,7 +112,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     if (editor?.leftoverOf) return scopedRows.find(({ entry }) => entry.id === editor.leftoverOf)?.recipe;
     if (!editor?.substitutions) return null;
     return resolveMenuEntries([{ ...editor, id: 'new' }], catalogById, recipeRestrictions)[0]?.recipe;
-  }, [editor, scopedRows, recipeRestrictions]);
+  }, [editor, scopedRows, catalogById, recipeRestrictions]);
   const editorRecipes = useMemo(() => existingRecipe
     ? [existingRecipe, ...recipes.filter(({ id }) => id !== existingRecipe.id)] : recipes, [existingRecipe, recipes]);
   const dishes = useMemo(() => scopedRows.map((row) => ({
@@ -134,11 +139,12 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     ? amount > 0 ? t(`Від ${money(amount)}`, `From ${money(amount)}`) : t('Потрібно уточнити', 'Estimate incomplete')
     : `≈ ${money(amount)}`;
 
-  function commit(draft: MenuEntryDraft) {
+  async function commit(draft: MenuEntryDraft) {
     if (!selectedStore) setSelectedStoreId(priceStore.id);
-    saveMenuEntry(draft);
+    if (!await saveMenuEntry(draft)) return false;
     setActiveDay(draft.day);
     setEditor(null);
+    return true;
   }
 
   function scheduleAgain(entry: MenuEntry, recipe: PlannerRecipe) {

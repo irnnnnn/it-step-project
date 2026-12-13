@@ -9,13 +9,14 @@ import { ACCOUNT_DEFAULTS } from '@/src/lib/accountDefaults';
 import { inventoryAmount } from '@/src/lib/inventoryTransactions';
 import { HIDDEN_RECOMMENDATION_LIMIT, PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT } from '@/src/lib/accountOptions';
 import type { PantryStock } from '@/src/data/pantryStock';
+import { PERSONAL_RECIPES_KEY, decodePersonalRecipe, type PersonalRecipes } from '@/src/lib/personalRecipes';
 import { previewGuestImport } from './guestImport';
 import { stableDigest } from './operations';
 import type { SyncCollection, UserRecord } from './userSchema';
 
 export const COOKBOOK_KEY = 'smakota-cookbook';
 export const SETTINGS_KEYS = ['smakota-lang', 'smakota-theme', 'smakota-shopping-view'] as const;
-export const SYNC_KEYS = [CART_STORAGE_KEY, PLANNER_STORAGE_KEY, COOKBOOK_KEY, ...SETTINGS_KEYS, ...Object.values(PERSONAL_KEYS)] as readonly string[];
+export const SYNC_KEYS = [CART_STORAGE_KEY, PLANNER_STORAGE_KEY, COOKBOOK_KEY, PERSONAL_RECIPES_KEY, ...SETTINGS_KEYS, ...Object.values(PERSONAL_KEYS)] as readonly string[];
 export const isCookingKey = (key: string) => key.startsWith('smakota-cooking:') && !key.includes(':backup:');
 export const isSyncedKey = (key: string) => SYNC_KEYS.includes(key) || isCookingKey(key);
 export const recordKey = ({ collection, id }: Pick<UserRecord, 'collection' | 'id'>) => `${collection}/${id}`;
@@ -257,7 +258,9 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   const lotDeductions = new Map<string, Extract<SyncRecord, { collection: 'cookingLotDeductions' }>['data'][]>();
   const deductions = new Map<string, Array<{ index: number; amount: number; ingredientId: string; unit: string; stockUnit: string }>>();
   const substitutions = new Map<string, Record<number, string>>();
+  const personal: PersonalRecipes = { recipes: {}, profiles: {} };
   const favorites: { recipeId: string; position: number }[] = [];
+  const savedRecipes: typeof favorites = [];
   const notes: Record<string, string> = {};
   const exclusions: string[] = [];
   const memberships = new Map<string, { recipeId: string; position: number }[]>();
@@ -319,6 +322,13 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
         break;
       }
       case 'favorites': favorites.push(record.data); break;
+      case 'savedRecipes': savedRecipes.push(record.data); break;
+      case 'personalRecipes': {
+        const recipe = decodePersonalRecipe(record.data.content, record.data.archived);
+        if (recipe) personal.recipes[record.id] = recipe;
+        break;
+      }
+      case 'recipeProfiles': personal.profiles[record.id] = record.data; break;
       case 'recipeNotes': notes[record.id] = record.data.text; break;
       case 'recipeExclusions': exclusions.push(record.id); break;
       case 'collectionRecipes': {
@@ -372,9 +382,13 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   output[CART_STORAGE_KEY] = rawSnapshot(cart, CART_STORAGE_VERSION);
   output[PLANNER_STORAGE_KEY] = rawSnapshot(planner, PLANNER_STORAGE_VERSION);
   output[COOKBOOK_KEY] = rawSnapshot({ favoriteIds: favorites.sort(byPosition).map(({ recipeId }) => recipeId), notes,
+    ...(savedRecipes.length > 0 && { libraryIds: savedRecipes.sort(byPosition).map(({ recipeId }) => recipeId) }),
     collections: records.flatMap((record) => record.collection === 'collections' ? [{ id: record.id, ...record.data }] : [])
       .sort(byPosition).map(({ id, name }) => ({ id, name, recipeIds: (memberships.get(id) ?? []).sort(byPosition).map(({ recipeId }) => recipeId) })),
   }, 1);
+  if (previous[PERSONAL_RECIPES_KEY] || Object.keys(personal.recipes).length || Object.keys(personal.profiles).length) {
+    output[PERSONAL_RECIPES_KEY] = rawSnapshot(personal, 1);
+  }
   for (const collection of PERSONAL_COLLECTIONS) {
     const record = records.find((item) => item.collection === collection);
     if (record) output[PERSONAL_KEYS[collection]] = rawSnapshot(record.data, 1);

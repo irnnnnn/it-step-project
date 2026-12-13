@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChefHat, Clock, Minus, Plus, Users } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { getIngredient } from '@/src/data/ingredients';
@@ -10,9 +10,9 @@ import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import { readGenerated, type GeneratedRecipe } from '@/src/lib/assistant/contract';
 import { Button } from '@/src/components/ui/button';
 
-export function GeneratedRecipeCard({ recipe: original, onSave, onRemove, onOpenCookbook, restrictions }: { recipe: GeneratedRecipe;
+export function GeneratedRecipeCard({ recipe: original, onSave, onRemove, onOpenCookbook, restrictions, children }: { recipe: GeneratedRecipe;
   restrictions?: RecipeRestrictions; onSave?: (recipe: GeneratedRecipe) => Promise<boolean>; onRemove?: () => void;
-  onOpenCookbook?: () => void }) {
+  onOpenCookbook?: () => void; children?: ReactNode }) {
   const { language, t } = useSettings();
   const [saved, setSaved] = useState<boolean>();
   const [confirming, setConfirming] = useState(false);
@@ -88,5 +88,6 @@ export function GeneratedRecipeCard({ recipe: original, onSave, onRemove, onOpen
       {t('Відкрити кулінарну книгу', 'Open cookbook')}
     </Button>}
     {onRemove && <Button variant="ghost" onClick={onRemove}>{t('Видалити рецепт', 'Remove recipe')}</Button>}
+    {children}
   </article>;
 }

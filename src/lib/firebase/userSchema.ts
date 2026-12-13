@@ -11,6 +11,8 @@ import { isCompatibleStoredState } from '@/src/lib/localStorage';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, HIDDEN_RECOMMENDATION_LIMIT, NUTRITION_GOALS, PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT, RECOMMENDED_DISH_TYPES, STORES } from '@/src/lib/accountOptions';
 
+import { decodePersonalRecipe, isPersonalRecipeId, MAX_PERSONAL_RECIPE_SIZE, RECIPE_TAG_LIMIT, RECIPE_TAG_LENGTH } from '@/src/lib/personalRecipes';
+
 export const USER_SCHEMA_VERSION = 1;
 export const PAGE_LIMIT = 50;
 export const STOCK_BATCH_LIMIT = 8;
@@ -21,7 +23,11 @@ export const SIGNAL_COLLECTIONS = ['settings', 'plannerPreferences', 'menuWeeks'
   'cookingHistory', 'cookingDeductions', 'substitutions', 'cookingProgress'] as const;
 export type SignalCollection = typeof SIGNAL_COLLECTIONS[number];
 export const LOT_COLLECTIONS = ['pantryMigration', 'pantryLots', 'cookingLotDeductions'] as const;
-export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS, ...LOT_COLLECTIONS];
+export const COOKBOOK_COLLECTIONS = ['personalRecipes', 'recipeProfiles', 'savedRecipes'] as const;
+export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS, ...LOT_COLLECTIONS, ...COOKBOOK_COLLECTIONS];
+export function isCookbookCollection(name: SyncCollection): name is typeof COOKBOOK_COLLECTIONS[number] {
+  return COOKBOOK_COLLECTIONS.some((collection) => collection === name);
+}
 export function isLotCollection(name: SyncCollection): boolean {
   return LOT_COLLECTIONS.some((collection) => collection === name);
 }
@@ -34,6 +40,7 @@ export function signalCollection(collection: SyncCollection): SignalCollection {
   // Settings are one revision group so older clients can continue reading the same signal shape.
   if (collection === 'pantryLots' || collection === 'pantryMigration') return 'pantryDetails';
   if (collection === 'cookingLotDeductions') return 'cookingDeductions';
+  if (isCookbookCollection(collection)) return 'collections';
   return Object.hasOwn(PERSONAL_KEYS, collection) ? 'settings' : collection as SignalCollection;
 }
 
@@ -176,9 +183,12 @@ export const userFields = {
     checkedOfferId: nullable(text(320, 1)), checkToken: nullable(text(320, 1)), basis: nullable(text(80, 1)), fulfilled: boolean,
   },
   favorites: { recipeId: id, position },
+  savedRecipes: { recipeId: id, position },
   collections: { name: text(160, 1), position },
   collectionRecipes: { collectionId: id, recipeId: id, position },
   recipeNotes: { recipeId: id, text: text(12_000, 1) },
+  personalRecipes: { content: text(MAX_PERSONAL_RECIPE_SIZE, 2), archived: boolean },
+  recipeProfiles: { tags: boundedList(text(RECIPE_TAG_LENGTH, 1), RECIPE_TAG_LIMIT), rating: nullable(integer(1, 5)) },
   recipeExclusions: { recipeId: id },
   cookingHistory: { localId: text(500, 1), recipeId: id, cookedAt: isoTime, servings: integer(1, MAX_SERVINGS),
     rating: nullable(integer(1, 5)), note: text(12_000), reversed: boolean, week: weekOrNull, entryId: nullable(id) },
@@ -210,6 +220,7 @@ export function isDocumentKey(collection: UserCollection, key: string): boolean 
   if (isSingletonCollection(collection)) return key === 'main';
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return isMenuWeek(key);
   if (collection === 'pantryLots') return isPantryLotId(key);
+  if (collection === 'personalRecipes') return isPersonalRecipeId(key);
   if (collection === 'cookingHistory' || collection === 'inventoryOperations' || collection === 'lotOperations' || collection === 'cookingLotDeductions') return digest.accepts(key);
   return isEntityId(key);
 }
@@ -225,6 +236,10 @@ export function isUserPayload<C extends UserCollection>(collection: C, value: un
 export function matchesUserDocument(record: UserRecord): boolean {
   if (!isDocumentKey(record.collection, record.id) || !isUserPayload(record.collection, record.data)) return false;
   switch (record.collection) {
+    case 'personalRecipes': {
+      const saved = decodePersonalRecipe(record.data.content, record.data.archived);
+      return saved !== null && record.id.startsWith(saved.kind + '-');
+    }
     case 'cookingProgress': return record.data.localKey.startsWith('smakota-cooking:') &&
       !record.data.localKey.includes(':backup:') && isCompatibleStoredState(record.data.session, [1]);
     case 'pantryLots': {
@@ -247,6 +262,7 @@ export function matchesUserDocument(record: UserRecord): boolean {
     case 'menuWeeks':
     case 'shoppingLists': return record.data.week === record.id;
     case 'favorites':
+    case 'savedRecipes':
     case 'recipeNotes':
     case 'recipeExclusions': return record.data.recipeId === record.id;
     case 'menuEntries': return record.data.leftoverOf !== record.data.entryId;

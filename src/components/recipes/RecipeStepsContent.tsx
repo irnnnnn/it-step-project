@@ -1,3 +1,5 @@
+import { PersonalRecipeEditor } from '@/src/components/recipes/PersonalRecipeEditor';
+import { copyCatalogRecipe } from '@/src/lib/personalRecipes';
 import { AssistantLink } from '@/src/components/assistant/AssistantLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Clock, CookingPot, Minus, Plus, RefreshCw, Users } from 'lucide-react';
@@ -89,6 +91,8 @@ function RecipeDetails({
   const menuCooked = cookedRecord?.recipeId === inputRecipe.id;
   const [substitutionIndex, setSubstitutionIndex] = useState<number | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [session, setSession] = useState(() => loadCookingSession(inputRecipe, sessionEntryId, keyFor, storage));
   const [cooking, setCooking] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -118,7 +122,8 @@ function RecipeDetails({
   const presets = useMemo(() => Object.fromEntries(recipe.steps.map((step) => [step.stepNumber, getStepTimerPresets(step)])), [recipe.steps]);
   const { review } = useMemo(() => calculateGroceries([{ recipe, servings }], priceStock, null, currentPantry), [recipe, servings, priceStock, currentPantry]);
   const localized = localizeRecipe(recipe, language);
-  const totalNutrition = calculateRecipeNutritionTotal(localized.nutrition, servings);
+  const { nutrition } = localized;
+  const totalNutrition = nutrition && calculateRecipeNutritionTotal(nutrition, servings);
   const targets = nutritionEvidence(recipe, goals).targets;
   const scheduledRecipe = !menuEntryId && recipe.ingredientVariant && 'meals' in recipe
     ? getCompatibleRecipe(recipe as PlannerRecipe, recipeRestrictions) : null;
@@ -319,6 +324,10 @@ function RecipeDetails({
                   {recorded ? t('Записати нове приготування', 'Log another cooking') : t('Позначити приготованим', 'Mark as cooked')}
                 </Button>}
                 {recorded && <span className="text-xs font-medium text-[#487253] dark:text-[#9AC9A6]">{t('Приготовано', 'Cooked')}</span>}
+                {'meals' in source && !(source as PlannerRecipe).personalSource && <Button type="button" variant="outline" size="sm"
+                  onClick={() => setCopyOpen(true)}>{t('Створити власну копію', 'Make a personal copy')}</Button>}
+                {copied && <a href="/cookbook" className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline">
+                  {t('Копію збережено. Відкрити кулінарну книгу', 'Copy saved. Open cookbook')}</a>}
               </div>}
 
               <div className="mt-4 flex flex-wrap items-center gap-3 text-sm font-medium text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
@@ -384,7 +393,7 @@ function RecipeDetails({
                 </Button>
               </div>
 
-              <table className="mt-4 w-full border-t border-[#E3EAE4] dark:border-[#2A372D] text-xs tabular-nums sm:text-sm">
+              {nutrition && totalNutrition ? <table className="mt-4 w-full border-t border-[#E3EAE4] dark:border-[#2A372D] text-xs tabular-nums sm:text-sm">
                 <caption className="caption-bottom pt-2 text-left text-xs font-normal text-[var(--text-secondary)]">
                   {t('Орієнтовна поживна цінність', 'Estimated nutrition')}
                 </caption>
@@ -399,12 +408,12 @@ function RecipeDetails({
                   {nutritionRows.map(({ key, label, unit }) => (
                     <tr key={key}>
                       <th scope="row" className="py-1 text-left font-medium">{label}</th>
-                      <td className="py-1 pl-2 text-right font-semibold">{localized.nutrition[key].toLocaleString(language, { maximumFractionDigits: 1 })} {unit}</td>
+                      <td className="py-1 pl-2 text-right font-semibold">{nutrition[key].toLocaleString(language, { maximumFractionDigits: 1 })} {unit}</td>
                       <td className="py-1 pl-2 text-right font-semibold">{totalNutrition[key].toLocaleString(language, { maximumFractionDigits: 1, useGrouping: false })} {unit}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table> : <p className="mt-4 text-xs text-muted-foreground">{t('Дані КБЖВ відсутні.', 'Nutrition information is unavailable.')}</p>}
               {targets.length > 0 && <div className="mt-2 space-y-1">
                 <RecipeGoalContribution nutrition={localized.nutrition} targets={targets} showAmounts={false} />
                 <a href="/recipes?sort=nutrition" className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline">
@@ -573,6 +582,8 @@ function RecipeDetails({
         </>}
       </DialogContent>
     </Dialog>
+    {copyOpen && <PersonalRecipeEditor initial={copyCatalogRecipe(source as PlannerRecipe, localizeRecipe(source, language))}
+      onClose={() => setCopyOpen(false)} onSaved={() => { setCopyOpen(false); setCopied(true); }} />}
     {substitutionIndex !== null && <IngredientSubstitutionDialog source={source} index={substitutionIndex} servings={servings}
       choices={choices} scope={cooking || (!entry && isLiveAttempt) ? 'cooking' : entry ? 'menu' : 'recipe'} onApply={applySubstitution} onClose={() => setSubstitutionIndex(null)} />}
     {scheduleOpen && scheduledRecipe && <ScheduleSubstitutedRecipe recipe={scheduledRecipe} servings={servings} onClose={() => setScheduleOpen(false)} onSave={() => setScheduleOpen(false)} />}

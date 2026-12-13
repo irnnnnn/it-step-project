@@ -234,8 +234,9 @@ function hasBuiltInSide(recipe: PlannerRecipe) {
 }
 
 export function canServeSolo(recipe: PlannerRecipe, meal: MealTypeId) {
-  if (!recipe.meals.includes(meal)) return false;
+  if (recipe.personalSource === 'ai' || !recipe.meals.includes(meal)) return false;
   if (!mealsWithMain.has(meal)) return recipe.dishType !== 'side' && recipe.dishType !== 'sauce';
+  if (recipe.nutrition === null) return false;
   switch (recipe.dishType) {
     case 'main': return kcal(recipe) >= 260 || (hasBuiltInSide(recipe) && kcal(recipe) >= 210);
     case 'soup': return kcal(recipe) >= 230 || (kcal(recipe) >= 180 && protein(recipe) >= 12);
@@ -245,9 +246,10 @@ export function canServeSolo(recipe: PlannerRecipe, meal: MealTypeId) {
   }
 }
 
-const canPairAsMain = (recipe: PlannerRecipe) => (recipe.dishType === 'main' || recipe.dishType === 'soup') &&
+const hasMealEvidence = (recipe: PlannerRecipe) => recipe.personalSource !== 'ai' && recipe.nutrition !== null;
+const canPairAsMain = (recipe: PlannerRecipe) => hasMealEvidence(recipe) && (recipe.dishType === 'main' || recipe.dishType === 'soup') &&
   !hasBuiltInSide(recipe) && kcal(recipe) >= 130 && kcal(recipe) < 335;
-const canPairAsSide = (recipe: PlannerRecipe) => ['side', 'salad'].includes(recipe.dishType) && kcal(recipe) >= 80;
+const canPairAsSide = (recipe: PlannerRecipe) => hasMealEvidence(recipe) && ['side', 'salad'].includes(recipe.dishType) && kcal(recipe) >= 80;
 
 export function isCompleteMeal(meal: MealTypeId, recipes: readonly PlannerRecipe[]) {
   if (recipes.some((recipe) => canServeSolo(recipe, meal))) return true;

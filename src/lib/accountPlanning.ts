@@ -62,7 +62,7 @@ export function personalRecipeScore(recipe: PlannerRecipe, food: Food, goal: Goa
   const ingredients = new Set(recipe.ingredients.flatMap(({ ingredientId, pantryId }) => ingredientId ?? pantryId ?? []));
   const preference = (food.cuisines.includes(recipe.origin) ? 3 : 0) + food.favorites.filter((ingredient) => ingredients.has(ingredient)).length;
   if (goal === 'quick') return preference + Math.max(0, 3 - (recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0)) / 20);
-  if (goal === 'protein' && recipe.ingredientVariant?.nutrition !== 'partial' && Number.isFinite(recipe.nutrition.proteinG)) {
+  if (goal === 'protein' && recipe.ingredientVariant?.nutrition !== 'partial' && recipe.nutrition && Number.isFinite(recipe.nutrition.proteinG)) {
     return preference + Math.min(3, recipe.nutrition.proteinG / 12);
   }
   return preference;

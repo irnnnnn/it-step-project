@@ -1,3 +1,4 @@
+import { fillPersonalRecipe, openNewRecipe } from './cookbookEditorScenario.mjs';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { readFile, readdir } from 'node:fs/promises';
@@ -267,10 +268,54 @@ async function runUi(engine, mobile, email, otherEmail) {
         });
         return rows.map((id) => assistantCatalog.get(id)?.title).sort();
       }, { timeout: 20000 }).toEqual([...proposed].sort());
+      const legacyAi = { ...thighDrafts[0], title: 'Мігрований рецепт із браузера' };
+      await page.evaluate((recipe) => {
+        const cacheKey = Object.keys(localStorage).find((key) => key.endsWith('"cloud-sync:v1"]'));
+        const [uid] = JSON.parse(cacheKey.slice('smakota-account:'.length));
+        localStorage.setItem('smakota-account:' + JSON.stringify([uid, 'assistant-recipes']),
+          JSON.stringify({ version: 1, data: { recipes: [{ id: 'legacy-recipe', recipe }] } }));
+      }, legacyAi);
+      await page.goto(origin + '/cookbook');
+      await page.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
+      await expect(page.getByRole('heading', { name: legacyAi.title })).toBeVisible();
       await second.goto(origin + '/cookbook');
       await second.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
-      await expect(second.getByText('Доступні в цьому браузері для поточного акаунта.', { exact: true })).toBeVisible();
-      await expect(second.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' })).toHaveCount(0);
+      const syncedAi = second.getByRole('article').filter({ has: second.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' }) });
+      await expect(syncedAi.getByText('4 порції', { exact: true })).toBeVisible({ timeout: 20000 });
+      await expect(button(syncedAi, 'Додати до меню')).toBeEnabled();
+      await expect(second.getByRole('heading', { name: legacyAi.title })).toBeVisible({ timeout: 20000 });
+      await second.evaluate(() => {
+        const key = Object.keys(localStorage).find((item) => item.endsWith('"cloud-sync:v1"]'));
+        const cache = JSON.parse(localStorage.getItem(key));
+        delete cache.loadedCookbookCollections;
+        delete cache.snapshots['smakota-personal-recipes'];
+        for (const id of Object.keys(cache.cloud)) if (id.startsWith('personalRecipes/')) delete cache.cloud[id];
+        localStorage.setItem(key, JSON.stringify(cache));
+      });
+      await second.reload();
+      await second.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
+      await expect(second.getByRole('heading', { name: legacyAi.title })).toBeVisible({ timeout: 20000 });
+
+      await page.goto(origin + '/cookbook');
+      const recipeEditor = await openNewRecipe(page, 'uk');
+      await fillPersonalRecipe(recipeEditor, 'Сімейна хмарна страва');
+      await button(recipeEditor, 'Зберегти рецепт').click();
+      await expect(page.getByRole('heading', { name: 'Сімейна хмарна страва' })).toBeVisible();
+      await second.getByRole('button', { name: /Власні рецепти/ }).click();
+      const remoteRecipe = second.getByRole('article').filter({ has: second.getByRole('heading', { name: 'Сімейна хмарна страва' }) });
+      await expect(remoteRecipe).toBeVisible({ timeout: 20000 });
+      await secondDevice.setOffline(true);
+      await button(remoteRecipe, 'Редагувати').click();
+      const edit = second.getByRole('dialog', { name: 'Редагувати рецепт' });
+      await edit.getByLabel('Назва рецепта', { exact: true }).fill('Оновлена хмарна страва');
+      await button(edit, 'Зберегти рецепт').click();
+      await expect(second.getByRole('heading', { name: 'Оновлена хмарна страва' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Сімейна хмарна страва' })).toBeVisible();
+      await secondDevice.setOffline(false);
+      await expect(page.getByRole('heading', { name: 'Оновлена хмарна страва' })).toBeVisible({ timeout: 20000 });
+      await expect(page.getByRole('heading', { name: 'Сімейна хмарна страва' })).toHaveCount(0);
+      await second.reload();
+      await expect(second.getByRole('heading', { name: 'Оновлена хмарна страва' })).toBeVisible({ timeout: 20000 });
     } finally { await secondDevice.close(); }
     await page.goto(origin + '/assistant?intent=shopping');
     await button(page, 'Надіслати').click();
@@ -314,6 +359,8 @@ async function runUi(engine, mobile, email, otherEmail) {
     await page.goto(origin + '/cookbook');
     await page.getByRole('button', { name: /Рецепти, створені ШІ/ }).click();
     await expect(page.getByRole('heading', { name: 'Салат із моркви та яблук по-домашньому' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Власні рецепти/ }).click();
+    await expect(page.getByRole('heading', { name: 'Оновлена хмарна страва' })).toHaveCount(0);
     assert.deepEqual(errors, []);
   } finally { await context.close(); await browser.close(); }
 }

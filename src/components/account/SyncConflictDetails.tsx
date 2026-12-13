@@ -3,6 +3,7 @@ import { Button } from '@/src/components/ui/button';
 import { HOME_PANTRY_ITEMS, MEAL_OPTIONS, WEEK_DAYS } from '@/src/data/planner';
 import { localizeMeal, localizeWeekDay } from '@/src/data/translations';
 import { useSettings } from '@/src/context/SettingsContext';
+import { decodePersonalRecipe } from '@/src/lib/personalRecipes';
 import type { SyncRecord, SyncRecordConflict } from '@/src/lib/firebase/syncRecords';
 
 type Labels = readonly [string, string];
@@ -31,10 +32,14 @@ const types: Partial<Record<SyncRecord['collection'], Labels>> = {
   collections: ['Кулінарна добірка', 'Cookbook collection'],
   collectionRecipes: ['Рецепт у добірці', 'Recipe in a collection'],
   recipeNotes: ['Примітка до рецепта', 'Recipe note'],
+  personalRecipes: ['Особистий рецепт', 'Personal recipe'],
+  recipeProfiles: ['Теги й оцінка рецепта', 'Recipe tags and rating'],
+  savedRecipes: ['Збережений рецепт', 'Saved recipe'],
   recipeExclusions: ['Виключення з меню', 'Menu exclusion'],
   substitutions: ['Заміна інгредієнта', 'Ingredient substitution'],
 };
 const fields: Record<string, Labels> = {
+  content: ['Вміст рецепта', 'Recipe contents'], archived: ['Видалений зі списку', 'Removed from cookbook'],
   displayName: ['Ім’я', 'Name'], language: ['Мова', 'Language'], theme: ['Тема', 'Theme'],
   systemTheme: ['Системна тема', 'System theme'], recommendations: ['Рекомендації', 'Recommendations'],
   avatar: ['Аватар', 'Avatar'], shoppingView: ['Режим покупок', 'Shopping view'],
@@ -89,6 +94,7 @@ export function SyncConflictDetails({ records, stagedAt, critical, locked, onCho
   };
   function title(record: SyncRecord) {
     const { data } = record;
+    if (record.collection === 'personalRecipes') return decodePersonalRecipe(record.data.content, record.data.archived)?.recipe.title ?? null;
     if ('recipeId' in data) return nameOf(data.recipeId);
     if ('displayName' in data) return data.displayName;
     if ('name' in data && data.name) return data.name;
