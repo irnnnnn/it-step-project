@@ -1,0 +1,160 @@
+name: Smakota CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    name: Quality and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-1.4.5-${{ hashFiles('bun.lock') }}
+      - name: Install from bun.lock
+        run: |
+          mkdir -p "$RUNNER_TEMP/smakota-ci"
+          bun install --frozen-lockfile 2>&1 | tee "$RUNNER_TEMP/smakota-ci/install.log"
+      - name: Dependency advisories
+        continue-on-error: true
+        run: bun audit 2>&1 | tee "$RUNNER_TEMP/smakota-ci/audit.log"
+      - name: TypeScript, lint, data and generated Firestore rules
+        run: npm run lint 2>&1 | tee "$RUNNER_TEMP/smakota-ci/lint.log"
+      - name: Unit and integration tests
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/smakota-ci/unit.log"
+      - name: Production build
+        run: npm run build 2>&1 | tee "$RUNNER_TEMP/smakota-ci/build.log"
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: quality-failure
+          path: ${{ runner.temp }}/smakota-ci
+          retention-days: 7
+          if-no-files-found: ignore
+
+  browser:
+    name: Chromium and WebKit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SMAKOTA_TEST_WEBKIT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-1.4.5-${{ hashFiles('bun.lock') }}
+      - name: Install dependencies and browsers
+        run: |
+          mkdir -p "$RUNNER_TEMP/smakota-ci"
+          bun install --frozen-lockfile 2>&1 | tee "$RUNNER_TEMP/smakota-ci/install.log"
+          npx --no-install playwright install --with-deps chromium webkit 2>&1 | tee "$RUNNER_TEMP/smakota-ci/playwright.log"
+      - name: Catalog, pantry, menu and search
+        run: npm run test:browser 2>&1 | tee "$RUNNER_TEMP/smakota-ci/browser.log"
+      - name: Guest isolation, WebKit pantry, layout and recommendations
+        run: |
+          npm run test:firebase:guest 2>&1 | tee "$RUNNER_TEMP/smakota-ci/guest.log"
+          SMAKOTA_PANTRY_BROWSER=webkit node tests/browser/persistentPantryLotsFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/pantry-webkit.log"
+          node tests/browser/routeLayoutFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/layout.log"
+          node tests/browser/recommendationsFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/recommendations.log"
+      - name: Production response policy and client bundle
+        run: node --import tsx tests/browser/productionSecurityFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/security-browser.log"
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-failure
+          path: ${{ runner.temp }}/smakota-ci
+          retention-days: 7
+          if-no-files-found: ignore
+
+  firebase:
+    name: Firebase Emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SMAKOTA_TEST_WEBKIT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/firebase/emulators
+          key: ${{ runner.os }}-firebase-bun-1.4.5-${{ hashFiles('bun.lock', 'firebase.json') }}
+      - name: Install dependencies and browsers
+        run: |
+          mkdir -p "$RUNNER_TEMP/smakota-ci"
+          bun install --frozen-lockfile 2>&1 | tee "$RUNNER_TEMP/smakota-ci/install.log"
+          npx --no-install playwright install --with-deps chromium webkit 2>&1 | tee "$RUNNER_TEMP/smakota-ci/playwright.log"
+      - name: Firestore rules and atomic operations
+        run: npm run test:firebase 2>&1 | tee "$RUNNER_TEMP/smakota-ci/firebase.log"
+      - name: Auth, pantry and sync recovery in the emulator
+        run: |
+          npm run test:firebase:browser 2>&1 |
+            sed -uE 's#https?://[^[:space:]]+/emulator/action\?[^[:space:]]+#[emulator action removed]#g' |
+            tee "$RUNNER_TEMP/smakota-ci/firebase-browser.log"
+      - name: Production CSP with local Firebase Authentication
+        run: |
+          SMAKOTA_SECURITY_EMULATORS=1 ./node_modules/.bin/firebase emulators:exec --only auth,firestore --project demo-smakota 'node --import tsx tests/browser/productionSecurityFlow.mjs' 2>&1 |
+            tee "$RUNNER_TEMP/smakota-ci/firebase-security-headers.log"
+      - name: Assistant with emulator authentication and fixture responses
+        run: npm run test:assistant:browser 2>&1 | tee "$RUNNER_TEMP/smakota-ci/assistant-browser.log"
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: firebase-failure
+          path: ${{ runner.temp }}/smakota-ci
+          retention-days: 7
+          if-no-files-found: ignore

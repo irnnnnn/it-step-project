@@ -6,12 +6,19 @@ import { fileURLToPath } from 'node:url';
 import {defineConfig, loadEnv, type ResolvedConfig} from 'vite';
 
 const projectRoot = fileURLToPath(new URL('.', import.meta.url));
+const publicEnvKeys = [
+  'VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_APP_ID',
+  'VITE_FIREBASE_MESSAGING_SENDER_ID', 'VITE_FIREBASE_STORAGE_BUCKET', 'VITE_FIREBASE_MEASUREMENT_ID',
+  'VITE_FIREBASE_USE_EMULATORS', 'VITE_APP_VERSION',
+];
 
 export default defineConfig(({ mode }) => {
   let buildConfig: ResolvedConfig;
+  const publicEnv = loadEnv(mode, projectRoot, ['VITE_FIREBASE_', 'VITE_APP_VERSION']);
   return {
     root: projectRoot,
-    envPrefix: 'VITE_FIREBASE_',
+    envPrefix: [],
+    define: Object.fromEntries(publicEnvKeys.map((key) => [`import.meta.env.${key}`, JSON.stringify(publicEnv[key] ?? '')])),
     plugins: [
       react(),
       tailwindcss(),

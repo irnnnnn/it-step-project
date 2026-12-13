@@ -8,6 +8,7 @@ import { createFirebaseVerifier } from './assistantAuth';
 import { readAssistantConfig } from './assistantConfig';
 import { logAssistantDiagnostic, runAssistantDiagnostics } from './assistantDiagnostics';
 import { createGeminiModel } from './assistantModel';
+import { productionSecurityHeaders } from './securityHeaders';
 import { generationTimeout, type AssistantQuota, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
 
 type Verify = (token: string) => Promise<string | null>;
@@ -135,6 +136,10 @@ export function createAssistantApp(env = process.env, overrides: Dependencies = 
       status: 'error', code: 'UNKNOWN', ready: false, durationMs: 0 });
   }) : undefined;
   app.disable('x-powered-by');
+  if (env.NODE_ENV === 'production') {
+    app.set('env', 'production');
+    app.use(productionSecurityHeaders(env));
+  }
   const { router, close } = createAssistantRouter(env, overrides);
   app.use('/api', router);
   app.use('/api', (_req, res) => res.sendStatus(404));
