@@ -417,4 +417,11 @@ ReferenceError: Firestore is not defined
   нестабільний (часозалежний) тест. Його не змінено, бо Codex паралельно працює з браузерними тестами.
 - **WebKit** у цьому середовищі не встановлюється; у CI він запускається.
 
-Результат повторного запуску GitHub Actions наведено в описі PR і в підсумку власниці.
+### Повторний запуск GitHub Actions
+Коміт `07abbd3`, перевірено злиття з `main` (`Merge 07abbd3 into 3fdc98f`):
+- **Quality and build** — ✅;
+- **Chromium and WebKit** — ✅;
+- **Firebase Emulator** — ✅. У журналі: «Assistant browser scenarios passed…» і
+  «photo recognition flow: ok (6 fixture recognitions…)».
+
+Run: https://github.com/irnnnnn/it-step-project/actions/runs/49136734080
