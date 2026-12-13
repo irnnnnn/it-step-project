@@ -1,3 +1,4 @@
+import { useCookbook } from '@/src/context/CookbookContext';
 import { hasCalendarSensitiveStock } from '@/src/lib/groceryRequirements';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -320,6 +321,9 @@ export function SummaryStep({
     menuPreferences,
     excludedRecipeIds,
   } = usePlanner();
+  const { personal, personalCatalog } = useCookbook();
+  const candidates = useMemo(() => [...PLANNER_RECIPES, ...[...personalCatalog.values()]
+    .filter(({ id }) => !personal.recipes[id].archived)], [personalCatalog, personal.recipes]);
   const [recipeFilter, setRecipeFilter] = useState<RecipeFilterMode>('all');
   const [recipeSearch, setRecipeSearch] = useState('');
   const [editor, setEditor] = useState<MenuEntryDraft | null>(null);
@@ -334,18 +338,18 @@ export function SummaryStep({
     [excludedRecipeIds, recommendations.hidden]);
   const matchedRecipes = useMemo(() => {
     const matchRecipe = createRecipeMatcher(pantryStock, selectedStore, datedPlanningPantry);
-    return PLANNER_RECIPES.flatMap((recipe) => {
+    return candidates.flatMap((recipe) => {
       const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], restrictions), restrictions);
       if (!compatible) return [];
       const vibeHits = recipe.vibes.filter((v) => selectedVibes.includes(v)).length;
       const mealHits = recipe.meals.filter((m) => selectedMeals.includes(m)).length;
       return [matchRecipe(compatible, effectivePortions, vibeHits * 2 + mealHits * 3)];
     }).sort(compareRecipeMatches);
-  }, [restrictions, recipeSubstitutions, selectedVibes, selectedMeals, pantryStock, effectivePortions, selectedStore, datedPlanningPantry]);
+  }, [candidates, restrictions, recipeSubstitutions, selectedVibes, selectedMeals, pantryStock, effectivePortions, selectedStore, datedPlanningPantry]);
 
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const compatibleRecipes = useMemo(() => matchedRecipes.map(({ recipe }) => recipe), [matchedRecipes]);
-  const canonicalRecipes = useMemo(() => new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe])), []);
+  const canonicalRecipes = useMemo(() => new Map([...PLANNER_RECIPES.map((recipe) => [recipe.id, recipe] as const), ...personalCatalog]), [personalCatalog]);
   const resolvedEntries = useMemo(() => resolveMenuEntries(menuEntries, canonicalRecipes, recipeRestrictions, undefined, preparedMenuBatches),
     [menuEntries, canonicalRecipes, recipeRestrictions, preparedMenuBatches]);
   const conflictCount = resolvedEntries.filter(({ conflict }) => conflict).length;
@@ -584,7 +588,7 @@ export function SummaryStep({
               <MenuBudgetStatus quote={coverage.quote} budget={weeklyBudget} />
               <MenuCoverageStatus coverage={coverage} onAddSuggested={() => {
                 const suggestion = coverage.suggestion;
-                if (suggestion) saveMenuEntry({ ...suggestion.slot, recipeId: suggestion.recipe.id, servings: effectivePortions });
+                if (suggestion) void saveMenuEntry({ ...suggestion.slot, recipeId: suggestion.recipe.id, servings: effectivePortions });
               }} onReviewSchedule={onReviewSchedule} onReviewRestrictions={onReviewRestrictions}
                 onReviewBudget={onBackToBudget} onReviewPantry={onBackToPantry} onReviewStore={onGoToStoreStep} onOpenMenu={onOpenMenu} />
             </div>
@@ -866,15 +870,15 @@ export function SummaryStep({
                           aria-hidden="true"
                         />
                         <span>
-                          {localized.nutrition.kcal.toLocaleString(language, { maximumFractionDigits: 1 })} {t('ккал', 'kcal')}
+                          {localized.nutrition ? `${localized.nutrition.kcal.toLocaleString(language, { maximumFractionDigits: 1 })} ${t('ккал', 'kcal')}` : t('КБЖВ невідомі', 'Nutrition unknown')}
                         </span>
                       </span>
                     </div>
 
                     <div className="mt-1.5 text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
-                      {language === 'uk'
+                      {localized.nutrition && (language === 'uk'
                         ? `КБЖУ: Б ${localized.nutrition.proteinG} г · Ж ${localized.nutrition.fatG} г · В ${localized.nutrition.carbsG} г`
-                        : `Macros: P ${localized.nutrition.proteinG} g · F ${localized.nutrition.fatG} g · C ${localized.nutrition.carbsG} g`}
+                        : `Macros: P ${localized.nutrition.proteinG} g · F ${localized.nutrition.fatG} g · C ${localized.nutrition.carbsG} g`)}
                     </div>
                   </div>
 
@@ -1082,9 +1086,10 @@ export function SummaryStep({
         <MenuEntryDialog initial={editor} recipes={compatibleRecipes} weeklyBudget={weeklyBudget}
           estimateChange={(recipe, servings, draft) => withMenuConflicts(evaluateBudget([...selectionsForEdit, { recipe, servings, day: draft.day }]),
             resolvedEntries.filter(({ entry, conflict }) => conflict && entry.id !== editor.id).length)}
-          onClose={() => setEditor(null)} onSave={(draft) => {
-          saveMenuEntry(draft);
+          onClose={() => setEditor(null)} onSave={async (draft) => {
+          if (!await saveMenuEntry(draft)) return false;
           setEditor(null);
+          return true;
         }} />
       )}
     </div>

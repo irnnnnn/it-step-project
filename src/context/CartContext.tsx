@@ -1,3 +1,4 @@
+import { useCookbook } from '@/src/context/CookbookContext';
 import { isEntityId, isPackageCount, isServingCount } from '@/src/lib/domainValidation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePersonalization } from './PersonalizationContext';
@@ -130,6 +131,7 @@ function datedPantry({ pantryStock: stock, pantryDetails: details, pantryLots: l
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { shopping } = usePersonalization();
+  const { personalCatalog } = useCookbook();
   const { menuEntries, menuWeek, legacyMenuWeek, recipeRestrictions, usePantryForPlan, readPlan } = usePlanner();
   const [state, setState] = useStoredUserState(schema);
   const { cloud, ownsKey } = useUserDataScope();
@@ -179,7 +181,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; };
   }, [hasPlan, catalog]);
 
-  const recipesById = useMemo(() => new Map((catalog ?? []).map((recipe) => [recipe.id, recipe])), [catalog]);
+  const recipesById = useMemo(() => new Map([...(catalog ?? []).map((recipe) => [recipe.id, recipe] as const), ...personalCatalog]),
+    [catalog, personalCatalog]);
   const menuRows = useMemo(() => catalog ? resolveMenuEntries(menuEntries, recipesById, recipeRestrictions, undefined, preparedMenuBatches) : [],
     [menuEntries, catalog, recipesById, recipeRestrictions, preparedMenuBatches]);
   const plan = useMemo(() => getResolvedMenuSelections(menuRows, undefined, preparedMenuBatches), [menuRows, preparedMenuBatches]);

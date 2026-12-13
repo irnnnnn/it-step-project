@@ -106,7 +106,7 @@ for (const recipe of RAW_RECIPES) {
   }
   unique(recipe.steps.map(({ stepNumber }) => stepNumber), `${recipe.id} step IDs`);
   for (const nutrient of ['kcal', 'proteinG', 'fatG', 'carbsG'] as const) {
-    if (!Number.isFinite(recipe.nutrition?.[nutrient]) || recipe.nutrition[nutrient] < 0) {
+    if (!recipe.nutrition || !Number.isFinite(recipe.nutrition[nutrient]) || recipe.nutrition[nutrient] < 0) {
       errors.push(`${recipe.id}: invalid per-serving nutrition for ${nutrient}`);
     }
   }

@@ -118,7 +118,7 @@ export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visi
                       aria-hidden="true"
                     />
                     <span>
-                      {localized.ingredientVariant?.nutrition === 'partial' ? t('КБЖУ потребує уточнення', 'Nutrition needs confirmation')
+                      {!localized.nutrition || localized.ingredientVariant?.nutrition === 'partial' ? t('КБЖУ потребує уточнення', 'Nutrition needs confirmation')
                         : `${nutritionAmount(localized.nutrition.kcal)} ${t('ккал/порц.', 'kcal/serving')}`}
                     </span>
                   </span>
@@ -126,9 +126,9 @@ export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visi
 
                 <div className="mt-2.5 flex items-center justify-between text-xs text-[#5C695F] dark:text-[#A9B8AC] tabular-nums">
                   <span>
-                    {language === 'uk'
+                    {localized.nutrition && (language === 'uk'
                       ? `Б ${nutritionAmount(localized.nutrition.proteinG)} г · Ж ${nutritionAmount(localized.nutrition.fatG)} г · В ${nutritionAmount(localized.nutrition.carbsG)} г`
-                      : `P ${nutritionAmount(localized.nutrition.proteinG)} g · F ${nutritionAmount(localized.nutrition.fatG)} g · C ${nutritionAmount(localized.nutrition.carbsG)} g`}
+                      : `P ${nutritionAmount(localized.nutrition.proteinG)} g · F ${nutritionAmount(localized.nutrition.fatG)} g · C ${nutritionAmount(localized.nutrition.carbsG)} g`)}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-lg bg-[#EDF4EE] dark:bg-[#202A22] px-2.5 py-1 font-semibold text-[#568362] dark:text-[#82B38E] transition-all duration-200 group-hover:bg-[#568362] dark:group-hover:bg-[#639470] group-hover:text-white">
                     <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />

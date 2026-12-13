@@ -71,12 +71,12 @@ export function applyRecipeSubstitutions<T extends RecipeSummary>(recipe: T, cho
 
   const ingredients = [...source.ingredients];
   const englishIngredients = [...source.english.ingredients];
-  const nutrition: RecipeNutrition = { ...source.nutrition };
-  let partial = false;
+  const nutrition: RecipeNutrition | null = source.nutrition ? { ...source.nutrition } : null;
+  let partial = !nutrition;
   for (const { index, rule, amount } of selected) {
     ingredients[index] = { name: rule.name.uk, note: rule.ingredientNote?.uk, amount, ingredientId: rule.to, pantryId: rule.to };
     englishIngredients[index] = { name: rule.name.en, note: rule.ingredientNote?.en };
-    if (rule.nutrition === 'same') continue;
+    if (!nutrition || rule.nutrition === 'same') continue;
     const original = source.ingredients[index].amount;
     if (!rule.nutrition || original?.unit !== 'g' || amount.unit !== 'g') {
       partial = true;
@@ -86,7 +86,7 @@ export function applyRecipeSubstitutions<T extends RecipeSummary>(recipe: T, cho
       nutrition[key] += (rule.nutrition.to[key] * amount.value - rule.nutrition.from[key] * original.value) / (100 * source.baseServings);
     }
   }
-  for (const key of nutritionKeys) {
+  if (nutrition && source.nutrition) for (const key of nutritionKeys) {
     if (!Number.isFinite(nutrition[key]) || nutrition[key] < 0) {
       nutrition[key] = source.nutrition[key];
       partial = true;

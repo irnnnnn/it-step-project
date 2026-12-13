@@ -562,6 +562,21 @@ service cloud.firestore {
           && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
     }
 
+    match /users/{uid}/savedRecipes/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["recipeId","position"])
+        && (entityId(d.recipeId))
+        && (d.position is int && d.position >= 0 && d.position <= 100000)
+        && d.recipeId == id;
+      }
+      allow get: if owner(uid) && entityId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
     match /users/{uid}/collections/{id} {
       function valid(d, id) {
         return d is map
@@ -598,6 +613,36 @@ service cloud.firestore {
         && (entityId(d.recipeId))
         && (d.text is string && d.text.size() >= 1 && d.text.size() <= 12000)
         && d.recipeId == id;
+      }
+      allow get: if owner(uid) && entityId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/personalRecipes/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["content","archived"])
+        && (d.content is string && d.content.size() >= 2 && d.content.size() <= 48000)
+        && (d.archived is bool)
+        && ((id.matches('^own-.*') && d.content.matches('^[{]"kind":"own","recipe":[{].*[}][}]$'))
+        || (id.matches('^ai-.*') && d.content.matches('^[{]"kind":"ai","recipe":[{].*[}][}]$')));
+      }
+      allow get: if owner(uid) && id.matches('^(own|ai)-[a-z0-9-]{1,100}$');
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && id.matches('^(own|ai)-[a-z0-9-]{1,100}$') && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && id.matches('^(own|ai)-[a-z0-9-]{1,100}$') && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/recipeProfiles/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["tags","rating"])
+        && (d.tags is list && d.tags.size() <= 12 && d.tags.toSet().size() == d.tags.size() && (d.tags.size() <= 0 || (d.tags[0] is string && d.tags[0].size() >= 1 && d.tags[0].size() <= 40)) && (d.tags.size() <= 1 || (d.tags[1] is string && d.tags[1].size() >= 1 && d.tags[1].size() <= 40)) && (d.tags.size() <= 2 || (d.tags[2] is string && d.tags[2].size() >= 1 && d.tags[2].size() <= 40)) && (d.tags.size() <= 3 || (d.tags[3] is string && d.tags[3].size() >= 1 && d.tags[3].size() <= 40)) && (d.tags.size() <= 4 || (d.tags[4] is string && d.tags[4].size() >= 1 && d.tags[4].size() <= 40)) && (d.tags.size() <= 5 || (d.tags[5] is string && d.tags[5].size() >= 1 && d.tags[5].size() <= 40)) && (d.tags.size() <= 6 || (d.tags[6] is string && d.tags[6].size() >= 1 && d.tags[6].size() <= 40)) && (d.tags.size() <= 7 || (d.tags[7] is string && d.tags[7].size() >= 1 && d.tags[7].size() <= 40)) && (d.tags.size() <= 8 || (d.tags[8] is string && d.tags[8].size() >= 1 && d.tags[8].size() <= 40)) && (d.tags.size() <= 9 || (d.tags[9] is string && d.tags[9].size() >= 1 && d.tags[9].size() <= 40)) && (d.tags.size() <= 10 || (d.tags[10] is string && d.tags[10].size() >= 1 && d.tags[10].size() <= 40)) && (d.tags.size() <= 11 || (d.tags[11] is string && d.tags[11].size() >= 1 && d.tags[11].size() <= 40)))
+        && (d.rating == null || (d.rating is int && d.rating >= 1 && d.rating <= 5));
       }
       allow get: if owner(uid) && entityId(id);
       allow list: if owner(uid) && paged();

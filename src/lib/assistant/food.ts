@@ -1,3 +1,5 @@
+import { generatedAllergens } from './nutrients';
+export { generatedAllergens, generatedNutrition } from './nutrients';
 import { getIngredient } from '@/src/data/ingredients';
 import { PLANNER_RECIPES, type PlannerRecipe } from '@/src/data/plannerRecipes';
 import { getCompatibleRecipe, type RecipeRestrictions } from '@/src/lib/recipeMatching';
@@ -169,22 +171,11 @@ export function cookingSafety(recipe: GeneratedRecipe, language: 'uk' | 'en') {
   ].filter((tip): tip is string => Boolean(tip));
 }
 
-export function generatedAllergens(recipe: GeneratedRecipe) {
-  return [...new Set(recipe.ingredients.flatMap(({ id }) => getIngredient(id)?.allergens ?? []))];
-}
-
 export function acceptsGenerated(recipe: GeneratedRecipe, restrictions: RecipeRestrictions) {
   return restrictions.selectedDiet === 'no_limits' && (!restrictions.accountDiet || restrictions.accountDiet === 'no_limits') &&
     restrictions.selectedDislikes.length === 0 && !generatedAllergens(recipe).some((allergen) => restrictions.selectedAllergens.includes(allergen)) &&
     !recipe.ingredients.some(({ id }) => restrictions.avoidedIngredients?.includes(id)) &&
     (!restrictions.selectedAppliances || recipe.appliances.every((item) => restrictions.selectedAppliances!.includes(item)));
-}
-
-export function generatedNutrition(recipe: GeneratedRecipe) {
-  if (recipe.ingredients.some(({ id, unit }) => unit !== 'g' || !getIngredient(id)?.nutritionPer100g)) return null;
-  const keys = ['kcal', 'proteinG', 'fatG', 'carbsG'] as const;
-  return Object.fromEntries(keys.map((key) => [key, recipe.ingredients.reduce((sum, item) =>
-    sum + getIngredient(item.id)!.nutritionPer100g![key] * item.quantity / 100 / recipe.servings, 0)]));
 }
 
 export function generatedServingSubstitutions(recipe: GeneratedRecipe, restrictions = emptyRestrictions) {

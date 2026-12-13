@@ -50,7 +50,7 @@ interface PlannerContextValue extends PlannerState {
   commitGeneratedMenu: (expected: MenuEntry[], generated: MenuEntry[], confirmedBudget?: number) => Promise<boolean>;
   selectMenuWeek: (week: string) => void;
   copyPreviousWeek: () => Promise<boolean>;
-  saveMenuEntry: (draft: MenuEntryDraft) => void;
+  saveMenuEntry: (draft: MenuEntryDraft) => Promise<boolean>;
   setRecipeSubstitution: (recipeId: string, index: number, ruleId: string | null) => void;
   setMenuSubstitutions: (entryId: string, update: (choices: NonNullable<MenuEntry['substitutions']>) => NonNullable<MenuEntry['substitutions']>) => void;
   requestAutoFill: () => void;
@@ -210,11 +210,12 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         return saved.menuEntries === copied;
       },
       requestAutoFill: () => setState((prev) => prev.menuWeek === state.menuWeek ? { ...prev, hasInitializedPlan: false } : prev),
-      saveMenuEntry: (draft: MenuEntryDraft) => {
+      saveMenuEntry: async (draft: MenuEntryDraft) => {
         if (!isEntityId(draft.recipeId) || !isServingCount(draft.servings) ||
-            !WEEK_DAYS.some(({ id }) => id === draft.day) || !MEAL_OPTIONS.some(({ id }) => id === draft.meal)) return;
+            !WEEK_DAYS.some(({ id }) => id === draft.day) || !MEAL_OPTIONS.some(({ id }) => id === draft.meal)) return false;
         const id = draft.id ?? (globalThis.crypto?.randomUUID?.() ?? `meal-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-        setState((previous) => {
+        let changed: MenuEntry[] | undefined;
+        const saved = await persist((previous) => {
           if (previous.menuWeek !== state.menuWeek) return previous;
           const existing = previous.menuEntries.find((entry) => entry.id === draft.id);
           if (draft.id && !existing) return previous;
@@ -235,8 +236,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           const menuEntries = updateMenuDraft(previous.menuEntries, {
             ...draft, pinned: existing?.pinned ?? draft.pinned, substitutions: restoreSubstitutionChoices(draft.recipeId, choices),
           }, id);
+          changed = menuEntries;
           return { ...previous, menuEntries, hasInitializedPlan: true };
         });
+        return changed !== undefined && saved.menuEntries === changed;
       },
       setMenuSubstitutions: (entryId, update) => updateMenu((entries) => entries.map((entry) => entry.id === entryId
         ? { ...entry, substitutions: restoreSubstitutionChoices(entry.recipeId, update(entry.substitutions ?? {})) } : entry)),

@@ -1,7 +1,7 @@
 import { accountStorageKey, accountStorageLocalKey, createAccountStorage } from './accountStorage';
 import { createUserRepository, SyncConflictError, UserDataError, type SyncSignal, type UserDataFailure } from './repository';
 import type { FirebaseServices } from './client';
-import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, isLotCollection, signalCollection, type SyncCollection } from './userSchema';
+import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, isLotCollection, isLateCollection, signalCollection, type SyncCollection } from './userSchema';
 import { userStorage, type UserStorage } from '@/src/lib/localStorage';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
@@ -16,6 +16,8 @@ import { classifySyncFailure, OPERATION_AUTO_RETRIES, retryDelay } from './syncI
 import { buildSyncDiagnostics, syncArea } from './syncDiagnostics';
 import { CART_STORAGE_VERSION } from '@/src/lib/cartStorage';
 import { PLANNER_STORAGE_VERSION } from '@/src/lib/plannerStorage';
+import { PERSONAL_RECIPES_KEY } from '@/src/lib/personalRecipes';
+import { assistantRecipesSchema } from '@/src/lib/assistant/storage';
 import { previewGuestImport } from './guestImport';
 import { encodeRecords, isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord, sameValue,
   snapshotChanges, storedReader, SETTINGS_KEYS, SYNC_KEYS, COOKBOOK_KEY, type RecordChange, type RecordResolution, type SnapshotMap, type SyncRecord, type SyncRecordConflict } from './syncRecords';
@@ -73,6 +75,7 @@ type Cache = {
   signal: SyncSignal | null;
   cloud: Record<string, SyncRecord | null>;
   stockRevisions?: Record<string, number>;
+  loadedCookbookCollections?: SyncCollection[];
   snapshots: SnapshotMap;
   operations: Operation[];
   acknowledged?: string[];
@@ -495,6 +498,7 @@ export class CloudSync {
       const changed = SYNC_COLLECTIONS.filter((name) => !isLotCollection(name) && (!cache.synced ||
         (refreshPantry && (name === 'pantry' || name === 'pantryDetails')) ||
         (name === 'pantry' && !cache.stockRevisions) ||
+        (isLateCollection(name) && !cache.loadedCookbookCollections?.includes(name)) ||
         (isSingletonCollection(name) && PERSONAL_COLLECTIONS.some((collection) => collection === name) &&
           !Object.hasOwn(cache.cloud, `${name}/main`)) ||
         (signal?.versions[signalCollection(name)] ?? 0) !== (cache.signal?.versions[signalCollection(name)] ?? 0)));
@@ -522,8 +526,18 @@ export class CloudSync {
           after = page.next;
         } while (after && !this.closed);
       };
-      await Promise.all([...changed.map((name) =>
-        readCollection(name, refreshPantry && (name === 'pantry' || name === 'pantryDetails'))), (async () => {
+      // The cache field keeps its original name so caches written by earlier clients stay readable; it now lists every late collection.
+      const loadedCookbookCollections = new Set(cache.loadedCookbookCollections);
+      await Promise.all([...changed.map(async (name) => {
+        const firstCookbookRead = isLateCollection(name) && !loadedCookbookCollections.has(name);
+        try {
+          await readCollection(name, firstCookbookRead || (refreshPantry && (name === 'pantry' || name === 'pantryDetails')));
+          if (isLateCollection(name)) loadedCookbookCollections.add(name);
+        } catch (error) {
+          // Deployments with older rules can still synchronize existing collections.
+          if (!firstCookbookRead || errorCode(error) !== 'permission-denied') throw error;
+        }
+      }), (async () => {
         if (pantryChanged) {
           try {
             const marker = await this.repo.get('pantryMigration', 'main');
@@ -580,7 +594,7 @@ export class CloudSync {
         if (this.read().raw !== raw) return false;
         const failures = { ...cache.failures };
         if (completed) delete failures[completed];
-        this.persist({ ...cache, synced: true, signal, cloud, stockRevisions, snapshots, operations, failures,
+        this.persist({ ...cache, synced: true, signal, cloud, stockRevisions, loadedCookbookCollections: [...loadedCookbookCollections], snapshots, operations, failures,
           ...(confirmed && completed && { acknowledged: [...(cache.acknowledged ?? []).slice(-23), completed] }) });
         return true;
       });
@@ -1150,7 +1164,7 @@ export class CloudSync {
 }
 
 const guestReviewKey = 'guest-import-dismissed';
-const guestKeys: readonly string[] = [CART_STORAGE_KEY, PLANNER_STORAGE_KEY, COOKBOOK_KEY, ...SETTINGS_KEYS];
+const guestKeys: readonly string[] = [CART_STORAGE_KEY, PLANNER_STORAGE_KEY, COOKBOOK_KEY, PERSONAL_RECIPES_KEY, assistantRecipesSchema.key, ...SETTINGS_KEYS];
 
 function guestSnapshots(): SnapshotMap {
   return Object.fromEntries([...guestKeys, ...enumerateStorageKeys().filter(isCookingKey)].flatMap((key) => {

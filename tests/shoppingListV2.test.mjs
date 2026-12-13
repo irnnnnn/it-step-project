@@ -10,7 +10,7 @@ import {
   summarizeSpending, summarizeTrip, TRIP_LIMIT,
 } from '../src/lib/shoppingTrips.ts';
 import { encodeRecords, projectSnapshots, rawSnapshot, snapshotChanges } from '../src/lib/firebase/syncRecords.ts';
-import { matchesUserDocument, signalCollection, SIGNAL_COLLECTIONS } from '../src/lib/firebase/userSchema.ts';
+import { COOKBOOK_COLLECTIONS, isLateCollection, matchesUserDocument, PURCHASE_COLLECTIONS, signalCollection, SIGNAL_COLLECTIONS, SYNC_COLLECTIONS } from '../src/lib/firebase/userSchema.ts';
 
 const week = '2026-12-07';
 const now = new Date('2026-12-13T10:00:00.000Z');
@@ -201,4 +201,15 @@ test('prices and history sync as separate records under the shopping signal and 
   assert.deepEqual(changes.map(({ after }) => after.collection), ['shoppingPurchases']);
   assert.equal(changes[0].after.data.totalKopecks, 4800);
   assert.equal(matchesUserDocument({ collection: 'shoppingTripItems', id: 'abc', data: { ...shopping.find(({ collection }) => collection === 'shoppingTripItems').data, unit: null } }), false);
+});
+
+test('shopping and cookbook collections from parallel stages coexist and tolerate older deployed rules', () => {
+  for (const name of [...PURCHASE_COLLECTIONS, ...COOKBOOK_COLLECTIONS]) {
+    assert.ok(SYNC_COLLECTIONS.includes(name), `${name} is synchronized`);
+    assert.ok(isLateCollection(name), `${name} first read tolerates rules deployed before it existed`);
+  }
+  assert.equal(new Set(SYNC_COLLECTIONS).size, SYNC_COLLECTIONS.length, 'no collection is listed twice');
+  for (const name of PURCHASE_COLLECTIONS) assert.equal(signalCollection(name), 'shoppingItems');
+  for (const name of COOKBOOK_COLLECTIONS) assert.equal(signalCollection(name), 'collections');
+  for (const name of SIGNAL_COLLECTIONS) assert.ok(!isLateCollection(name), `${name} is required by every deployed rules version`);
 });

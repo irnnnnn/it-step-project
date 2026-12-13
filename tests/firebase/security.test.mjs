@@ -920,3 +920,32 @@ test('actual prices and purchase history are owner-only, validated and synced th
   await assertFails(setDoc(path(alice, 'alice', 'shoppingTripItems', 'unknown-store'), envelope({ ...item, source: 'receipt' })));
   await assertSucceeds(setDoc(path(alice, 'alice', 'shoppingTripItems', 'unknown-price'), envelope({ ...item, totalKopecks: null, amount: null, unit: null })));
 });
+
+test('cookbook records are UID-scoped, bounded, and use the existing collections sync signal', async () => {
+  const alice = user('alice');
+  const bob = user('bob');
+  const guest = env.unauthenticatedContext().firestore();
+  const id = 'own-family';
+  const aliceRecipe = path(alice, 'alice', 'personalRecipes', id);
+  const content = JSON.stringify({ kind: 'own', recipe: { title: 'Family recipe', description: '', meal: 'dinner',
+    dishType: 'main', servings: 2, prepMinutes: 5, cookMinutes: null, difficulty: 'easy',
+    ingredients: [{ name: 'Potatoes', ingredientId: 'potato', amount: { value: 300, unit: 'g' } }],
+    steps: [{ stepNumber: '1', instruction: 'Prepare the potatoes.' }], appliances: [], sourceId: null, useSourceImage: false } });
+  const recipe = { collection: 'personalRecipes', id, data: { archived: false, content } };
+  const profile = { collection: 'recipeProfiles', id, data: { tags: ['Family'], rating: 5 } };
+  const saved = { collection: 'savedRecipes', id: 'ukrainian-borscht', data: { recipeId: 'ukrainian-borscht', position: 0 } };
+  const repo = repository(alice);
+  await assertSucceeds(repo.applySync([recipe, profile, saved].map((after) => ({ before: null, after })), { operationId: 'book-create' }));
+  assert.equal((await repo.readSignal()).versions.collections, 1);
+  await assertSucceeds(getDoc(aliceRecipe));
+  await assertSucceeds(getDocs(query(collection(alice, 'users/alice/personalRecipes'), limit(20))));
+  await assertFails(getDocs(collection(alice, 'users/alice/personalRecipes')));
+  await assertFails(getDoc(path(bob, 'alice', 'personalRecipes', id)));
+  await assertFails(getDoc(path(guest, 'alice', 'recipeProfiles', id)));
+  await assertFails(setDoc(path(bob, 'alice', 'personalRecipes', 'own-other'), envelope(recipe.data)));
+  await assertFails(setDoc(path(alice, 'alice', 'personalRecipes', 'own-oversize'), envelope({ ...recipe.data, content: 'x'.repeat(48001) })));
+  await assertFails(setDoc(path(alice, 'alice', 'recipeProfiles', 'own-invalid'), envelope({ rating: 6, tags: ['Family'] })));
+  const archived = { ...recipe, data: { ...recipe.data, archived: true } };
+  await assertSucceeds(repo.applySync([{ before: recipe, after: archived }], { operationId: 'book-archive' }));
+  assert.equal((await repo.get('personalRecipes', id)).data.archived, true);
+});

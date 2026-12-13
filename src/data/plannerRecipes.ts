@@ -31,6 +31,7 @@ export interface PlannerRecipe extends RecipeSummary {
   appliances: KitchenApplianceId[];
   alternatives?: RecipeAlternative[];
   pantryIds: string[];
+  personalSource?: 'own' | 'ai';
   detailBatch?: number;
   stepNumbers?: string[];
 }

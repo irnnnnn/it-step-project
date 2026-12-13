@@ -1,5 +1,8 @@
 import { CART_READ_VERSIONS, CART_STORAGE_KEY, CART_STORAGE_VERSION, restoreCart } from '@/src/lib/cartStorage';
 import { restoreCookbook } from '@/src/lib/cookbook';
+import { assistantRecipesSchema } from '@/src/lib/assistant/storage';
+import { migrateAssistantRecipes } from '@/src/lib/legacyAssistantRecipes';
+import { PERSONAL_RECIPES_KEY, encodePersonalRecipe, restorePersonalRecipes } from '@/src/lib/personalRecipes';
 import { isEntityId } from '@/src/lib/domainValidation';
 import { getStoredVersion, isCompatibleStoredState, parseStoredState, preservesSavedValues, type UserStorage } from '@/src/lib/localStorage';
 import { normalizeStock } from '@/src/lib/measurementUnits';
@@ -58,6 +61,8 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
   const savedPlanner = snapshot(PLANNER_STORAGE_KEY, PLANNER_READ_VERSIONS);
   const savedCart = snapshot(CART_STORAGE_KEY, CART_READ_VERSIONS);
   const savedCookbook = snapshot('smakota-cookbook', [1]);
+  const savedPersonal = snapshot(PERSONAL_RECIPES_KEY, [1]);
+  const legacyAssistant = snapshot(assistantRecipesSchema.key, assistantRecipesSchema.versions);
   const language = read('smakota-lang');
   const theme = read('smakota-theme');
   const shoppingView = read('smakota-shopping-view');
@@ -66,10 +71,12 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
   const cart = restoreCart(savedCart?.data ?? {});
   const damagedLots = savedCart?.data.pantryLots != null && cart.pantryLots === null;
   const cookbook = restoreCookbook(savedCookbook?.data);
+  const personal = restorePersonalRecipes(savedPersonal?.data);
   for (const [source, saved, restored, version] of [
     [PLANNER_STORAGE_KEY, savedPlanner, planner, PLANNER_STORAGE_VERSION],
     [CART_STORAGE_KEY, savedCart, cart, CART_STORAGE_VERSION],
     ['smakota-cookbook', savedCookbook, cookbook, 1],
+    [PERSONAL_RECIPES_KEY, savedPersonal, personal, 1],
   ] as const) {
     if (saved?.version === version && !preservesSavedValues(restored, saved.data)) issues.push({ source, reason: 'needs-review' });
   }
@@ -212,6 +219,12 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
     await addSubstitutions(dish.recipeId, dish.menuSubstitutions, { week: null, entryId: null, historyId });
   }
 
+  const migratedAi = legacyAssistant ? await migrateAssistantRecipes(legacyAssistant.data) : {};
+  for (const [id, entry] of Object.entries({ ...migratedAi, ...personal.recipes })) {
+    add({ collection: 'personalRecipes', id, data: { content: encodePersonalRecipe(entry), archived: entry.archived } });
+  }
+  for (const [id, profile] of Object.entries(personal.profiles)) add({ collection: 'recipeProfiles', id, data: profile });
+  for (const [position, recipeId] of (cookbook.libraryIds ?? []).entries()) add({ collection: 'savedRecipes', id: recipeId, data: { recipeId, position } });
   for (const [position, recipeId] of cookbook.favoriteIds.entries()) add({ collection: 'favorites', id: recipeId, data: { recipeId, position } });
   for (const [recipeId, text] of Object.entries(cookbook.notes)) add({ collection: 'recipeNotes', id: recipeId, data: { recipeId, text } });
   for (const [position, group] of cookbook.collections.entries()) {

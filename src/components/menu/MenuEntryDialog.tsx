@@ -23,7 +23,7 @@ interface MenuEntryDialogProps {
   estimateChange: (recipe: PlannerRecipe, servings: number, draft: MenuEntryDraft) => MenuBudgetQuote;
   isValidPlacement?: (draft: MenuEntryDraft) => boolean;
   isSuggestedSwap?: (recipe: PlannerRecipe, meal: MealTypeId) => boolean;
-  onSave: (draft: MenuEntryDraft) => void;
+  onSave: (draft: MenuEntryDraft) => boolean | Promise<boolean>;
   onClose: () => void;
 }
 
@@ -36,6 +36,8 @@ export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, e
   const [search, setSearch] = useState('');
   const [confirmedChange, setConfirmedChange] = useState('');
   const [useLeftover, setUseLeftover] = useState(Boolean(initial.leftoverOf));
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const query = search.trim().toLowerCase().replaceAll('’', "'");
   const days = WEEK_DAYS.map((item) => localizeWeekDay(item, language));
   const meals = MEAL_OPTIONS.map((item) => localizeMeal(item, language));
@@ -70,15 +72,19 @@ export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, e
   const changeKey = `${recipeId}/${day}/${meal}/${useLeftover}/${quantity}/${quote?.amountUah}/${quote?.unresolved}/${quote?.conflicts}/${weeklyBudget}`;
   const valid = Boolean(draft && validPlacement && (!needsConfirmation || changeKey === confirmedChange));
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (valid && draft) onSave(draft);
+    if (!valid || !draft || saving) return;
+    setSaving(true);
+    setSaveError(false);
+    try { setSaveError(!await onSave(draft)); }
+    finally { setSaving(false); }
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <DialogContent className="max-w-lg">
-        <form onSubmit={submit} className="space-y-5 overflow-y-auto p-5 sm:p-7">
+        <form onSubmit={(event) => { void submit(event); }} className="space-y-5 overflow-y-auto p-5 sm:p-7">
           <div className="space-y-1.5 pr-10">
             <DialogTitle>{initial.id ? t('Змінити страву в меню', 'Edit planned dish') : t('Додати страву до меню', 'Add a dish to the menu')}</DialogTitle>
             <DialogDescription>{fixedRecipe && chosenRecipe ? recipeTitle(chosenRecipe)
@@ -161,9 +167,10 @@ export function MenuEntryDialog({ initial, recipes, fixedRecipe, weeklyBudget, e
             </label>
           )}
 
+          {saveError && <p role="alert" className="text-sm text-destructive">{t('Страву не збережено. Повторіть спробу.', 'Could not save the dish. Try again.')}</p>}
           <div className="flex flex-wrap justify-end gap-2 border-t border-[#E3EAE4] pt-4 dark:border-[#2A372D]">
-            <Button type="button" variant="secondary" size="sm" onClick={onClose}>{t('Скасувати', 'Cancel')}</Button>
-            <Button type="submit" size="sm" disabled={!valid}>
+            <Button type="button" variant="secondary" size="sm" disabled={saving} onClick={onClose}>{t('Скасувати', 'Cancel')}</Button>
+            <Button type="submit" size="sm" disabled={!valid || saving}>
               {initial.id ? t('Зберегти зміни', 'Save changes') : t('Додати до меню', 'Add to menu')}
             </Button>
           </div>

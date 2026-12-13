@@ -31,7 +31,7 @@ export function PersonalHome({ onNavigate, onSelectRecipe, signedIn }: {
   const name = useAccountName();
   const { language, t } = useSettings();
   const { food, recent } = usePersonalization();
-  const { cookbook } = useCookbook();
+  const { cookbook, personal, personalCatalog } = useCookbook();
   const { menuWeek, legacyMenuWeek, menuEntries, savedMenuWeeks, weeklyBudget, recipeRestrictions, recipeSubstitutions } = usePlanner();
   const { pantryStock, pantryDetails, selectedStore, shoppingFinance, planLoading, planUnavailable, menuConflictCount, cookingHistory } = useCart();
   const restrictions = useMemo(() => accountRecipeRestrictions(recipeRestrictions, food, true), [recipeRestrictions, food]);
@@ -40,7 +40,8 @@ export function PersonalHome({ onNavigate, onSelectRecipe, signedIn }: {
 
   function compatibleRecipes(ids: readonly string[]) {
     const recipes = ids.flatMap((id) => {
-      const recipe = catalog.get(id);
+      if (personal.recipes[id]?.archived) return [];
+      const recipe = catalog.get(id) ?? personalCatalog.get(id);
       return recipe ? [applyRecipeSubstitutions(recipe, recipeSubstitutions[id], restrictions)] : [];
     });
     const compatible = filterRecipeCatalog(buildRecipeCatalog(recipes, pantryStock, selectedStore ?? SUPERMARKETS[0]),
@@ -57,7 +58,7 @@ export function PersonalHome({ onNavigate, onSelectRecipe, signedIn }: {
     .flatMap(([week, { entries }]) => {
       const cooked = getCookedMenuBatches(cookingHistory, week, legacyMenuWeek);
       return entries.flatMap((entry) => {
-        const recipe = catalog.get(entry.recipeId);
+        const recipe = catalog.get(entry.recipeId) ?? personalCatalog.get(entry.recipeId);
         const day = menuDate(week, entry.day);
         return recipe && cooked.get(entry.id)?.recipeId !== entry.recipeId &&
           day.toISOString().slice(0, 10) >= today ? [{ day, entry, recipe }] : [];

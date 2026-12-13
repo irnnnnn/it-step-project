@@ -127,7 +127,7 @@ export function FeaturedRecipesSection({
                             aria-hidden="true"
                           />
                           <span>
-                            {localized.nutrition.kcal.toLocaleString(language, { maximumFractionDigits: 1 })} {t('ккал', 'kcal')}
+                            {localized.nutrition ? `${localized.nutrition.kcal.toLocaleString(language, { maximumFractionDigits: 1 })} ${t('ккал', 'kcal')}` : '—'}
                           </span>
                         </span>
                       </div>

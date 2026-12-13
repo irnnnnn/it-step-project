@@ -18,7 +18,7 @@ import { calculateGroceries, groceryNeedLabel, type GroceryNeed } from '@/src/li
 import { createGroceryQuote } from '@/src/lib/menuBudget';
 import { getMenuSlots, getRecipeMenuDraft, type MenuEntry } from '@/src/lib/mealPlan';
 import { formatMenuWeek } from '@/src/lib/menuWeeks';
-import { useStoredUserState } from '@/src/context/useStoredUserState';
+import { useCookbook } from '@/src/context/CookbookContext';
 import { getSubstituteAmount, getSubstituteStock } from '@/src/lib/recipeSubstitutions';
 import { formatIngredientAmount, formatServings } from '@/src/lib/recipePortions';
 import { estimateQuantityInUnit, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
@@ -27,7 +27,6 @@ import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import type { AppRoute } from '@/src/types/navigation';
 import { replyDrafts, type Intent, type Reply } from '@/src/lib/assistant/contract';
 import { acceptsGenerated, assistantCatalog, compatible, mergeRestrictions, standaloneSubstitutions, verifiedSubstitutions } from '@/src/lib/assistant/food';
-import { assistantRecipesSchema } from '@/src/lib/assistant/storage';
 import { buildAssistantMenu } from '@/src/lib/assistant/planning';
 import { GeneratedRecipeCard } from './GeneratedRecipe';
 
@@ -162,8 +161,9 @@ function MenuPreview({ plan, restrictions, onNavigate }: { plan: NonNullable<Rep
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<boolean>();
   const [committed, setCommitted] = useState<ReturnType<typeof buildAssistantMenu>>();
-  const calculated = useMemo(() => show && !committed ? buildAssistantMenu(plan, restrictions, planner, cart, profile, model) : null,
-    [show, committed, plan, restrictions, planner, cart, profile, model]);
+  const { personalCatalog } = useCookbook();
+  const calculated = useMemo(() => show && !committed ? buildAssistantMenu(plan, restrictions, planner, cart, profile, model, personalCatalog) : null,
+    [show, committed, plan, restrictions, planner, cart, profile, model, personalCatalog]);
   const preview = committed ?? calculated;
   if (!preview) return <Button variant="outline" onClick={() => setShow(true)}>{t('Розрахувати попереднє меню', 'Calculate menu preview')}</Button>;
   const { added, draft, quote, budget, store, coverage, mealsPreview } = preview;
@@ -197,7 +197,7 @@ function MenuPreview({ plan, restrictions, onNavigate }: { plan: NonNullable<Rep
         <h4 className="font-medium">{localizeWeekDay(WEEK_DAYS.find((item) => item.id === day)!, language).fullLabel} · {
           localizeMeal(MEAL_OPTIONS.find((item) => item.id === meal)!, language).label}</h4>
         {dishes.length ? <ul className="space-y-1">{dishes.map(({ entry, isNew }) => {
-          const recipe = assistantCatalog.get(entry.recipeId);
+          const recipe = assistantCatalog.get(entry.recipeId) ?? personalCatalog.get(entry.recipeId);
           return <li key={entry.id} className="flex flex-wrap items-baseline gap-x-2">
             <span>{recipe ? t(recipe.title, recipe.english.title) : t('Рецепт недоступний', 'Recipe unavailable')}</span>
             <span className="text-muted-foreground">{formatServings(entry.servings, language)} · {isNew
@@ -292,7 +292,7 @@ function Substitutions({ reply }: { reply: Reply }) {
 export function AssistantActions({ reply, intent, onNavigate }: { reply: Reply; intent: Intent; onNavigate: (route: AppRoute) => void }) {
   const { t } = useSettings();
   const { recipeRestrictions } = usePlanner();
-  const [, update] = useStoredUserState(assistantRecipesSchema);
+  const { saveAiRecipe } = useCookbook();
   const restrictions = mergeRestrictions(recipeRestrictions, reply.restrictions);
   const cards = reply.recipeIds.flatMap((id) => {
     const recipe = assistantCatalog.get(id);
@@ -314,12 +314,7 @@ export function AssistantActions({ reply, intent, onNavigate }: { reply: Reply; 
     {cards.map((recipe) => <CatalogCard recipe={recipe} servings={reply.servings} key={recipe.id} onNavigate={onNavigate} />)}
     {drafts.map((generated) =>
       <GeneratedRecipeCard recipe={generated} key={generated.title} restrictions={restrictions} onOpenCookbook={() => onNavigate('/cookbook')}
-        onSave={async (draft) => {
-      const id = crypto.randomUUID();
-      const sameRecipe = (item: { recipe: typeof draft }) => JSON.stringify(item.recipe) === JSON.stringify(draft);
-      return (await update((previous) => previous.recipes.length >= 60 || previous.recipes.some(sameRecipe) ? previous :
-        { recipes: [{ id, recipe: draft }, ...previous.recipes] })).recipes.some(sameRecipe);
-    }} />)}
+        onSave={saveAiRecipe} />)}
     {intent === 'plan' && (reply.plan ? <MenuPreview plan={reply.plan} restrictions={reply.restrictions} onNavigate={onNavigate} /> :
       <p>{t('Вкажи кількість днів або прийоми їжі, які потрібно запланувати.', 'Tell me how many days or which meals to plan.')}</p>)}
     {intent === 'shopping' && <BasketOverview onNavigate={onNavigate} />}
