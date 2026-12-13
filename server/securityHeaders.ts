@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { OCR_WORKER_PATH } from '../src/lib/receipts/assetPaths';
 
 const defaultAuthDomain = 'smakota2026-9ab79.firebaseapp.com';
 // SHA-256 of the inline language and theme bootstrap in index.html.
@@ -17,6 +18,7 @@ export function productionSecurityHeaders(env: NodeJS.ProcessEnv): RequestHandle
     "default-src 'self'",
     "base-uri 'none'",
     "object-src 'none'",
+    "worker-src 'self'",
     "form-action 'self'",
     "frame-ancestors 'self' https://aistudio.google.com",
     `script-src 'self' ${themeBootstrap} https://apis.google.com https://www.gstatic.com/recaptcha/ ${recaptcha.join(' ')}`,
@@ -29,9 +31,13 @@ export function productionSecurityHeaders(env: NodeJS.ProcessEnv): RequestHandle
   const publicPolicy = policy(false);
   const localPolicy = demo ? policy(true) : publicPolicy;
 
+  // A worker loaded from an HTTP resource has its own CSP. Allow WASM only
+  // there; the page policy still forbids compiling WebAssembly and evaluating JS.
+  const ocrWorkerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'";
   return (req, res, next) => {
     res.set({
-      'Content-Security-Policy': demo && ['localhost', '127.0.0.1'].includes(req.hostname) ? localPolicy : publicPolicy,
+      'Content-Security-Policy': req.path === OCR_WORKER_PATH ? ocrWorkerPolicy
+        : demo && ['localhost', '127.0.0.1'].includes(req.hostname) ? localPolicy : publicPolicy,
       'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
       'Referrer-Policy': 'strict-origin-when-cross-origin',

@@ -183,3 +183,22 @@ test('only JPEG, PNG and WebP images up to 15 MB are accepted', () => {
   assert.equal(checkReceiptImage({ type: 'image/png', size: 0 }), 'empty');
   assert.equal(checkReceiptImage({ type: 'image/png', size: 16 * 1024 * 1024 }), 'size');
 });
+
+test('named refunds and explicit cancellations never add pantry lots', () => {
+  const result = parseReceiptText(fixture('adjustment-style'));
+  assert.equal(result.total, 170);
+  assert.equal(result.linesTotal, 170);
+  assert.deepEqual(result.warnings, ['adjusted-items']);
+  assert.deepEqual(summary(fixture('adjustment-style')), [
+    ['chicken_fillet', kg(0.5)], ['potato', kg(0.5)], ['sour_cream', g(350)], ['eggs', pcs(20)],
+  ]);
+
+  const partial = parseReceiptText([
+    'АТБ', 'КЕФІР 900Г 2 x 40,00 80,00', 'КЕФІР 900Г', '−1 x 40,00 −40,00',
+    'ЯБЛУКА 30,00', 'СКАСУВАННЯ ЯБЛУКА 30,00', 'МОЛОКО 1Л -45,00', 'СУМА -5,00',
+  ].join('\n'));
+  assert.equal(partial.lines.length, 0);
+  assert.equal(partial.total, -5);
+  assert.equal(partial.linesTotal, -5);
+  assert.ok(partial.warnings.includes('adjusted-items'));
+});
