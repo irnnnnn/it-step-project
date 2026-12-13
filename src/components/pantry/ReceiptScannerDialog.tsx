@@ -149,7 +149,8 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     } catch (error) {
       if (controller.signal.aborted) return;
       const reason = error instanceof OcrError ? error.reason : 'engine';
-      setProblem(reason === 'image' ? ['Не вдалося відкрити зображення. Спробуйте інше фото.', 'The image could not be opened. Try another photo.']
+      setProblem(reason === 'blocked' ? ['Розпізнавання фото вимкнене налаштуваннями безпеки цього сайту. Вставте текст чека — він обробляється так само.', 'Photo recognition is switched off by this site’s security settings. Paste the receipt text instead — it is processed the same way.']
+        : reason === 'image' ? ['Не вдалося відкрити зображення. Спробуйте інше фото.', 'The image could not be opened. Try another photo.']
         : reason === 'empty' ? ['На фото не знайдено тексту. Сфотографуйте чек ближче або поверніть зображення.', 'No text was found. Take a closer photo or rotate the image.']
           : ['Не вдалося запустити розпізнавання на цьому пристрої. Перевірте з’єднання для першого завантаження або вставте текст чека.', 'Recognition could not start on this device. Check the connection for the first download or paste the receipt text.']);
       setStep('upload');

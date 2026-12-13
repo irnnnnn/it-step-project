@@ -36,7 +36,7 @@ export interface OcrResult {
 }
 
 export class OcrError extends Error {
-  constructor(readonly reason: 'cancelled' | 'image' | 'engine' | 'empty', options?: { cause?: unknown }) {
+  constructor(readonly reason: 'cancelled' | 'image' | 'engine' | 'empty' | 'blocked', options?: { cause?: unknown }) {
     super(reason, options);
     this.name = 'OcrError';
   }
@@ -49,6 +49,33 @@ function corePath() {
   let simd = false;
   try { simd = WebAssembly.validate(SIMD_PROBE); } catch { simd = false; }
   return `${OCR_BASE}${simd ? 'tesseract-core-simd-lstm' : 'tesseract-core-lstm'}.js`;
+}
+
+/**
+ * WebAssembly may be switched off by the site's Content-Security-Policy (it needs 'wasm-unsafe-eval').
+ * Compiling an empty module is enough to find out; the worker gets the same policy.
+ */
+export function canCompileWebAssembly() {
+  try {
+    new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Downloading ~8 MB on first use can be slow; a worker that never answers must not leave the user waiting. */
+const LOAD_TIMEOUT_MS = 120_000;
+const RECOGNITION_TIMEOUT_MS = 120_000;
+
+function within<T>(promise: Promise<T>, ms: number, onTimeout: () => void): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => { onTimeout(); reject(new OcrError('engine')); }, ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 /** Longest side after scaling. Enough for receipt print at ~300 dpi while keeping phone memory in check. */
@@ -118,6 +145,7 @@ export async function recognizeReceiptImage(
   const started = performance.now();
   const cancelled = () => new OcrError('cancelled');
   if (signal?.aborted) throw cancelled();
+  if (typeof WebAssembly !== 'object' || !canCompileWebAssembly()) throw new OcrError('blocked');
   onProgress?.({ stage: 'preparing', progress: 0 });
   const canvas = await prepareReceiptImage(image, rotation);
   if (signal?.aborted) throw cancelled();
@@ -133,17 +161,21 @@ export async function recognizeReceiptImage(
   };
   signal?.addEventListener('abort', abort, { once: true });
   try {
-    worker = await createWorker(['ukr', 'eng'], OEM.LSTM_ONLY, {
+    let failed: ((error: unknown) => void) | undefined;
+    const crashed = new Promise<never>((_, reject) => { failed = reject; });
+    crashed.catch(() => undefined);
+    worker = await within(Promise.race([crashed, createWorker(['ukr', 'eng'], OEM.LSTM_ONLY, {
       workerPath: `${OCR_BASE}worker.min.js`, corePath: corePath(), langPath: OCR_BASE.replace(/\/$/u, ''),
       workerBlobURL: false, gzip: true, cacheMethod: 'write',
+      errorHandler: (error: unknown) => failed?.(error),
       logger: ({ status, progress }) => {
         if (status === 'recognizing text') onProgress?.({ stage: 'recognizing', progress });
         else onProgress?.({ stage: 'loading', progress: Number.isFinite(progress) ? progress : 0 });
       },
-    });
+    })]), LOAD_TIMEOUT_MS, abort);
     if (aborted) throw cancelled();
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: '1', user_defined_dpi: '300' });
-    const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
+    const { data } = await within(Promise.race([crashed, worker.recognize(canvas, {}, { text: true, blocks: true })]), RECOGNITION_TIMEOUT_MS, abort);
     if (aborted) throw cancelled();
     const lines = (data.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) =>
       paragraph.lines.map((line) => ({ text: line.text.replace(/\s+$/u, ''), confidence: Math.round(line.confidence) }))));
