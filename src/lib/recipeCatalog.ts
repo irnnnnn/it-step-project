@@ -17,7 +17,7 @@ import type { UserPayload } from '@/src/lib/firebase/userSchema';
 import { personalRecipeScore } from '@/src/lib/accountPlanning';
 import { DEFAULT_MENU_PREFERENCES, fitsMenuPreferences } from '@/src/lib/menuPreferences';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
-import { getRecipeSearchIndex, prepareRecipeSearch, rankRecipeSearch } from '@/src/lib/recipeSearch';
+import { getRecipeSearchIndex, prepareRecipeQuery, rankRecipeSearch } from '@/src/lib/recipeSearch';
 import type { Recommendation } from '@/src/lib/recommendations';
 
 const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
@@ -198,10 +198,10 @@ export function filterRecipeCatalog(
   goal?: UserPayload<'nutritionGoals'>['goal'],
   recommend?: (recipe: PlannerRecipe, match: CatalogEntry) => Recommendation | null,
 ) {
-  const query = prepareRecipeSearch(search);
+  const query = prepareRecipeQuery(search);
   const hasPantryMatches = filters.theme === 'pantry' && hasMeasuredPantryMatches(catalog);
   let blockedByPreferences = false;
-  const ranks: CatalogEntry[][] = [[], [], [], []];
+  const ranks: CatalogEntry[][] = [[], [], [], [], [], []];
   const personalized = recommend && isPersonalRecipeSort(sort) ? recommend : undefined;
   for (const entry of personalized ? catalog : orderCatalog(catalog, sort)) {
     const { recipe, collection, price, totalMinutes, missingIngredients, fullyCovered } = entry;

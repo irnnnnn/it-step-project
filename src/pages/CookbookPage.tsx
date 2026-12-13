@@ -12,7 +12,7 @@ import { getResolvedMenuSelections, resolveMenuEntries, getMenuSlots, getRecipeM
 import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
 import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
-import { getRecipeSearchFields, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
+import { getRecipeSearchFields, getRecipeSearchIndex, normalizeRecipeSearch, prepareRecipeQuery, rankRecipeSearch } from '@/src/lib/recipeSearch';
 import { cn } from '@/src/lib/utils';
 import type { AppRoute } from '@/src/types/navigation';
 import { FoodImage } from '@/src/components/common/FoodImage';
@@ -55,10 +55,11 @@ export function CookbookPage({ onNavigate }: { onNavigate: (route: AppRoute) => 
   const visibleIds = activeCollection?.recipeIds.filter((id) => catalog.has(id))
     ?? (activeView === 'favorites' ? favoriteIds : savedIds);
   const query = normalizeRecipeSearch(search);
+  const wordQuery = prepareRecipeQuery(search);
   const recipes = visibleIds.flatMap((id) => {
     const recipe = catalog.get(id);
     if (!recipe) return [];
-    if (!query || searchFields.get(id)?.some((field) => field.includes(query)) ||
+    if (!query || searchFields.get(id)?.some((field) => field.includes(query)) || rankRecipeSearch(getRecipeSearchIndex(recipe), wordQuery) !== null ||
       normalizeRecipeSearch(cookbook.notes[id] ?? '').includes(query)) return [recipe];
     return [];
   });

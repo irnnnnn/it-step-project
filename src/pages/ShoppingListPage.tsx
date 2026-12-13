@@ -22,6 +22,7 @@ import { ShoppingFinance } from '@/src/components/shopping/ShoppingFinance';
 import { formatBudgetMoney } from '@/src/components/menu/MenuBudgetStatus';
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { ingredientSearchNames, normalizeRecipeSearch } from '@/src/lib/recipeSearch';
+import { recognizeIngredientIds } from '@/src/lib/food/lexicon';
 import { formatMenuWeek } from '@/src/lib/menuWeeks';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { pantryShoppingGroups, shoppingGroup, shoppingGroups } from '@/src/lib/shoppingCategories';
@@ -296,7 +297,8 @@ function QuickAddProduct({ store }: { store: SupermarketInfo }) {
   const normalized = normalizeRecipeSearch(query);
   const inCart = new Set(cartItems.map(({ product }) => product.id));
   const products = store.products.filter((product) => !inCart.has(product.id));
-  const matching = products.filter((product) =>
+  const named = new Set(normalized ? recognizeIngredientIds(query) : []);
+  const matching = products.filter((product) => (product.pantryMatchId && named.has(product.pantryMatchId)) ||
     [product.name, localizeProduct(product, 'en').name, ...ingredientSearchNames(product.pantryMatchId)]
       .some((name) => normalizeRecipeSearch(name).includes(normalized)));
   const selected = matching.find(({ id }) => id === productId) ?? matching[0];

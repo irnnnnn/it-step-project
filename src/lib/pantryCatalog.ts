@@ -1,6 +1,8 @@
 import { HOME_PANTRY_CATEGORIES, HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { localizePantryCategory, localizePantryItem } from '@/src/data/translations';
 import { normalizeRecipeSearch, ingredientSearchNames } from '@/src/lib/recipeSearch';
+import { recognizeFood, recognizeFoodTokens } from '@/src/lib/food/lexicon';
+import { foodTokens } from '@/src/lib/food/normalize';
 import type { AppLanguage } from '@/src/context/SettingsContext';
 import type { HomePantryItem } from '@/src/types/supermarket';
 
@@ -15,6 +17,25 @@ const commonIds = [
 const byId = new Map(HOME_PANTRY_ITEMS.map((item) => [item.id, item]));
 const matchText = (text: string) => normalizeRecipeSearch(text).replaceAll(/[^\p{L}\p{N}']+/gu, ' ').trim();
 const searchFields = new Map(HOME_PANTRY_ITEMS.map((item) => [item.id, [item.id, ...ingredientSearchNames(item.id)].map(matchText)]));
+const mentionCache = new Map<string, readonly string[]>();
+/** Products named inside another product's name (potato in «Вареники з картоплею»). */
+function nameMentions(id: string, latin: boolean) {
+  const key = (latin ? 'en:' : 'uk:') + id;
+  let ids = mentionCache.get(key);
+  if (!ids) {
+    const found = new Set<string>();
+    // Read names in the query's script only: «масло» should not reach peanut butter through "butter".
+    for (const field of (searchFields.get(id) ?? []).slice(1).filter((name) => /\p{Script=Latin}/u.test(name) === latin)) {
+      const tokens = foodTokens(field);
+      // Skip the product's own full name; read the words inside it.
+      for (let start = 1; start < tokens.length; start++) for (const { concepts } of recognizeFoodTokens(tokens.slice(start))) {
+        for (const concept of concepts) if (!concept.category && concept.ids.length === 1 && concept.ids[0] !== id) found.add(concept.ids[0]);
+      }
+    }
+    mentionCache.set(key, ids = [...found]);
+  }
+  return ids;
+}
 const cyrillic = /^\p{Script=Cyrillic}+$/u;
 const ending = /(?:ами|ями|ого|ому|ими|ій|ий|ою|ею|ів|ей|ах|ях|ам|ям|а|я|і|и|у|ю|е)$/u;
 
@@ -35,10 +56,26 @@ function differsByOne(word: string, candidate: string) {
     (left[0] === right[1] && left[1] === right[0] && left.slice(2) === right.slice(2));
 }
 
+/**
+ * Product search: exact names first, then products recognised from the query's word forms and synonyms
+ * («картоплю», «яєць», «буряком»), then names containing the typed words, then a near spelling.
+ */
 export function searchPantryItems(query: string, items: readonly HomePantryItem[] = HOME_PANTRY_ITEMS) {
   const terms = matchText(query).split(' ').filter(Boolean);
-  const exact = items.filter((item) => searchFields.get(item.id)?.some((field) => terms.every((word) => field.includes(word))));
-  if (exact.length || !terms.length) return exact;
+  const contains = items.filter((item) => searchFields.get(item.id)?.some((field) => terms.every((word) => field.includes(word))));
+  if (!terms.length) return contains;
+  const phrase = terms.join(' ');
+  const exact = items.filter((item) => searchFields.get(item.id)?.includes(phrase));
+  const mentions = recognizeFood(query);
+  const tokens = foodTokens(query);
+  // Use product recognition only when it explains the whole query (all words are product names).
+  const covered = mentions.reduce((sum, { start, end }) => sum + end - start, 0) === tokens.length;
+  const recognized = new Set(covered ? mentions.flatMap(({ concepts }) => concepts.flatMap(({ ids, excludeIds, category }) =>
+    category ? ids : [...ids, ...excludeIds])) : []);
+  const byConcept = items.filter((item) => recognized.has(item.id));
+  const mentioning = recognized.size ? items.filter((item) => nameMentions(item.id, !/\p{Script=Cyrillic}/u.test(query)).some((id) => recognized.has(id))) : [];
+  const ordered = [...new Set([...exact, ...byConcept, ...mentioning, ...contains])];
+  if (ordered.length) return ordered;
   return items.filter((item) => searchFields.get(item.id)?.some((field) => {
     const words = field.split(' ').map(stem);
     return terms.every((term) => field.includes(term) || words.some((word) =>
