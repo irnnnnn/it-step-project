@@ -12,15 +12,9 @@ import type { MenuUndo } from '@/src/lib/mealPlan';
 import { isMenuUndo, liveRecord, rebaseRecord, recordKey, sameRecord, sameStoredRecord, type RecordChange, type RecordResolution, type SyncRecord, type SyncRecordConflict } from './syncRecords';
 import { ATOMIC_STOCK_LIMIT, PAGE_LIMIT, STOCK_BATCH_LIMIT, SYNC_COLLECTIONS, SIGNAL_COLLECTIONS, isSingletonCollection, signalCollection, type SignalCollection, type SyncCollection, USER_SCHEMA_VERSION, isDocumentKey, isOwnUid, isUserCollection, matchesUserDocument,
   type EditableCollection, type PagedCollection, type UserCollection, type UserPayload, type UserRecord } from './userSchema';
+import { UserDataError, type UserDataFailure } from './userDataError';
 
-export type UserDataFailure = 'signed-out' | 'invalid-data' | 'incompatible-data' | 'conflict' | 'operation-collision' | 'review-required' | 'retryable' | 'pantry-queue-pending' | 'pantry-migration-pending' | 'pantry-migration-review' | 'unavailable' | 'resource-exhausted' | 'permission-denied' | 'storage' | 'unknown';
-
-export class UserDataError extends Error {
-  constructor(readonly code: UserDataFailure) {
-    super(`User data operation: ${code}`);
-    this.name = 'UserDataError';
-  }
-}
+export { UserDataError, type UserDataFailure } from './userDataError';
 
 export class SyncConflictError extends UserDataError {
   constructor(readonly records: SyncRecordConflict[]) { super('conflict'); }

@@ -1,4 +1,4 @@
-import type { UserDataFailure } from '@/src/lib/firebase/repository';
+import type { UserDataFailure } from '@/src/lib/firebase/userDataError';
 
 const messages: Record<UserDataFailure, [string, string]> = {
   'permission-denied': ['Акаунт не має доступу до хмарного збереження. Спробуй увійти знову.',

@@ -9,7 +9,7 @@ import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { normalizeQuantity } from '@/src/lib/measurementUnits';
 import { isPantryDate, isPantryExpired } from '@/src/lib/pantryDetails';
 import { makePantryLot, type PantryLot } from '@/src/lib/pantryLots';
-import { UserDataError, type UserDataFailure } from '@/src/lib/firebase/repository';
+import { UserDataError, type UserDataFailure } from '@/src/lib/firebase/userDataError';
 import { syncErrorMessage } from '@/src/components/account/syncMessages';
 
 type Product = { product: string; label: string; startAdding?: boolean };

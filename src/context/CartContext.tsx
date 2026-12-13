@@ -35,7 +35,7 @@ import { getCookedMenuBatches, inventoryAmount, isInventoryQuantity, newInventor
 } from '@/src/lib/inventoryTransactions';
 import { getPurchasedItems, getUnpricedPurchaseRows, transferPurchaseLots } from '@/src/lib/purchaseTransfers';
 
-import { UserDataError } from '@/src/lib/firebase/repository';
+import { UserDataError } from '@/src/lib/firebase/userDataError';
 import { sameValue } from '@/src/lib/firebase/syncRecords';
 import { stableDigest } from '@/src/lib/firebase/operations';
 import { useUserDataScope } from './UserDataScope';
