@@ -22,7 +22,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
   onCancel: () => void;
 }) {
   const { language, t } = useSettings();
-  const { pantryStock, pantryDetails, pantryDay, recordCooking } = useCart();
+  const { pantryStock, pantryDetails, pantryDay, pantryLots, recordCooking } = useCart();
   const [portionInput, setPortionInput] = useState(String(initialServings));
   const [edits, setEdits] = useState<Record<number, { quantity: string; unit: InventoryUnit }>>({});
   const [rating, setRating] = useState<number | null>(null);
@@ -43,7 +43,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
     amount: Number(quantity) > 0 ? { value: Number(quantity), unit } : null }));
   const invalidAmount = rows.some(({ quantity, unit }) => quantity.trim() !== '' &&
     Number(quantity) !== 0 && !isInventoryQuantity(Number(quantity), unit));
-  const preview = previewConsumption(pantryStock, amounts, { details: pantryDetails, today: pantryDay });
+  const preview = previewConsumption(pantryStock, amounts, { details: pantryDetails, today: pantryDay, lots: pantryLots });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

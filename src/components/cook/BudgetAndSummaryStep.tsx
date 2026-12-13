@@ -1,3 +1,4 @@
+import { hasCalendarSensitiveStock } from '@/src/lib/groceryRequirements';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -332,7 +333,7 @@ export function SummaryStep({
   const automaticExclusions = useMemo(() => [...new Set([...excludedRecipeIds, ...recommendations.hidden])],
     [excludedRecipeIds, recommendations.hidden]);
   const matchedRecipes = useMemo(() => {
-    const matchRecipe = createRecipeMatcher(pantryStock, selectedStore);
+    const matchRecipe = createRecipeMatcher(pantryStock, selectedStore, datedPlanningPantry);
     return PLANNER_RECIPES.flatMap((recipe) => {
       const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], restrictions), restrictions);
       if (!compatible) return [];
@@ -340,7 +341,7 @@ export function SummaryStep({
       const mealHits = recipe.meals.filter((m) => selectedMeals.includes(m)).length;
       return [matchRecipe(compatible, effectivePortions, vibeHits * 2 + mealHits * 3)];
     }).sort(compareRecipeMatches);
-  }, [restrictions, recipeSubstitutions, selectedVibes, selectedMeals, pantryStock, effectivePortions, selectedStore]);
+  }, [restrictions, recipeSubstitutions, selectedVibes, selectedMeals, pantryStock, effectivePortions, selectedStore, datedPlanningPantry]);
 
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const compatibleRecipes = useMemo(() => matchedRecipes.map(({ recipe }) => recipe), [matchedRecipes]);
@@ -351,7 +352,7 @@ export function SummaryStep({
   const evaluateBudget = useMemo(() => selectedStore ? createMenuBudgetEvaluator(pantryStock, selectedStore, budgetBasket, datedPlanningPantry) : null,
     [pantryStock, selectedStore, budgetBasket, datedPlanningPantry]);
   const autoOptions = useMemo(() => evaluateBudget ? ({
-    slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries, datedStock: Boolean(datedPlanningPantry),
+    slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries, datedStock: hasCalendarSensitiveStock(datedPlanningPantry),
     preferences: enabled ? accountGenerationPreferences(menuPreferences, food) : menuPreferences, excludedRecipeIds: automaticExclusions,
     selectedVibes, children: diners.children, preparedBatches: preparedMenuBatches,
     recipePreference: (recipe: PlannerRecipe) => (recommendationModel.evaluate(recipe)?.score ?? 0) / 8,

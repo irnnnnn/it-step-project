@@ -1,11 +1,13 @@
 import { getIngredient } from '@/src/data/ingredients';
-import { isPantryQuantity, isPantryUnit, UNKNOWN_PANTRY_STOCK, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
+import { formatPantryQuantity, isPantryQuantity, isPantryUnit, PANTRY_UNITS, UNKNOWN_PANTRY_STOCK, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
 import { isEntityId, isPositiveQuantity } from '@/src/lib/domainValidation';
-import { normalizeQuantity, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
+import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
 import { isPantryDate, isPantryExpired, type PantryProductDetails } from '@/src/lib/pantryDetails';
+import { pantryDate } from './pantryDetails';
+import type { RecipeAmount } from '@/src/types/navigation';
 import { asRecord } from '@/src/lib/localStorage';
 
-export type PantryLotProduct = { ingredientId: string; name: null } | { ingredientId: null; name: string };
+export type PantryLotProduct = { ingredientId: string; name: null } | { ingredientId: null; name: string; customProductId?: string };
 export type PantryLot = PantryLotProduct & {
   id: string;
   stock: PantryStock;
@@ -15,10 +17,11 @@ export type PantryLot = PantryLotProduct & {
   createdAt: string | null;
   updatedAt: string | null;
   note: string | null;
+  depleted?: true;
 };
 
-type PantryBaseUnit = 'g' | 'ml' | 'piece';
-const baseUnits = { g: 'g', ml: 'ml', piece: 'pcs' } as const satisfies Record<PantryBaseUnit, PantryUnit>;
+export type PantryBaseUnit = 'g' | 'ml' | 'piece';
+export const baseUnits = { g: 'g', ml: 'ml', piece: 'pcs' } as const satisfies Record<PantryBaseUnit, PantryUnit>;
 const dayMs = 86_400_000;
 
 // Legacy dates belong to the entire legacy quantity. Its composition and purchase date are unknown.
@@ -33,8 +36,17 @@ export function projectLegacyPantryLots(
     ...Object.entries(stock).map(([id, amount]) => legacy('legacy-ingredient-' + id, { ingredientId: id, name: null }, amount,
       details[id]?.ingredientId === id ? details[id] : undefined)),
     ...Object.entries(details).flatMap(([id, item]) => item.ingredientId === null && item.name !== null
-      ? [legacy('legacy-custom-' + id, { ingredientId: null, name: item.name }, item.stock, item)] : []),
+      ? [legacy('legacy-custom-' + id, { ingredientId: null, name: item.name, customProductId: 'legacy-custom-' + id }, item.stock, item)] : []),
   ];
+}
+
+export function isPantryLotId(value: unknown): value is string {
+  return typeof value === 'string' && (/^legacy-(ingredient|custom)-[a-z0-9][a-z0-9_-]{0,127}$/i.test(value) || isEntityId(value));
+}
+
+export function makePantryLot(id: string, product: PantryLotProduct, stock: PantryStock, expiresOn: string | null, now: Date): PantryLot {
+  return { id, ...product, ...(product.ingredientId === null && { customProductId: product.customProductId ?? id }), stock, acquiredOn: pantryDate(now), expiresOn, openedOn: null,
+    createdAt: now.toISOString(), updatedAt: now.toISOString(), note: null };
 }
 
 function parseTimestamp(value: unknown): value is string {
@@ -44,27 +56,31 @@ function parseTimestamp(value: unknown): value is string {
 }
 
 export function readPantryLot(value: unknown): PantryLot | null {
-  const { id, ingredientId, name, stock, acquiredOn, expiresOn, openedOn, createdAt, updatedAt, note } = asRecord(value);
+  const { id, ingredientId, name, stock, acquiredOn, expiresOn, openedOn, createdAt, updatedAt, note, depleted, customProductId } = asRecord(value);
   const ingredient = typeof ingredientId === 'string' ? getIngredient(ingredientId) : undefined;
-  const product = isEntityId(ingredientId) && ingredient?.id === ingredientId && !ingredient.kind && name === null ? { ingredientId, name }
-    : ingredientId === null && typeof name === 'string' && name.trim() && name.length <= 160 ? { ingredientId, name: name.trim() } : null;
+  const product = isEntityId(ingredientId) && ingredient?.id === ingredientId && !ingredient.kind && name === null && customProductId == null ? { ingredientId, name }
+    : ingredientId === null && typeof name === 'string' && name.trim() && name.length <= 160 && (customProductId == null || isPantryLotId(customProductId))
+      ? { ingredientId, name: name.trim(), ...(isPantryLotId(customProductId) && { customProductId }) } : null;
   // Preserve previously valid IDs inside disjoint migration namespaces.
-  if (typeof id !== 'string' || !(['legacy-ingredient-', 'legacy-custom-'].some((prefix) => id.startsWith(prefix) && isEntityId(id.slice(prefix.length))) || isEntityId(id)) || !product ||
+  if (!isPantryLotId(id) || !product ||
     (acquiredOn !== null && !isPantryDate(acquiredOn)) || (expiresOn !== null && !isPantryDate(expiresOn)) ||
     (openedOn !== null && !isPantryDate(openedOn)) || (createdAt !== null && !parseTimestamp(createdAt)) ||
     (updatedAt !== null && !parseTimestamp(updatedAt)) || (createdAt && updatedAt && updatedAt < createdAt) ||
-    (note !== null && (typeof note !== 'string' || note.length > 500))) return null;
+    (note !== null && (typeof note !== 'string' || note.length > 500)) || (depleted !== undefined && depleted !== true)) return null;
   const { quantity, unit } = asRecord(stock);
   const amount = isPantryUnit(unit) && isPantryQuantity(quantity, unit) ? { quantity, unit }
     : quantity === null && unit === null ? UNKNOWN_PANTRY_STOCK : null;
-  return amount ? { id, ...product, stock: amount, acquiredOn, expiresOn, openedOn, createdAt, updatedAt, note } : null;
+  return amount && (!depleted || amount.quantity !== null)
+    ? { id, ...product, stock: amount, acquiredOn, expiresOn, openedOn, createdAt, updatedAt, note, ...(depleted && { depleted }) } : null;
 }
 
 export function summarizePantryLots(lots: readonly PantryLot[], today: string, soonDays = 3) {
-  const summary = { count: lots.length, opened: 0, unknownQuantity: 0, unknownExpiry: 0, expiredCount: 0, nextExpiry: null as string | null,
+  const summary = { count: 0, opened: 0, unknownQuantity: 0, unknownExpiry: 0, expiredCount: 0, nextExpiry: null as string | null,
     amounts: {} as Partial<Record<PantryBaseUnit, { physical: number; usable: number; expiring: number; expired: number; unknownExpiry: number }>> };
   const todayMs = Date.parse(`${today}T00:00:00Z`);
-  for (const { stock, openedOn, expiresOn } of lots) {
+  for (const { stock, openedOn, expiresOn, depleted } of lots) {
+    if (depleted) continue;
+    summary.count++;
     const expired = isPantryExpired(expiresOn, today);
     const expiring = expiresOn !== null && !expired && Date.parse(`${expiresOn}T00:00:00Z`) - todayMs <= soonDays * dayMs;
     if (openedOn) summary.opened++;
@@ -97,7 +113,7 @@ export function allocatePantryLots(lots: readonly PantryLot[], demands: readonly
   for (const lot of lots) {
     if (seen.has(lot.id)) throw new TypeError('Duplicate pantry lot ID');
     seen.add(lot.id);
-    if (!lot.ingredientId || lot.stock.quantity === null) continue;
+    if (!lot.ingredientId || lot.depleted || lot.stock.quantity === null) continue;
     const { value, unit } = normalizeStock(lot.stock.quantity, lot.stock.unit);
     const key = `${lot.ingredientId}/${unit}`;
     const group = groups.get(key) ?? [];
@@ -123,4 +139,70 @@ export function allocatePantryLots(lots: readonly PantryLot[], demands: readonly
     }
   }
   return result;
+}
+
+export type PantryLots = Readonly<Record<string, PantryLot>>;
+
+export function restorePantryLots(value: unknown): PantryLots | null {
+  if (value === null || value === undefined || asRecord(value) !== value) return null;
+  const entries = Object.entries(value);
+  const lots = entries.map(([id, raw]) => {
+    const lot = readPantryLot(raw);
+    return lot?.id === id ? lot : null;
+  });
+  return lots.every((lot) => lot !== null) ? Object.fromEntries(lots.map((lot) => [lot.id, lot])) : null;
+}
+
+export function groupPantryLots(lots: PantryLots): Map<string, PantryLot[]> {
+  const groups = new Map<string, PantryLot[]>();
+  for (const lot of Object.values(lots)) {
+    if (lot.depleted) continue;
+    const key = lot.ingredientId ?? lot.customProductId ?? lot.id;
+    const group = groups.get(key) ?? [];
+    group.push(lot);
+    groups.set(key, group);
+  }
+  return groups;
+}
+
+export function projectPantryLotStock(lots: PantryLots, on?: string): Record<string, PantryStock> {
+  const groups = groupPantryLots(lots);
+  return Object.fromEntries([...groups].flatMap(([id, entries]): [string, PantryStock][] => {
+    if (!entries[0].ingredientId) return [];
+    const eligible = on ? entries.filter((lot) => !isPantryExpired(lot.expiresOn, on) && (!lot.acquiredOn || lot.acquiredOn <= on)) : entries;
+    if (!eligible.length) return [];
+    const known = eligible.flatMap(({ stock }) => stock.quantity === null ? [] : [stock]);
+    if (!known.length) return [[id, UNKNOWN_PANTRY_STOCK]];
+    const unit = known[0].unit;
+    const base = normalizeStock(1, unit);
+    const values = known.map(({ quantity, unit }) => normalizeStock(quantity, unit));
+    const quantity = normalizeQuantity(values.reduce((sum, value) => sum + value.value, 0) / base.value);
+    return [[id, values.every((value) => value.unit === base.unit) && isPantryQuantity(quantity, unit)
+      ? { quantity, unit } : UNKNOWN_PANTRY_STOCK]];
+  }));
+}
+
+export function pantryStockForAmount(
+  lots: PantryLots | null, ingredientId: string, amount: RecipeAmount, today: string, fallback?: PantryStock,
+): PantryStock | undefined {
+  if (!lots) return fallback;
+  const { unit } = normalizeRecipeAmount(amount);
+  if (unit !== 'g' && unit !== 'ml' && unit !== 'piece') return fallback;
+  const eligible = (groupPantryLots(lots).get(ingredientId) ?? []).filter((lot) =>
+    !isPantryExpired(lot.expiresOn, today) && (!lot.acquiredOn || lot.acquiredOn <= today));
+  let total = 0;
+  for (const { stock } of eligible) {
+    if (stock.quantity === null) continue;
+    const available = normalizeStock(stock.quantity, stock.unit);
+    if (available.unit === unit) total += available.value;
+  }
+  const quantity = normalizeQuantity(total);
+  return isPantryQuantity(quantity, baseUnits[unit]) ? { quantity, unit: baseUnits[unit] } : fallback;
+}
+
+export function formatPantryLotTotals(
+  summary: ReturnType<typeof summarizePantryLots>, language: 'uk' | 'en', kind: 'physical' | 'usable' = 'physical',
+): string {
+  return (Object.keys(summary.amounts) as PantryBaseUnit[]).map((unit) =>
+    `${formatPantryQuantity(summary.amounts[unit]![kind], language)} ${PANTRY_UNITS[baseUnits[unit]][language]}`).join(' + ');
 }

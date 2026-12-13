@@ -2,7 +2,7 @@ import type { PantryStock } from '@/src/data/pantryStock';
 import type { PlannerRecipe, RecipeAlternative } from '@/src/data/plannerRecipes';
 import type { RecipeStep } from '@/src/types/navigation';
 import type { AllergenId, DietStyleId, DislikedFoodId, KitchenApplianceId, SupermarketInfo } from '@/src/types/supermarket';
-import { createGroceryCalculator } from '@/src/lib/groceryRequirements';
+import { type DatedPantry, createGroceryCalculator } from '@/src/lib/groceryRequirements';
 import { createGroceryQuote } from '@/src/lib/menuBudget';
 import { getIngredient } from '@/src/data/ingredients';
 
@@ -76,8 +76,8 @@ function hasLocalizedInstructions(recipe: PlannerRecipe, method: RecipeAlternati
 
 export type PantryMatchStatus = 'empty' | 'full' | 'partial' | 'unknown' | 'missing';
 
-export function createRecipeMatcher(pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo | null) {
-  const calculate = createGroceryCalculator(pantry, store);
+export function createRecipeMatcher(pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo | null, dated?: DatedPantry) {
+  const calculate = createGroceryCalculator(pantry, store, dated);
   const quote = store ? createGroceryQuote(pantry, store) : undefined;
   const emptyPantry = Object.keys(pantry).length === 0;
   return (recipe: PlannerRecipe, servings: number, preferenceScore = 0) => {

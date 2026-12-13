@@ -268,7 +268,7 @@ try {
     });
     await go('/cook');
     await expect(heading(page,'Бюджет і вартість списку покупок')).toBeVisible();
-    await expect.poll(async ()=>(await stored(page,'cart')).version).toBe(5);
+    await expect.poll(async ()=>(await stored(page,'cart')).version).toBe(6);
     assert.equal((await stored(page,'cart')).data.entries.chicken_fillet.quantity,1);
     await go('/menu');
     await expect(button(page,dishTitle)).toBeVisible();

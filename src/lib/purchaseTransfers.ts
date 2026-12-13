@@ -1,3 +1,5 @@
+import { isPantryDate } from './pantryDetails';
+import { baseUnits, makePantryLot, type PantryLots } from './pantryLots';
 import type { PantryStock } from '@/src/data/pantryStock';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { localizeProduct } from '@/src/data/translations';
@@ -39,28 +41,56 @@ export function getPurchasedItems(rows: readonly ShoppingListItemDetail[], entri
     token ? [{ source: 'unpriced', id, pantryId, title, titleEn, token }] : [])];
 }
 
-export function transferPurchases(
-  pantry: Readonly<Record<string, PantryStock>>, entries: Readonly<Record<string, CartEntry>>, customItems: CustomShoppingItem[],
+function applyPurchasedItems(
+  entries: Readonly<Record<string, CartEntry>>, customItems: CustomShoppingItem[],
   purchased: readonly PurchaseCandidate[], transfers: readonly PurchaseTransfer[],
+  receive: (transfer: PurchaseTransfer, amount: NonNullable<ReturnType<typeof inventoryAmount>>, index: number) => boolean,
 ) {
   if (!transfers.length) return null;
-  let pantryStock = { ...pantry };
   const nextEntries = { ...entries };
   const transferredCustom = new Set<string>();
   const consumed = new Set<string>();
-  for (const transfer of transfers) {
-    const { source, id, token, pantryId } = transfer;
+  for (const [index, transfer] of transfers.entries()) {
+    const { source, id, token, pantryId, expiresOn } = transfer;
     const item = purchased.find((candidate) => candidate.source === source && candidate.id === id && candidate.token === token);
     const key = `${source}:${id}`;
-    if (!item || item.incompatibleForm || consumed.has(key) || (item.pantryId && item.pantryId !== pantryId)) return null;
+    if (!item || item.incompatibleForm || consumed.has(key) || !pantryItemIds.has(pantryId) || (item.pantryId && item.pantryId !== pantryId) ||
+        (expiresOn != null && !isPantryDate(expiresOn))) return null;
     const amount = inventoryAmount(transfer.amount);
     if (!amount || (item.amount && (amount.unit !== item.amount.unit || amount.value !== item.amount.value))) return null;
-    const updated = addToPantry(pantryStock, pantryId, amount);
-    if (!updated) return null;
-    pantryStock = updated;
+    if (!receive(transfer, amount, index)) return null;
     consumed.add(key);
     if (source === 'custom') transferredCustom.add(id);
     if (source === 'store') delete nextEntries[id];
   }
-  return { pantryStock, entries: nextEntries, customItems: customItems.filter(({ id }) => !transferredCustom.has(id)) };
+  return { entries: nextEntries, customItems: customItems.filter(({ id }) => !transferredCustom.has(id)) };
+}
+
+export function transferPurchases(
+  pantry: Readonly<Record<string, PantryStock>>, entries: Readonly<Record<string, CartEntry>>, customItems: CustomShoppingItem[],
+  purchased: readonly PurchaseCandidate[], transfers: readonly PurchaseTransfer[],
+) {
+  let pantryStock = { ...pantry };
+  const basket = applyPurchasedItems(entries, customItems, purchased, transfers, ({ pantryId }, amount) => {
+    const updated = addToPantry(pantryStock, pantryId, amount);
+    if (!updated) return false;
+    pantryStock = updated;
+    return true;
+  });
+  return basket ? { pantryStock, ...basket } : null;
+}
+
+export function transferPurchaseLots(
+  lots: PantryLots, entries: Readonly<Record<string, CartEntry>>, customItems: CustomShoppingItem[],
+  purchased: readonly PurchaseCandidate[], transfers: readonly PurchaseTransfer[], lotIds: readonly string[], now: Date,
+) {
+  const pantryLots = { ...lots };
+  const basket = applyPurchasedItems(entries, customItems, purchased, transfers, ({ pantryId, expiresOn }, amount, index) => {
+    const id = lotIds[index];
+    if (!id || Object.hasOwn(pantryLots, id)) return false;
+    pantryLots[id] = makePantryLot(id, { ingredientId: pantryId, name: null },
+      { quantity: amount.value, unit: baseUnits[amount.unit] }, expiresOn ?? null, now);
+    return true;
+  });
+  return basket ? { pantryLots, ...basket } : null;
 }

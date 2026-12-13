@@ -1,3 +1,5 @@
+import { normalizeQuantity, normalizeStock } from '@/src/lib/measurementUnits';
+import { fromPantryLotRecord } from './pantryRecords';
 import { CART_STORAGE_KEY, CART_STORAGE_VERSION, restoreCart } from '@/src/lib/cartStorage';
 import { PLANNER_READ_VERSIONS, PLANNER_STORAGE_KEY, PLANNER_STORAGE_VERSION, restorePlanner } from '@/src/lib/plannerStorage';
 import { asRecord, getStoredVersion, isCompatibleStoredState, parseStoredState, type UserStorage } from '@/src/lib/localStorage';
@@ -158,7 +160,7 @@ export function rebaseRecord(change: RecordChange, cloud: SyncRecord | null, kee
   }
 
   const before = storedBefore ?? (after && cloud ? initialRecord(after) : null);
-  if (!before || !after || !cloud || cloud.collection === 'pantry') {
+  if (!before || !after || !cloud || cloud.collection === 'pantry' || cloud.collection === 'pantryLots') {
     const fields = ['$record'];
     const choice = useChoice(fields);
     return choice ? { next: choice === 'local' ? after : cloud } : { conflict: true, fields };
@@ -248,8 +250,11 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   const weeklyEntries: Record<string, Record<string, object>> = {};
   const unpricedPurchaseChecks: Record<string, string> = {};
   const customItems: object[] = [];
+  const activeLots = records.some((record) => record.collection === 'pantryMigration' && record.data.complete);
+  const pantryLots: Record<string, unknown> = {};
   const pantryDetails: Record<string, unknown> = {};
   const pantryStock: Record<string, PantryStock> = {};
+  const lotDeductions = new Map<string, Extract<SyncRecord, { collection: 'cookingLotDeductions' }>['data'][]>();
   const deductions = new Map<string, Array<{ index: number; amount: number; ingredientId: string; unit: string; stockUnit: string }>>();
   const substitutions = new Map<string, Record<number, string>>();
   const favorites: { recipeId: string; position: number }[] = [];
@@ -263,6 +268,10 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
   for (const record of records) {
     switch (record.collection) {
+      case 'pantryLots': {
+        if (activeLots) pantryLots[record.id] = fromPantryLotRecord(record.id, record.data);
+        break;
+      }
       case 'pantry': {
         const stored = stock(record.data);
         if (stored) pantryStock[record.id] = stored;
@@ -297,6 +306,12 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
         substitutions.set(key, choices);
         break;
       }
+      case 'cookingLotDeductions': {
+        const list = lotDeductions.get(record.data.historyId) ?? [];
+        list.push(record.data);
+        lotDeductions.set(record.data.historyId, list);
+        break;
+      }
       case 'cookingDeductions': {
         const list = deductions.get(record.data.historyId) ?? [];
         list.push(record.data);
@@ -320,8 +335,15 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
     const { localId, week: date, entryId, ...data } = record.data;
     return [{ ...data, id: localId, menuWeek: date ?? undefined, menuEntryId: entryId ?? undefined,
       menuSubstitutions: substitutions.get(subsKey(null, null, record.id, data.recipeId)),
-      deductions: (deductions.get(record.id) ?? []).sort((a, b) => a.index - b.index)
-        .map(({ amount, ingredientId, unit, stockUnit }) => ({ value: amount, pantryId: ingredientId, unit, stockUnit })),
+      deductions: [
+        ...(deductions.get(record.id) ?? []).sort((a, b) => a.index - b.index)
+          .map(({ amount, ingredientId, unit, stockUnit }) => ({ value: amount, pantryId: ingredientId, unit, stockUnit })),
+        ...(lotDeductions.get(record.id) ?? []).sort((a, b) => a.lotId.localeCompare(b.lotId))
+          .map(({ quantity, ingredientId, stockUnit, lotId, remaining }) => {
+            const { value, unit } = normalizeStock(quantity, stockUnit);
+            return { value: normalizeQuantity(value), pantryId: ingredientId, unit, stockUnit, lotId, remaining };
+          }),
+      ],
     }];
   }).sort((a, b) => b.cookedAt.localeCompare(a.cookedAt));
   const menuEntries = records.flatMap((record) => record.collection === 'menuEntries' ? [record.data] : [])
@@ -345,7 +367,7 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   });
   let priorCart: Record<string, unknown> = {};
   try { priorCart = asRecord(JSON.parse(previous[CART_STORAGE_KEY] ?? '{}').data); } catch { /* Preserved by the local recovery cache. */ }
-  const cart = restoreCart({ ...priorCart, selectedStoreId: preferences?.store, entries, weeklyEntries, pantryStock, pantryDetails,
+  const cart = restoreCart({ ...priorCart, selectedStoreId: preferences?.store, entries, weeklyEntries, pantryStock, pantryDetails, pantryLots: activeLots ? pantryLots : null,
     unpricedPurchaseChecks, customItems, cookingHistory: history });
   output[CART_STORAGE_KEY] = rawSnapshot(cart, CART_STORAGE_VERSION);
   output[PLANNER_STORAGE_KEY] = rawSnapshot(planner, PLANNER_STORAGE_VERSION);

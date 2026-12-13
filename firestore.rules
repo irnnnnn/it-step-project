@@ -14,6 +14,27 @@ service cloud.firestore {
     function entityId(v) {
       return v is string && v.matches('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$');
     }
+    function lotId(v) {
+      return entityId(v) || (v is string && v.matches('^legacy-(ingredient|custom)-[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$'));
+    }
+    function pantryLocked(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)/pantryMigration/main);
+    }
+    function pantryLockedAfter(uid) {
+      return existsAfter(/databases/$(database)/documents/users/$(uid)/pantryMigration/main);
+    }
+    function pantryReady(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)/pantryMigration/main).data.data.complete == true;
+    }
+    function syncSignalWritten(uid) {
+      return getAfter(/databases/$(database)/documents/users/$(uid)/syncSignals/main).data.updatedAt == request.time;
+    }
+    function pantrySignalWritten(uid) {
+      let path = /databases/$(database)/documents/users/$(uid)/syncSignals/main;
+      return syncSignalWritten(uid) && (exists(path)
+        ? getAfter(path).data.data.versions.pantryDetails > get(path).data.data.versions.pantryDetails
+        : getAfter(path).data.data.versions.pantryDetails > 0);
+    }
     function digest(v) {
       return v is string && v.matches('^[a-f0-9]{64}$');
     }
@@ -304,6 +325,86 @@ service cloud.firestore {
           && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
     }
 
+    match /users/{uid}/pantryMigration/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["count","fingerprint","complete","stockVersion","detailsVersion"])
+        && (d.count is int && d.count >= 0 && d.count <= 2147483647)
+        && (digest(d.fingerprint))
+        && (d.complete is bool)
+        && (d.stockVersion is int && d.stockVersion >= 0 && d.stockVersion <= 2147483647)
+        && (d.detailsVersion is int && d.detailsVersion >= 0 && d.detailsVersion <= 2147483647);
+      }
+      allow get: if owner(uid) && id == 'main';
+      allow create: if owner(uid) && creating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted
+          && !request.resource.data.data.complete && pantrySignalWritten(uid);
+      allow update: if owner(uid) && updating() && id == 'main' && valid(request.resource.data.data, id) && !request.resource.data.deleted
+          && !resource.data.data.complete && request.resource.data.data.complete && pantrySignalWritten(uid)
+          && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['complete']);
+    }
+
+    match /users/{uid}/pantryLots/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["ingredientId","name","customProductId","quantity","unit","acquiredOn","expiresOn","openedOn","createdAt","updatedAt","note","depleted"])
+        && (d.ingredientId == null || (entityId(d.ingredientId)))
+        && (d.name == null || (d.name is string && d.name.size() >= 1 && d.name.size() <= 160))
+        && (d.customProductId == null || (lotId(d.customProductId)))
+        && (d.quantity == null || (d.quantity is number && d.quantity > 0 && d.quantity <= 10000000))
+        && (d.unit == null || (d.unit in ["g","kg","ml","l","pcs"]))
+        && (d.acquiredOn == null || (d.acquiredOn is string && d.acquiredOn.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
+        && (d.expiresOn == null || (d.expiresOn is string && d.expiresOn.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
+        && (d.openedOn == null || (d.openedOn is string && d.openedOn.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
+        && (d.createdAt == null || (d.createdAt is string && d.createdAt.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$')))
+        && (d.updatedAt == null || (d.updatedAt is string && d.updatedAt.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$')))
+        && (d.note == null || (d.note is string && d.note.size() >= 0 && d.note.size() <= 500))
+        && (d.depleted is bool)
+        && ((d.ingredientId == null) != (d.name == null)) && ((d.ingredientId == null) == (d.customProductId != null))
+        && ((d.quantity == null && d.unit == null && !d.depleted) || (d.quantity != null && d.unit != null
+        && (!(d.unit in ['kg', 'l']) || d.quantity <= 10000)));
+      }
+      allow get: if owner(uid) && lotId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && lotId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted && pantryLockedAfter(uid)
+          && pantrySignalWritten(uid);
+      allow update: if owner(uid) && updating() && lotId(id) && valid(request.resource.data.data, id) && !resource.data.deleted && pantryReady(uid)
+          && pantrySignalWritten(uid) && request.resource.data.data.ingredientId == resource.data.data.ingredientId
+          && request.resource.data.data.customProductId == resource.data.data.customProductId
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/cookingLotDeductions/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["historyId","lotId","ingredientId","quantity","remaining","stockUnit"])
+        && (digest(d.historyId))
+        && (lotId(d.lotId))
+        && (entityId(d.ingredientId))
+        && (d.quantity is number && d.quantity > 0 && d.quantity <= 10000000)
+        && (d.remaining == null || (d.remaining is number && d.remaining > 0 && d.remaining <= 10000000))
+        && (d.stockUnit in ["g","kg","ml","l","pcs"])
+        && (!(d.stockUnit in ['kg', 'l']) || (d.quantity <= 10000
+        && (d.remaining == null || d.remaining <= 10000)));
+      }
+      allow get: if owner(uid) && digest(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && digest(id) && valid(request.resource.data.data, id)
+          && pantryReady(uid) && !request.resource.data.deleted && syncSignalWritten(uid);
+    }
+
+    match /users/{uid}/lotOperations/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["kind","fingerprint"])
+        && (d.kind in ["adjust","purchase","cook","undo-cook","import"])
+        && (digest(d.fingerprint));
+      }
+      allow get: if owner(uid) && digest(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && digest(id) && valid(request.resource.data.data, id)
+          && pantryReady(uid) && !request.resource.data.deleted && syncSignalWritten(uid);
+    }
+
     match /users/{uid}/pantry/{id} {
       function valid(d, id) {
         return d is map
@@ -319,7 +420,7 @@ service cloud.firestore {
       allow list: if owner(uid) && paged();
       allow create, update: if owner(uid) && entityId(id) && valid(request.resource.data.data, id)
           && (resource == null ? creating() : updating())
-          && !request.resource.data.deleted && stockReceipt(uid, id, request.resource.data.data.lastOperationId);
+          && !request.resource.data.deleted && !pantryLocked(uid) && stockReceipt(uid, id, request.resource.data.data.lastOperationId);
     }
 
     match /users/{uid}/pantryDetails/{id} {
@@ -338,8 +439,8 @@ service cloud.firestore {
       }
       allow get: if owner(uid) && entityId(id);
       allow list: if owner(uid) && paged();
-      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
-      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+      allow create: if owner(uid) && !pantryLocked(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && !pantryLocked(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
           && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
     }
 

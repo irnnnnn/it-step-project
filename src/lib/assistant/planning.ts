@@ -1,3 +1,4 @@
+import { hasCalendarSensitiveStock } from '@/src/lib/groceryRequirements';
 import { WEEK_DAYS } from '@/src/data/planner';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { calculateGroceries, getPlannedServings } from '@/src/lib/groceryRequirements';
@@ -35,7 +36,7 @@ export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRes
       .filter((item) => compatible(item, recipeRestrictions, restrictions)) : [];
   });
   const options: AutoMenuOptions = {
-    slots: getMenuSlots(days, meals), recipes, servings, evaluate, weeklyBudget: budget, datedStock: Boolean(cart.datedPlanningPantry),
+    slots: getMenuSlots(days, meals), recipes, servings, evaluate, weeklyBudget: budget, datedStock: hasCalendarSensitiveStock(cart.datedPlanningPantry),
     resolvedEntries: rows, excludedRecipeIds: planner.excludedRecipeIds, children: request.children ?? diners.children,
     selectedVibes: planner.selectedVibes, preferences: accountGenerationPreferences(planner.menuPreferences, profile.food),
     recipePreference: (recipe) => (model.evaluate(recipe)?.score ?? 0) / 8, preparedBatches: cart.preparedMenuBatches,

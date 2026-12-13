@@ -1,3 +1,4 @@
+import { pantryStockForAmount } from '@/src/lib/pantryLots';
 import { useMemo, useState } from 'react';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
@@ -22,7 +23,6 @@ import { getSubstituteAmount, getSubstituteStock } from '@/src/lib/recipeSubstit
 import { formatIngredientAmount, formatServings } from '@/src/lib/recipePortions';
 import { estimateQuantityInUnit, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
 import { packCostKopiykas } from '@/src/lib/retailMath';
-import { usablePantryStock } from '@/src/lib/pantryDetails';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import type { AppRoute } from '@/src/types/navigation';
 import { replyDrafts, type Intent, type Reply } from '@/src/lib/assistant/contract';
@@ -51,8 +51,8 @@ function RecipeShopping({ recipe, servings, onNavigate }: { recipe: PlannerRecip
     <p>{t('Вибери супермаркет у списку покупок, щоб переглянути фасування та ціни.', 'Choose a supermarket in the shopping list to see packs and prices.')}</p>
     <Button variant="outline" onClick={() => onNavigate('/shopping-list')}>{t('Відкрити список покупок', 'Open shopping list')}</Button>
   </div>;
-  const pantry = usablePantryStock(cart.pantryStock, cart.pantryDetails, cart.pantryDay);
-  const groceries = calculateGroceries([{ recipe, servings }], pantry, store);
+  const pantry = cart.usableStock;
+  const groceries = calculateGroceries([{ recipe, servings }], pantry, store, cart.currentPantry);
   const quote = createGroceryQuote(pantry, store)(groceries);
   const items = groceries.purchases;
   const preview = items.map(({ product, quantity }) => ({ id: product.id, quantity }));
@@ -254,7 +254,7 @@ function Substitutions({ reply }: { reply: Reply }) {
   const { recipeRestrictions } = usePlanner();
   const cart = useCart();
   const filters = mergeRestrictions(recipeRestrictions, reply.restrictions);
-  const pantry = usablePantryStock(cart.pantryStock, cart.pantryDetails, cart.pantryDay);
+  const pantry = cart.usableStock;
   const general = (reply.ingredientSubstitutions ?? []).flatMap((id) => {
     const rule = ingredientSubstitutionRules.find((item) => item.id === id);
     return rule ? standaloneSubstitutions([rule.from], filters).filter((item) => item.id === id) : [];
@@ -275,7 +275,7 @@ function Substitutions({ reply }: { reply: Reply }) {
   </section>)}{matching.map(({ recipe, index, rule }) => {
     const from = getIngredient(rule.from)!, to = getIngredient(rule.to)!;
     const amount = getSubstituteAmount(recipe.ingredients[index].amount!, rule);
-    const stock = getSubstituteStock(amount, pantry[rule.to]);
+    const stock = getSubstituteStock(amount, pantryStockForAmount(cart.pantryLots, rule.to, amount, cart.pantryDay, pantry[rule.to]));
     const price = cart.selectedStore ? getRecipePriceIndex(cart.selectedStore).get(rule.to) : undefined;
     const quantity = price?.pack && estimateQuantityInUnit(rule.to, amount, price.pack.unit);
     return <div className={panel} key={rule.id + index}>

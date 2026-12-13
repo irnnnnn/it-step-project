@@ -2,12 +2,14 @@ import { CART_READ_VERSIONS, CART_STORAGE_KEY, CART_STORAGE_VERSION, restoreCart
 import { restoreCookbook } from '@/src/lib/cookbook';
 import { isEntityId } from '@/src/lib/domainValidation';
 import { getStoredVersion, isCompatibleStoredState, parseStoredState, preservesSavedValues, type UserStorage } from '@/src/lib/localStorage';
+import { normalizeStock } from '@/src/lib/measurementUnits';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 import { PLANNER_READ_VERSIONS, PLANNER_STORAGE_KEY, PLANNER_STORAGE_VERSION, restorePlanner } from '@/src/lib/plannerStorage';
 import type { RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import type { CartEntry } from '@/src/lib/shoppingBasket';
 import { stableDigest, type InventoryCommand } from './operations';
 import { PERSONAL_COLLECTIONS, PERSONAL_KEYS } from '@/src/lib/accountOptions';
+import { pantryLotRecord } from './pantryRecords';
 import { matchesUserDocument, type UserRecord } from './userSchema';
 
 interface ImportIssue {
@@ -62,6 +64,7 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
 
   const planner = restorePlanner(savedPlanner?.data ?? {}, savedPlanner?.version, legacyWeek);
   const cart = restoreCart(savedCart?.data ?? {});
+  const damagedLots = savedCart?.data.pantryLots != null && cart.pantryLots === null;
   const cookbook = restoreCookbook(savedCookbook?.data);
   for (const [source, saved, restored, version] of [
     [PLANNER_STORAGE_KEY, savedPlanner, planner, PLANNER_STORAGE_VERSION],
@@ -84,13 +87,16 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
     usePantry: planner.usePantryForPlan, weeklyBudget: planner.weeklyBudget, store: cart.selectedStoreId, ...planner.menuPreferences,
   } });
 
-  for (const [ingredientId, stock] of Object.entries(cart.pantryStock)) {
-    inventory.push({ kind: 'import', sourceId: `guest-pantry:${ingredientId}`,
-      changes: [{ ingredientId, stock, expectedRevision: null }] });
-  }
-
-  for (const [id, { stock, ...details }] of Object.entries(cart.pantryDetails)) {
-    add({ collection: 'pantryDetails', id, data: { ...details, ...stock } });
+  if (cart.pantryLots) {
+    for (const lot of Object.values(cart.pantryLots)) add(pantryLotRecord(lot));
+  } else if (!damagedLots) {
+    for (const [ingredientId, stock] of Object.entries(cart.pantryStock)) {
+      inventory.push({ kind: 'import', sourceId: `guest-pantry:${ingredientId}`,
+        changes: [{ ingredientId, stock, expectedRevision: null }] });
+    }
+    for (const [id, { stock, ...details }] of Object.entries(cart.pantryDetails)) {
+      add({ collection: 'pantryDetails', id, data: { ...details, ...stock } });
+    }
   }
 
   async function addSubstitutions(recipeId: string, choices: RecipeSubstitutionChoices | undefined,
@@ -171,9 +177,16 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
       week: dish.menuWeek ?? (priorEntryId ? planner.legacyMenuWeek : null), entryId: dish.menuEntryId ?? (priorEntryId || null),
     } });
     for (const [index, deduction] of dish.deductions.entries()) {
-      add({ collection: 'cookingDeductions', id: await compositeId(historyId, index), data: {
-        historyId, index, ingredientId: deduction.pantryId, amount: deduction.value, unit: deduction.unit, stockUnit: deduction.stockUnit,
-      } });
+      if (deduction.lotId && deduction.remaining !== undefined) {
+        add({ collection: 'cookingLotDeductions', id: await compositeId(historyId, deduction.lotId), data: {
+          historyId, lotId: deduction.lotId, ingredientId: deduction.pantryId,
+          quantity: deduction.value / normalizeStock(1, deduction.stockUnit).value, remaining: deduction.remaining, stockUnit: deduction.stockUnit,
+        } });
+      } else {
+        add({ collection: 'cookingDeductions', id: await compositeId(historyId, index), data: {
+          historyId, index, ingredientId: deduction.pantryId, amount: deduction.value, unit: deduction.unit, stockUnit: deduction.stockUnit,
+        } });
+      }
     }
     await addSubstitutions(dish.recipeId, dish.menuSubstitutions, { week: null, entryId: null, historyId });
   }

@@ -10,7 +10,7 @@ import { useSettings } from '@/src/context/SettingsContext';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { getIngredient } from '@/src/data/ingredients';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
-import { usablePantryStock } from '@/src/lib/pantryDetails';
+import { isPantryExpired } from '@/src/lib/pantryDetails';
 import { intents, MAX_MESSAGE, MAX_TURNS, readReply, replyDrafts, type Intent, type Reply, type Turn } from '@/src/lib/assistant/contract';
 import { assistantCatalog, compatible, inferIntent, rankAssistantCandidates, scaleGeneratedRecipe } from '@/src/lib/assistant/food';
 import { asksForNewRecipe, asksToScale, isRecipeFollowUp } from '@/src/lib/assistant/query';
@@ -160,10 +160,13 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
     ]).slice(-MAX_TURNS);
     const candidates = consent && (intent === 'ideas' || intent === 'recipe' || intent === 'substitute')
       ? rankAssistantCandidates(message, (recipe) => recommendations.evaluate(recipe)?.score ?? null) : [];
-    const pantry = usablePantryStock(cart.pantryStock, cart.pantryDetails, cart.pantryDay);
     const candidateIngredients = new Set(candidates.flatMap((id) => assistantCatalog.get(id)?.pantryIds ?? []));
-    const requestedStock = Object.entries(pantry).filter(([id]) => getIngredient(id))
-      .map(([ingredient, stock]) => ({ ingredient, ...stock, expiresOn: cart.pantryDetails[ingredient]?.expiresOn ?? undefined }))
+    const available = cart.pantryLots ? Object.values(cart.pantryLots).flatMap((lot) =>
+      !lot.depleted && lot.ingredientId && !isPantryExpired(lot.expiresOn, cart.pantryDay) && (!lot.acquiredOn || lot.acquiredOn <= cart.pantryDay)
+        ? [{ ingredient: lot.ingredientId, ...lot.stock, expiresOn: lot.expiresOn ?? undefined }] : [])
+      : Object.entries(cart.usableStock).filter(([id]) => getIngredient(id))
+        .map(([ingredient, stock]) => ({ ingredient, ...stock, expiresOn: cart.pantryDetails[ingredient]?.expiresOn ?? undefined }));
+    const requestedStock = available
       .sort((a, b) => (a.expiresOn ?? '9999').localeCompare(b.expiresOn ?? '9999'))
       .filter(({ ingredient }) => intent === 'ideas' || intent === 'plan' || candidateIngredients.has(ingredient)).slice(0, 24);
     const context = consent ? {

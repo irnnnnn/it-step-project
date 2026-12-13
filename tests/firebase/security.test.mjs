@@ -827,3 +827,58 @@ test('rechecks an expiry edit from another device before committing a cooking de
   assert.equal((await first.get('pantry', 'milk')).data.quantity, 500);
   assert.equal((await first.list('inventoryOperations')).records.length, 1);
 });
+
+test('resumes pantry migration and guards revisioned lots, receipts, tombstones and UID boundaries', async () => {
+  const alice = user('alice');
+  const bob = user('bob');
+  const a = repository(alice);
+  const b = repository(user('alice'));
+  const old = { collection: 'pantry', id: 'milk', data: {
+    present: true, quantity: 500, unit: 'ml', lastOperationId: '0'.repeat(64),
+  } };
+  const dates = { collection: 'pantryDetails', id: 'milk', data: {
+    ingredientId: 'milk', name: null, quantity: null, unit: null, expiresOn: '2026-12-13', openedOn: null,
+  } };
+  const lot = { collection: 'pantryLots', id: 'legacy-ingredient-milk', data: {
+    ingredientId: 'milk', name: null, customProductId: null, quantity: 500, unit: 'ml', expiresOn: dates.data.expiresOn,
+    openedOn: null, acquiredOn: null, createdAt: null, updatedAt: null, note: null, depleted: false,
+  } };
+  const apply = (repo, operationId, changes, opts = {}) => repo.applySync(changes, { kind: 'adjust', operationId, ...opts });
+  await apply(a, 'old', [{ before: null, after: old }, { before: null, after: dates }]);
+  const source = await a.readSignal();
+  const marker = { collection: 'pantryMigration', id: 'main', data: { complete: false,
+    count: 1, fingerprint: 'f'.repeat(64), stockVersion: source.versions.pantry, detailsVersion: source.versions.pantryDetails,
+  } };
+  await assertFails(setDoc(path(alice, 'alice', 'pantryLots', 'bad'), envelope(lot.data)));
+  await apply(a, 'freeze', [{ before: null, after: marker }], { pantryMigration: true });
+  await assert.rejects(apply(b, 'stale-old-stock', [{ before: old, after: { ...old, data: { ...old.data, quantity: 700 } } }]),
+    failure('permission-denied'));
+  await assert.rejects(apply(b, 'stale-dates', [{ before: dates, after: { ...dates, data: { ...dates.data, expiresOn: '2026-12-19' } } }]),
+    failure('permission-denied'));
+  assert.equal((await b.get('pantryMigration', 'main')).data.complete, false);
+  const upload = [{ before: null, after: lot }];
+  await apply(b, 'resume', upload, { pantryMigration: true });
+  await apply(a, 'resume-again', upload, { pantryMigration: true });
+  await apply(a, 'finalize', [{ before: marker, after: { ...marker, data: { ...marker.data, complete: true } } }], { pantryMigration: true });
+  const newLot = { ...lot, id: 'purchase-' + 'b'.repeat(64), data: { ...lot.data, quantity: 1000, expiresOn: '2026-12-30' } };
+  const transfer = [{ before: null, after: newLot }];
+  await apply(a, 'transfer', transfer, { kind: 'purchase' });
+  const firstChanged = { ...lot, data: { ...lot.data, quantity: 450 } };
+  const secondChanged = { ...newLot, data: { ...newLot.data, openedOn: '2026-12-14' } };
+  await Promise.all([
+    apply(a, 'first-edit', [{ before: lot, after: firstChanged }]),
+    apply(b, 'other-lot', [{ before: newLot, after: secondChanged }]),
+  ]);
+  await apply(a, 'transfer', transfer, { kind: 'purchase' });
+  await apply(b, 'other-device-transfer', [{ before: null, after: { ...newLot, data: { ...newLot.data, updatedAt: '2026-12-14T12:00:00.000Z' } } }],
+    { kind: 'purchase' });
+  assert.equal((await a.get('pantryLots', newLot.id)).data.openedOn, '2026-12-14');
+  await assert.rejects(apply(b, 'conflicting-edit', [{ before: lot, after: { ...lot, data: { ...lot.data, quantity: 325 } } }]),
+    failure('conflict'));
+  await apply(a, 'delete', [{ before: firstChanged, after: null }]);
+  await assert.rejects(apply(b, 'after-delete', [{ before: firstChanged, after: lot }]), failure('conflict'));
+  assert.equal((await b.get('pantryLots', lot.id)).deleted, true);
+  assert.equal((await b.get('pantry', 'milk')).data.quantity, 500);
+  await assertFails(getDoc(path(bob, 'alice', 'pantryLots', newLot.id)));
+  await assertFails(getDoc(path(bob, 'alice', 'pantryMigration', 'main')));
+});

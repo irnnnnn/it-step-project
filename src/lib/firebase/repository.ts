@@ -156,11 +156,12 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
       operationId: string; kind: InventoryCommand['kind']; strictRevision?: number; strictVersions?: Partial<SyncSignal['versions']>;
       importing?: boolean; menuUndo?: MenuUndo; resolutions?: Record<string, RecordResolution>;
       stockRestores?: Record<string, number>; keepLocal?: boolean;
-      claimedBeforeReceiptUpgrade?: boolean;
+      claimedBeforeReceiptUpgrade?: boolean; pantryMigration?: true;
     }) {
       return perform(async () => {
         guard();
         if (!changes.length) return;
+        if (changes.length > 400) throw new UserDataError('invalid-data');
         const ids = new Set<string>();
         for (const { before, after } of changes) {
           const record = after ?? before;
@@ -187,9 +188,23 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
           return { id, fingerprint, group, ref: reference('inventoryOperations', id) };
         }));
 
+        const hasLotWrites = changes.some(({ before, after }) => ['pantryLots', 'cookingLotDeductions'].includes((after ?? before)!.collection));
+        const lotReceipt = hasLotWrites && !options.pantryMigration ? {
+          ref: reference('lotOperations', await stableDigest(JSON.stringify([options.kind, options.operationId]))),
+          fingerprint: await stableDigest(JSON.stringify(changes)),
+        } : null;
         return transact(async (tx) => {
           guard();
           const signal = decode('syncSignals', await tx.get(syncRef));
+          if (lotReceipt) {
+            const confirmed = decode('lotOperations', await tx.get(lotReceipt.ref));
+            if (confirmed) {
+              if (confirmed.data.kind !== options.kind || confirmed.data.fingerprint !== lotReceipt.fingerprint) {
+                throw new UserDataError('operation-collision');
+              }
+              return signal?.revision ?? 0;
+            }
+          }
           const verified = await Promise.all(receipts.map(async (receipt) => ({
             ...receipt, existing: decode('inventoryOperations', await tx.get(receipt.ref)),
           })));
@@ -205,14 +220,25 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
             if (confirmed) return signal?.revision ?? 0;
             throw new UserDataError('operation-collision');
           }
+          // The checked purchase has the same lot identity on both devices, even if the
+          // client operation IDs and draft timestamps differ. The lot and basket changes
+          // were committed together. An archived lot still acknowledges that purchase.
+          const purchaseIds = options.kind === 'purchase' ? changes.flatMap(({ before, after }) =>
+            !before && after?.collection === 'pantryLots' && /^purchase-[a-f0-9]{64}$/.test(after.id) ? [after.id] : []) : [];
+          const committedPurchases = new Map(await Promise.all(purchaseIds.map(async (id) =>
+            [id, decode('pantryLots', await tx.get(reference('pantryLots', id)))] as const)));
+          if (purchaseIds.length && purchaseIds.every((id) => committedPurchases.get(id))) return signal?.revision ?? 0;
+
           const candidates = await Promise.all(changes.map(async (change) => {
             const descriptor = (change.after ?? change.before)!;
             const key = recordKey(descriptor);
             const ref = reference(descriptor.collection, descriptor.id);
-            const document = decode(descriptor.collection, await tx.get(ref));
+            const document = descriptor.collection === 'pantryLots' && committedPurchases.has(descriptor.id)
+              ? committedPurchases.get(descriptor.id) ?? null : decode(descriptor.collection, await tx.get(ref));
             const cloud = document && !document.deleted
               ? liveRecord({ collection: descriptor.collection, id: descriptor.id, data: document.data } as SyncRecord) : null;
             const blockedRestore = Boolean(document && !cloud && change.after && (
+              descriptor.collection === 'pantryLots' ||
               (descriptor.collection === 'menuEntries' && !isMenuUndo(descriptor, options.menuUndo)) ||
               (descriptor.collection === 'pantry' && (change.before || options.stockRestores?.[descriptor.id] !== document.revision))
             ));
@@ -259,6 +285,7 @@ export function createUserRepository(db: Firestore, auth: Pick<Auth, 'currentUse
               tx.set(ref, envelope(next?.data ?? document!.data, document, next === null));
             }
           }
+          if (lotReceipt) tx.set(lotReceipt.ref, envelope<'lotOperations'>({ kind: options.kind, fingerprint: lotReceipt.fingerprint }, null));
           for (const name of new Set(pending.map(({ descriptor }) => signalCollection(descriptor.collection)))) versions[name]++;
           const nextSignal = envelope<'syncSignals'>({ versions }, signal);
           tx.set(syncRef, nextSignal);

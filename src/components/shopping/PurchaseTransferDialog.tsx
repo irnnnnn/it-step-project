@@ -4,7 +4,8 @@ import { useSettings } from '@/src/context/SettingsContext';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { PANTRY_UNITS, type PantryUnit } from '@/src/data/pantryStock';
 import { localizePantryItem } from '@/src/data/translations';
-import { addToPantry, type PurchaseTransfer } from '@/src/lib/inventoryTransactions';
+import { isPantryDate } from '@/src/lib/pantryDetails';
+import { inventoryAmount, type PurchaseTransfer } from '@/src/lib/inventoryTransactions';
 import { formatIngredientAmount } from '@/src/lib/recipePortions';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
@@ -13,26 +14,21 @@ const field = 'min-h-11 w-full min-w-0 rounded-xl border border-[#D2DDD4] bg-[#F
 
 export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: (count: number) => void }) {
   const { language, t } = useSettings();
-  const { purchasedItems, pantryStock, transferPurchasedItems } = useCart();
-  const [edits, setEdits] = useState<Record<string, { pantryId: string; quantity: string; unit: PantryUnit }>>({});
+  const { purchasedItems, transferPurchasedItems } = useCart();
+  const [edits, setEdits] = useState<Record<string, { pantryId: string; quantity: string; unit: PantryUnit; expiresOn: string }>>({});
   const [pending, setPending] = useState(false);
   const [stale, setStale] = useState(false);
   const options = useMemo(() => HOME_PANTRY_ITEMS.map((item) => localizePantryItem(item, language))
     .sort((a, b) => a.label.localeCompare(b.label, language)), [language]);
   const transfers: PurchaseTransfer[] = [];
-  let projected = pantryStock;
   const rows = purchasedItems.map((item) => {
     const key = `${item.source}:${item.id}:${item.token}`;
-    const draft = edits[key] ?? { pantryId: item.pantryId ?? '', quantity: '', unit: 'pcs' as const };
+    const draft = edits[key] ?? { pantryId: item.pantryId ?? '', quantity: '', unit: 'pcs' as const, expiresOn: '' };
     const pantryId = item.pantryId ?? draft.pantryId;
     const amount = item.amount ?? { value: Number(draft.quantity), unit: draft.unit };
-    const provided = Boolean(!item.incompatibleForm && pantryId && amount.value > 0);
-    const next = provided ? addToPantry(projected, pantryId, amount) : null;
-    if (next) {
-      projected = next;
-      transfers.push({ source: item.source, id: item.id, token: item.token, pantryId, amount });
-    }
-    return { item, key, draft, ready: Boolean(next), provided, pantryId };
+    const ready = Boolean(!item.incompatibleForm && pantryId && inventoryAmount(amount) && (!draft.expiresOn || isPantryDate(draft.expiresOn)));
+    if (ready) transfers.push({ source: item.source, id: item.id, token: item.token, pantryId, amount, expiresOn: draft.expiresOn || null });
+    return { item, key, draft, ready };
   });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -58,7 +54,7 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
             </div>
             {rows.length === 0 && <p role="status">{t('Немає покупок для перенесення.', 'There are no purchases to transfer.')}</p>}
             <ul className="divide-y divide-[#E3EAE4] rounded-2xl bg-[#EDF4EE]/60 px-3 dark:divide-[#3A4B3E] dark:bg-[#202A22]">
-              {rows.map(({ item, key, draft, ready, provided, pantryId }) => {
+              {rows.map(({ item, key, draft, ready }) => {
                 const name = language === 'uk' ? item.title : item.titleEn;
                 const update = (next: Partial<typeof draft>) => setEdits((previous) => ({ ...previous, [key]: { ...draft, ...next } }));
                 return (
@@ -85,12 +81,14 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
                         {Object.entries(PANTRY_UNITS).map(([unit, labels]) => <option key={unit} value={unit}>{labels[language]}</option>)}
                       </select>
                     </div>}
+                    {!item.incompatibleForm && <label className="block text-xs text-muted-foreground">
+                      <span className="block pb-1">{t('Термін придатності (необов’язково)', 'Expiry date (optional)')}</span>
+                      <input type="date" min="2000-01-01" max="2099-12-31" className={field}
+                        aria-label={t(`Термін придатності · ${name}`, `Expiry date · ${name}`)}
+                        value={draft.expiresOn} onChange={(event) => update({ expiresOn: event.target.value })} />
+                    </label>}
                     {!item.incompatibleForm && !ready && <p className="text-xs font-medium text-[#8E4234] dark:text-[#F0A698]">
-                      {provided ? t('Одиниці несумісні із запасом. Позиція залишиться у списку.', 'Units conflict with the pantry stock. This item will stay on the list.')
-                        : t('Поки залишиться у списку покупок.', 'This item will stay on the shopping list for now.')}
-                    </p>}
-                    {ready && pantryStock[pantryId]?.quantity === null && <p className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                      {t('Запас без кількості буде замінено підтвердженим обсягом.', 'The unmeasured stock will be replaced with the confirmed amount.')}
+                      {t('Перевірте продукт, кількість і дату перед перенесенням.', 'Check the ingredient, amount and date before transferring.')}
                     </p>}
                   </li>
                 );

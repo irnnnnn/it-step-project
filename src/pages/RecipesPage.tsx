@@ -81,8 +81,8 @@ export function RecipesPage({ onNavigate }: RecipesPageProps) {
   const recipeVariants = useMemo(() => PLANNER_RECIPES.map((recipe) =>
     applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], catalogRestrictions)),
   [catalogRestrictions, recipeSubstitutions]);
-  const catalog = useMemo(() => buildRecipeCatalog(recipeVariants, recommendations.pantry, priceStore),
-    [recipeVariants, recommendations.pantry, priceStore]);
+  const catalog = useMemo(() => buildRecipeCatalog(recipeVariants, recommendations.pantry, priceStore, recommendations.dated),
+    [recipeVariants, recommendations.pantry, priceStore, recommendations.dated]);
   const { entries: filteredRecipes, blockedByPreferences } = useMemo(() =>
     filterRecipeCatalog(catalog, filters, deferredSearch, sort, catalogRestrictions, undefined, undefined,
       isPersonalRecipeSort(sort) ? recommendations.evaluate : undefined),
