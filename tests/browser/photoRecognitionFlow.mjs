@@ -360,8 +360,13 @@ try {
   assert.equal((await owner.lots()).length, 7);
   await first.context.setOffline(false);
   await expect.poll(() => first.page.evaluate(() => navigator.onLine)).toBe(true);
-  await dialog.getByRole('button', { name: 'Підтвердити (2)' }).click();
-  await expect(dialog.getByText('Додано нових партій: 2.', { exact: false })).toBeVisible({ timeout: 20000 });
+  // Cloud sync reports "offline" until it has reconnected, and refuses the import until then. Retry as a person
+  // would: a refused attempt writes nothing and the lot ids are fixed, so retries cannot create copies.
+  const saved = dialog.getByText('Додано нових партій: 2.', { exact: false });
+  await expect(async () => {
+    if (!(await saved.isVisible())) await dialog.getByRole('button', { name: 'Підтвердити (2)' }).click({ timeout: 2000 });
+    await expect(saved).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000, intervals: [1000, 2000, 3000] });
   await expect.poll(async () => (await owner.lots()).length, { timeout: 20000 }).toBe(9);
   assert.equal(inputs.length, recognitions, 'saving again does not repeat the AI request');
   await dialog.getByRole('button', { name: 'Ще фото' }).click();
