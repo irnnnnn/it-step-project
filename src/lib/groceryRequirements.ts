@@ -3,13 +3,24 @@ import type { AppLanguage } from '@/src/context/SettingsContext';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage, requiredPackCount } from '@/src/lib/measurementUnits';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { RecipeSummary, RecipeAmount, RecipeUnit } from '@/src/types/navigation';
-import type { DinersState, SupermarketInfo, SupermarketProduct } from '@/src/types/supermarket';
+import type { DinersState, SupermarketInfo, SupermarketProduct, WeekDayId } from '@/src/types/supermarket';
 import { getProductPack, getStoreOfferIndex, packCostKopiykas } from '@/src/lib/retailMath';
+import { menuDate } from '@/src/lib/menuWeeks';
+import { isPantryExpired } from '@/src/lib/pantryDetails';
+import { allocatePantryLots, type PantryLot, type PantryLotDemand } from '@/src/lib/pantryLots';
+import { isPositiveQuantity } from '@/src/lib/domainValidation';
 import { scaleIngredientAmount } from '@/src/lib/recipePortions';
 
 export interface RecipeSelection {
   recipe: RecipeSummary;
   servings: number;
+  day?: WeekDayId;
+}
+
+export interface DatedPantry {
+  today: string;
+  week: string;
+  lots: readonly PantryLot[];
 }
 
 export interface GroceryNeed {
@@ -45,31 +56,46 @@ export function calculateGroceries(
   selections: readonly RecipeSelection[],
   pantry: Readonly<Record<string, PantryStock>>,
   store: SupermarketInfo | null = null,
+  dated?: DatedPantry,
 ) {
-  return createGroceryCalculator(pantry, store)(selections);
+  return createGroceryCalculator(pantry, store, dated)(selections);
 }
 
 export function createGroceryCalculator(
   pantry: Readonly<Record<string, PantryStock>>,
   store: SupermarketInfo | null,
+  dated?: DatedPantry,
 ) {
   const storeProducts = new Map(store ? [...getStoreOfferIndex(store)].map(([id, product]) =>
     [id, { product, pack: getProductPack(product, true) }] as const
   ) : []);
-  return (selections: readonly RecipeSelection[]) => calculateGroceriesWithProducts(selections, pantry, storeProducts);
+  return (selections: readonly RecipeSelection[]) => calculateGroceriesWithProducts(selections, pantry, storeProducts, dated);
 }
 
 function calculateGroceriesWithProducts(
   selections: readonly RecipeSelection[],
   pantry: Readonly<Record<string, PantryStock>>,
   storeProducts: ReadonlyMap<string, { product: SupermarketProduct; pack: RecipeAmount | null }>,
+  dated?: DatedPantry,
 ) {
   const quantities = new Map<string, Map<RecipeUnit, number>>();
-  const toTaste = new Set<string>();
+  const toTaste = new Map<string, string>();
   const untracked = new Map<string, NonNullable<GroceryNeed['label']>>();
   const manual = new Map<string, GroceryNeed>();
 
-  for (const { recipe, servings } of selections) {
+  const measuredByDate: PantryLotDemand[] = [];
+  const datedIds = new Set(dated?.lots.flatMap(({ ingredientId }) => ingredientId ? [ingredientId] : []));
+  const calendar = new Map<WeekDayId, string>();
+  for (const { recipe, servings, day } of selections) {
+    let on = dated?.today ?? '';
+    if (dated && day) {
+      let date = calendar.get(day);
+      if (!date) {
+        date = menuDate(dated.week, day).toISOString().slice(0, 10);
+        calendar.set(day, date);
+      }
+      if (date > on) on = date;
+    }
     for (const [index, ingredient] of recipe.ingredients.entries()) {
       const canonicalId = ingredient.ingredientId ?? ingredient.pantryId;
       const definition = getIngredient(canonicalId);
@@ -92,16 +118,26 @@ function calculateGroceriesWithProducts(
       }
       if (!canonicalId && !untracked.has(id)) untracked.set(id, label);
       if (!scaled) {
-        toTaste.add(id);
+        if ((toTaste.get(id) ?? '') <= on) toTaste.set(id, on);
         continue;
       }
       const { value, unit } = normalizeRecipeAmount(scaled);
       const byUnit = quantities.get(id) ?? new Map<RecipeUnit, number>();
       byUnit.set(unit, (byUnit.get(unit) ?? 0) + value);
       quantities.set(id, byUnit);
+      if (datedIds.has(id) && (unit === 'g' || unit === 'ml' || unit === 'piece') && isPositiveQuantity(value)) {
+        measuredByDate.push({ ingredientId: id, value, unit, on });
+      }
     }
   }
 
+  const allocated = new Map<string, number>();
+  if (dated && measuredByDate.length) {
+    for (const { demand, shortage } of allocatePantryLots(dated.lots, measuredByDate)) {
+      const key = `${demand.ingredientId}/${demand.unit}`;
+      allocated.set(key, (allocated.get(key) ?? 0) + quantityShortage(demand.value, shortage));
+    }
+  }
   const needs: GroceryNeed[] = [];
   const purchases: GroceryPurchase[] = [];
   const review: GroceryNeed[] = [];
@@ -114,7 +150,7 @@ function calculateGroceriesWithProducts(
 
     for (const [unit, demand] of byUnit) {
       const value = normalizeQuantity(demand);
-      const inStock = available?.unit === unit ? available.value : 0;
+      const inStock = datedIds.has(pantryId) ? allocated.get(`${pantryId}/${unit}`) ?? 0 : available?.unit === unit ? available.value : 0;
       const remainder = quantityShortage(value, inStock);
       const need = {
         pantryId,
@@ -134,14 +170,17 @@ function calculateGroceriesWithProducts(
 
   }
 
-  for (const pantryId of toTaste) {
+  for (const [pantryId, on] of toTaste) {
     // A measured entry for this ingredient already provides the shopping baseline.
     if (quantities.has(pantryId)) continue;
     const stock = pantry[pantryId];
+    const hasStock = datedIds.has(pantryId) ? dated!.lots.some((lot) => lot.ingredientId === pantryId && lot.stock.quantity !== null &&
+      !isPantryExpired(lot.expiresOn, on) && (!lot.acquiredOn || lot.acquiredOn <= on)) : Boolean(stock?.quantity);
     const need = { pantryId, label: untracked.get(pantryId), required: null, shortage: null,
+      ...(!hasStock && { reviewReason: 'quantity' as const }),
       ...(stock?.quantity === null && { unknownStock: true as const }) };
     needs.push(need);
-    if (!stock?.quantity) review.push({ ...need, reviewReason: 'quantity' });
+    if (!hasStock) review.push(need);
   }
 
   needs.push(...manual.values());
@@ -153,11 +192,11 @@ function summarizePantryCoverage(needs: readonly GroceryNeed[], pantry: Readonly
   const byIngredient = new Map<string, { share: number; lines: number; complete: boolean }>();
   const unknownIds = new Set<string>();
 
-  for (const { pantryId, manualReview, required, shortage, unknownStock } of needs) {
+  for (const { pantryId, manualReview, required, shortage, unknownStock, reviewReason } of needs) {
     if (unknownStock) unknownIds.add(pantryId);
     const share = manualReview ? 0 : required && shortage
       ? 1 - shortage.value / required.value
-      : Number((pantry[pantryId]?.quantity ?? 0) > 0);
+      : Number(reviewReason !== 'quantity' && (pantry[pantryId]?.quantity ?? 0) > 0);
     const totals = byIngredient.get(pantryId) ?? { share: 0, lines: 0, complete: true };
     totals.share += share;
     totals.lines++;

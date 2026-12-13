@@ -4,7 +4,7 @@ import { Button } from '@/src/components/ui/button';
 import { useSettings } from '@/src/context/SettingsContext';
 import { formatPantryQuantity, PANTRY_UNITS, type PantryStock } from '@/src/data/pantryStock';
 import type { groupPantryItems } from '@/src/lib/pantryCatalog';
-import type { PantryProductDetails } from '@/src/lib/pantryDetails';
+import { isPantryExpired, type PantryProductDetails } from '@/src/lib/pantryDetails';
 import { cn } from '@/src/lib/utils';
 import type { HomePantryCategoryId } from '@/src/types/supermarket';
 
@@ -18,12 +18,13 @@ interface PantryStockGroupsProps {
   onToggleCategory: (category: HomePantryCategoryId) => void;
   onEdit: (id: string, trigger: HTMLButtonElement) => void;
   onRemove: (id: string) => void;
+  day?: string;
   details?: Readonly<Record<string, PantryProductDetails>>;
   onDates?: (id: string, trigger: HTMLButtonElement) => void;
 }
 
 export function PantryStockGroups({
-  groups, pantryStock, collapsed, compact = false, onToggleCategory, onEdit, onRemove, details, onDates,
+  groups, pantryStock, collapsed, compact = false, onToggleCategory, onEdit, onRemove, details, onDates, day,
 }: PantryStockGroupsProps) {
   const { language, t } = useSettings();
   const listId = useId();
@@ -62,7 +63,9 @@ export function PantryStockGroups({
                         {stock.quantity === null ? (compact ? t('Уточнити кількість', 'Confirm quantity') : t('Кількість не вказано', 'Quantity not specified'))
                           : `${formatPantryQuantity(stock.quantity, language)} ${PANTRY_UNITS[stock.unit][language]}`}
                       </p>
-                      {info?.expiresOn && <p className="text-xs text-muted-foreground">{t('До', 'Expires')} {info.expiresOn}</p>}
+                      {info?.expiresOn && <p className="text-xs text-muted-foreground">
+                        {day && isPantryExpired(info.expiresOn, day) ? t('Термін минув ·', 'Expired ·') : t('До', 'Expires')} {info.expiresOn}
+                      </p>}
                       {info?.openedOn && <p className="text-xs text-muted-foreground">{t('Відкрито', 'Opened')} {info.openedOn}</p>}
                     </div>
                     {onDates && <Button type="button" variant="ghost" size="icon" aria-haspopup="dialog"

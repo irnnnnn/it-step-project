@@ -22,7 +22,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
   onCancel: () => void;
 }) {
   const { language, t } = useSettings();
-  const { pantryStock, recordCooking } = useCart();
+  const { pantryStock, pantryDetails, pantryDay, recordCooking } = useCart();
   const [portionInput, setPortionInput] = useState(String(initialServings));
   const [edits, setEdits] = useState<Record<number, { quantity: string; unit: InventoryUnit }>>({});
   const [rating, setRating] = useState<number | null>(null);
@@ -43,7 +43,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
     amount: Number(quantity) > 0 ? { value: Number(quantity), unit } : null }));
   const invalidAmount = rows.some(({ quantity, unit }) => quantity.trim() !== '' &&
     Number(quantity) !== 0 && !isInventoryQuantity(Number(quantity), unit));
-  const preview = previewConsumption(pantryStock, amounts);
+  const preview = previewConsumption(pantryStock, amounts, { details: pantryDetails, today: pantryDay });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,7 +75,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
         <div className="divide-y divide-[#E3EAE4] rounded-2xl bg-[#EDF4EE]/60 px-3 dark:divide-[#3A4B3E] dark:bg-[#202A22]">
           {rows.map((row, index) => {
             const { item, quantity, unit } = row;
-            const { used, deducted, needsConfirmation } = preview.lines[index];
+            const { used, deducted, needsConfirmation, expired } = preview.lines[index];
             const units = row.originalUnit && !isPantryUnit(row.originalUnit) ? [row.originalUnit, ...pantryUnits] : pantryUnits;
             return (
               <div key={index} className="grid min-w-0 gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
@@ -84,6 +84,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
                   <p className="mt-0.5 break-words text-xs text-[#5C695F] dark:text-[#A9B8AC]">
                     {used && deducted > 0 ? t(`Із запасів −${formatIngredientAmount({ ...used, value: deducted }, language, 'measured')}`,
                       `From pantry −${formatIngredientAmount({ ...used, value: deducted }, language, 'measured')}`)
+                      : expired ? t('Термін придатності минув. Списання немає.', 'Past its expiry date. Nothing will be deducted.')
                       : needsConfirmation ? t('Уточніть кількість або одиниці запасу. Списання немає.', 'Confirm the pantry quantity or unit. Nothing will be deducted.')
                         : t('Без списання', 'No deduction')}
                     {used && deducted > 0 && deducted < used.value && ` · ${t('частково', 'partial')}`}

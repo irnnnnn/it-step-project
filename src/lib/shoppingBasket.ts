@@ -77,7 +77,7 @@ export function getBasketNeeds(
       continue;
     }
     if (shortage?.value === 0 || (label && isPlainCookingWater(label.en))) continue;
-    if (!shortage && (pantry[pantryId]?.quantity ?? 0) > 0) continue;
+    if (!shortage && need.reviewReason !== 'quantity' && (pantry[pantryId]?.quantity ?? 0) > 0) continue;
     const entry = entries[pantryId];
     const target = entry?.amount;
     const isOverride = Boolean(shortage && entry?.basis && entry.basis === getPurchaseBasis(need));

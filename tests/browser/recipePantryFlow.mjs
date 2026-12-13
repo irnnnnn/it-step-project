@@ -602,7 +602,10 @@ try {
   }
   {
     const {page,go} = await setup({
-      cart:cartSnapshot({pantryStock:{beef:stock(0.9,'kg'), potato:stock(600), onion:stock(null,null)}}),
+      cart:cartSnapshot({
+        pantryStock:{beef:stock(0.9,'kg'), potato:stock(600), carrot:stock(450), onion:stock(null,null)},
+        pantryDetails:{carrot:{ingredientId:'carrot',name:null,expiresOn:'2000-01-01',openedOn:null,stock:stock(null,null)}},
+      }),
     });
     await go('/');
     await button(page,/Відкрити покроковий рецепт.*Український домашній борщ/).click();
@@ -621,13 +624,38 @@ try {
     await cooking.getByRole('combobox',{name:'Одиниця · Яловичина на кістці'}).selectOption('kg');
     await expect(beef).toHaveValue('0.5');
     await expect(cooking.getByText('Із запасів −500 г',{exact:true})).toBeVisible();
+    await expect(cooking.getByText('Термін придатності минув. Списання немає.',{exact:true})).toBeVisible();
     const potato = cooking.getByRole('spinbutton',{name:'Використано · Картопля'});
     await cooking.getByRole('combobox',{name:'Одиниця · Картопля'}).selectOption('ml');
     await expect(potato).toHaveValue('');
     await button(cooking,'Підтвердити приготування').click();
     await expect.poll(async () => (await stored(page,'cart')).data.pantryStock).toEqual({
-      beef:stock(0.4,'kg'), potato:stock(600), onion:stock(null,null),
+      beef:stock(0.4,'kg'), potato:stock(600), carrot:stock(450), onion:stock(null,null),
     });
+  }
+  {
+    const {page,go} = await setup({theme:'dark',
+      cart:cartSnapshot({
+        pantryStock:{carrot:stock(1500),potato:stock(300)},
+        pantryDetails:{
+          carrot:{ingredientId:'carrot',name:null,expiresOn:'2026-12-15',openedOn:null,stock:stock(null,null)},
+          potato:{ingredientId:'potato',name:null,expiresOn:'2026-12-13',openedOn:null,stock:stock(null,null)},
+        },
+      }),
+      planner:plannerSnapshot({menuWeek:'2026-12-14',legacyMenuWeek:'2026-12-14',usePantryForPlan:true,
+        menuEntries:[{...dish,recipeId:'vegetable-ragout',day:'fri'}]},4),
+    });
+    await page.clock.setFixedTime(new Date('2026-12-14T10:00:00Z'));
+    await go('/pantry');
+    await expect(page.getByText('Термін минув · 2026-12-13',{exact:true})).toBeVisible();
+    await go('/menu');
+    await page.getByText('Необхідні продукти на тиждень',{exact:true}).click();
+    const carrot = page.getByRole('listitem').filter({hasText:'Морква'}).filter({hasText:'Потрібно'});
+    await expect(carrot).toBeVisible();
+    const amounts = carrot.locator('dd');
+    const needed = await amounts.first().textContent();
+    assert.match(needed,/^[1-9].*г$/);
+    await expect(amounts.nth(1)).toHaveText(needed);
   }
   {
     const invalid = '{invalid';

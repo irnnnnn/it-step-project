@@ -49,7 +49,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     recipeRestrictions, recipeSubstitutions, selectedDays, selectedMeals, selectedVibes, diners, weeklyBudget,
     menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval, plannedServings } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, basketMissing, customItems, plannedGroceries, planLoading, planUnavailable,
-    planningPantryStock, budgetBasket, preparedMenuBatches } = useCart();
+    planningPantryStock, datedPlanningPantry, budgetBasket, preparedMenuBatches } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
     WEEK_DAYS.find(({ id }) => menuEntries.some((entry) => entry.day === id))?.id ??
     WEEK_DAYS.find(({ id }) => selectedDays.includes(id))?.id ?? 'mon'
@@ -88,14 +88,14 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const scopedRows = useMemo(() => resolveMenuEntries(menuEntries, catalogById, recipeRestrictions, undefined, preparedMenuBatches),
     [menuEntries, recipeRestrictions, preparedMenuBatches]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
-  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, priceStore, budgetBasket),
-    [planningPantryStock, priceStore, budgetBasket]);
+  const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, priceStore, budgetBasket, datedPlanningPantry),
+    [planningPantryStock, priceStore, budgetBasket, datedPlanningPantry]);
   const blockedCount = scopedRows.filter(({ conflict }) => conflict).length;
   const budgetQuote = useMemo(() => withMenuConflicts(evaluateBudget(getResolvedMenuSelections(scopedRows, undefined, preparedMenuBatches)), blockedCount),
     [evaluateBudget, scopedRows, blockedCount, preparedMenuBatches]);
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const generationOptions: AutoMenuOptions = {
-    slots, recipes, servings: defaultServings, evaluate: evaluateBudget, weeklyBudget, resolvedEntries: scopedRows,
+    slots, recipes, servings: defaultServings, evaluate: evaluateBudget, weeklyBudget, resolvedEntries: scopedRows, datedStock: Boolean(datedPlanningPantry),
     preferences: enabled ? accountGenerationPreferences(menuPreferences, food) : menuPreferences, selectedVibes, children: diners.children,
     excludedRecipeIds: automaticExclusions, preparedBatches: preparedMenuBatches,
     recipePreference: (recipe) => (recommendationModel.evaluate(recipe)?.score ?? 0) / 8,

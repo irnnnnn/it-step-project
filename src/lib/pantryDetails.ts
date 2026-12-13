@@ -11,8 +11,13 @@ export function pantryDate(now = new Date()) {
   return kyivDay.format(now);
 }
 
+// A printed expiry date includes that Kyiv calendar day. Missing dates provide no safety guarantee.
+export function isPantryExpired(expiresOn: string | null, today: string): boolean {
+  return expiresOn !== null && expiresOn < today;
+}
+
 export function usablePantryStock(stock: Readonly<Record<string, PantryStock>>, details: Readonly<Record<string, PantryProductDetails>>, today: string) {
-  const expired = Object.values(details).filter(({ ingredientId, expiresOn }) => ingredientId && expiresOn && expiresOn < today);
+  const expired = Object.values(details).filter(({ ingredientId, expiresOn }) => ingredientId && isPantryExpired(expiresOn, today));
   if (!expired.length) return stock;
   const usable = { ...stock };
   for (const item of expired) if (item.ingredientId) delete usable[item.ingredientId];

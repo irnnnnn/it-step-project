@@ -18,9 +18,9 @@ import { encodeRecords, isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots,
 export type SyncStatus = 'saved' | 'syncing' | 'offline' | 'pending' | 'error' | 'conflict' | 'review';
 export type CriticalKind = 'cook' | 'undo-cook' | 'purchase';
 const criticalDependencies = {
-  cook: ['menuEntries', 'substitutions', 'cookingHistory'],
+  cook: ['menuEntries', 'substitutions', 'cookingHistory', 'pantry', 'pantryDetails'],
   'undo-cook': [],
-  purchase: ['shoppingItems', 'plannerPreferences', 'menuEntries', 'substitutions'],
+  purchase: ['shoppingItems', 'plannerPreferences', 'menuEntries', 'substitutions', 'pantry', 'pantryDetails'],
 } as const;
 type Revisions = Partial<SyncSignal['versions']>;
 type Failure = { operationId: string; status: 'error' | 'conflict' | 'review'; code: UserDataFailure; records?: SyncRecordConflict[];

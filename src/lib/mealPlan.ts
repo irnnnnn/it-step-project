@@ -123,14 +123,14 @@ export function getMenuRecipeSelections(
 }
 
 type ResolvedRows = ReturnType<typeof resolveMenuEntries>;
-type CookSelection = RecipeSelection & { entryId: string };
+type CookSelection = RecipeSelection & { entryId: string; day: WeekDayId };
 type PreparedBatches = ReadonlyMap<string, Pick<MenuEntry, 'recipeId' | 'servings'> & { menuSubstitutions?: RecipeSubstitutionChoices }>;
 
 function getCookSelections(rows: ResolvedRows, exceptId?: string, preparedBatches?: PreparedBatches): CookSelection[] {
   const cooks = new Map<string, CookSelection>();
   for (const { entry, recipe } of rows) {
     if (recipe && !entry.leftoverOf && entry.id !== exceptId && preparedBatches?.get(entry.id)?.recipeId !== entry.recipeId) {
-      cooks.set(entry.id, { entryId: entry.id, recipe, servings: entry.servings });
+      cooks.set(entry.id, { entryId: entry.id, recipe, servings: entry.servings, day: entry.day });
     }
   }
   for (const { entry, recipe } of rows) {
@@ -142,7 +142,7 @@ function getCookSelections(rows: ResolvedRows, exceptId?: string, preparedBatche
 }
 
 export function getResolvedMenuSelections(rows: ResolvedRows, exceptId?: string, preparedBatches?: PreparedBatches): RecipeSelection[] {
-  return getCookSelections(rows, exceptId, preparedBatches).map(({ recipe, servings }) => ({ recipe, servings }));
+  return getCookSelections(rows, exceptId, preparedBatches).map(({ recipe, servings, day }) => ({ recipe, servings, day }));
 }
 
 export function getBatchServings(rows: ResolvedRows, entry: MenuEntry) {
@@ -161,6 +161,7 @@ export interface AutoMenuOptions {
   evaluate: MenuBudgetEvaluator;
   weeklyBudget: number;
   resolvedEntries?: ResolvedRows;
+  datedStock?: boolean;
   allowIncompletePrices?: boolean;
   preferences?: MenuPreferences;
   selectedVibes?: readonly RecipeVibeId[];
@@ -255,7 +256,7 @@ export function isCompleteMeal(meal: MealTypeId, recipes: readonly PlannerRecipe
     recipes.some((side) => side.meals.includes(meal) && canPairAsSide(side) && kcal(main) + kcal(side) >= 285));
 }
 
-function mealChoices(meal: MealTypeId, options: AutoMenuOptions, selections: readonly RecipeSelection[], evaluate: QuoteItems) {
+function mealChoices({ day, meal }: MealSlot, options: AutoMenuOptions, selections: readonly RecipeSelection[], evaluate: QuoteItems) {
   const { preferences = DEFAULT_MENU_PREFERENCES, children = 0, selectedVibes = [], month = currentMenuMonth(), servings } = options;
   const excluded = new Set(options.excludedRecipeIds);
   const candidates = options.recipes.filter((recipe) =>
@@ -264,7 +265,7 @@ function mealChoices(meal: MealTypeId, options: AutoMenuOptions, selections: rea
   const ranked = [...candidates].sort((a, b) => score.get(a.id)! - score.get(b.id)!);
   const costly = (dishes: PlannerRecipe[]): MealChoice => ({
     dishes, penalty: dishes.reduce((sum, dish) => sum + score.get(dish.id)!, 0) + (dishes.length - 1) * 5,
-    firstQuote: evaluate([...selections, ...dishes.map((recipe) => ({ recipe, servings }))]),
+    firstQuote: evaluate([...selections, ...dishes.map((recipe) => ({ recipe, servings, day }))]),
   });
   const choices = ranked.filter((recipe) => canServeSolo(recipe, meal)).map((recipe) => costly([recipe]));
   if (!mealsWithMain.has(meal)) return choices;
@@ -329,18 +330,18 @@ function schedulePenalty(slot: MealSlot, recipe: PlannerRecipe, entries: readonl
   return amount;
 }
 
-function quoteCache(calculate: QuoteItems): QuoteItems {
+function quoteCache(calculate: QuoteItems, datedStock: boolean | undefined): QuoteItems {
   const recipeKeys = new WeakMap<RecipeSelection['recipe'], number>();
   const quotes = new Map<string, MenuBudgetQuote>();
   let nextId = 0;
   return (items) => {
-    const signature = items.map(({ recipe, servings }) => {
+    const signature = items.map(({ recipe, servings, day }) => {
       let key = recipeKeys.get(recipe);
       if (key === undefined) {
         key = nextId++;
         recipeKeys.set(recipe, key);
       }
-      return `${key}:${servings}`;
+      return datedStock ? `${key}:${servings}:${day ?? ''}` : `${key}:${servings}`;
     }).sort().join('/');
     let quote = quotes.get(signature);
     if (!quote) {
@@ -357,7 +358,7 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
   const rows = plannerRows(entries, options);
   if (rows.length !== entries.length || rows.some(({ conflict }) => conflict)) return entries;
   const selections = getCookSelections(rows, undefined, options.preparedBatches);
-  const evaluate = quoteCache(options.evaluate);
+  const evaluate = quoteCache(options.evaluate, options.datedStock);
   const accepts = (quote: MenuBudgetQuote) => (allowIncompletePrices || quote.unresolved === 0) && quote.amountUah <= weeklyBudget;
   const quote = evaluate(selections);
   if (!accepts(quote)) return entries;
@@ -365,13 +366,15 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
   const excluded = new Set(options.excludedRecipeIds);
   const mainIngredients = new Map(options.recipes.map((recipe) => [recipe.id, mainIngredient(recipe)]));
   const openSlots = slots.filter((slot) => !entries.some((entry) => sameSlot(entry, slot)));
-  const byMeal = new Map<MealTypeId, MealChoice[]>();
-  for (const { meal } of openSlots) {
-    if (byMeal.has(meal)) continue;
-    const choices = mealChoices(meal, options, selections, evaluate).filter(({ firstQuote }) => accepts(firstQuote));
+  const slotKey = (slot: MealSlot) => options.datedStock ? `${slot.day}/${slot.meal}` : slot.meal;
+  const bySlot = new Map<string, MealChoice[]>();
+  for (const slot of openSlots) {
+    const key = slotKey(slot);
+    if (bySlot.has(key)) continue;
+    const choices = mealChoices(slot, options, selections, evaluate).filter(({ firstQuote }) => accepts(firstQuote));
     const byPrice = [...choices].sort((a, b) => a.firstQuote.unresolved - b.firstQuote.unresolved || a.firstQuote.amountUah - b.firstQuote.amountUah);
     const byQuality = [...choices].sort((a, b) => a.penalty - b.penalty);
-    byMeal.set(meal, [...new Set([...byQuality.slice(0, 22), ...byPrice.slice(0, 14)])]);
+    bySlot.set(key, [...new Set([...byQuality.slice(0, 22), ...byPrice.slice(0, 14)])]);
   }
   const reserved = new Set([...entries.flatMap(({ id, leftoverOf }) => leftoverOf ? [id, leftoverOf] : [id]),
     ...(options.preparedBatches?.keys() ?? []), ...(options.reservedIds ?? [])]);
@@ -380,11 +383,11 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
     while (reserved.has(`auto-${nextId}`)) nextId++;
     return `auto-${nextId++}`;
   };
-  const ordered = preferences.useLeftovers ? openSlots : [...openSlots].sort((a, b) => byMeal.get(a.meal)!.length - byMeal.get(b.meal)!.length);
+  const ordered = preferences.useLeftovers ? openSlots : [...openSlots].sort((a, b) => bySlot.get(slotKey(a))!.length - bySlot.get(slotKey(b))!.length);
   const compare = planComparator(preferences.mode);
   let plans: SearchPlan[] = [{ additions: [], selections, quote, filled: 0, penalty: 0 }];
   for (const slot of ordered) {
-    const choices = byMeal.get(slot.meal) ?? [];
+    const choices = bySlot.get(slotKey(slot)) ?? [];
     if (!choices.length && !preferences.useLeftovers) continue;
     const proposals = [...plans];
     const ids = [newId(), newId()];
@@ -395,7 +398,7 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
           ...slot, id: ids[index], recipeId: recipe.id, servings, source: 'automatic',
           ...(recipe.ingredientVariant ? { substitutions: recipe.ingredientVariant.applied } : {}),
         }));
-        const combined = [...plan.selections, ...choice.dishes.map((recipe, index) => ({ entryId: ids[index], recipe, servings }))];
+        const combined = [...plan.selections, ...choice.dishes.map((recipe, index) => ({ entryId: ids[index], recipe, servings, day: slot.day }))];
         const quote = plan.filled ? evaluate(combined) : choice.firstQuote;
         if (!accepts(quote)) continue;
         proposals.push({ additions: [...plan.additions, ...added], selections: combined, quote, filled: plan.filled + 1,
@@ -467,14 +470,15 @@ export function assessMenuCoverage(entries: readonly MenuEntry[], options: AutoM
   const counts = { restrictions: 0, pricing: 0, budget: 0, replace: 0, available: 0 };
   let suggestion: { slot: MealSlot; recipe: PlannerRecipe; quote: MenuBudgetQuote } | undefined;
   let closestOverBudgetUah: number | undefined;
-  const candidatesByMeal = new Map<MealTypeId, MealChoice[]>();
+  const candidatesBySlot = new Map<string, MealChoice[]>();
   for (const slot of remaining) {
     if (entries.some((entry) => sameSlot(entry, slot))) {
       counts.replace++;
       continue;
     }
-    if (!candidatesByMeal.has(slot.meal)) candidatesByMeal.set(slot.meal, mealChoices(slot.meal, options, selections, evaluate));
-    const candidates = candidatesByMeal.get(slot.meal) ?? [];
+    const key = options.datedStock ? `${slot.day}/${slot.meal}` : slot.meal;
+    const candidates = candidatesBySlot.get(key) ?? mealChoices(slot, options, selections, evaluate);
+    candidatesBySlot.set(key, candidates);
     if (!candidates.length) {
       counts.restrictions++;
       continue;

@@ -1,3 +1,4 @@
+import { isPantryExpired, usablePantryStock } from '@/src/lib/pantryDetails';
 import { AssistantLink } from '@/src/components/assistant/AssistantLink';
 import { formatPantryQuantity, PANTRY_UNITS } from '@/src/data/pantryStock';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
@@ -29,7 +30,7 @@ import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantrySto
 
 export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { pantryStock, pantryDetails, setPantryDetails, unmatchedPantryStock, setPantryStock } = useCart();
+  const { pantryStock, pantryDetails, pantryDay, setPantryDetails, unmatchedPantryStock, setPantryStock } = useCart();
   const { recipeRestrictions, recipeSubstitutions } = usePlanner();
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
@@ -53,14 +54,15 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const detailIngredient = detailId ? stocked.find(({ id }) => id === detailId) : undefined;
   const collapsedGroups = searching ? searchCollapsed : collapsed;
   const matchingRecipesCount = useMemo(() => {
-    if (!stocked.length) return 0;
-    const matchRecipe = createRecipeMatcher(pantryStock, null);
+    const available = usablePantryStock(pantryStock, pantryDetails, pantryDay);
+    if (!Object.keys(available).length) return 0;
+    const matchRecipe = createRecipeMatcher(available, null);
     const restrictions = getCatalogRestrictions(recipeRestrictions, false);
     return PLANNER_RECIPES.filter((recipe) => {
       const compatible = getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], restrictions), restrictions);
       return compatible && matchRecipe(compatible, compatible.baseServings).coverage > 0;
     }).length;
-  }, [stocked.length, pantryStock, recipeRestrictions, recipeSubstitutions]);
+  }, [pantryStock, pantryDetails, pantryDay, recipeRestrictions, recipeSubstitutions]);
 
   function openAdd(trigger: HTMLButtonElement) {
     dialogTrigger.current = trigger;
@@ -136,7 +138,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
 
           {groups.length > 0 ? (
             <PantryStockGroups groups={groups} pantryStock={pantryStock} collapsed={collapsedGroups}
-              details={pantryDetails} onDates={(id, trigger) => { dialogTrigger.current = trigger; setDetailId(id); }}
+              details={pantryDetails} day={pantryDay} onDates={(id, trigger) => { dialogTrigger.current = trigger; setDetailId(id); }}
               onToggleCategory={(id) => (searching ? setSearchCollapsed : setCollapsed)((previous) =>
                 previous.includes(id) ? previous.filter((category) => category !== id) : [...previous, id])}
               onEdit={(id, trigger) => { dialogTrigger.current = trigger; setEditingId(id); }}
@@ -177,7 +179,9 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
                 <strong>{item.name}</strong>
                 <p className="text-muted-foreground">{item.stock.quantity === null ? t('Кількість не вказано', 'Quantity not specified')
                   : `${formatPantryQuantity(item.stock.quantity, language)} ${PANTRY_UNITS[item.stock.unit][language]}`}</p>
-                {item.expiresOn && <p className="text-muted-foreground">{t('До', 'Expires')} {item.expiresOn}</p>}
+                {item.expiresOn && <p className="text-muted-foreground">
+                  {isPantryExpired(item.expiresOn, pantryDay) ? t('Термін минув ·', 'Expired ·') : t('До', 'Expires')} {item.expiresOn}
+                </p>}
                 {item.openedOn && <p className="text-muted-foreground">{t('Відкрито', 'Opened')} {item.openedOn}</p>}
               </div>
               <Button type="button" variant="ghost" size="sm" onClick={(event) => {

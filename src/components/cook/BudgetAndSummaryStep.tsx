@@ -300,6 +300,7 @@ export function SummaryStep({
     addItem,
     setQuantity,
     planningPantryStock: pantryStock,
+    datedPlanningPantry,
     plannedGroceries,
     planLoading,
     planUnavailable,
@@ -347,14 +348,14 @@ export function SummaryStep({
   const resolvedEntries = useMemo(() => resolveMenuEntries(menuEntries, canonicalRecipes, recipeRestrictions, undefined, preparedMenuBatches),
     [menuEntries, canonicalRecipes, recipeRestrictions, preparedMenuBatches]);
   const conflictCount = resolvedEntries.filter(({ conflict }) => conflict).length;
-  const evaluateBudget = useMemo(() => selectedStore ? createMenuBudgetEvaluator(pantryStock, selectedStore, budgetBasket) : null,
-    [pantryStock, selectedStore, budgetBasket]);
+  const evaluateBudget = useMemo(() => selectedStore ? createMenuBudgetEvaluator(pantryStock, selectedStore, budgetBasket, datedPlanningPantry) : null,
+    [pantryStock, selectedStore, budgetBasket, datedPlanningPantry]);
   const autoOptions = useMemo(() => evaluateBudget ? ({
-    slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries,
+    slots, recipes: compatibleRecipes, servings: effectivePortions, evaluate: evaluateBudget, weeklyBudget, resolvedEntries, datedStock: Boolean(datedPlanningPantry),
     preferences: enabled ? accountGenerationPreferences(menuPreferences, food) : menuPreferences, excludedRecipeIds: automaticExclusions,
     selectedVibes, children: diners.children, preparedBatches: preparedMenuBatches,
     recipePreference: (recipe: PlannerRecipe) => (recommendationModel.evaluate(recipe)?.score ?? 0) / 8,
-  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries, menuPreferences,
+  }) : null, [slots, compatibleRecipes, effectivePortions, evaluateBudget, weeklyBudget, resolvedEntries, datedPlanningPantry, menuPreferences,
     automaticExclusions, selectedVibes, diners.children, preparedMenuBatches, enabled, food, recommendationModel]);
   const coverage = useMemo(() => autoOptions && (hasInitializedPlan || conflictCount) ? assessMenuCoverage(menuEntries, autoOptions) : null,
     [autoOptions, hasInitializedPlan, menuEntries, conflictCount]);
@@ -1078,7 +1079,7 @@ export function SummaryStep({
       </ScrollReveal>
       {editor && (
         <MenuEntryDialog initial={editor} recipes={compatibleRecipes} weeklyBudget={weeklyBudget}
-          estimateChange={(recipe, servings) => withMenuConflicts(evaluateBudget([...selectionsForEdit, { recipe, servings }]),
+          estimateChange={(recipe, servings, draft) => withMenuConflicts(evaluateBudget([...selectionsForEdit, { recipe, servings, day: draft.day }]),
             resolvedEntries.filter(({ entry, conflict }) => conflict && entry.id !== editor.id).length)}
           onClose={() => setEditor(null)} onSave={(draft) => {
           saveMenuEntry(draft);
