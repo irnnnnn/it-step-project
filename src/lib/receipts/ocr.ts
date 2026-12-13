@@ -138,7 +138,7 @@ export async function recognizeReceiptImage(
   if (signal?.aborted) throw cancelled();
   onProgress?.({ stage: 'loading', progress: 0 });
 
-  const { createWorker, OEM, PSM } = await import('tesseract.js');
+  const { default: { createWorker, OEM, PSM } } = await import('@/vendor/ocr/tesseract.esm.min.js');
   if (signal?.aborted) throw cancelled();
   let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
   let aborted = false;

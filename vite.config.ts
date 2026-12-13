@@ -62,6 +62,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': projectRoot,
+        'lucide-react': path.resolve(projectRoot, 'src/components/ui/lucide-icons.tsx'),
       },
     },
     server: {

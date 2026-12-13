@@ -2,7 +2,7 @@ import {
   GoogleAuthProvider, createUserWithEmailAndPassword, getIdToken, getRedirectResult, onIdTokenChanged,
   reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup,
   signInWithRedirect, signOut, updateProfile, type Auth, type User,
-} from 'firebase/auth';
+} from '@firebase/auth';
 import { createAccountStorage } from './accountStorage';
 import type { FirebaseServices } from './client';
 

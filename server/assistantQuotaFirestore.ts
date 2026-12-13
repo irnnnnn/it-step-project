@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Firestore } from '@google-cloud/firestore';
-import { Compute, GoogleAuth, OAuth2Client } from 'google-auth-library';
+import { Compute, GoogleAuth } from 'google-auth-library';
+import { createRestFirestore, type RestFirestore } from './firestoreRest';
 import { readAssistantConfig } from './assistantConfig';
 import { freeLimits, leaseDuration, quotaOwner, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
 
@@ -57,16 +57,12 @@ export function initializeQuotaIdentity(env: NodeJS.ProcessEnv) {
 
 export type QuotaIdentity = NonNullable<ReturnType<typeof initializeQuotaIdentity>>;
 
-export function createQuotaDb(identity: QuotaIdentity) {
-  const { projectId, transport } = identity;
-  const preferRest = transport === 'rest';
-  if (!identity.emulator) return new Firestore({ projectId, databaseId: '(default)', preferRest, auth: identity.auth });
-  if (!preferRest) return new Firestore({ projectId, preferRest });
-  // The SDK's REST fallback needs a credential even for the loopback emulator.
-  // The emulator accepts this sentinel. Production never uses it.
-  const local = new OAuth2Client();
-  local.setCredentials({ access_token: 'owner' });
-  return new Firestore({ projectId, preferRest, auth: new GoogleAuth({ projectId, authClient: local }) });
+export function createQuotaDb(identity: QuotaIdentity): RestFirestore {
+  return createRestFirestore({
+    projectId: identity.projectId,
+    emulator: identity.emulator,
+    auth: identity.emulator ? undefined : identity.auth,
+  });
 }
 
 export function createQuotaFirestore(env: NodeJS.ProcessEnv) {
@@ -98,7 +94,7 @@ export async function probeQuotaApi(identity: QuotaIdentity, token: string | und
   throw { status: response.status, error: (await response.json().catch(() => null))?.error };
 }
 
-async function pruneInactiveUsers(db: Firestore, now: number) {
+async function pruneInactiveUsers(db: RestFirestore, now: number) {
   const cutoff = now - retentionDays * dayMs;
   const docs = await db.collection(quotaCollection).where('last', '<', cutoff).limit(cleanupLimit).get();
   const refs = docs.docs.filter(({ id }) => /^user-[a-f0-9]{64}$/.test(id)).map(({ ref }) => ref);
@@ -113,7 +109,7 @@ async function pruneInactiveUsers(db: Firestore, now: number) {
   }, { maxAttempts: 3 });
 }
 
-export function openFirestoreQuota(db: Firestore, limits: QuotaLimits = freeLimits, clock = Date.now) {
+export function openFirestoreQuota(db: RestFirestore, limits: QuotaLimits = freeLimits, clock = Date.now) {
   const serviceRef = db.collection(quotaCollection).doc('service');
   let cleanup: Promise<void> | undefined;
 

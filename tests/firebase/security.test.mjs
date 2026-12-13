@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { Firestore } from '@google-cloud/firestore';
+import { createRestFirestore } from '../../server/firestoreRest.ts';
 import { runAssistantDiagnostics } from '../../server/assistantDiagnostics.ts';
 import { createQuotaFirestore, openFirestoreQuota, quotaCollection } from '../../server/assistantQuotaFirestore.ts';
 import { freeLimits, quotaOwner } from '../../server/assistantQuotaPolicy.ts';
@@ -645,7 +645,7 @@ test('assistant quota is server-only even when the browser knows the precise doc
       await assertFails(getDocs(query(collection(client, quotaCollection), limit(2))));
     }
     assert.equal((await service.get()).data().count, 1);
-    const main = new Firestore({ projectId });
+    const main = createRestFirestore({ projectId, emulator: true });
     try {
       const [globalDoc, userDoc] = await main.getAll(main.doc(quotaCollection + '/service'), main.doc(quotaCollection + '/' + userId));
       assert.equal(globalDoc.exists, false);

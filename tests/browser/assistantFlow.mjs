@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import { readFile, readdir } from 'node:fs/promises';
-import { Firestore } from '@google-cloud/firestore';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import { chromium, devices, expect, webkit } from 'playwright/test';
