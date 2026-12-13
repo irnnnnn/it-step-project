@@ -54,6 +54,8 @@ interface CartContextValue {
   ensurePantryLots: () => Promise<boolean>;
   savePantryLot: (lot: PantryLot, previous?: PantryLot) => Promise<boolean>;
   removePantryLot: (lot: PantryLot) => Promise<boolean>;
+  /** Adds confirmed receipt purchases as new lots in one confirmed operation. Existing lots are never changed. */
+  importReceiptLots: (lots: readonly PantryLot[]) => Promise<'saved' | 'duplicate' | 'failed'>;
   unmatchedPantryStock: UnmatchedPantryStock[];
   recentPantryIds: string[];
   pantryAddCounts: Readonly<Record<string, number>>;
@@ -407,6 +409,31 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, [ensurePantryLots, setState]);
 
+  const importReceiptLots = useCallback<CartContextValue['importReceiptLots']>(async (drafts) => {
+    const lots = drafts.map((draft) => readPantryLot(draft));
+    if (!lots.length || lots.some((lot) => !lot || lot.depleted) || new Set(lots.map((lot) => lot!.id)).size !== lots.length) {
+      throw new UserDataError('invalid-data');
+    }
+    const valid = lots as PantryLot[];
+    const ids = valid.map(({ id }) => id);
+    // A deleted lot id stays archived in the cloud and cannot be created again, so it also counts as imported.
+    if (cloud?.knownPantryLotIds(ids).length) return 'duplicate';
+    if (!(await ensurePantryLots().catch(() => false))) return 'failed';
+    let duplicate = false;
+    let expected: CartState | undefined;
+    const saved = await setState((prev) => {
+      if (!prev.pantryLots) return prev;
+      duplicate = ids.some((id) => Object.hasOwn(prev.pantryLots!, id));
+      if (duplicate) return prev;
+      const added = valid.flatMap(({ ingredientId }) => ingredientId ? [ingredientId] : []);
+      expected = withPantryLots({ ...prev, recentPantryIds: rememberPantryItems(prev.recentPantryIds, added) },
+        { ...prev.pantryLots, ...Object.fromEntries(valid.map((lot) => [lot.id, lot])) });
+      return expected;
+    }, false, 'purchase');
+    if (duplicate) return 'duplicate';
+    return saved === expected ? 'saved' : 'failed';
+  }, [cloud, ensurePantryLots, setState]);
+
   const addItem = useCallback((id: string) => changeQuantity(id, (quantity) => quantity + 1), [changeQuantity]);
   const setQuantity = useCallback((id: string, qty: number) => changeQuantity(id, () => qty), [changeQuantity]);
   const removeItem = useCallback((id: string) => setQuantity(id, 0), [setQuantity]);
@@ -590,14 +617,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const subtotalUah = sumShoppingPrices(cartItems);
   const basketMissing = activeProjection?.missing.length ?? 0;
   const value = useMemo<CartContextValue>(() => ({
-    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, pantryLotGroups, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, pantryLotGroups, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, importReceiptLots, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
     setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket, shoppingFinance, unpricedPurchaseRows, toggleUnpricedPurchase,
     plannedGroceries, plannedSubstitutes, planLoading, menuConflictCount, planUnavailable: hasPlan && planUnavailable,
     addItem, addRecipePurchases, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, preparedMenuBatches, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,
   }), [
-    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, pantryLotGroups, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, pantryLotGroups, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, importReceiptLots, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
     setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket, shoppingFinance, unpricedPurchaseRows, toggleUnpricedPurchase,
     plannedGroceries, plannedSubstitutes, planLoading, planUnavailable, hasPlan, menuConflictCount,
     addItem, addRecipePurchases, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,

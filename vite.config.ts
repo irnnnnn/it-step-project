@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {defineConfig, loadEnv, type ResolvedConfig} from 'vite';
+import { ocrAssets } from './scripts/vite/ocrAssets.ts';
 
 const projectRoot = fileURLToPath(new URL('.', import.meta.url));
 
@@ -15,6 +16,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      ocrAssets(),
       {
         name: 'smakota-assistant-api',
         apply: 'serve',

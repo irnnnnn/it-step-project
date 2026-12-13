@@ -1,0 +1,9 @@
+METRO Cash & Carry
+Invoice 0000
+Chicken breast fillet 1kg            1 x 219,00   219,00 A
+Bananas                              1,050 kg x 59,90   62,90 A
+Mozzarella 125g                      2 x 45,50    91,00 A
+Coca-Cola 1,5L                       1 x 42,00    42,00 A
+Total                                             414,90
+Card                                              414,90
+2026-12-05

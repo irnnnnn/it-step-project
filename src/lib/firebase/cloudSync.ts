@@ -874,6 +874,12 @@ export class CloudSync {
     });
   }
 
+  /** Pantry lot ids the cloud already knows, including deleted (archived) ones that can't be created again. */
+  knownPantryLotIds(ids: readonly string[]) {
+    const { cache } = this.read();
+    return ids.filter((id) => Object.hasOwn(cache.cloud, `pantryLots/${id}`));
+  }
+
   /** Pending work that would stay on this device after sign-out. */
   getUnsavedSummary() {
     const summary: QueueSummary = JSON.parse(this.getFailures());

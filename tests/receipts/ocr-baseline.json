@@ -1,0 +1,366 @@
+{
+  "baseUrl": "http://127.0.0.1:3123",
+  "externalRequests": [],
+  "results": [
+    {
+      "fixture": "atb-style.txt",
+      "condition": "clean",
+      "confidence": 89,
+      "durationMs": 1571,
+      "imageBytes": 115500,
+      "charAccuracy": 0.8541,
+      "exactLines": 0.4167,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 6,
+        "sameProductAmountAndPrice": 6,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "TOB \"АТБ-МАРКЕТ\"\nМагазин )ь 000\nм. Одеса, вул. Синтетична, 1\nпн 000000000000\nЧЕК )3ь 0000\nMOJIOKO 2.5% 900Г\n1 x 38,90 38,90 A\nФІЛЕ KYP ОХОЛ\n0,812 x 189,00 153,47 A\nКАРТОПЛЯ ВАГ\n1,456 х 19,90 28,97 А\nЯЙЦЯ сС1 10ШТ 52,90 А\nСМЕТАНА 15% 350Г 34,50 A\nЗнижка -3,50\nПАКЕТ МАЙКА 2,50 А\nСУМА 307,74\nПДВ А 20% 51,29\nКАРТКА 307,74\nVISA ****QQ00\nКод авт. 000000\nOH 09000000000\n13.12.2026 14:25:31\nФІСКАЛЬНИЙ ЧЕК"
+    },
+    {
+      "fixture": "atb-style.txt",
+      "condition": "phone",
+      "confidence": 89,
+      "durationMs": 1243,
+      "imageBytes": 68742,
+      "charAccuracy": 0.8329,
+      "exactLines": 0.2917,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 6,
+        "sameProductAmountAndPrice": 5,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "ТОВ \"АТБ-МАРКЕТ\"\nМагазин )ь 000\nм. Одеса, вул. Синтетична, 1\nпн 000000000000\nЧЕК )7ю 0000\nMOJIOKO 2.5% 900Г\n1 x 38,90 38,90 A\nФІЛЕ KYP ОХОЛ\n0,812 x 189,00 153,47 A\nКАРТОПЛЯ ВАГ\n1,456 х 19,90 28,97 А\nЯЙЦЯ С1 1ewT 52,90 А\nСМЕТАНА 15% 350Г 34,50 A\nЗнижка -3,50\nПАКЕТ МАЙКА 2,50 A\nCYMA 307,74\nПДВ A 20% 51,29\nKAPTKA 307,74\nVISA ****0Q00\nКод авт. 000000\nOH 0000000000\n13.12.2026 14:25:31\nФІСКАЛЬНИЙ ЧЕК"
+    },
+    {
+      "fixture": "atb-style.txt",
+      "condition": "rotated",
+      "confidence": 88,
+      "durationMs": 1175,
+      "imageBytes": 68885,
+      "charAccuracy": 0.8353,
+      "exactLines": 0.3333,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 5,
+        "sameProductAmountAndPrice": 4,
+        "extraItems": 1,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "ТОВ \"АТБ-МАРКЕТ\"\nМагазин N. 000\nм. Одеса, вул. Синтетична, 1\nпн 000000000000\nЧЕК N 0000\nMOJIOKO 2.5% 900Г\n1 x 38,90 38,90 A\nФІЛЕ KYP ОХОЛ\n0,812 x 189,00 153,47 A\nКАРТОПЛЯ ВАГ\n1,456 х 19,90 28,97 А\nЯЙЦЯ С1 1ewT 52,90 А\nСМЕТАНА 15% 350Г 34,50 A\nЗнижка -3,50\nо ПАКЕТ МАЙКА 2,50 A\nCYMA 307,74\nПДВ A 20% 51,29\nKAPTKA 307,74\nVISA ****0000\nКод авт. 000000\nOH 0000000000\n13.12.2026 14:25:31\nФІСКАЛЬНИЙ ЧЕК"
+    },
+    {
+      "fixture": "english-mixed.txt",
+      "condition": "clean",
+      "confidence": 92,
+      "durationMs": 649,
+      "imageBytes": 64009,
+      "charAccuracy": 1,
+      "exactLines": 1,
+      "endToEnd": {
+        "expectedItems": 4,
+        "foundItems": 4,
+        "sameProduct": 4,
+        "sameProductAmountAndPrice": 4,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "METRO Cash & Carry\nInvoice 0000\nChicken breast fillet 1kg 1 x 219,00 219,00 A\nBananas 1,050 kg x 59,90 62,90 A\nMozzarella 125g 2 x 45,50 91,00 A\nCoca-Cola 1,5L 1 x 42,00 42,00 A\nTotal 414,90\nCard 414,90\n2026-12-05"
+    },
+    {
+      "fixture": "english-mixed.txt",
+      "condition": "phone",
+      "confidence": 91,
+      "durationMs": 750,
+      "imageBytes": 37796,
+      "charAccuracy": 0.9906,
+      "exactLines": 0.7778,
+      "endToEnd": {
+        "expectedItems": 4,
+        "foundItems": 4,
+        "sameProduct": 4,
+        "sameProductAmountAndPrice": 2,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "METRO Cash & Carry\nInvoice 0000\nChicken breast fillet 1lkg 1 x 219,00 219,00 A\nBananas 1,050 kg x 59,90 62,90 A\nMozzarella 1259 2 x 45,50 91,00 A\nCoca-Cola 1,5L 1 x 42,00 42,00 A\nTotal 414,90\nCard 414,90\n2026-12-05"
+    },
+    {
+      "fixture": "english-mixed.txt",
+      "condition": "rotated",
+      "confidence": 91,
+      "durationMs": 673,
+      "imageBytes": 38038,
+      "charAccuracy": 0.9906,
+      "exactLines": 0.7778,
+      "endToEnd": {
+        "expectedItems": 4,
+        "foundItems": 4,
+        "sameProduct": 4,
+        "sameProductAmountAndPrice": 2,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "METRO Cash & Carry\nInvoice 0000\nChicken breast fillet 1lkg 1 x 219,00 219,00 A\nBananas 1,050 kg x 59,90 62,90 A\nMozzarella 1259 2 x 45,50 91,00 A\nCoca-Cola 1,5L 1 x 42,00 42,00 A\nTotal 414,90\nCard 414,90\n2026-12-05"
+    },
+    {
+      "fixture": "novus-style.txt",
+      "condition": "clean",
+      "confidence": 91,
+      "durationMs": 1469,
+      "imageBytes": 92307,
+      "charAccuracy": 0.9424,
+      "exactLines": 0.7857,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 5,
+        "sameProductAmountAndPrice": 5,
+        "extraItems": 1,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "NOVUS\nNOVUS Україна ТОВ\nЧЕК N 00000\nГРЕЧКА ЯДРИЦЯ 1КГ 1 x 54,99 54,99 Б\nРИС ДОВГОЗЕРНИЙ 900Г 2 x 47,30 94,60 Б\nОЛІЯ COHAWH PA® 0,851 1 x 69,90 69,90 Б\nЦУКОР БІЛИЙ 1KI 1 x 38,40 38,40 b\nМАКАРОНИ СПАГЕТІ 400Г 3 x 29,90 89,70 Б\nЗНИЖКА -8,97\nЦИГАРКИ СИНТЕТИЧНІ 1 x 95,00 95,00 Б\nвсього 433,62\nГОТІВКА 500,00\nРЕШТА 66,38\n09.12.26 10:15"
+    },
+    {
+      "fixture": "novus-style.txt",
+      "condition": "phone",
+      "confidence": 87,
+      "durationMs": 1151,
+      "imageBytes": 55347,
+      "charAccuracy": 0.9455,
+      "exactLines": 0.5714,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 6,
+        "sameProductAmountAndPrice": 3,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "NOVUS\nNOVUS Україна TOB\nЧЕК N 00000\nГРЕЧКА ЯДРИЦЯ 1КГ 1 x 54,99 54,99 Б\nРИС ДОВГОЗЕРНИЙ 9001 2 x 47,30 94,60 Б\nОЛІЯ СОНЯШН PA® 0,85) 1 x 69,90 69,90 Б\nЦУКОР БІЛИЙ 1KI 1 x 38,40 38,40 b\nМАКАРОНИ СПАГЕТІ 4005 3 x 29,90 89,70 Б\nЗНИЖКА -8,97\nЦИГАРКИ СИНТЕТИЧНІ 1 x 95,00 95,00 Б\nвсього 433,62\nГОТІВКА 500,00\nРЕШТА 66,38\n09.12.26 10:15"
+    },
+    {
+      "fixture": "novus-style.txt",
+      "condition": "rotated",
+      "confidence": 88,
+      "durationMs": 1045,
+      "imageBytes": 55851,
+      "charAccuracy": 0.9152,
+      "exactLines": 0.5,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 5,
+        "sameProductAmountAndPrice": 4,
+        "extraItems": 1,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "|\nNOVUS\nNOVUS Україна TOB\nYEK N 00000\nГРЕЧКА ЯДРИЦЯ 1КГ 1 x 54,99 54,99 Б\nРИС ДОВГОЗЕРНИЙ 9001 2 x 47,30 94,60 Б\nОЛІЯ COHAWH PA® 0,851 1 x 69,90 69,90 b\nЦУКОР БІЛИЙ 1КГ 1 x 38,40 38,40 b\nМАКАРОНИ СПАГЕТІ 400Г 3 x 29,90 89,70 Б\nЗНИЖКА -8,97\nЦИГАРКИ СИНТЕТИЧНІ 1 x 95,00 95,00 Б\nвсього 433,62\nГОТІВКА 500,90\nРЕШТА 66,38\n09.12.26 10:15"
+    },
+    {
+      "fixture": "silpo-style.txt",
+      "condition": "clean",
+      "confidence": 91,
+      "durationMs": 1534,
+      "imageBytes": 141549,
+      "charAccuracy": 0.8488,
+      "exactLines": 0.5385,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 6,
+        "sameProductAmountAndPrice": 5,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "СІЛЬПО\nТОВ \"СИНТЕТИЧНИЙ РІТЕЙЛ\"\nвул. Тестова, 10\nКаса 00 Касир 00\n4820000000017\nМолоко ynbTpanacTepu3oBaHe\n2,55 1n TM Ферма 41,99 A\n4820000000024\nКефір 1% 900r 2 шт x 32,50\n65,00 A\n2000000000015\nБанани Bar\n1,234 кг x 64,90 80,09 A\n4820000000031\nСир кисломолочний 5% 3501 79,90 A\nАкція -10,00\n4820000000048\nХліб тостовий пшеничний 500r 36,40 А\n4820000000055\nСерветки паперові 100wT 24,90 A\nCyma 318,28\nБезготівкова оплата 318,28\nMASTERCARD ****Q000\nДата: 2026-12-10 18:02\nДякуємо за покупку!"
+    },
+    {
+      "fixture": "silpo-style.txt",
+      "condition": "phone",
+      "confidence": 90,
+      "durationMs": 1632,
+      "imageBytes": 84831,
+      "charAccuracy": 0.8922,
+      "exactLines": 0.6538,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 6,
+        "sameProductAmountAndPrice": 6,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "СІЛЬПО\nТОВ \"СИНТЕТИЧНИЙ РІТЕЙЛ\"\nвул. Тестова, 10\nКаса 00 Касир 00\n4820000000017\nМолоко ультрапастеризоване\n2,55 1л ТМ Ферма 41,99 A\n4820000000024\nКефір 1% 900r 2 шт x 32,50\n65,00 A\n2000000000015\nБанани Bar\n1,234 kr x 64,90 80,09 A\n4820000000031\nСир кисломолочний 5% 350r 79,90 A\nАкція -10,00\n4820000000048\nо Хліб тостовий пшеничний 500r 36,40 А\n4820000000055\nСерветки паперові 100wT 24,90 A\nСума 318,28\nБезготівкова оплата 318,28\nMASTERCARD ****0000\nДата: 2026-12-10 18:02\nДякуємо за покупку!"
+    },
+    {
+      "fixture": "silpo-style.txt",
+      "condition": "rotated",
+      "confidence": 91,
+      "durationMs": 1851,
+      "imageBytes": 84556,
+      "charAccuracy": 0.8866,
+      "exactLines": 0.6154,
+      "endToEnd": {
+        "expectedItems": 6,
+        "foundItems": 6,
+        "sameProduct": 6,
+        "sameProductAmountAndPrice": 5,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "СІЛЬПО\nТОВ \"СИНТЕТИЧНИЙ РІТЕЙЛ\"\nвул. Тестова, 10\nКаса 00 Касир 00\n4820000000017\nМолоко ультрапастеризоване\n2,55 1л ТМ Ферма 41,99 A\n4820000000024\nКефір 1% 900r 2 шт x 32,50\n65,00 A\n2000000000015\nБанани Bar\n1,234 kr x 64,90 80,09 A\n4820000000031\nСир кисломолочний 5% 350r 79,90 A\nАкція -10,00\n4820000000048\nХліб тостовий пшеничний 5001 36,40 A\n4820000000055\nСерветки паперові 100wT 24,90 A\nCyma 318,28\nБезготівкова оплата 318,28\nMASTERCARD ****0000\nДата: 2026-12-10 18:02\nДякуємо за покупку!"
+    },
+    {
+      "fixture": "tavria-style.txt",
+      "condition": "clean",
+      "confidence": 93,
+      "durationMs": 1124,
+      "imageBytes": 85722,
+      "charAccuracy": 0.9695,
+      "exactLines": 0.6111,
+      "endToEnd": {
+        "expectedItems": 5,
+        "foundItems": 5,
+        "sameProduct": 5,
+        "sameProductAmountAndPrice": 4,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "Таврія В\nСупермаркет Таврія В\nм. Одеса\nПОМІДОРИ ЧЕРІ 250Г\n1 x 49,90 = 49,90 A\nОГІРКИ ГЛАДКІ ВАГ\n0,640 x 79,00 = 50,56 A\nЗнижка -5,06\nЯБЛУКА ГОЛДЕН ВАГ\n1,120 x 42,00 = 47,04 A\nЙОГУРТ ГРЕЦЬКИЙ 2% 180Г\n4 x 24,90 = 99,60 A\nЗУБНА ПАСТА 75M)\n1х 64,00 = 64,00 A\nРАЗОМ 306,04\nПДВ A = 20% 51,01\nОплата карткою 306,04\n08.12.2026 19:44:10"
+    },
+    {
+      "fixture": "tavria-style.txt",
+      "condition": "phone",
+      "confidence": 94,
+      "durationMs": 1120,
+      "imageBytes": 52428,
+      "charAccuracy": 0.9787,
+      "exactLines": 0.6111,
+      "endToEnd": {
+        "expectedItems": 5,
+        "foundItems": 5,
+        "sameProduct": 5,
+        "sameProductAmountAndPrice": 5,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "Таврія В\nСупермаркет Таврія В\nм. Одеса\nПОМІДОРИ ЧЕРІ 250Г\n1 x 49,90 = 49,90 A\nОГІРКИ ГЛАДКІ ВАГ\n0,640 x 79,00 = 50,56 A\nЗнижка -5,06\nЯБЛУКА ГОЛДЕН ВАГ\n1,120 x 42,00 = 47,04 A\nЙОГУРТ ГРЕЦЬКИЙ 2% 180Г\n4 x 24,90 = 99,60 A\nЗУБНА ПАСТА 75МЛ\n1 x 64,00 = 64,00 A\nРАЗОМ 306,04\nПДВ A = 20% 51,01\nОплата карткою 306, 04\n08.12.2026 19:44:10"
+    },
+    {
+      "fixture": "tavria-style.txt",
+      "condition": "rotated",
+      "confidence": 90,
+      "durationMs": 1096,
+      "imageBytes": 52835,
+      "charAccuracy": 0.936,
+      "exactLines": 0.5,
+      "endToEnd": {
+        "expectedItems": 5,
+        "foundItems": 5,
+        "sameProduct": 4,
+        "sameProductAmountAndPrice": 4,
+        "extraItems": 1,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "Таврія В\nСупермаркет Таврія В\nм. Одеса\nПОМІДОРИ ЧЕРІ 250Г\n1 x 49,90 = 49,90 A\nОГІРКИ ГЛАДКІ ВАГ\n0,640 x 79,00 = 50,56 A\nЗнижка -5,06\nЯБЛУКА ГОЛДЕН BAI\n| 1,120 x 42,00 = 47,04 A\nо VOTYPT ГРЕЦЬКИЙ 2% 180Г\n4 x 24,90 = 99,60 A\nЗУБНА ПАСТА 75МЛ\n1 x 64,00 = 64,00 A\nРАЗОМ 306,04\nПДВ A = 20% 51,91\nОплата карткою 306, 04\n08.12.2026 19:44:10"
+    },
+    {
+      "fixture": "varus-style.txt",
+      "condition": "clean",
+      "confidence": 92,
+      "durationMs": 971,
+      "imageBytes": 71716,
+      "charAccuracy": 0.9754,
+      "exactLines": 0.7857,
+      "endToEnd": {
+        "expectedItems": 4,
+        "foundItems": 4,
+        "sameProduct": 4,
+        "sameProductAmountAndPrice": 4,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "VARUS\nСупермаркет VARUS\nЧЕК 0000/0000\n0,756 kr X 19,90\nКАРТОПЛЯ ВАГОВА 15,04 А\n2 X 15,50\nЦИБУЛЯ РІПЧАСТА 1КГ СІТКА 31,00 А\n0,512 kr X 35,90\nМОРКВА МИТА ВАГ 18,38 А\n1Х 89,00\nМАСЛО ВЕРШК 82% 200Г 89,00 А\nДО СПЛАТИ 153,42\nКАРТКА 153,42\n11/12/2026"
+    },
+    {
+      "fixture": "varus-style.txt",
+      "condition": "phone",
+      "confidence": 90,
+      "durationMs": 1050,
+      "imageBytes": 43397,
+      "charAccuracy": 0.9426,
+      "exactLines": 0.4286,
+      "endToEnd": {
+        "expectedItems": 4,
+        "foundItems": 4,
+        "sameProduct": 4,
+        "sameProductAmountAndPrice": 3,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "VARUS\nСупермаркет VARUS\nЧЕК 0000/0000\n0,756 kr X 19,90\nКАРТОПЛЯ ВАГОВА 15,04 A\n2 Х 15,50\nЦИБУЛЯ РІПЧАСТА 1KI СІТКА 31,00 A\n0,512 kr X 35,90\nо МОРКВА МИТА ВАГ 18,38 А\n1X 89,00\nМАСЛО ВЕРШК 82% 200I 89,00 A\nДО СПЛАТИ 153,42\nКАРТКА 153,42\n11/12/2026"
+    },
+    {
+      "fixture": "varus-style.txt",
+      "condition": "rotated",
+      "confidence": 92,
+      "durationMs": 843,
+      "imageBytes": 43137,
+      "charAccuracy": 0.9303,
+      "exactLines": 0.5,
+      "endToEnd": {
+        "expectedItems": 4,
+        "foundItems": 4,
+        "sameProduct": 4,
+        "sameProductAmountAndPrice": 3,
+        "extraItems": 0,
+        "storeOk": true,
+        "dateOk": true,
+        "totalOk": true
+      },
+      "text": "VARUS\nСупермаркет VARUS\nЧЕК 0000/0000\n0,756 kr X 19,90\nКАРТОПЛЯ ВАГОВА 15,04 А\n2 Х 15,50\nЦИБУЛЯ РІПЧАСТА 1КГ СІТКА 31,00 A\n0,512 kr X 35,90\nМОРКВА MUTA BAI 18,38 A\n1X 89,00\nМАСЛО ВЕРШК 82% 200I 89,00 A\nДО СПЛАТИ 153,42\nКАРТКА 153,42\n11/12/2026"
+    }
+  ]
+}
