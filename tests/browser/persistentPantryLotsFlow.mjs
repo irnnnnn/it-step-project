@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { chromium, expect } from 'playwright/test';
+import { chromium, expect, webkit } from 'playwright/test';
 import { preview } from 'vite';
 
 const server = await preview({ build: { outDir: process.env.SMAKOTA_AUDIT_DIST ?? 'dist' }, preview: { host: '127.0.0.1', port: 0 } });
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
+const engine = process.env.SMAKOTA_PANTRY_BROWSER === 'webkit' ? webkit : chromium;
+const browser = await engine.launch(engine === chromium ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 const errors = [];
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
@@ -40,6 +41,14 @@ try {
   await expect(page.getByText('Партій: 2 · Є прострочені', {exact:true})).toBeVisible();
   await page.getByRole('button', { name: 'Партії · Молоко' }).click();
   const lots = page.getByRole('dialog', { name: 'Партії · Молоко' });
+  const animatedBounds = await lots.evaluate((modal) => {
+    const popIn = modal.getAnimations().find((animation) => animation.animationName === 'modal-pop-in');
+    if (popIn) { popIn.pause(); popIn.currentTime = 90; }
+    const { left, right } = modal.getBoundingClientRect();
+    popIn?.play();
+    return { left, right, viewport: document.documentElement.clientWidth };
+  });
+  assert.ok(animatedBounds.left >= 0 && animatedBounds.right <= animatedBounds.viewport, JSON.stringify(animatedBounds));
   const expired = lots.getByRole('listitem').filter({ hasText: 'Термін минув · 2026-12-13' });
   const fresh = lots.getByRole('listitem').filter({ hasText: 'До 2026-12-30' });
   await expect(expired).toContainText('500 мл');

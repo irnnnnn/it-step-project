@@ -60,7 +60,7 @@ export function PantryLotsDialog({ product, label, onClose, restoreFocus }: Prop
 
   return <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
     <DialogContent className="max-w-lg overflow-y-auto p-4 sm:p-6" onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}>
-      <DialogTitle>{t(`Партії · ${label}`, `Lots · ${label}`)}</DialogTitle>
+      <DialogTitle className="pr-12">{t(`Партії · ${label}`, `Lots · ${label}`)}</DialogTitle>
       <DialogDescription>{t('Кожна покупка має власну кількість і дати.', 'Each purchase has its own amount and dates.')}</DialogDescription>
       <ul className="mt-2 divide-y divide-border">
         {group.map((lot) => <li key={lot.id} className="py-2 text-sm">
