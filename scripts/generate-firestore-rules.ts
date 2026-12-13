@@ -19,7 +19,10 @@ const crossChecks: Partial<Record<UserCollection, string>> = {
   shoppingLists: 'd.week == id',
   menuEntries: 'd.leftoverOf != d.entryId',
   favorites: 'd.recipeId == id',
+  savedRecipes: 'd.recipeId == id',
   recipeNotes: 'd.recipeId == id',
+  personalRecipes: `((id.matches('^own-.*') && d.content.matches('^[{]"kind":"own","recipe":[{].*[}][}]$'))
+        || (id.matches('^ai-.*') && d.content.matches('^[{]"kind":"ai","recipe":[{].*[}][}]$')))`,
   recipeExclusions: 'd.recipeId == id',
   shoppingItems: `(d.amount == null) == (d.unit == null)
         && (d.source == 'custom' ? (d.week == null && d.pantryId == null && d.name != null && d.quantity is int && d.quantity > 0)
@@ -34,6 +37,7 @@ function keyCheck(collection: UserCollection) {
   if (isSingletonCollection(collection)) return "id == 'main'";
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return 'weekKey(id)';
   if (collection === 'pantryLots') return 'lotId(id)';
+  if (collection === 'personalRecipes') return "id.matches('^(own|ai)-[a-z0-9-]{1,100}$')";
   if (collection === 'inventoryOperations' || collection === 'cookingHistory' || collection === 'lotOperations' || collection === 'cookingLotDeductions') return 'digest(id)';
   return 'entityId(id)';
 }

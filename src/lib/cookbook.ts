@@ -10,12 +10,14 @@ export interface RecipeCollection {
 
 export interface Cookbook {
   favoriteIds: string[];
+  libraryIds?: string[];
   collections: RecipeCollection[];
   notes: Record<string, string>;
 }
 
 export type CookbookAction =
   | { type: 'favorite'; recipeId: string }
+  | { type: 'removeSaved'; recipeId: string }
   | { type: 'collection'; id: string; name: string; recipeId?: string }
   | { type: 'membership'; id: string; recipeId: string }
   | { type: 'deleteCollection'; id: string }
@@ -36,7 +38,8 @@ export function restoreCookbook(value: unknown): Cookbook {
   });
   const notes = Object.fromEntries(Object.entries(asRecord(saved.notes))
     .filter(([id, text]) => isEntityId(id) && typeof text === 'string' && text !== '')) as Cookbook['notes'];
-  return { favoriteIds: readRecipeIds(saved.favoriteIds), collections, notes };
+  const libraryIds = readRecipeIds(saved.libraryIds);
+  return { favoriteIds: readRecipeIds(saved.favoriteIds), collections, notes, ...(libraryIds.length > 0 && { libraryIds }) };
 }
 
 function toggleId(ids: string[], id: string): string[] {
@@ -54,6 +57,12 @@ export function changeCookbook(state: Cookbook, action: CookbookAction): Cookboo
   switch (action.type) {
     case 'favorite':
       return { ...state, favoriteIds: toggleId(state.favoriteIds, action.recipeId) };
+    case 'removeSaved': {
+      const { libraryIds, ...rest } = state;
+      if (!libraryIds?.includes(action.recipeId)) return state;
+      const ids = libraryIds.filter((id) => id !== action.recipeId);
+      return { ...rest, ...(ids.length > 0 && { libraryIds: ids }) };
+    }
     case 'collection': {
       const name = action.name.trim();
       if (!name || hasCollectionName(state.collections, name, action.id)) return state;
@@ -66,8 +75,15 @@ export function changeCookbook(state: Cookbook, action: CookbookAction): Cookboo
     case 'membership':
       return { ...state, collections: state.collections.map((collection) => collection.id === action.id
         ? { ...collection, recipeIds: toggleId(collection.recipeIds, action.recipeId) } : collection) };
-    case 'deleteCollection':
-      return { ...state, collections: state.collections.filter(({ id }) => id !== action.id) };
+    case 'deleteCollection': {
+      const removed = state.collections.find(({ id }) => id === action.id);
+      if (!removed) return state;
+      const collections = state.collections.filter(({ id }) => id !== action.id);
+      const stillSaved = getSavedRecipeIds({ ...state, collections });
+      const libraryIds = [...(state.libraryIds ?? []), ...removed.recipeIds
+        .filter((recipeId) => !stillSaved.has(recipeId) && !/^(?:own|ai)-/.test(recipeId))];
+      return { ...state, collections, ...(libraryIds.length > 0 && { libraryIds }) };
+    }
     case 'note': {
       const notes = { ...state.notes };
       if (action.text) notes[action.recipeId] = action.text;
@@ -78,5 +94,5 @@ export function changeCookbook(state: Cookbook, action: CookbookAction): Cookboo
 }
 
 export function getSavedRecipeIds(cookbook: Cookbook): Set<string> {
-  return new Set([...cookbook.favoriteIds, ...cookbook.collections.flatMap(({ recipeIds }) => recipeIds)]);
+  return new Set([...cookbook.favoriteIds, ...(cookbook.libraryIds ?? []), ...cookbook.collections.flatMap(({ recipeIds }) => recipeIds)]);
 }

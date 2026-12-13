@@ -56,3 +56,13 @@ test('recipe search fields support both Ukrainian and English titles', () => {
     assert.ok(fields.some((field) => field.includes(normalizeRecipeSearch(query))));
   }
 });
+
+test('deleting the only collection keeps a catalog recipe saved independently', () => {
+  const recipeId = 'ukrainian-borscht';
+  const legacy = restoreCookbook({ collections: [{ id: 'family', name: 'Сімейні', recipeIds: [recipeId] }] });
+  const saved = changeCookbook(legacy, { type: 'deleteCollection', id: 'family' });
+  assert.deepEqual(saved.collections, []);
+  assert.deepEqual(saved.favoriteIds, []);
+  assert.deepEqual([...getSavedRecipeIds(saved)], [recipeId]);
+  assert.deepEqual([...getSavedRecipeIds(changeCookbook(saved, { type: 'removeSaved', recipeId }))], []);
+});

@@ -70,7 +70,7 @@ export interface RecipeSummary extends RecipeContent {
   waitingTimeMinutes?: number;
   baseServings: number;
   ingredients: RecipeIngredient[];
-  nutrition: RecipeNutrition;
+  nutrition: RecipeNutrition | null;
   english: RecipeContent & { ingredients: RecipeIngredientText[] };
   methodLabel?: { uk: string; en: string };
   ingredientVariant?: { source: RecipeSummary; applied: Record<number, string>; nutrition: 'estimated' | 'partial' };

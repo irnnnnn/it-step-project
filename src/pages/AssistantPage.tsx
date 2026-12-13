@@ -173,7 +173,7 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
       restrictions: planner.recipeRestrictions,
       ...(intent !== 'shopping' ? { pantry: requestedStock } : {}),
       ...(intent === 'plan' ? { ...planner.diners, servings: planner.plannedServings, budget: planner.weeklyBudget,
-        menu: [...new Set(planner.menuEntries.map(({ recipeId }) => recipeId))].slice(0, 14) } : {}),
+        menu: [...new Set(planner.menuEntries.map(({ recipeId }) => recipeId).filter((id) => assistantCatalog.has(id)))].slice(0, 14) } : {}),
       ...(intent === 'ideas' ? { favorites: cookbook.favoriteIds.filter((id) => candidates.includes(id)).slice(0, 12),
         liked: profile.food.favorites.filter((id) => candidateIngredients.has(id)).slice(0, 12) } : {}),
       ...((intent === 'plan' || intent === 'ideas') ? { goals: { kcal: profile.goals.kcal, proteinG: profile.goals.proteinG,

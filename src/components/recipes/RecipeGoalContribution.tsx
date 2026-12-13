@@ -9,14 +9,14 @@ const labels = {
 } as const;
 
 export function RecipeGoalContribution({ nutrition, targets = [], partial = false, showAmounts = true }: {
-  nutrition: Record<Nutrient, number>;
+  nutrition: Record<Nutrient, number> | null;
   targets?: readonly { key: Nutrient; percent: number }[];
   partial?: boolean;
   showAmounts?: boolean;
 }) {
   const { language, t } = useSettings();
   const index = language === 'uk' ? 0 : 1;
-  if (partial || NUTRIENTS.some((key) => !Number.isFinite(nutrition[key]))) {
+  if (!nutrition || partial || NUTRIENTS.some((key) => !Number.isFinite(nutrition[key]))) {
     return <p className="text-xs text-muted-foreground">{t('КБЖВ потребує уточнення.', 'Nutrition totals need confirmation.')}</p>;
   }
   return <div className="text-xs text-muted-foreground">

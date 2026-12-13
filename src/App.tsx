@@ -127,8 +127,8 @@ function AppContent() {
     <UserDataScope uid={user?.uid}>
       <PersonalizationProvider>
         <PlannerProvider>
-          <CartProvider>
-            <CookbookProvider>
+          <CookbookProvider>
+            <CartProvider>
               <div className="flex min-h-screen flex-col bg-[#FDFCFA] dark:bg-[#111612] text-[#222B24] dark:text-[#F1F5F1] transition-colors duration-200">
                 <Header currentRoute={currentRoute} onNavigate={navigate} />
                 <StorageNotice />
@@ -145,8 +145,8 @@ function AppContent() {
 
                 <Footer onNavigate={navigate} />
               </div>
-            </CookbookProvider>
-          </CartProvider>
+            </CartProvider>
+          </CookbookProvider>
         </PlannerProvider>
       </PersonalizationProvider>
     </UserDataScope>

@@ -41,10 +41,11 @@ function ingredientIds(recipe: PlannerRecipe) {
 const dayMs = 86_400_000;
 
 export function nutritionEvidence(recipe: RecipeSummary, goals: Settings['goals'], mealsPerDay: number | null = null) {
-  if (recipe.ingredientVariant?.nutrition === 'partial') return { targets: [], fit: null };
+  const { nutrition } = recipe;
+  if (!nutrition || recipe.ingredientVariant?.nutrition === 'partial') return { targets: [], fit: null };
   const targets = NUTRIENTS.flatMap((key) => {
     const dailyTarget = goals[key];
-    const amount = recipe.nutrition[key];
+    const amount = nutrition[key];
     if (!dailyTarget || !Number.isFinite(amount) || amount < 0) return [];
     return [{ key, percent: Math.round(amount / dailyTarget * 100), ratio: amount / dailyTarget }];
   });

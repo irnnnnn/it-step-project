@@ -31,7 +31,7 @@ export const assistantHistorySchema = {
 };
 
 export type SavedDraft = { id: string; recipe: GeneratedRecipe };
-function restoreDrafts(value: Record<string, unknown>) {
+export function restoreDrafts(value: Record<string, unknown>) {
   const recipes = Array.isArray(value.recipes) ? value.recipes.slice(0, 60).flatMap((item): SavedDraft[] => {
     const { id, recipe } = asRecord(item);
     if (typeof id !== 'string' || id.length > 100) return [];
