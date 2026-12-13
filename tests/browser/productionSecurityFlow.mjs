@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,7 +12,7 @@ const serverCanary = 'smakota-build-check-server-only';
 const privateCanary = 'smakota-build-check-unlisted-firebase';
 const publicDomain = 'ci-public-web-config.example.test';
 const emulator = process.env.SMAKOTA_SECURITY_EMULATORS === '1';
-const demoCredentials = { email: 'csp-browser@example.test', password: 'Demo-local-only-123!' };
+const demoCredentials = { email: `csp-browser-${randomUUID()}@example.test`, password: 'Demo-local-only-123!' };
 const webConfig = emulator ? {
   VITE_FIREBASE_API_KEY: 'AIza' + 'a'.repeat(35),
   VITE_FIREBASE_PROJECT_ID: 'demo-smakota', VITE_FIREBASE_APP_ID: '1:123:web:abc', VITE_FIREBASE_USE_EMULATORS: 'true',
@@ -68,6 +68,7 @@ try {
     const policy = response.headers.get('content-security-policy');
     assert.ok(policy.includes(`'sha256-${hash}'`) && policy.includes('https://' + publicDomain));
     assert.ok(!policy.match(/script-src[^;]*'unsafe-inline'/));
+    assert.equal(policy.includes('http://127.0.0.1:9099'), emulator);
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(response.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups');
     assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
@@ -89,7 +90,11 @@ try {
       await page.addInitScript(() => {
         localStorage.setItem('smakota-theme', 'dark');
         localStorage.setItem('smakota-lang', 'en');
-        addEventListener('securitypolicyviolation', ({ violatedDirective }) => window.recordCspViolation(violatedDirective));
+        addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI }) => {
+          let source = blockedURI;
+          try { const url = new URL(blockedURI); source = url.origin === 'null' ? url.protocol : url.origin; } catch { /* directive keyword */ }
+          window.recordCspViolation(`${violatedDirective} ${source}`);
+        });
       });
       await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
       await page.goto(origin + '/recipes');

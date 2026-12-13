@@ -12,6 +12,7 @@ export function productionSecurityHeaders(env: NodeJS.ProcessEnv): RequestHandle
     'https://www.googleapis.com', 'https://firestore.googleapis.com', ...recaptcha];
   // The Firebase web client enables the demo emulators only on loopback.
   const demo = env.VITE_FIREBASE_PROJECT_ID === 'demo-smakota' && env.VITE_FIREBASE_USE_EMULATORS === 'true';
+  const frames = ["'self'", 'https://' + defaultAuthDomain, authOrigin, ...recaptcha];
   const policy = (localEmulators: boolean) => [
     "default-src 'self'",
     "base-uri 'none'",
@@ -22,7 +23,7 @@ export function productionSecurityHeaders(env: NodeJS.ProcessEnv): RequestHandle
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://*.googleusercontent.com",
-    `frame-src 'self' ${[...new Set(['https://' + defaultAuthDomain, authOrigin, ...recaptcha])].join(' ')}`,
+    'frame-src ' + [...new Set([...frames, ...(localEmulators ? ['http://127.0.0.1:9099'] : [])])].join(' '),
     'connect-src ' + [...connections, ...(localEmulators ? ['http://127.0.0.1:9099', 'http://127.0.0.1:8088'] : [])].join(' '),
   ].join('; ');
   const publicPolicy = policy(false);

@@ -18,7 +18,8 @@ export default defineConfig(({ mode }) => {
   return {
     root: projectRoot,
     envPrefix: [],
-    define: Object.fromEntries(publicEnvKeys.map((key) => [`import.meta.env.${key}`, JSON.stringify(publicEnv[key] ?? '')])),
+    define: Object.fromEntries(publicEnvKeys.filter((key) => publicEnv[key] !== undefined)
+      .map((key) => [`import.meta.env.${key}`, JSON.stringify(publicEnv[key])])),
     plugins: [
       react(),
       tailwindcss(),
