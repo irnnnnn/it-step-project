@@ -201,8 +201,13 @@ export function pantryStockForAmount(
 }
 
 export function formatPantryLotTotals(
-  summary: ReturnType<typeof summarizePantryLots>, language: 'uk' | 'en', kind: 'physical' | 'usable' = 'physical',
+  summary: ReturnType<typeof summarizePantryLots>, language: 'uk' | 'en', kind: 'physical' | 'usable' | 'expired' = 'physical',
 ): string {
-  return (Object.keys(summary.amounts) as PantryBaseUnit[]).map((unit) =>
-    `${formatPantryQuantity(summary.amounts[unit]![kind], language)} ${PANTRY_UNITS[baseUnits[unit]][language]}`).join(' + ');
+  return (Object.keys(summary.amounts) as PantryBaseUnit[]).map((unit) => {
+    const value = summary.amounts[unit]![kind];
+    const largerUnit = unit === 'ml' ? 'l' : unit === 'g' ? 'kg' : null;
+    const displayUnit = largerUnit && value >= 1000 ? largerUnit : baseUnits[unit];
+    const quantity = displayUnit === 'l' || displayUnit === 'kg' ? value / 1000 : value;
+    return `${formatPantryQuantity(quantity, language)} ${PANTRY_UNITS[displayUnit][language]}`;
+  }).join(' + ');
 }

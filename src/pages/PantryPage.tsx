@@ -1,4 +1,4 @@
-import { formatPantryLotTotals, groupPantryLots, summarizePantryLots } from '@/src/lib/pantryLots';
+import { formatPantryLotTotals, summarizePantryLots } from '@/src/lib/pantryLots';
 import { PantryLotsDialog } from '@/src/components/pantry/PantryLotsDialog';
 import { isPantryExpired } from '@/src/lib/pantryDetails';
 import { AssistantLink } from '@/src/components/assistant/AssistantLink';
@@ -32,7 +32,7 @@ import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantrySto
 
 export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { pantryStock, pantryDetails, pantryDay, pantryLots, usableStock, currentPantry, setPantryDetails, unmatchedPantryStock, setPantryStock } = useCart();
+  const { pantryStock, pantryDetails, pantryDay, pantryLots, pantryLotGroups, usableStock, currentPantry, setPantryDetails, unmatchedPantryStock, setPantryStock } = useCart();
   const { recipeRestrictions, recipeSubstitutions } = usePlanner();
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
@@ -40,7 +40,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const [adding, setAdding] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [addedCount, setAddedCount] = useState<number | null>(null);
-  const [lotProduct, setLotProduct] = useState<{ id: string; label: string }>();
+  const [lotProduct, setLotProduct] = useState<{ id: string; label: string; startAdding?: boolean }>();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -49,13 +49,11 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const editingItem = editingId ? HOME_PANTRY_ITEMS.find(({ id }) => id === editingId) : undefined;
   const editingStock = editingId ? pantryStock[editingId] : undefined;
 
-  const lotGroups = useMemo(() => pantryLots ? groupPantryLots(pantryLots) : undefined, [pantryLots]);
   const stocked = useMemo(() => HOME_PANTRY_ITEMS.filter(({ id }) => Object.hasOwn(pantryStock, id)), [pantryStock]);
   const groups = useMemo(() => groupPantryItems(searchPantryItems(searchQuery, stocked), language), [stocked, searchQuery, language]);
   const searching = searchQuery.trim().length > 0;
   const custom = Object.entries(pantryDetails).filter(([, item]) => !item.ingredientId);
   const visibleCustom = custom.filter(([, item]) => item.name?.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
-  const detailIngredient = detailId ? stocked.find(({ id }) => id === detailId) : undefined;
   const collapsedGroups = searching ? searchCollapsed : collapsed;
   const matchingRecipesCount = useMemo(() => {
     const available = usableStock;
@@ -142,8 +140,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
 
           {groups.length > 0 ? (
             <PantryStockGroups groups={groups} pantryStock={pantryStock} collapsed={collapsedGroups}
-              details={pantryDetails} day={pantryDay} lotGroups={lotGroups}
-              onDates={(id, trigger) => { dialogTrigger.current = trigger; setDetailId(id); }} onLots={(id, trigger) => {
+              day={pantryDay} lotGroups={pantryLotGroups} legacyActions={!pantryLots} onLots={(id, trigger) => {
                 const item = HOME_PANTRY_ITEMS.find((item) => item.id === id);
                 if (!item) return;
                 dialogTrigger.current = trigger;
@@ -185,7 +182,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           <h2 className="border-b border-border bg-secondary px-4 py-3 text-sm font-semibold">{t('Власні продукти', 'Custom items')}</h2>
           <ul className="divide-y divide-border">
             {visibleCustom.map(([id, item]) => {
-              const lots = lotGroups?.get(id);
+              const lots = pantryLotGroups.get(pantryLots ? id : `legacy-custom-${id}`);
               const summary = lots ? summarizePantryLots(lots, pantryDay) : null;
               const measured = summary && summary.count > 1 ? formatPantryLotTotals(summary, language) : '';
               return <li key={id} className="flex flex-wrap items-center gap-2 px-4 py-2">
@@ -195,15 +192,19 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
                     : `${formatPantryQuantity(item.stock.quantity, language)} ${PANTRY_UNITS[item.stock.unit][language]}`)}</p>
                   {summary && <p className="text-xs text-muted-foreground">{t(`Партій: ${summary.count}`, `Lots: ${summary.count}`)}
                     {summary.expiredCount > 0 && ` · ${t('Є прострочені', 'Some expired')}`}</p>}
-                  {item.expiresOn && <p className="text-muted-foreground">
-                    {isPantryExpired(item.expiresOn, pantryDay) ? t('Термін минув ·', 'Expired ·') : t('До', 'Expires')} {item.expiresOn}
+                  {summary?.nextExpiry && <p className="text-xs text-muted-foreground">
+                    {t('Найближчий термін ·', 'Next expiry ·')} <time dateTime={summary.nextExpiry}>{summary.nextExpiry}</time>
+                  </p>}
+                  {item.expiresOn && isPantryExpired(item.expiresOn, pantryDay) && <p className="text-xs text-muted-foreground">
+                    {t('Термін минув ·', 'Expired ·')} {item.expiresOn}
                   </p>}
                   {item.openedOn && <p className="text-muted-foreground">{t('Відкрито', 'Opened')} {item.openedOn}</p>}
                 </div>
-                <Button type="button" variant="ghost" size="sm" onClick={(event) => {
-                  dialogTrigger.current = event.currentTarget;
-                  setLotProduct({ id: pantryLots ? id : `legacy-custom-${id}`, label: item.name ?? '' });
-                }}>{t('Партії', 'Lots')}</Button>
+                <Button type="button" variant="ghost" size="sm" aria-label={t(`Партії · ${item.name}`, `Lots · ${item.name}`)}
+                  onClick={(event) => {
+                    dialogTrigger.current = event.currentTarget;
+                    setLotProduct({ id: pantryLots ? id : `legacy-custom-${id}`, label: item.name ?? '' });
+                  }}>{t('Партії', 'Lots')}</Button>
                 {!pantryLots && <Button type="button" variant="ghost" size="sm" onClick={(event) => {
                   dialogTrigger.current = event.currentTarget; setDetailId(id);
                 }}>{t('Редагувати', 'Edit')}</Button>}
@@ -238,17 +239,16 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           await setPantryStock(editingItem.id, null);
           setEditingId(null);
         }}
+        onAddLot={() => {
+          setLotProduct({ id: editingItem.id, label: localizePantryItem(editingItem, language).label, startAdding: true });
+          setEditingId(null);
+        }}
         onClose={() => setEditingId(null)}
         restoreFocus={restoreFocus}
       />}
-      {lotProduct && <PantryLotsDialog product={lotProduct.id} label={lotProduct.label}
+      {lotProduct && <PantryLotsDialog product={lotProduct.id} label={lotProduct.label} startAdding={lotProduct.startAdding}
         onClose={() => setLotProduct(undefined)} restoreFocus={restoreFocus} />}
-      {detailId && <PantryDetailsDialog ingredientId={detailIngredient?.id}
-        label={detailIngredient ? localizePantryItem(detailIngredient, language).label : undefined}
-        details={pantryDetails[detailId]} onOpenLots={detailIngredient ? () => {
-          setLotProduct({ id: detailIngredient.id, label: localizePantryItem(detailIngredient, language).label });
-          setDetailId(null);
-        } : undefined} onClose={() => setDetailId(null)} restoreFocus={restoreFocus}
+      {detailId && <PantryDetailsDialog details={pantryDetails[detailId]} onClose={() => setDetailId(null)} restoreFocus={restoreFocus}
         onSave={(data) => setPantryDetails(detailId, data)} />}
     </section>
   );

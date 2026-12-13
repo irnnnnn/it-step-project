@@ -150,7 +150,7 @@ export function readCart(raw: string | null) {
   return restoreCart(parseStoredState(raw, CART_READ_VERSIONS));
 }
 
-export function legacyLots(cart: CartState): PantryLots {
+export function legacyLots(cart: Pick<CartState, 'pantryStock' | 'pantryDetails'>): PantryLots {
   return Object.fromEntries(projectLegacyPantryLots(cart.pantryStock, cart.pantryDetails).map((lot) => [lot.id, lot]));
 }
 

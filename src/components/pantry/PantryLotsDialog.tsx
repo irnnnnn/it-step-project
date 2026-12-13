@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
 import { useCart } from '@/src/context/CartContext';
@@ -8,41 +8,72 @@ import { formatPantryQuantity, PANTRY_UNITS, parsePantryQuantity, type PantryUni
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { normalizeQuantity } from '@/src/lib/measurementUnits';
 import { isPantryDate, isPantryExpired } from '@/src/lib/pantryDetails';
-import { groupPantryLots, makePantryLot, projectLegacyPantryLots, type PantryLot } from '@/src/lib/pantryLots';
+import { makePantryLot, type PantryLot } from '@/src/lib/pantryLots';
 
-type Props = { product: string; label: string; onClose: () => void; restoreFocus: () => void };
+type Product = { product: string; label: string; startAdding?: boolean };
 type Draft = { lot?: PantryLot; quantity: string; unit: PantryUnit; acquiredOn: string; expiresOn: string; openedOn: string };
 const field = 'mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2 text-base';
 
-export function PantryLotsDialog({ product, label, onClose, restoreFocus }: Props) {
+export function PantryLotsDialog({ onClose, restoreFocus, ...product }: Product & { onClose: () => void; restoreFocus: () => void }) {
+  const [pending, setPending] = useState(false);
+  return <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
+    <DialogContent className="max-w-lg overflow-y-auto p-4 sm:p-6" onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}>
+      <PantryLotsContent {...product} pending={pending} setPending={setPending} />
+    </DialogContent>
+  </Dialog>;
+}
+
+export function PantryLotsContent({ product, label, startAdding, pending, setPending, onReturn }: Product & {
+  pending: boolean; setPending: (pending: boolean) => void; onReturn?: (saved: boolean) => void;
+}) {
   const { language, t } = useSettings();
-  const { pantryLots, pantryStock, pantryDetails, pantryDay, savePantryLot, removePantryLot } = useCart();
-  const group = pantryLots ? groupPantryLots(pantryLots).get(product) ?? []
-    : projectLegacyPantryLots(pantryStock, pantryDetails).filter((lot) => lot.ingredientId === product || (lot.ingredientId === null && lot.customProductId === product) || lot.id === product);
+  const { pantryLots, pantryLotGroups, pantryStock, pantryDay, savePantryLot, removePantryLot } = useCart();
+  const group = pantryLotGroups.get(product) ?? [];
   const ingredientId = HOME_PANTRY_ITEMS.some(({ id }) => id === product) ? product : null;
-  const [draft, setDraft] = useState<Draft>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const editor = useRef<HTMLFormElement>(null);
+  const unitId = useId();
+  const saving = useRef(false);
+  const newDraft = (lot?: PantryLot): Draft => ({
+    lot, quantity: lot?.stock.quantity == null ? '' : formatPantryQuantity(lot.stock.quantity, language),
+    unit: lot?.stock.unit ?? pantryStock[product]?.unit ?? 'g', expiresOn: lot?.expiresOn ?? '',
+    openedOn: lot?.openedOn ?? '', acquiredOn: lot ? lot.acquiredOn ?? '' : pantryDay,
+  });
+  const [draft, setDraft] = useState<Draft | undefined>(() => onReturn || startAdding ? newDraft() : undefined);
   const [removal, setRemoval] = useState<{ action: 'use' | 'remove'; lot: PantryLot }>();
   const [used, setUsed] = useState('');
-  const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  const editing = Boolean(draft);
+  useEffect(() => {
+    if (onReturn) heading.current?.focus();
+  }, [onReturn]);
+  useEffect(() => {
+    if (editing && !onReturn) editor.current?.focus();
+  }, [editing, onReturn]);
 
   function edit(lot?: PantryLot) {
     setRemoval(undefined);
     setFailed(false);
-    setDraft({ lot, quantity: lot?.stock.quantity?.toString() ?? '', unit: lot?.stock.unit ?? pantryStock[product]?.unit ?? 'g',
-      expiresOn: lot?.expiresOn ?? '', openedOn: lot?.openedOn ?? '', acquiredOn: lot ? lot.acquiredOn ?? '' : pantryDay });
+    setDraft(newDraft(lot));
   }
 
   async function commit(apply: () => Promise<boolean>) {
+    if (saving.current) return;
+    saving.current = true;
     setPending(true);
     setFailed(false);
     try {
       if (await apply()) {
         setDraft(undefined);
         setRemoval(undefined);
+        onReturn?.(true);
       } else setFailed(true);
     } catch { setFailed(true); }
-    finally { setPending(false); }
+    finally {
+      saving.current = false;
+      setPending(false);
+    }
   }
 
   function save() {
@@ -58,14 +89,24 @@ export function PantryLotsDialog({ product, label, onClose, restoreFocus }: Prop
       openedOn: draft.openedOn || null, updatedAt: now.toISOString() }, original));
   }
 
-  return <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-    <DialogContent className="max-w-lg overflow-y-auto p-4 sm:p-6" onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}>
-      <DialogTitle className="pr-12">{t(`Партії · ${label}`, `Lots · ${label}`)}</DialogTitle>
-      <DialogDescription>{t('Кожна покупка має власну кількість і дати.', 'Each purchase has its own amount and dates.')}</DialogDescription>
+  return <>
+      <DialogTitle ref={heading} tabIndex={-1} className="pr-12">
+        {onReturn ? t(`Додати партію · ${label}`, `Add lot · ${label}`) : t(`Партії · ${label}`, `Lots · ${label}`)}
+      </DialogTitle>
+      <DialogDescription>{onReturn
+        ? t('Нова партія збережеться окремо з власною кількістю та датами.', 'The new lot will have its own amount and dates.')
+        : t('Кожна партія має власну кількість і дати.', 'Each lot has its own amount and dates.')}</DialogDescription>
+      {!onReturn && <>
+      {!draft && !removal && <div className="mt-3">
+        <Button type="button" onClick={() => edit()}>{t('Додати партію', 'Add lot')}</Button>
+      </div>}
       <ul className="mt-2 divide-y divide-border">
         {group.map((lot) => <li key={lot.id} className="py-2 text-sm">
           <p className="font-semibold">{lot.stock.quantity === null ? t('Кількість не вказано', 'Quantity not specified')
             : `${formatPantryQuantity(lot.stock.quantity, language)} ${PANTRY_UNITS[lot.stock.unit][language]}`}</p>
+          {lot.expiresOn && !isPantryExpired(lot.expiresOn, pantryDay) && <p className="text-xs text-muted-foreground">
+            {t('Термін чинний', 'Within expiry date')}
+          </p>}
           <p className="break-words text-xs text-muted-foreground">
             {lot.expiresOn ? `${isPantryExpired(lot.expiresOn, pantryDay) ? t('Термін минув ·', 'Expired ·') : t('До', 'Expires')} ${lot.expiresOn}`
               : t('Термін невідомий', 'Expiry unknown')}
@@ -83,15 +124,21 @@ export function PantryLotsDialog({ product, label, onClose, restoreFocus }: Prop
           </div>
         </li>)}
       </ul>
-      {!draft && !removal && <Button type="button" className="mt-2" onClick={() => edit()}>{t('Додати партію', 'Add a lot')}</Button>}
-      {draft && <form className="space-y-2 rounded-xl border border-border p-3 text-sm" onSubmit={(event) => { event.preventDefault(); save(); }}>
+      </>}
+      {draft && <form ref={editor} tabIndex={-1} className="mt-3 space-y-2 rounded-xl border border-border p-3 text-sm"
+        aria-label={draft.lot ? t('Редагувати наявну партію', 'Edit existing lot') : t('Нова партія', 'New lot')}
+        onSubmit={(event) => { event.preventDefault(); save(); }}>
+        {!onReturn && <h3 className="font-semibold">{draft.lot ? t('Редагувати наявну партію', 'Edit existing lot') : t('Нова партія', 'New lot')}</h3>}
         <div className="grid grid-cols-2 gap-2">
           <label>{t('Кількість', 'Quantity')}<input inputMode="decimal" className={field} value={draft.quantity}
             onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} /></label>
-          <label>{t('Одиниця', 'Unit')}<select className={field} value={draft.unit}
+          <div>
+            <label htmlFor={unitId}>{t('Одиниця', 'Unit')}</label>
+            <select id={unitId} className={field} value={draft.unit}
             onChange={(event) => setDraft({ ...draft, unit: event.target.value as PantryUnit })}>
             {Object.entries(PANTRY_UNITS).map(([unit, labels]) => <option key={unit} value={unit}>{labels[language]}</option>)}
-          </select></label>
+            </select>
+          </div>
         </div>
         {(['acquiredOn', 'expiresOn', 'openedOn'] as const).map((key) => <label className="block" key={key}>
           {{ acquiredOn: t('Дата придбання', 'Acquired on'), expiresOn: t('Термін придатності', 'Expiry date'), openedOn: t('Відкрито', 'Opened on') }[key]}
@@ -100,7 +147,9 @@ export function PantryLotsDialog({ product, label, onClose, restoreFocus }: Prop
         </label>)}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending || Boolean(draft.quantity.trim() && parsePantryQuantity(draft.quantity, draft.unit) === null)}>{t('Зберегти', 'Save')}</Button>
-          <Button type="button" variant="outline" disabled={pending} onClick={() => setDraft(undefined)}>{t('Скасувати', 'Cancel')}</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => onReturn ? onReturn(false) : setDraft(undefined)}>
+            {onReturn ? t('До каталогу', 'Back to catalog') : t('Скасувати', 'Cancel')}
+          </Button>
         </div>
       </form>}
       {removal && <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
@@ -128,7 +177,9 @@ export function PantryLotsDialog({ product, label, onClose, restoreFocus }: Prop
           <Button type="button" variant="ghost" disabled={pending} onClick={() => setRemoval(undefined)}>{t('Скасувати', 'Cancel')}</Button>
         </div>
       </div>}
-      {failed && <p role="alert" className="mt-2 text-sm text-destructive">{t('Перевірте кількість, з’єднання й стан синхронізації запасів.', 'Check the amount, connection and pantry sync status.')}</p>}
-    </DialogContent>
-  </Dialog>;
+      {failed && <p role="alert" className="mt-2 text-sm text-destructive">{!pantryLots
+        ? t('Партію не збережено. Для першого збереження в акаунті перевірте з’єднання та стан синхронізації запасів.',
+          'The lot was not saved. For the first save in an account, check your connection and pantry sync status.')
+        : t('Перевірте кількість, з’єднання й стан синхронізації запасів.', 'Check the amount, connection and pantry sync status.')}</p>}
+  </>;
 }
