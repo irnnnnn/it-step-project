@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, expect, webkit } from 'playwright/test';
 import { preview } from 'vite';
+import { addSecondMilkLot, checkMilkLots, editMilkLot, firstMilkDates, milkCard, openMilkLots, secondMilkDates } from './pantryMilkScenario.mjs';
 
 const server = await preview({ build: { outDir: process.env.SMAKOTA_AUDIT_DIST ?? 'dist' }, preview: { host: '127.0.0.1', port: 0 } });
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
@@ -67,8 +68,65 @@ try {
   await page.reload();
   await expect(page.getByText('Партій: 1', {exact:true})).toBeVisible();
   assert.equal((await saved()).pantryStock.milk.quantity, 900);
+  const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  await desktop.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
+  const manual = await desktop.newPage();
+  manual.on('pageerror', (error) => errors.push(error.message));
+  await manual.clock.setFixedTime(new Date('2026-12-14T09:00:00Z'));
+  await manual.addInitScript((dates) => {
+    if (localStorage.getItem('smakota-cart')) return;
+    localStorage.setItem('smakota-lang', 'en');
+    localStorage.setItem('smakota-theme', 'light');
+    localStorage.setItem('smakota-cart', JSON.stringify({ version: 5, data: {
+      selectedStoreId: 'atb', pantryStock: { milk: { quantity: 1, unit: 'l' } },
+      pantryDetails: { milk: { ingredientId: 'milk', name: null, stock: { quantity: null, unit: null }, ...dates } },
+    } }));
+    localStorage.setItem('smakota-planner', JSON.stringify({ version: 4, data: {
+      menuWeek: '2026-12-14', legacyMenuWeek: '2026-12-14', usePantryForPlan: true,
+      menuEntries: [{ id: 'milk-dinner', source: 'manual', day: 'wed', meal: 'breakfast', recipeId: 'nalysnyky-cottage-cheese', servings: 15 }],
+    } }));
+  }, firstMilkDates);
+  await manual.goto(origin + '/pantry');
+  await expect(milkCard(manual, 'en')).toContainText('Lots: 1');
+  await manual.getByRole('button', { name: 'Edit · Milk', exact: true }).click();
+  await manual.getByRole('dialog', { name: 'Milk', exact: true }).getByRole('button', { name: 'Add lot', exact: true }).click();
+  const addFromEdit = manual.getByRole('dialog', { name: 'Lots · Milk', exact: true });
+  await expect(addFromEdit.getByRole('form', { name: 'New lot' }).getByLabel('Quantity', { exact: true })).toHaveValue('');
+  await addFromEdit.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(milkCard(manual, 'en')).toContainText('Lots: 1');
+  const picker = await addSecondMilkLot(manual, 'en', async (catalog, search) => {
+    await search.fill('Potato');
+    await catalog.getByRole('checkbox', { name: 'Potatoes', exact: true }).check();
+    await search.fill('Carrot');
+    await catalog.getByRole('checkbox', { name: 'Carrots', exact: true }).check();
+  });
+  await expect(picker.getByText('Selected · 2', { exact: true })).toBeVisible();
+  await picker.getByRole('button', { name: 'Add selected', exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(manual.getByRole('button', { name: 'Lots · Potatoes', exact: true })).toBeVisible();
+  await expect(manual.getByRole('button', { name: 'Lots · Carrots', exact: true })).toBeVisible();
+  await expect(milkCard(manual, 'en')).toContainText('1.5 L');
+  await expect(milkCard(manual, 'en')).toContainText('Next expiry · 2026-12-15');
+  await expect(milkCard(manual, 'en')).toHaveCount(1);
+  const manualLots = await openMilkLots(manual, 'en');
+  await checkMilkLots(manualLots, 'en');
+  await editMilkLot(manualLots, firstMilkDates.expiresOn, { quantity: '1.1' }, 'en');
+  await expect(manualLots.getByRole('listitem').filter({ hasText: secondMilkDates.expiresOn })).toContainText('500 mL');
+  await editMilkLot(manualLots, firstMilkDates.expiresOn, { quantity: '1' }, 'en');
+  await checkMilkLots(manualLots, 'en');
+
+  await manual.clock.setFixedTime(new Date('2026-12-16T09:00:00Z'));
+  await manual.reload();
+  await expect(milkCard(manual, 'en')).toContainText('1.5 L');
+  await expect(milkCard(manual, 'en')).toContainText('Excluding expired · 1 L');
+  await expect(milkCard(manual, 'en')).toContainText('Expired stock · 500 mL');
+  await expect(milkCard(manual, 'en')).toContainText('Next expiry · 2026-12-26');
+  await manual.goto(origin + '/menu');
+  await manual.getByText('Ingredients needed for the week', { exact: true }).click();
+  const milkNeed = manual.getByRole('listitem').filter({ hasText: 'Milk' }).filter({ hasText: 'Still needed' });
+  await expect(milkNeed).toContainText('200 mL');
   assert.deepEqual(errors, []);
-  console.log('Persistent pantry browser passed: legacy milk, checked purchase, expiry, opening, partial write-off, removal and reload.');
+  console.log('Persistent pantry browser passed: legacy milk, checked purchase, expiry, opening, partial write-off, removal, exact manual milk case, bulk selection and dated menu shortage.');
 } finally {
   await browser.close();
   server.httpServer.close();

@@ -210,6 +210,8 @@ try {
   await firstDevice.evaluate(() => {
     const snapshots = {
       cart: { version: 5, data: { selectedStoreId: 'atb', pantryStock: { potato: { quantity: 325, unit: 'g' } },
+        pantryDetails: { potato: { ingredientId: 'potato', name: null, stock: { quantity: null, unit: null },
+          expiresOn: '2026-12-21', openedOn: '2026-12-07' } },
         customItems: [{ id: 'shopping-1', name: 'Чай з дому', category: 'Інше', quantity: 1, checked: true, checkedId: 'tea-check' }],
         cookingHistory: [{ id: 'history-1', recipeId: 'vegetable-ragout', servings: 3,
           cookedAt: '2026-12-07T11:00:00.000Z', note: '', reversed: false, deductions: [] }],
@@ -285,11 +287,12 @@ try {
   await expect(firstDevice.getByText('У цьому браузері є гостьові дані.')).toHaveCount(0);
   await secondDevice.goto(origin + '/pantry');
   await expect(secondDevice.getByText('325 г', { exact: true })).toBeVisible();
-  await button(firstDevice, 'Дати · Картопля').click();
-  await firstDevice.getByLabel('Термін придатності').fill('2026-12-21');
-  await firstDevice.getByLabel('Відкрито').fill('2026-12-07');
-  await button(firstDevice.getByRole('dialog'), 'Зберегти').click();
-  await expect(secondDevice.getByText('До 2026-12-21', { exact: true })).toBeVisible({ timeout: 15000 });
+  await button(firstDevice, 'Партії · Картопля').click();
+  const originalStock = firstDevice.getByRole('dialog', { name: 'Партії · Картопля' });
+  await expect(originalStock.getByRole('listitem')).toContainText('2026-12-21');
+  await expect(originalStock.getByRole('listitem')).toContainText('Відкрито 2026-12-07');
+  await button(originalStock, 'Закрити вікно').click();
+  await expect(button(secondDevice, 'Партії · Картопля')).toContainText('2026-12-21');
 
   await independent.setOffline(true);
   await quantity(firstDevice, 500);

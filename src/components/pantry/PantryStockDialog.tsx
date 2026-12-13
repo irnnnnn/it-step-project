@@ -20,6 +20,7 @@ interface PantryStockDialogProps {
   onChange: (stock: PantryStock) => Promise<void>;
   onRemove: () => void;
   onClose: () => void;
+  onAddLot: () => void;
   restoreFocus: () => void;
 }
 
@@ -29,6 +30,7 @@ export function PantryStockDialog({
   onChange,
   onRemove,
   onClose,
+  onAddLot,
   restoreFocus,
 }: PantryStockDialogProps) {
   const { language, t } = useSettings();
@@ -49,9 +51,9 @@ export function PantryStockDialog({
     pendingSave.current = onChange(stock);
   }
 
-  async function closeAfterSave() {
+  async function closeAfterSave(next = onClose) {
     await pendingSave.current;
-    onClose();
+    next();
   }
 
   function updateQuantity(input: string) {
@@ -88,7 +90,7 @@ export function PantryStockDialog({
       >
         <DialogTitle className="pr-12">{label}</DialogTitle>
         <DialogDescription className="mt-2">
-          {t('Зміни зберігаються автоматично.', 'Changes are saved automatically.')}
+          {t('Це кількість наявної партії. Зміни зберігаються автоматично.', 'This is the amount of the existing lot. Changes save automatically.')}
         </DialogDescription>
 
         <form className="mt-5 space-y-5" onSubmit={(event) => {
@@ -171,6 +173,9 @@ export function PantryStockDialog({
             <Button type="button" variant="outline" size="sm" onClick={onRemove}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               {t('Видалити із запасів', 'Remove from pantry')}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => void closeAfterSave(onAddLot)}>
+              <Plus className="size-4" aria-hidden="true" />{t('Додати партію', 'Add lot')}
             </Button>
             <Button type="submit" size="sm" disabled={invalid}>{t('Готово', 'Done')}</Button>
           </div>

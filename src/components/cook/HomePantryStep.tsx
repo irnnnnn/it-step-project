@@ -1,4 +1,3 @@
-import { groupPantryLots } from '@/src/lib/pantryLots';
 import { PantryLotsDialog } from '@/src/components/pantry/PantryLotsDialog';
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Ellipsis, Plus, Refrigerator } from 'lucide-react';
@@ -25,11 +24,11 @@ interface HomePantryStepProps {
 export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
   const { language, t } = useSettings();
   const { usePantryForPlan } = usePlanner();
-  const { pantryStock, pantryLots, pantryDay, pantryDetails, unmatchedPantryStock, setPantryStock } = useCart();
+  const { pantryStock, pantryLots, pantryDay, pantryLotGroups, unmatchedPantryStock, setPantryStock } = useCart();
   const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
   const [clarifying, setClarifying] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [lotProduct, setLotProduct] = useState<{ id: string; label: string }>();
+  const [lotProduct, setLotProduct] = useState<{ id: string; label: string; startAdding?: boolean }>();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -37,7 +36,6 @@ export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
   const dialogTrigger = useRef<HTMLElement | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
 
-  const lotGroups = useMemo(() => pantryLots ? groupPantryLots(pantryLots) : undefined, [pantryLots]);
   const stocked = useMemo(() => HOME_PANTRY_ITEMS.filter(({ id }) => Object.hasOwn(pantryStock, id)), [pantryStock]);
   const unknown = useMemo(() => stocked.filter(({ id }) => pantryStock[id].quantity === null), [stocked, pantryStock]);
   const reviewCount = unknown.length + unmatchedPantryStock.length;
@@ -128,7 +126,7 @@ export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
 
       <UnmatchedPantryStock entries={unmatchedPantryStock} />
       {groups.length > 0 && <PantryStockGroups groups={groups} pantryStock={pantryStock} collapsed={collapsed} compact
-        day={pantryDay} details={pantryDetails} lotGroups={lotGroups} onLots={(id, trigger) => {
+        day={pantryDay} lotGroups={pantryLotGroups} legacyActions={!pantryLots} onLots={(id, trigger) => {
           const ingredient = getIngredient(id);
           if (!ingredient) return;
           dialogTrigger.current = trigger;
@@ -167,7 +165,7 @@ export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
         </div>
       </nav>
 
-      {lotProduct && <PantryLotsDialog product={lotProduct.id} label={lotProduct.label}
+      {lotProduct && <PantryLotsDialog product={lotProduct.id} label={lotProduct.label} startAdding={lotProduct.startAdding}
         onClose={() => setLotProduct(undefined)} restoreFocus={restoreFocus} />}
       {adding && <PantryAddDialog onClose={() => setAdding(false)} restoreFocus={restoreFocus} onAdded={(count) => {
         setAdding(false);
@@ -180,6 +178,10 @@ export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
         label={localizePantryItem(editingItem, language).label} stock={editingStock}
         onChange={(stock) => setPantryStock(editingItem.id, stock)}
         onRemove={async () => { await remove(editingItem.id); setEditingId(null); }}
+        onAddLot={() => {
+          setLotProduct({ id: editingItem.id, label: localizePantryItem(editingItem, language).label, startAdding: true });
+          setEditingId(null);
+        }}
         onClose={() => setEditingId(null)} restoreFocus={restoreFocus} />}
       {clearing && <PantryClearDialog onClose={() => setClearing(false)} restoreFocus={restoreFocus} onCleared={() => {
         setClarifying(false);
