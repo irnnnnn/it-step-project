@@ -5,9 +5,9 @@ import { AssistantLink } from '@/src/components/assistant/AssistantLink';
 import { formatPantryQuantity, PANTRY_UNITS } from '@/src/data/pantryStock';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { PantryDetailsDialog } from '@/src/components/pantry/PantryDetailsDialog';
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, CookingPot, Plus, Refrigerator,
+  ArrowLeft, CookingPot, Plus, Refrigerator, ScanLine,
 } from 'lucide-react';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
@@ -30,6 +30,9 @@ import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 import { PantryStockGroups } from '@/src/components/pantry/PantryStockGroups';
 import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantryStock';
 
+// The scanner (receipt parser, catalog matcher and the OCR loader) is only downloaded when opened.
+const ReceiptScannerDialog = lazy(() => import('@/src/components/pantry/ReceiptScannerDialog').then((module) => ({ default: module.ReceiptScannerDialog })));
+
 export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
   const { pantryStock, pantryDetails, pantryDay, pantryLots, pantryLotGroups, usableStock, currentPantry, setPantryDetails, unmatchedPantryStock, setPantryStock } = useCart();
@@ -39,6 +42,8 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const [searchCollapsed, setSearchCollapsed] = useState<HomePantryCategoryId[]>([]);
   const [adding, setAdding] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [receiptCount, setReceiptCount] = useState<number | null>(null);
   const [addedCount, setAddedCount] = useState<number | null>(null);
   const [lotProduct, setLotProduct] = useState<{ id: string; label: string; startAdding?: boolean }>();
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -102,6 +107,13 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           <Button ref={addButton} type="button" aria-haspopup="dialog" onClick={(event) => openAdd(event.currentTarget)}>
             <Plus className="size-4" aria-hidden="true" />{t('Додати продукти', 'Add ingredients')}
           </Button>
+          <Button type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => {
+            dialogTrigger.current = event.currentTarget;
+            setReceiptCount(null);
+            setScanning(true);
+          }}>
+            <ScanLine className="size-4" aria-hidden="true" />{t('Сканувати чек', 'Scan a receipt')}
+          </Button>
           <Button type="button" variant="secondary" onClick={() => {
             if (stocked.length || custom.length) onNavigate('/recipes');
             else emptyActions.current?.focus();
@@ -115,6 +127,10 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
       {addedCount !== null && <p role="status" className="mt-4 rounded-xl bg-[#EDF4EE] px-4 py-2.5 text-sm font-medium text-[#386342] dark:bg-[#202A22] dark:text-[#9AC9A6]">
         {addedCount ? <>{t('Додано до запасів ·', 'Added to your pantry ·')} {addedCount}</>
           : t('Вибрані продукти вже у запасах.', 'The selected ingredients are already in your pantry.')}
+      </p>}
+
+      {receiptCount !== null && <p role="status" className="mt-4 rounded-xl bg-[#EDF4EE] px-4 py-2.5 text-sm font-medium text-[#386342] dark:bg-[#202A22] dark:text-[#9AC9A6]">
+        {t('Покупки з чека додано до запасів ·', 'Receipt purchases added to your pantry ·')} {receiptCount}
       </p>}
 
       <UnmatchedPantryStock entries={unmatchedPantryStock} />
@@ -246,6 +262,13 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
         onClose={() => setEditingId(null)}
         restoreFocus={restoreFocus}
       />}
+      {scanning && <Suspense fallback={null}>
+        <ReceiptScannerDialog onClose={() => setScanning(false)} restoreFocus={restoreFocus} onImported={(count) => {
+          setReceiptCount(count);
+          setAddedCount(null);
+          updateSearch('');
+        }} />
+      </Suspense>}
       {lotProduct && <PantryLotsDialog product={lotProduct.id} label={lotProduct.label} startAdding={lotProduct.startAdding}
         onClose={() => setLotProduct(undefined)} restoreFocus={restoreFocus} />}
       {detailId && <PantryDetailsDialog details={pantryDetails[detailId]} onClose={() => setDetailId(null)} restoreFocus={restoreFocus}
