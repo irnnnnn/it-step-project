@@ -176,7 +176,8 @@ async function noHorizontalOverflow(page) {
 }
 const shots = process.env.SMAKOTA_PHOTO_SCREENSHOTS;
 const shot = (page, name) => shots ? page.screenshot({ path: join(shots, name + '.png'), fullPage: false }) : null;
-const today = () => new Date().toLocaleDateString('sv-SE');
+// The app records purchase days in Europe/Kyiv; the runner's own zone would fail between 22:00 and 24:00 UTC.
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' });
 
 try {
   const owner = await verifiedAccount('photo-owner', 'photo-owner@example.test');
