@@ -24,7 +24,8 @@
     "test:firebase:guest": "node tests/browser/firebaseGuestFlow.mjs",
     "test:firebase:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx tests/browser/firebaseAuthFlow.mjs && node --import tsx tests/browser/firebasePantryLotsFlow.mjs && node --import tsx tests/browser/syncRecoveryFlow.mjs && node --import tsx tests/browser/firebaseReceiptFlow.mjs\"",
     "test:receipts:ocr": "node --import tsx tests/receipts/ocrAccuracy.mjs",
-    "test:assistant:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx tests/browser/assistantFlow.mjs\"",
+    "test:assistant:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx tests/browser/assistantFlow.mjs && node --import tsx tests/browser/photoRecognitionFlow.mjs\"",
+    "test:photos:browser": "firebase emulators:exec --only auth,firestore --project demo-smakota \"node --import tsx tests/browser/photoRecognitionFlow.mjs\"",
     "assistant:check-firestore": "node --env-file-if-exists=.env --import tsx server/checkAssistantFirestore.ts",
     "recipes:index": "node scripts/build-recipe-index.mjs",
     "recipes:content": "node scripts/recipes/build-expansion.mjs && npm run recipes:index"
