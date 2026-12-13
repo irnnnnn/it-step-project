@@ -620,34 +620,40 @@ export class CloudSync {
     const oldStock = cache.signal?.versions.pantry ?? 0;
     const oldDetails = cache.signal?.versions.pantryDetails ?? 0;
     if (marker && (marker.data.fingerprint !== fingerprint || marker.data.count !== expected.length ||
-        marker.data.stockVersion !== oldStock)) throw new UserDataError('pantry-migration-review');
+        marker.data.stockVersion !== oldStock)) return this.recheckPantryMigration(cache);
 
     const existingLots = Object.values(cache.cloud).filter((item): item is (typeof expected)[number] => item?.collection === 'pantryLots');
     const existingById = new Map(existingLots.map((item) => [item.id, item]));
     const expectedById = new Map(expected.map((item) => [item.id, item]));
-    if (existingLots.some((item) => !sameRecord(item, expectedById.get(item.id) ?? null))) throw new UserDataError('pantry-migration-review');
+    if (existingLots.some((item) => !sameRecord(item, expectedById.get(item.id) ?? null))) return this.recheckPantryMigration(cache);
     const missing = expected.filter(({ id }) => !existingById.has(id));
     const changes: RecordChange[] = !marker ? [{ before: null, after: { collection: 'pantryMigration', id: 'main',
       data: { count: expected.length, fingerprint, complete: false, stockVersion: oldStock, detailsVersion: oldDetails },
     } }] : missing.length ? missing.slice(0, 100).map((after) => ({ before: null, after }))
       : [{ before: marker, after: { ...marker, data: { ...marker.data, complete: true } } }];
-    let retry = false;
     try {
       await this.repo.applySync(changes, { operationId: newInventoryId(), kind: 'import', pantryMigration: true,
         strictVersions: { pantry: oldStock, pantryDetails: oldDetails } });
     } catch (error) {
       if (errorCode(error) !== 'conflict' && errorCode(error) !== 'review-required') throw error;
-      retry = true;
+      return this.recheckPantryMigration(cache);
     }
     const latest = await this.repo.readSignal();
-    const sameRevision = latest?.revision === cache.signal?.revision;
-    // Re-read the actual records on an idempotent retry or a stale revision.
-    // Also validate the frozen source before uploading the first batch.
-    await this.reconcile(latest, undefined, false, !marker || retry || sameRevision);
-    if (sameRevision && sameValue(pantrySnapshot(this.read().cache.cloud), pantrySnapshot(cache.cloud))) {
-      throw new UserDataError('pantry-migration-review');
-    }
+    if (latest?.revision === cache.signal?.revision) return this.recheckPantryMigration(cache, latest);
+    // Validate the frozen source before uploading the first batch.
+    await this.reconcile(latest, undefined, false, !marker);
     return true;
+  }
+
+  private async recheckPantryMigration(cache: Cache, latest?: SyncSignal | null) {
+    // Collection reads can straddle a concurrent migration commit. A stale
+    // revision or a no-op must re-read the actual records before giving up.
+    await this.reconcile(latest === undefined ? await this.repo.readSignal() : latest, undefined, false, true);
+    const refreshed = this.read().cache;
+    if (!sameValue(pantrySnapshot(refreshed.cloud), pantrySnapshot(cache.cloud)) ||
+        refreshed.signal?.versions.pantry !== cache.signal?.versions.pantry ||
+        refreshed.signal?.versions.pantryDetails !== cache.signal?.versions.pantryDetails) return true;
+    throw new UserDataError('pantry-migration-review');
   }
 
   private async send(operation: Operation) {
