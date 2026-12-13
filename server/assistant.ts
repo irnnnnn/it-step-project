@@ -9,7 +9,9 @@ import { readAssistantConfig } from './assistantConfig';
 import { logAssistantDiagnostic, runAssistantDiagnostics } from './assistantDiagnostics';
 import { createGeminiModel } from './assistantModel';
 import { productionSecurityHeaders } from './securityHeaders';
-import { generationTimeout, type AssistantQuota, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
+import { generationTimeout, quotaOwner, type AssistantQuota, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
+import { createGeminiPhotoModel, type RecognizePhotos } from './pantryPhotoModel';
+import { MAX_PHOTO_REQUEST_BYTES, readPhotoRecognition, readPhotoRequest, type PhotoRecognition } from '@/src/lib/pantryPhotos/contract';
 
 type Verify = (token: string) => Promise<string | null>;
 const quotaTimeout = 3000;
@@ -34,9 +36,16 @@ async function acquireBeforeDeadline(quota: AssistantQuota, uid: string) {
 type RequestOutcome = { outcome: 'provider_error' | 'provider_quota' | 'provider_blocked' | 'context_limit' |
   'invalid_response' | 'timeout' | 'cancelled' |
   'request_quota' | 'cooldown' | 'quota_unavailable' };
-type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuota;
+type PhotoOutcome = { outcome: RequestOutcome['outcome'] | 'ok' | 'replayed' | 'auth' | 'input'; items?: number };
+export type PhotoEvent = { event: 'pantry_photo_request'; provider: 'gemini' | 'fixture'; durationMs: number; photos: number } & PhotoOutcome;
+type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuota; recognize?: RecognizePhotos;
   log?: (event: { event: 'assistant_request'; provider: 'gemini' | 'fixture'; durationMs: number;
-    intent: AssistantRequest['intent'] } & (AnswerEvent | RequestOutcome)) => void };
+    intent: AssistantRequest['intent'] } & (AnswerEvent | RequestOutcome)) => void;
+  logPhoto?: (event: PhotoEvent) => void };
+
+/** Results kept for a short time so a retried or repeated request with the same id never calls the model again. */
+const replayTtl = 15 * 60_000;
+const replayLimit = 200;
 
 export function createAssistantRouter(env = process.env, overrides: Dependencies = {}) {
   const router = express.Router();
@@ -119,6 +128,93 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
     }
   });
   router.use('/assistant', (_req, res) => res.status(405).json({ error: 'input' }));
+
+  // Grocery recognition on photos. It reuses the assistant's verifier, quota backend, Gemini key and model, so a
+  // photo request counts against the same per-user and service limits and cannot run in parallel with a chat request.
+  const recognize = verify ? overrides.recognize ?? (key && model && !overrides.generate ? createGeminiPhotoModel(key, model) : undefined) : undefined;
+  const replays = new Map<string, { at: number; result: Promise<PhotoRecognition> }>();
+  router.post('/pantry-photos', express.json({ limit: MAX_PHOTO_REQUEST_BYTES, strict: true, inflate: false }), async (req, res) => {
+    const started = performance.now();
+    const photos = Array.isArray(req.body?.images) ? Math.min(req.body.images.length, 9) : 0;
+    const report = (stage: PhotoOutcome) => {
+      // Only counts and fixed codes: never photos, names, tokens or user ids.
+      const event: PhotoEvent = { event: 'pantry_photo_request', provider: overrides.recognize ? 'fixture' : 'gemini',
+        durationMs: Math.round(performance.now() - started), photos, ...stage };
+      if (overrides.logPhoto) overrides.logPhoto(event);
+      else if (!overrides.recognize) console.info(JSON.stringify(event));
+    };
+    if (req.get('sec-fetch-site') === 'cross-site') return res.status(403).json({ error: 'auth' });
+    if (!verify || !recognize || !quota) return res.status(503).json({ error: 'disabled' });
+    const token = /^Bearer ([A-Za-z0-9._-]{20,8192})$/.exec(req.get('authorization') ?? '')?.[1];
+    if (!token) return res.status(401).json({ error: 'auth' });
+    const parsed = readPhotoRequest(req.body);
+    if ('error' in parsed) { report({ outcome: 'input' }); return res.status(parsed.error === 'size' ? 413 : 400).json({ error: parsed.error }); }
+    let uid: string | null;
+    try { uid = await verify(token); } catch { return res.status(503).json({ error: 'unavailable' }); }
+    if (!uid) { report({ outcome: 'auth' }); return res.status(401).json({ error: 'auth' }); }
+    if (res.destroyed) return;
+
+    const replayKey = quotaOwner(uid) + ':' + parsed.request.requestId;
+    const now = Date.now();
+    for (const [id, entry] of replays) if (now - entry.at > replayTtl) replays.delete(id);
+    const previous = replays.get(replayKey);
+    if (previous) {
+      try {
+        const result = await previous.result;
+        report({ outcome: 'replayed', items: result.items.length });
+        if (!res.destroyed) res.json(result);
+      } catch {
+        if (!res.destroyed) res.status(409).json({ error: 'rate' });
+      }
+      return;
+    }
+
+    let lease: QuotaDecision;
+    try {
+      const backend = await quota;
+      if (!backend) { report({ outcome: 'quota_unavailable' }); return res.status(503).json({ error: 'disabled' }); }
+      lease = await acquireBeforeDeadline(backend, uid);
+    } catch {
+      report({ outcome: 'quota_unavailable' });
+      if (!res.destroyed) res.status(503).json({ error: 'unavailable' });
+      return;
+    }
+    if (res.destroyed) return;
+    if (lease.error) {
+      report({ outcome: lease.error === 'quota' ? 'request_quota' : 'cooldown' });
+      return res.status(429).json({ error: lease.error });
+    }
+    if (Date.now() + generationTimeout >= lease.expiresAt) {
+      report({ outcome: 'quota_unavailable' });
+      return res.status(503).json({ error: 'unavailable' });
+    }
+    const disconnect = new AbortController();
+    res.once('close', () => disconnect.abort());
+    const signal = AbortSignal.any([disconnect.signal, AbortSignal.timeout(generationTimeout)]);
+    const { language, images } = parsed.request;
+    const result = recognize({ language, images }, signal).then((raw) => readPhotoRecognition(raw, images.length));
+    replays.set(replayKey, { at: now, result });
+    while (replays.size > replayLimit) replays.delete(replays.keys().next().value!);
+    try {
+      const data = await result;
+      report({ outcome: 'ok', items: data.items.length });
+      if (!res.destroyed) res.json(data);
+    } catch (error) {
+      replays.delete(replayKey);
+      const status = (error as { status?: number } | undefined)?.status;
+      const reason = error instanceof Error ? error.message : undefined;
+      const invalid = error instanceof SyntaxError || reason === 'invalid';
+      report({ outcome: res.destroyed ? 'cancelled' : signal.aborted ? 'timeout' : status === 429 ? 'provider_quota'
+        : invalid ? 'invalid_response' : reason === 'provider-blocked' ? 'provider_blocked' : 'provider_error' });
+      if (res.destroyed) return;
+      res.status(status === 429 ? 429 : invalid ? 502 : signal.aborted ? 504 : 503).json({
+        error: status === 429 ? 'provider-quota' : invalid ? 'response' : reason === 'provider-blocked' ? 'blocked' : 'unavailable',
+      });
+    } finally {
+      if (!signal.aborted) { try { await lease.release(); } catch { /* Deadline remains enforced. */ } }
+    }
+  });
+  router.use('/pantry-photos', (_req, res) => res.status(405).json({ error: 'input' }));
   router.use((error: { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
     const large = error.type === 'entity.too.large';
     res.status(large ? 413 : 400).json({ error: 'input' });

@@ -7,7 +7,7 @@ import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { PantryDetailsDialog } from '@/src/components/pantry/PantryDetailsDialog';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, CookingPot, Plus, Refrigerator, ScanLine,
+  ArrowLeft, Camera, CookingPot, Plus, Refrigerator, ScanLine,
 } from 'lucide-react';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { PLANNER_RECIPES } from '@/src/data/plannerRecipes';
@@ -31,6 +31,8 @@ import { PantryStockGroups } from '@/src/components/pantry/PantryStockGroups';
 import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantryStock';
 
 // The scanner (receipt parser, catalog matcher and the OCR loader) is only downloaded when opened.
+// Photo recognition (image preparation and the review screen) is also downloaded only when opened.
+const PhotoRecognitionDialog = lazy(() => import('@/src/components/pantry/PhotoRecognitionDialog').then((module) => ({ default: module.PhotoRecognitionDialog })));
 const ReceiptScannerDialog = lazy(() => import('@/src/components/pantry/ReceiptScannerDialog').then((module) => ({ default: module.ReceiptScannerDialog })));
 
 export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
@@ -43,6 +45,8 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
   const [adding, setAdding] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [photographing, setPhotographing] = useState(false);
+  const [photoCount, setPhotoCount] = useState<number | null>(null);
   const [receiptCount, setReceiptCount] = useState<number | null>(null);
   const [addedCount, setAddedCount] = useState<number | null>(null);
   const [lotProduct, setLotProduct] = useState<{ id: string; label: string; startAdding?: boolean }>();
@@ -110,6 +114,15 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           <Button type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => {
             dialogTrigger.current = event.currentTarget;
             setReceiptCount(null);
+            setPhotoCount(null);
+            setAddedCount(null);
+            setPhotographing(true);
+          }}>
+            <Camera className="size-4" aria-hidden="true" />{t('Продукти з фото', 'Groceries from photos')}
+          </Button>
+          <Button type="button" variant="outline" aria-haspopup="dialog" onClick={(event) => {
+            dialogTrigger.current = event.currentTarget;
+            setReceiptCount(null);
             setScanning(true);
           }}>
             <ScanLine className="size-4" aria-hidden="true" />{t('Сканувати чек', 'Scan a receipt')}
@@ -129,6 +142,9 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           : t('Вибрані продукти вже у запасах.', 'The selected ingredients are already in your pantry.')}
       </p>}
 
+      {photoCount !== null && <p role="status" className="mt-4 rounded-xl bg-[#EDF4EE] px-4 py-2.5 text-sm font-medium text-[#386342] dark:bg-[#202A22] dark:text-[#9AC9A6]">
+        {t('Продукти з фото збережено в запасах ·', 'Groceries from photos saved to your pantry ·')} {photoCount}
+      </p>}
       {receiptCount !== null && <p role="status" className="mt-4 rounded-xl bg-[#EDF4EE] px-4 py-2.5 text-sm font-medium text-[#386342] dark:bg-[#202A22] dark:text-[#9AC9A6]">
         {t('Покупки з чека додано до запасів ·', 'Receipt purchases added to your pantry ·')} {receiptCount}
       </p>}
@@ -268,6 +284,16 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           setAddedCount(null);
           updateSearch('');
         }} />
+      </Suspense>}
+      {photographing && <Suspense fallback={null}>
+        <PhotoRecognitionDialog onClose={() => setPhotographing(false)} restoreFocus={restoreFocus}
+          onSignIn={() => { setPhotographing(false); onNavigate('/account'); }}
+          onManual={() => { setPhotographing(false); dialogTrigger.current = addButton.current; setAdding(true); }}
+          onImported={(count) => {
+            setPhotoCount(count);
+            setAddedCount(null);
+            updateSearch('');
+          }} />
       </Suspense>}
       {lotProduct && <PantryLotsDialog product={lotProduct.id} label={lotProduct.label} startAdding={lotProduct.startAdding}
         onClose={() => setLotProduct(undefined)} restoreFocus={restoreFocus} />}
