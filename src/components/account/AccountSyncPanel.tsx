@@ -19,6 +19,8 @@ const groupLabel: Partial<Record<SyncRecord['collection'], [string, string]>> = 
   menuWeeks: ['Тижні меню', 'Menu weeks'],
   plannerPreferences: ['Налаштування планувальника', 'Planner settings'],
   shoppingItems: ['Покупки', 'Shopping'],
+  shoppingPurchases: ['Фактичні ціни покупок', 'Actual purchase prices'],
+  shoppingTrips: ['Історія покупок', 'Purchase history'],
   cookingProgress: ['Кроки приготування', 'Cooking progress'],
   cookingHistory: ['Історія приготування', 'Cooking history'],
 };

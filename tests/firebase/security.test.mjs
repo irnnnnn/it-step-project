@@ -882,3 +882,41 @@ test('resumes pantry migration and guards revisioned lots, receipts, tombstones 
   await assertFails(getDoc(path(bob, 'alice', 'pantryLots', newLot.id)));
   await assertFails(getDoc(path(bob, 'alice', 'pantryMigration', 'main')));
 });
+
+test('actual prices and purchase history are owner-only, validated and synced through the shopping signal', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const tripId = 'f'.repeat(64);
+  const price = { source: 'custom', localId: 'soap', checkToken: 'check-1', basis: 'pack', priceKopecks: 2500, totalKopecks: 5000 };
+  const trip = { completedAt: '2026-12-12T09:30:00.000Z', purchasedOn: '2026-12-12', store: 'silpo', itemCount: 1 };
+  const item = { tripId, position: 0, source: 'store', pantryId: 'rice', name: 'Рис', category: 'Бакалія та крупи', packages: 2,
+    amount: 1000, unit: 'g', totalKopecks: null, transferred: true };
+  const before = (await first.readSignal())?.versions.shoppingItems ?? 0;
+  await first.applySync([
+    { before: null, after: { collection: 'shoppingPurchases', id: 'price-soap', data: price } },
+    { before: null, after: { collection: 'shoppingTrips', id: tripId, data: trip } },
+    { before: null, after: { collection: 'shoppingTripItems', id: 'trip-item-0', data: item } },
+  ], { operationId: 'finish-trip', kind: 'adjust' });
+  const signal = await second.readSignal();
+  assert.ok(signal.versions.shoppingItems > before, 'another device sees the shopping signal advance');
+  assert.ok(!Object.hasOwn(signal.versions, 'shoppingTrips'), 'the signal document keeps its shape for older clients');
+  assert.deepEqual((await second.get('shoppingTrips', tripId)).data, trip);
+  assert.equal((await second.get('shoppingPurchases', 'price-soap')).data.totalKopecks, 5000);
+
+  const alice = user('alice');
+  for (const db of [user('bob'), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDoc(path(db, 'alice', 'shoppingPurchases', 'price-soap')));
+    await assertFails(getDoc(path(db, 'alice', 'shoppingTrips', tripId)));
+    await assertFails(getDocs(query(collection(db, 'users/alice/shoppingTripItems'), limit(2))));
+    await assertFails(setDoc(path(db, 'alice', 'shoppingPurchases', 'other'), envelope(price)));
+  }
+  await assertFails(setDoc(path(alice, 'alice', 'shoppingPurchases', 'negative'), envelope({ ...price, totalKopecks: -1 })));
+  await assertFails(setDoc(path(alice, 'alice', 'shoppingPurchases', 'fractional'), envelope({ ...price, priceKopecks: 10.5 })));
+  await assertFails(setDoc(path(alice, 'alice', 'shoppingPurchases', 'basis'), envelope({ ...price, basis: 'box' })));
+  await assertFails(setDoc(path(alice, 'alice', 'shoppingPurchases', 'extra'), envelope({ ...price, confirmed: true })));
+  await assertFails(setDoc(path(alice, 'alice', 'shoppingTrips', 'not-a-digest'), envelope(trip)));
+  await assertFails(setDoc(path(alice, 'alice', 'shoppingTrips', 'e'.repeat(64)), envelope({ ...trip, itemCount: 0 })));
+  await assertFails(setDoc(path(alice, 'alice', 'shoppingTripItems', 'half-amount'), envelope({ ...item, unit: null })));
+  await assertFails(setDoc(path(alice, 'alice', 'shoppingTripItems', 'unknown-store'), envelope({ ...item, source: 'receipt' })));
+  await assertSucceeds(setDoc(path(alice, 'alice', 'shoppingTripItems', 'unknown-price'), envelope({ ...item, totalKopecks: null, amount: null, unit: null })));
+});

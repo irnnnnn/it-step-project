@@ -27,6 +27,9 @@ const types: Partial<Record<SyncRecord['collection'], Labels>> = {
   cookingDeductions: ['Списання продуктів', 'Ingredient deductions'],
   shoppingItems: ['Позиція списку покупок', 'Shopping list item'],
   shoppingLists: ['Список покупок', 'Shopping list'],
+  shoppingPurchases: ['Фактична ціна покупки', 'Actual purchase price'],
+  shoppingTrips: ['Завершена покупка', 'Completed shopping trip'],
+  shoppingTripItems: ['Позиція завершеної покупки', 'Completed trip item'],
   favorites: ['Обране', 'Favorites'],
   collections: ['Кулінарна добірка', 'Cookbook collection'],
   collectionRecipes: ['Рецепт у добірці', 'Recipe in a collection'],
@@ -53,6 +56,8 @@ const fields: Record<string, Labels> = {
   appliances: ['Техніка', 'Appliances'], maxMinutes: ['Час приготування', 'Cooking time'],
   maxDifficulty: ['Складність', 'Difficulty'], text: ['Текст', 'Text'], note: ['Примітка', 'Note'],
   rating: ['Оцінка', 'Rating'], checked: ['Придбано', 'Purchased'], fulfilled: ['Перенесено до запасів', 'Added to pantry'],
+  priceKopecks: ['Введена ціна', 'Entered price'], totalKopecks: ['Фактична сума', 'Actual total'], basis: ['Основа розрахунку', 'Calculation basis'],
+  transferred: ['Перенесено до запасів', 'Added to pantry'], purchasedOn: ['Дата покупки', 'Purchase date'], packages: ['Упаковки', 'Packs'],
 };
 const values: Record<string, Labels> = {
   uk: ['Українська', 'Ukrainian'], en: ['Англійська', 'English'], light: ['Світла', 'Light'], dark: ['Темна', 'Dark'],

@@ -1187,7 +1187,7 @@ function importGroup(record: SyncRecord) {
     case 'pantryDetails': return record.data.ingredientId ? `stock/${record.data.ingredientId}` : '';
     case 'collections': return `collection/${record.id}`;
     case 'collectionRecipes': return `collection/${record.data.collectionId}`;
-    case 'shoppingLists': case 'shoppingItems': return 'shopping';
+    case 'shoppingLists': case 'shoppingItems': case 'shoppingPurchases': case 'shoppingTrips': case 'shoppingTripItems': return 'shopping';
     default: return '';
   }
 }

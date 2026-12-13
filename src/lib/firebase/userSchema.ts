@@ -9,6 +9,7 @@ import { isPantryLotId, readPantryLot } from '@/src/lib/pantryLots';
 import { isPantryDate } from '@/src/lib/pantryDetails';
 import { isCompatibleStoredState } from '@/src/lib/localStorage';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
+import { MAX_KOPECKS, PRICE_BASES, PURCHASE_SOURCES, TRIP_ITEM_LIMIT } from '@/src/lib/shoppingTrips';
 import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, HIDDEN_RECOMMENDATION_LIMIT, NUTRITION_GOALS, PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT, RECOMMENDED_DISH_TYPES, STORES } from '@/src/lib/accountOptions';
 
 export const USER_SCHEMA_VERSION = 1;
@@ -21,7 +22,9 @@ export const SIGNAL_COLLECTIONS = ['settings', 'plannerPreferences', 'menuWeeks'
   'cookingHistory', 'cookingDeductions', 'substitutions', 'cookingProgress'] as const;
 export type SignalCollection = typeof SIGNAL_COLLECTIONS[number];
 export const LOT_COLLECTIONS = ['pantryMigration', 'pantryLots', 'cookingLotDeductions'] as const;
-export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS, ...LOT_COLLECTIONS];
+/** Shopping spending and history. They share the shoppingItems signal so the signal document keeps its shape for older clients. */
+export const PURCHASE_COLLECTIONS = ['shoppingPurchases', 'shoppingTrips', 'shoppingTripItems'] as const;
+export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS, ...LOT_COLLECTIONS, ...PURCHASE_COLLECTIONS];
 export function isLotCollection(name: SyncCollection): boolean {
   return LOT_COLLECTIONS.some((collection) => collection === name);
 }
@@ -34,6 +37,7 @@ export function signalCollection(collection: SyncCollection): SignalCollection {
   // Settings are one revision group so older clients can continue reading the same signal shape.
   if (collection === 'pantryLots' || collection === 'pantryMigration') return 'pantryDetails';
   if (collection === 'cookingLotDeductions') return 'cookingDeductions';
+  if ((PURCHASE_COLLECTIONS as readonly string[]).includes(collection)) return 'shoppingItems';
   return Object.hasOwn(PERSONAL_KEYS, collection) ? 'settings' : collection as SignalCollection;
 }
 
@@ -175,6 +179,13 @@ export const userFields = {
     checked: boolean, checkedQuantity: nullable(integer(1, MAX_PACKAGES)), checkedUnit: nullable(text(80, 1)),
     checkedOfferId: nullable(text(320, 1)), checkToken: nullable(text(320, 1)), basis: nullable(text(80, 1)), fulfilled: boolean,
   },
+  shoppingPurchases: { source: choice(PURCHASE_SOURCES), localId: text(320, 1), checkToken: text(320, 1),
+    basis: choice(PRICE_BASES), priceKopecks: integer(0, MAX_KOPECKS), totalKopecks: integer(0, MAX_KOPECKS) },
+  shoppingTrips: { completedAt: isoTime, purchasedOn: nullable(pantryDate), store: nullable(choice(STORES)),
+    itemCount: integer(1, TRIP_ITEM_LIMIT) },
+  shoppingTripItems: { tripId: digest, position: integer(0, TRIP_ITEM_LIMIT - 1), source: choice(PURCHASE_SOURCES),
+    pantryId: nullable(id), name: text(400, 1), category: nullable(text(80, 1)), packages: nullable(integer(1, MAX_PACKAGES)),
+    amount: nullable(quantity), unit: nullable(baseUnit), totalKopecks: nullable(integer(0, MAX_KOPECKS)), transferred: boolean },
   favorites: { recipeId: id, position },
   collections: { name: text(160, 1), position },
   collectionRecipes: { collectionId: id, recipeId: id, position },
@@ -210,7 +221,7 @@ export function isDocumentKey(collection: UserCollection, key: string): boolean 
   if (isSingletonCollection(collection)) return key === 'main';
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return isMenuWeek(key);
   if (collection === 'pantryLots') return isPantryLotId(key);
-  if (collection === 'cookingHistory' || collection === 'inventoryOperations' || collection === 'lotOperations' || collection === 'cookingLotDeductions') return digest.accepts(key);
+  if (collection === 'cookingHistory' || collection === 'shoppingTrips' || collection === 'inventoryOperations' || collection === 'lotOperations' || collection === 'cookingLotDeductions') return digest.accepts(key);
   return isEntityId(key);
 }
 
@@ -257,6 +268,7 @@ export function matchesUserDocument(record: UserRecord): boolean {
           pantryId !== null && name === null && (source === 'store' || (date !== null && checkToken !== null)));
     }
     case 'cookingHistory': return (record.data.week === null) === (record.data.entryId === null);
+    case 'shoppingTripItems': return (record.data.amount === null) === (record.data.unit === null);
     case 'cookingDeductions': {
       const base = { g: 'g', kg: 'g', ml: 'ml', l: 'ml', pcs: 'piece' };
       return base[record.data.stockUnit] === record.data.unit;

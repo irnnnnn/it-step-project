@@ -25,6 +25,7 @@ const crossChecks: Partial<Record<UserCollection, string>> = {
         && (d.source == 'custom' ? (d.week == null && d.pantryId == null && d.name != null && d.quantity is int && d.quantity > 0)
           : (d.pantryId != null && d.name == null && (d.source == 'store' || (d.week != null && d.checkToken != null))))`,
   cookingHistory: '(d.week == null) == (d.entryId == null)',
+  shoppingTripItems: '(d.amount == null) == (d.unit == null)',
   cookingDeductions: `((d.unit == 'g' && d.stockUnit in ['g', 'kg']) || (d.unit == 'ml' && d.stockUnit in ['ml', 'l'])
         || (d.unit == 'piece' && d.stockUnit == 'pcs'))`,
   substitutions: '(d.week == null) == (d.entryId == null) && (d.historyId == null || d.week == null)',
@@ -34,7 +35,7 @@ function keyCheck(collection: UserCollection) {
   if (isSingletonCollection(collection)) return "id == 'main'";
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return 'weekKey(id)';
   if (collection === 'pantryLots') return 'lotId(id)';
-  if (collection === 'inventoryOperations' || collection === 'cookingHistory' || collection === 'lotOperations' || collection === 'cookingLotDeductions') return 'digest(id)';
+  if (collection === 'inventoryOperations' || collection === 'cookingHistory' || collection === 'shoppingTrips' || collection === 'lotOperations' || collection === 'cookingLotDeductions') return 'digest(id)';
   return 'entityId(id)';
 }
 
