@@ -1,5 +1,5 @@
 import { AssistantLink } from '@/src/components/assistant/AssistantLink';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,7 +19,7 @@ import {
   Users,
   Utensils,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { SUPERMARKETS } from '@/src/data/supermarkets';
 import {
   KITCHEN_APPLIANCES,
@@ -116,6 +116,13 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   } = useCart();
 
   const [activeRecipe, setActiveRecipe] = useState<RecipeSummary | null>(null);
+  const previousStep = useRef(activeStep);
+
+  useLayoutEffect(() => {
+    if (previousStep.current === activeStep) return;
+    previousStep.current = activeStep;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [activeStep]);
 
   const currentStepIndex = PLANNER_STEPS.findIndex(
     (step) => step.id === activeStep
@@ -128,10 +135,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     ((currentStepIndex + 1) / PLANNER_STEPS.length) * 100
   );
 
-  const goToStep = (step: PlannerStepId) => {
-    setActiveStep(step);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const goToStep = (step: PlannerStepId) => setActiveStep(step);
 
   const handleSelectStore = (storeId: SupermarketId) => {
     setSelectedStoreId(storeId);
@@ -145,15 +149,12 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   };
 
   const toggleItem = <T extends string>(
-    list: T[],
     setter: React.Dispatch<React.SetStateAction<T[]>>,
     value: T
   ) => {
-    setter(
-      list.includes(value)
-        ? list.filter((item) => item !== value)
-        : [...list, value]
-    );
+    setter((current) => current.includes(value)
+      ? current.filter((item) => item !== value)
+      : [...current, value]);
   };
 
   const totalPeople = diners.adults + diners.children;
@@ -182,7 +183,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
             <span>{t('На головну', 'Back to Home')}</span>
           </button>
 
-          <RestartPlannerButton onReset={() => window.scrollTo({ top: 0 })} />
+          <RestartPlannerButton onReset={() => window.scrollTo({ top: 0, behavior: 'instant' })} />
         </div>
 
         <h1 className={cn("font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl", isPantryStep && "max-sm:text-xl")}>
@@ -229,14 +230,12 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeStep}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        >
+      <motion.div
+        key={activeStep}
+        initial={{ y: 6 }}
+        animate={{ y: 0 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      >
           {activeStep === 'supermarket' && (
             <div className="mt-10 space-y-8">
               <div>
@@ -522,7 +521,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                         key={meal.id}
                         type="button"
                         onClick={() =>
-                          toggleItem(selectedMeals, setSelectedMeals, meal.id)
+                          toggleItem(setSelectedMeals, meal.id)
                         }
                         aria-pressed={isSelected}
                         className={cn(
@@ -616,7 +615,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                         key={day.id}
                         type="button"
                         onClick={() =>
-                          toggleItem(selectedDays, setSelectedDays, day.id)
+                          toggleItem(setSelectedDays, day.id)
                         }
                         aria-pressed={isSelected}
                         className={cn(
@@ -739,7 +738,6 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                       type="button"
                       onClick={() =>
                         toggleItem(
-                          selectedAppliances,
                           setSelectedAppliances,
                           appliance.id
                         )
@@ -855,7 +853,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
             <RecipeVibeStep
               selectedVibes={selectedVibes}
               onToggleVibe={(vibe) =>
-                toggleItem(selectedVibes, setSelectedVibes, vibe)
+                toggleItem(setSelectedVibes, vibe)
               }
               onBack={() => goToStep('diet')}
               onNext={() => goToStep('allergies')}
@@ -865,10 +863,10 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           {activeStep === 'allergies' && (
             <FoodRestrictionsStep
               selectedAllergens={selectedAllergens}
-              onToggleAllergen={(id) => toggleItem(selectedAllergens, setSelectedAllergens, id)}
+              onToggleAllergen={(id) => toggleItem(setSelectedAllergens, id)}
               onClearAllergens={() => setSelectedAllergens([])}
               selectedDislikes={selectedDislikes}
-              onToggleDislike={(id) => toggleItem(selectedDislikes, setSelectedDislikes, id)}
+              onToggleDislike={(id) => toggleItem(setSelectedDislikes, id)}
               onClearDislikes={() => setSelectedDislikes([])}
               onBack={() => goToStep('vibes')}
               onNext={() => goToStep('pantry')}
@@ -878,10 +876,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           {activeStep === 'pantry' && (
             <HomePantryStep
               onBack={() => goToStep('allergies')}
-              onNext={(usePantry) => {
-                confirmPantryForPlan(usePantry);
-                window.scrollTo({ top: 0 });
-              }}
+              onNext={confirmPantryForPlan}
             />
           )}
 
@@ -924,8 +919,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
               onOpenCatalog={() => onNavigate('/recipes')}
             />
           )}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
 
       <RecipeStepsDialog
         recipe={activeRecipe}

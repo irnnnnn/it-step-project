@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
 import { useSettings } from '@/src/context/SettingsContext';
@@ -28,21 +28,29 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const submitting = useRef(false);
+  const [submitted, setSubmitted] = useState<{
+    stock: typeof pantryStock;
+    suggestions: ReturnType<typeof getPantryAddSuggestions>;
+  }>();
   const searchInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const catalogScroll = useRef<HTMLDivElement>(null);
+  const savedScrollTop = useRef(0);
   const returnToCatalog = useCallback((saved: boolean) => {
     setLotAdded(saved);
     returning.current = true;
     setLotProduct(undefined);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lotProduct || !returning.current) return;
     returning.current = false;
-    if (window.matchMedia('(pointer: coarse)').matches) heading.current?.focus();
-    else searchInput.current?.focus();
+    if (catalogScroll.current) catalogScroll.current.scrollTop = savedScrollTop.current;
+    if (window.matchMedia('(pointer: coarse)').matches) heading.current?.focus({ preventScroll: true });
+    else searchInput.current?.focus({ preventScroll: true });
   }, [lotProduct]);
   const searching = query.trim().length > 0;
-  const suggestions = useMemo(() => {
+  const liveSuggestions = useMemo(() => {
     const usage = { ...pantryAddCounts };
     for (const { reversed, deductions } of cookingHistory) {
       if (reversed) continue;
@@ -50,15 +58,21 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
     }
     return getPantryAddSuggestions(recentPantryIds, usage);
   }, [recentPantryIds, pantryAddCounts, cookingHistory]);
+  // The context publishes new stock before the storage transaction's completion callback.
+  // Hold this form's presentation through that callback so pending rows don't switch modes.
+  const suggestions = submitted?.suggestions ?? liveSuggestions;
+  const visibleStock = submitted?.stock ?? pantryStock;
   const results = useMemo(() => searching ? searchPantryItems(query) : [], [query, searching]);
   const groups = useMemo(() => groupPantryItems(searching ? results : suggestions.remaining, language), [searching, results, suggestions, language]);
-  const availableSelection = selected.filter((id) => !Object.hasOwn(pantryStock, id));
+  const availableSelection = selected.filter((id) => !Object.hasOwn(visibleStock, id));
 
   const invalid = availableSelection.some((id) => amounts[id]?.input.trim() && parsePantryQuantity(amounts[id].input, amounts[id].unit) === null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || invalid || !availableSelection.length) return;
+    if (pending || submitting.current || invalid || !availableSelection.length) return;
+    submitting.current = true;
+    setSubmitted({ stock: pantryStock, suggestions: liveSuggestions });
     setPending(true);
     setError(false);
     const items = Object.fromEntries(availableSelection.map((id): [string, PantryStock] => {
@@ -68,21 +82,29 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
     }));
     try { onAdded(await addPantryItems(items)); }
     catch { setError(true); }
-    finally { setPending(false); }
+    finally {
+      submitting.current = false;
+      setSubmitted(undefined);
+      setPending(false);
+    }
   }
 
   function itemOptions(items: readonly HomePantryItem[]) {
     return (
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {items.map(({ id, label }) => {
-          const stocked = Object.hasOwn(pantryStock, id);
+          const stocked = Object.hasOwn(visibleStock, id);
           if (stocked) return (
             <div key={id} className="flex min-w-0 flex-col items-start justify-between gap-1 rounded-xl border border-border px-2.5 py-2 text-sm">
               <span className="min-w-0 break-words leading-snug">{label}</span>
               <Button type="button" variant="secondary" size="sm" disabled={pending}
                 className="h-auto min-h-10 w-full whitespace-normal px-2 leading-tight"
                 aria-label={t(`Додати партію · ${label}`, `Add lot · ${label}`)}
-                onClick={() => { setLotAdded(false); setLotProduct({ id, label }); }}>
+                onClick={() => {
+                  savedScrollTop.current = catalogScroll.current?.scrollTop ?? 0;
+                  setLotAdded(false);
+                  setLotProduct({ id, label });
+                }}>
                 <Plus className="size-3.5 shrink-0" aria-hidden="true" />{t('Додати партію', 'Add lot')}
               </Button>
             </div>
@@ -92,7 +114,9 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
               <input type="checkbox" disabled={pending} checked={selected.includes(id)}
                 onChange={(event) => {
                   const checked = event.target.checked;
-                  setSelected((previous) => checked ? [...previous, id] : previous.filter((value) => value !== id));
+                  setSelected((previous) => checked
+                    ? previous.includes(id) ? previous : [...previous, id]
+                    : previous.filter((value) => value !== id));
                 }} className="size-4 shrink-0 cursor-pointer accent-[#568362]" />
               <span className="min-w-0 break-words leading-snug">{label}</span>
             </label>
@@ -127,9 +151,9 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
               <DialogDescription>{t('Виберіть кілька продуктів. Кількість можна вказати пізніше.', 'Select one or more ingredients. You can enter amounts later.')}</DialogDescription>
             </div>
             {lotAdded && <p role="status" className="text-sm font-medium">{t('Партію додано до запасів.', 'Lot added to your pantry.')}</p>}
-            <PantrySearch value={query} onChange={setQuery} inputRef={searchInput} label={t('Пошук у каталозі продуктів', 'Search ingredient catalog')} />
+            <PantrySearch value={query} onChange={(next) => { if (!submitting.current) setQuery(next); }} inputRef={searchInput} label={t('Пошук у каталозі продуктів', 'Search ingredient catalog')} />
           </div>
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+          <div ref={catalogScroll} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
             {!searching && suggestions.recent.length > 0 && <section className="space-y-2" aria-labelledby="recent-pantry-heading">
               <h3 id="recent-pantry-heading" className="font-serif text-lg font-semibold">{t('Нещодавно додані', 'Recently added')}</h3>
               {itemOptions(suggestions.recent.map((item) => localizePantryItem(item, language)))}
@@ -184,15 +208,18 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
                     return (
                       <div key={id} className="flex flex-wrap items-center gap-2">
                         <span className="min-w-0 flex-1 break-words text-sm">{label}</span>
-                        <input type="text" inputMode="decimal" placeholder="—" value={draft.input}
+                        <input type="text" inputMode="decimal" placeholder="—" value={draft.input} readOnly={pending}
                           aria-label={t(`Кількість · ${label}`, `Quantity · ${label}`)}
                           aria-invalid={Boolean(draft.input.trim()) && parsePantryQuantity(draft.input, draft.unit) === null}
-                          onChange={(event) => setAmounts({ ...amounts, [id]: { ...draft, input: event.target.value } })}
+                          onChange={(event) => {
+                            const input = event.target.value;
+                            setAmounts((previous) => ({ ...previous, [id]: { ...(previous[id] ?? draft), input } }));
+                          }}
                           className="h-10 w-19 rounded-lg border border-[#D2DDD4] bg-transparent px-2 text-base tabular-nums dark:border-[#3A4B3E]" />
-                        <select value={draft.unit} aria-label={t(`Одиниця · ${label}`, `Unit · ${label}`)}
+                        <select value={draft.unit} disabled={pending} aria-label={t(`Одиниця · ${label}`, `Unit · ${label}`)}
                           onChange={(event) => {
                             const unit = event.target.value;
-                            if (isPantryUnit(unit)) setAmounts({ ...amounts, [id]: { ...draft, unit } });
+                            if (isPantryUnit(unit)) setAmounts((previous) => ({ ...previous, [id]: { ...(previous[id] ?? draft), unit } }));
                           }}
                           className="h-10 rounded-lg border border-[#D2DDD4] bg-[#FDFCFA] px-2 text-sm dark:border-[#3A4B3E] dark:bg-[#181F1A]">
                           {units.map((unit) => <option key={unit} value={unit}>{PANTRY_UNITS[unit][language]}</option>)}

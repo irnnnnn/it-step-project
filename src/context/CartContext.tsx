@@ -248,9 +248,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [setState]);
 
   const addPantryItems = useCallback<CartContextValue['addPantryItems']>(async (items) => {
+    const requested = Object.keys(items).filter((id) => pantryItemIds.has(id));
     let added: string[] = [];
     const result = await setState((prev) => {
-      added = Object.keys(items).filter((id) => pantryItemIds.has(id) && !Object.hasOwn(prev.pantryStock, id));
+      added = requested.filter((id) => !Object.hasOwn(prev.pantryStock, id));
       if (!added.length) return prev;
       const pantryStock = { ...prev.pantryStock };
       const pantryAddCounts = { ...prev.pantryAddCounts };
@@ -270,7 +271,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return withPantryLots(next, lots);
     });
-    return added.filter((id) => Object.hasOwn(result.pantryStock, id)).length;
+    if (requested.some((id) => !Object.hasOwn(result.pantryStock, id))) throw new UserDataError('storage');
+    return added.length;
   }, [setState]);
 
   const setPantryStock = useCallback(async (id: string, stock: PantryStock | null) => {
