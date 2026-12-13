@@ -24,6 +24,13 @@ const cartSnapshot = JSON.stringify({ version: 5, data: {
   pantryStock: { potato: { quantity: 300, unit: 'g' }, carrot: { quantity: 450, unit: 'g' }, zucchini: { quantity: 500, unit: 'g' } },
   pantryDetails: { zucchini: { ingredientId: 'zucchini', name: null, expiresOn: '2000-01-01', openedOn: null, stock: { quantity: null, unit: null } } },
 } });
+// Several carrot lots: the one expiring soonest is used first, an expired lot is never used (FEFO).
+const lot = (id, ingredientId, quantity, expiresOn) => ({ id, ingredientId, name: null, stock: { quantity, unit: 'g' },
+  acquiredOn: null, expiresOn, openedOn: null, createdAt: null, updatedAt: null, note: null });
+const lotsSnapshot = JSON.stringify({ version: 6, data: { selectedStoreId: 'atb', pantryLots: Object.fromEntries([
+  lot('carrot-later', 'carrot', 300, '2026-12-20'), lot('carrot-soon', 'carrot', 300, '2026-12-12'),
+  lot('carrot-expired', 'carrot', 200, '2026-12-01'), lot('potato-undated', 'potato', 500, null),
+].map((item) => [item.id, item])) } });
 
 // Sound and vibration are counted instead of played, so the test can prove that every timer signals exactly once.
 function installSignalSpies() {
@@ -43,13 +50,13 @@ function installSignalSpies() {
   Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true, value() { window.__signals.vibrations += 1; return true; } });
 }
 
-async function open(engine, { width, language = 'uk', theme = 'light' }) {
+async function open(engine, { width, language = 'uk', theme = 'light', cart = cartSnapshot }) {
   const browser = await engine.launch(engine === chromium ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
   const phone = width < 768 ? devices[engine === webkit ? 'iPhone 13' : 'Pixel 7'] : {};
   const context = await browser.newContext({
     ...phone, viewport: { width, height: 800 }, reducedMotion: 'reduce',
     storageState: { cookies: [], origins: [{ origin, localStorage: [
-      { name: 'smakota-lang', value: language }, { name: 'smakota-theme', value: theme }, { name: 'smakota-cart', value: cartSnapshot },
+      { name: 'smakota-lang', value: language }, { name: 'smakota-theme', value: theme }, { name: 'smakota-cart', value: cart },
     ] }] },
   });
   await context.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
@@ -197,6 +204,28 @@ try {
       await expect.poll(async () => (await cart(page)).cookingHistory[0].reversed).toBe(true);
       saved = await cart(page);
       assert.deepEqual(saved.pantryStock, { potato: { quantity: 300, unit: 'g' }, carrot: { quantity: 450, unit: 'g' }, zucchini: { quantity: 500, unit: 'g' } });
+      await browser.close();
+    }
+    {
+      // Finishing with lots: FEFO order, expired stock skipped, and the undo returns the exact lots.
+      const { browser, page } = await open(engine, { width: 390, cart: lotsSnapshot });
+      await startRagout(page, 'Почати готувати');
+      for (const label of ['Далі', 'Далі', 'Далі', 'Далі', 'Завершити']) await button(page, label).click();
+      await button(page, 'Позначити приготованим').click();
+      const record = page.getByRole('dialog', { name: 'Позначити приготованим', exact: true });
+      await expect(record.getByText(/першими списуються партії з найближчим терміном/)).toBeVisible();
+      await button(record, 'Підтвердити приготування').dblclick();
+      const deductions = page.getByRole('region', { name: 'Списання із запасів' });
+      await expect(deductions).toContainText('Морква−100 г');
+      await expect.poll(async () => (await cart(page)).cookingHistory?.length).toBe(1);
+      const lots = (await cart(page)).pantryLots;
+      assert.deepEqual([lots['carrot-soon'].stock.quantity, lots['carrot-later'].stock.quantity, lots['carrot-expired'].stock.quantity],
+        [200, 300, 200], 'only the lot expiring soonest is used; the expired lot is untouched');
+      assert.equal(lots['potato-undated'].stock.quantity, 100, 'an undated lot is used too, after dated ones');
+      await button(deductions, 'Скасувати списання').click();
+      await expect(deductions.getByText('Списання скасовано. Продукти повернуто в запаси.')).toBeVisible();
+      await expect.poll(async () => (await cart(page)).pantryLots['carrot-soon'].stock.quantity).toBe(300);
+      assert.equal((await cart(page)).pantryLots['potato-undated'].stock.quantity, 500);
       await browser.close();
     }
     for (const { width, language, theme } of [{ width: 320, language: 'en', theme: 'dark' }, { width: 1440, language: 'en', theme: 'light' }]) {
