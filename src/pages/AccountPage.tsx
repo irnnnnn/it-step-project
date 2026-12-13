@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ChevronDown, Cloud, Eye, EyeOff, LogOut, ShieldCheck } from 'lucide-react';
 import { AccountSyncPanel } from '@/src/components/account/AccountSyncPanel';
 import { SyncAttentionNotice } from '@/src/components/account/SyncStatus';
+import { downloadAccountExport, useGuardedSignOut } from '@/src/components/account/SignOutGuard';
 import { AppPreferences, BudgetPreferences, FoodPreferences, HouseholdPreferences,
   NutritionPreferences, PersonalDetails } from '@/src/components/account/AccountPreferenceSections';
 import { useAccountName, usePersonalization } from '@/src/context/PersonalizationContext';
@@ -211,21 +212,8 @@ function SecurityAndData({ syncOpen, onSyncOpen }: { syncOpen: boolean; onSyncOp
   function exportData() {
     if (!auth.user || !cloud) return;
     setResult(undefined);
-    try {
-      const data = {
-        exportedAt: new Date().toISOString(),
-        account: { uid: auth.user.uid, email, displayName },
-        ...cloud.exportAccountData(),
-      };
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'smakota-account.json';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch { setResult('export-error'); }
+    try { downloadAccountExport(cloud, { uid: auth.user.uid, email, displayName }); }
+    catch { setResult('export-error'); }
   }
 
   async function reset() {
@@ -287,7 +275,8 @@ function SecurityAndData({ syncOpen, onSyncOpen }: { syncOpen: boolean; onSyncOp
 }
 
 function Profile() {
-  const { profileStatus, retryProfile, pending, signOut } = useAuth();
+  const { profileStatus, retryProfile, pending } = useAuth();
+  const { requestSignOut, checking: signOutChecking, dialog: signOutDialog } = useGuardedSignOut();
   const { t } = useSettings();
   const [active, setActive] = useState(readAccountSection);
   const [syncOpen, setSyncOpen] = useState(() => window.location.hash === '#cloud');
@@ -341,12 +330,13 @@ function Profile() {
         </ul>
       </nav>
       <div className="order-last border-t border-border pt-3 md:mt-5">
-        <Button variant="ghost" className="min-h-11 justify-start text-muted-foreground" type="button" disabled={pending !== null}
-          onClick={() => void signOut()}><LogOut className="size-4 shrink-0" aria-hidden="true" />
+        <Button variant="ghost" className="min-h-11 justify-start text-muted-foreground" type="button" disabled={pending !== null || signOutChecking}
+          onClick={requestSignOut}><LogOut className="size-4 shrink-0" aria-hidden="true" />
           {t('Вийти з акаунта', 'Sign out')}
         </Button>
       </div>
     </aside>
+    {signOutDialog}
     <div className="min-w-0 space-y-3">
       <SyncAttentionNotice onOpen={openSyncDetails} showOffline />
       <AccountFeedback />

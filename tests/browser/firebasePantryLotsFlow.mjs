@@ -216,6 +216,8 @@ try {
   ]);
   await desktop.page.goto(origin + '/account');
   await button(desktop.page, 'Вийти з акаунта').click();
+  // Sign-out first lets queued changes finish; wait for it before navigating.
+  await expect(desktop.page.getByRole('heading', { name: 'Увійти до Смакоти' })).toBeVisible({ timeout: 30000 });
   await login(desktop.page, manualEmail);
   await desktop.page.goto(origin + '/pantry');
   await expect(milkCard(desktop.page)).toContainText('1,45 л');

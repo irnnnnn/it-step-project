@@ -8,6 +8,7 @@ import { CookingRating } from '@/src/components/recipes/CookingRating';
 import { formatIngredientAmount, isValidServingCount, scaleIngredientAmount } from '@/src/lib/recipePortions';
 import { convertInventoryQuantity, isInventoryQuantity, previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
 import type { RecipeSummary } from '@/src/types/navigation';
+import { useCriticalAction } from '@/src/components/account/criticalMessages';
 
 const fieldClass = 'min-h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
 const pantryUnits = Object.keys(PANTRY_UNITS) as (keyof typeof PANTRY_UNITS)[];
@@ -28,7 +29,8 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
   const [rating, setRating] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<[string, string] | null>(null);
+  const critical = useCriticalAction('cook');
   const servings = Number(portionInput);
   const validServings = isValidServingCount(servings);
   const rows = recipe.ingredients.map((item, index) => {
@@ -49,13 +51,14 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
     event.preventDefault();
     if (!validServings || invalidAmount || pending) return;
     setPending(true);
-    setError(false);
+    setError(null);
+    critical.begin();
     try {
       const saved = await recordCooking({ id: attemptId, recipeId: recipe.id, cookedAt: new Date().toISOString(), servings, rating, note: note.trim(),
         ...(menuEntryId && menuWeek ? { menuEntryId, menuWeek, menuSubstitutions: recipe.ingredientVariant?.applied ?? {} } : {}) },
         amounts, preview.deductions);
       if (saved) onSave(saved);
-      else setError(true);
+      else setError(critical.explain());
     } finally { setPending(false); }
   }
 
@@ -123,7 +126,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
         </div>
       </div>
       <div className="shrink-0 space-y-2 border-t border-[#E3EAE4] p-3 dark:border-[#2A372D] sm:px-7">
-        {error && <p role="alert" className="text-sm">{t('Запаси змінилися. Перевірте кількості й підтвердьте ще раз.', 'Your pantry changed. Review the amounts and confirm again.')}</p>}
+        {error && <p role="alert" className="text-sm">{t(...error)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onCancel}>{t('Назад', 'Back')}</Button>
           <Button type="submit" size="sm" disabled={pending || !validServings || invalidAmount}>{t('Підтвердити приготування', 'Confirm cooking')}</Button>

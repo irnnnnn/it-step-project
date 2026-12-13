@@ -5,6 +5,7 @@ import { useAuth } from '@/src/context/AuthContext';
 import { useAccountName } from '@/src/context/PersonalizationContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import type { AppRoute } from '@/src/types/navigation';
+import { useGuardedSignOut } from '@/src/components/account/SignOutGuard';
 
 const trigger = 'inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-border bg-secondary px-2.5 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -14,7 +15,8 @@ export function AccountControl({ onNavigate, currentRoute, open, setOpen }: {
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
-  const { user, signOut, pending, feedback } = useAuth();
+  const { user, pending, feedback } = useAuth();
+  const { requestSignOut, dialog: signOutDialog } = useGuardedSignOut();
   const displayName = useAccountName();
   const { t } = useSettings();
   const [position, setPosition] = useState({ top: 0, left: 0, width: 0, maxHeight: 0 });
@@ -104,7 +106,7 @@ export function AccountControl({ onNavigate, currentRoute, open, setOpen }: {
         if (currentRoute === '/account') window.location.hash = 'profile';
         else onNavigate('/account');
       }}>{t('Мій профіль', 'My profile')}</a>
-      {currentRoute !== '/account' && <button className={link} type="button" disabled={pending !== null} onClick={() => { setOpen(false); void signOut(); }}>
+      {currentRoute !== '/account' && <button className={link} type="button" disabled={pending !== null} onClick={() => { setOpen(false); requestSignOut(); }}>
         <LogOut className="size-4" aria-hidden="true" />{t('Вийти', 'Sign out')}
       </button>}
       {feedback && pending === null && <p role="status" className="px-3 py-1.5 text-xs text-muted-foreground">
@@ -115,5 +117,6 @@ export function AccountControl({ onNavigate, currentRoute, open, setOpen }: {
         }}>{t('Переглянути стан акаунта', 'View account status')}</a>
       </p>}
     </div>, document.body)}
+    {signOutDialog}
   </>;
 }

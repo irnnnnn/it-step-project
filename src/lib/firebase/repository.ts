@@ -64,10 +64,11 @@ async function perform<T>(operation: () => Promise<T>): Promise<T> {
 
 function firebaseFailure(error: unknown): UserDataFailure {
   const code = asRecord(error).code;
-  if (code === 'permission-denied' || code === 'unauthenticated') return 'permission-denied';
+  if (code === 'permission-denied' || code === 'unauthenticated') return code;
   if (code === 'aborted') return 'retryable';
   if (code === 'resource-exhausted') return code;
-  if (code === 'unavailable' || code === 'deadline-exceeded' || code === 'cancelled') return 'unavailable';
+  if (code === 'deadline-exceeded') return 'timeout';
+  if (code === 'unavailable' || code === 'cancelled') return 'unavailable';
   return 'unknown';
 }
 
