@@ -11,6 +11,8 @@ export const MAX_MODEL_BYTES = 28_000;
 export const MAX_TURNS = 6;
 export const MAX_CANDIDATES = 8;
 export const MAX_RECIPE_CARDS = 4;
+/** Request-only exclusions such as «без м’яса» name a whole product family (~50 ids). */
+export const MAX_AVOIDED_INGREDIENTS = 200;
 export const MAX_GENERATED_RECIPES = 3;
 export const intents = ['ideas', 'recipe', 'substitute', 'plan', 'shopping'] as const;
 export type Intent = typeof intents[number];
@@ -64,7 +66,7 @@ export function readRestrictions(value: unknown): RecipeRestrictions {
     selectedDiet: enumValue(v.selectedDiet, diets) ? v.selectedDiet : 'no_limits',
     accountDiet: enumValue(v.accountDiet, diets) ? v.accountDiet : undefined,
     selectedAppliances: v.selectedAppliances === undefined ? undefined : pick(appliances, v.selectedAppliances),
-    avoidedIngredients: unique(list(v.avoidedIngredients ?? [], 60, ingredientId)),
+    avoidedIngredients: unique(list(v.avoidedIngredients ?? [], MAX_AVOIDED_INGREDIENTS, ingredientId)),
   };
 }
 
