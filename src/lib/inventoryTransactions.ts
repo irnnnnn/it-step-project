@@ -2,6 +2,7 @@ import { isEntityId, isRecipeUnit, isServingCount } from '@/src/lib/domainValida
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { isPantryQuantity, isPantryUnit, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
+import { isPantryExpired, type PantryProductDetails } from '@/src/lib/pantryDetails';
 import { asRecord, readInteger } from '@/src/lib/localStorage';
 import type { RecipeUnit } from '@/src/types/navigation';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
@@ -69,13 +70,20 @@ export function addToPantry(pantry: Readonly<StockById>, pantryId: string, amoun
   return isPantryQuantity(quantity, unit) ? { ...pantry, [pantryId]: { quantity, unit } } : null;
 }
 
-export function previewConsumption(pantry: Readonly<StockById>, ingredients: readonly IngredientUse[]) {
+export function previewConsumption(
+  pantry: Readonly<StockById>, ingredients: readonly IngredientUse[],
+  availability?: { details: Readonly<Record<string, PantryProductDetails>>; today: string },
+) {
   const next = { ...pantry };
   const deductions: StockDeduction[] = [];
   const lines = ingredients.map(({ pantryId, amount }) => {
     const used = amount && inventoryAmount(amount);
     if (!pantryId || !pantryItemIds.has(pantryId)) return { used, deducted: 0, needsConfirmation: false };
     const stock = next[pantryId];
+    const expiry = availability?.details[pantryId];
+    if (amount && stock && availability && expiry?.ingredientId === pantryId && isPantryExpired(expiry.expiresOn, availability.today)) {
+      return { used, deducted: 0, needsConfirmation: false, expired: true };
+    }
     if (!used || !stock?.quantity) {
       return { used, deducted: 0, needsConfirmation: Boolean(amount && stock && (!used || stock.quantity === null)) };
     }

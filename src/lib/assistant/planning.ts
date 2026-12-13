@@ -25,7 +25,7 @@ export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRes
     children: request.children ?? diners.children }) : plannedServings);
   const budget = request.budget ?? weeklyBudget;
   const store = cart.selectedStore ?? SUPERMARKETS[0];
-  const evaluate = createMenuBudgetEvaluator(cart.planningPantryStock, store, cart.budgetBasket);
+  const evaluate = createMenuBudgetEvaluator(cart.planningPantryStock, store, cart.budgetBasket, cart.datedPlanningPantry);
   const rows = resolveMenuEntries(menuEntries, assistantCatalog, recipeRestrictions, undefined, cart.preparedMenuBatches);
   const existingIncompatible = rows.filter(({ recipe }) => recipe && !compatible(recipe, restrictions)).length;
   const recipes = [...assistantCatalog.values()].flatMap((original) => {
@@ -35,7 +35,7 @@ export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRes
       .filter((item) => compatible(item, recipeRestrictions, restrictions)) : [];
   });
   const options: AutoMenuOptions = {
-    slots: getMenuSlots(days, meals), recipes, servings, evaluate, weeklyBudget: budget,
+    slots: getMenuSlots(days, meals), recipes, servings, evaluate, weeklyBudget: budget, datedStock: Boolean(cart.datedPlanningPantry),
     resolvedEntries: rows, excludedRecipeIds: planner.excludedRecipeIds, children: request.children ?? diners.children,
     selectedVibes: planner.selectedVibes, preferences: accountGenerationPreferences(planner.menuPreferences, profile.food),
     recipePreference: (recipe) => (model.evaluate(recipe)?.score ?? 0) / 8, preparedBatches: cart.preparedMenuBatches,
@@ -56,6 +56,6 @@ export function buildAssistantMenu(request: PlanRequest, restrictions: RecipeRes
       dishes: rows.map(({ entry }) => ({ entry, isNew: !original.has(entry.id) })),
     };
   });
-  const groceries = calculateGroceries(selections, cart.planningPantryStock, store);
+  const groceries = calculateGroceries(selections, cart.planningPantryStock, store, cart.datedPlanningPantry);
   return { draft, added, quote, coverage, budget, groceries, store, existingIncompatible, menuWeek, mealsPreview };
 }

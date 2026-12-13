@@ -804,3 +804,26 @@ test('quota retention removes only inactive hashed-counter documents on UTC roll
     assert.equal(records[3].data().count, 1);
   } finally { await quota.close(); }
 });
+
+test('rechecks an expiry edit from another device before committing a cooking deduction', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const row = { collection: 'pantry', id: 'milk', data: {
+    present: true, quantity: 500, unit: 'ml', lastOperationId: '0'.repeat(64),
+  } };
+  const dates = { collection: 'pantryDetails', id: 'milk', data: {
+    ingredientId: 'milk', name: null, quantity: null, unit: null, expiresOn: '2026-12-30', openedOn: null,
+  } };
+  await first.applySync([{ before: null, after: row }, { before: null, after: dates }], { kind: 'adjust', operationId: 'milk-in' });
+  const signal = await first.readSignal();
+  await second.applySync([{ before: dates, after: { ...dates, data: { ...dates.data, expiresOn: '2026-12-12' } } }],
+    { kind: 'adjust', operationId: 'expiry-corrected' });
+
+  const take = [{ before: row, after: { ...row, data: { ...row.data, quantity: 400 } } }];
+  await assert.rejects(first.applySync(take, {
+    kind: 'cook', operationId: 'before-expiry-correction',
+    strictVersions: { pantry: signal.versions.pantry, pantryDetails: signal.versions.pantryDetails },
+  }), (error) => error.code === 'review-required');
+  assert.equal((await first.get('pantry', 'milk')).data.quantity, 500);
+  assert.equal((await first.list('inventoryOperations')).records.length, 1);
+});

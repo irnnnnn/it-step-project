@@ -19,7 +19,8 @@ import { pantryDate, restorePantryDetails, usablePantryStock, type PantryProduct
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { getProductPack, multiplyPack } from '@/src/lib/retailMath';
 import { quantityShortage } from '@/src/lib/measurementUnits';
-import { calculateGroceries } from '@/src/lib/groceryRequirements';
+import { projectLegacyPantryLots } from '@/src/lib/pantryLots';
+import { calculateGroceries, type DatedPantry } from '@/src/lib/groceryRequirements';
 import { getResolvedMenuSelections, resolveMenuEntries } from '@/src/lib/mealPlan';
 import { createGroceryQuote, withMenuConflicts, type BudgetBasket, type MenuBudgetQuote } from '@/src/lib/menuBudget';
 import { estimateMenuIngredientCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
@@ -46,6 +47,7 @@ interface CartContextValue {
   pantryAddCounts: Readonly<Record<string, number>>;
   pantryDay: string;
   planningPantryStock: Readonly<Record<string, PantryStock>>;
+  datedPlanningPantry?: DatedPantry;
   addPantryItems: (items: Readonly<Record<string, PantryStock>>) => Promise<number>;
   pantryDetails: Record<string, PantryProductDetails>;
   setPantryDetails: (id: string, details: PantryProductDetails | null) => Promise<void>;
@@ -93,6 +95,13 @@ const schema = {
   key: CART_STORAGE_KEY, version: CART_STORAGE_VERSION, versions: CART_READ_VERSIONS, restore: restoreCart,
 };
 
+function datedPantry(
+  stock: Readonly<Record<string, PantryStock>>, details: Readonly<Record<string, PantryProductDetails>>, today: string, week: string,
+): DatedPantry | undefined {
+  if (!Object.values(details).some(({ ingredientId, expiresOn }) => ingredientId && expiresOn && Object.hasOwn(stock, ingredientId))) return;
+  return { today, week, lots: projectLegacyPantryLots(stock, details).filter(({ ingredientId, expiresOn }) => ingredientId && expiresOn) };
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { shopping } = usePersonalization();
   const { menuEntries, menuWeek, legacyMenuWeek, recipeRestrictions, usePantryForPlan, readPlan } = usePlanner();
@@ -112,6 +121,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const planningPantryStock = useMemo(() => usePantryForPlan ? usablePantryStock(pantryStock, pantryDetails, pantryDay) : NO_PLANNING_STOCK,
     [usePantryForPlan, pantryStock, pantryDetails, pantryDay]);
+  const datedPlanningPantry = useMemo(() => usePantryForPlan ? datedPantry(pantryStock, pantryDetails, pantryDay, menuWeek) : undefined,
+    [usePantryForPlan, pantryStock, pantryDetails, pantryDay, menuWeek]);
   const selectedStoreId = state.selectedStoreId ?? shopping.store ?? shopping.priorities[0] ?? null;
   const selectedStore = getStoreById(selectedStoreId);
   const hasPlan = menuEntries.length > 0;
@@ -141,9 +152,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const prepared = getCookedMenuBatches(current.cookingHistory, saved.menuWeek, saved.legacyMenuWeek);
     const rows = resolveMenuEntries(saved.menuEntries, recipesById, saved.recipeRestrictions, undefined, prepared);
     const selections = getResolvedMenuSelections(rows, undefined, prepared);
-    const pantry = saved.usePantryForPlan ? usablePantryStock(current.pantryStock, current.pantryDetails, pantryDate()) : NO_PLANNING_STOCK;
+    const today = pantryDate();
+    const pantry = saved.usePantryForPlan ? usablePantryStock(current.pantryStock, current.pantryDetails, today) : NO_PLANNING_STOCK;
+    const dates = saved.usePantryForPlan ? datedPantry(current.pantryStock, current.pantryDetails, today, saved.menuWeek) : undefined;
     const store = getStoreById(current.selectedStoreId ?? shopping.store ?? shopping.priorities[0] ?? null);
-    return { groceries: calculateGroceries(selections, pantry, store), pantry, store, usePantry: saved.usePantryForPlan,
+    return { groceries: calculateGroceries(selections, pantry, store, dates), pantry, store, usePantry: saved.usePantryForPlan,
       entries: getWeekCartEntries(current, saved.menuWeek, saved.legacyMenuWeek) };
   }, [readPlan, catalog, recipesById, menuWeek, shopping]);
 
@@ -166,8 +179,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [plan]);
 
   const plannedGroceries = useMemo(() =>
-    calculateGroceries(plan, planningPantryStock, selectedStore),
-  [plan, planningPantryStock, selectedStore]);
+    calculateGroceries(plan, planningPantryStock, selectedStore, datedPlanningPantry),
+  [plan, planningPantryStock, selectedStore, datedPlanningPantry]);
   const basketNeeds = useMemo(() => getBasketNeeds(plannedGroceries.needs, entries, planningPantryStock),
     [plannedGroceries.needs, entries, planningPantryStock]);
   const storeComparison = useMemo(() => compareShoppingBaskets(SUPERMARKETS, basketNeeds, entries), [basketNeeds, entries]);
@@ -392,7 +405,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (!draft.menuEntryId || draft.menuWeek !== saved?.menuWeek || findBatch(prev) ||
           !saved?.menuEntries.some(({ id, recipeId, leftoverOf }) => id === draft.menuEntryId && recipeId === draft.recipeId && !leftoverOf)) return prev;
       }
-      const { deductions, pantryStock } = previewConsumption(prev.pantryStock, ingredients);
+      const { deductions, pantryStock } = previewConsumption(prev.pantryStock, ingredients, { details: prev.pantryDetails, today: pantryDate() });
       if (JSON.stringify(deductions) !== JSON.stringify(expected)) return prev;
       const record: CookedDish = { ...draft, deductions, reversed: false };
       return { ...prev, pantryStock, cookingHistory: [record, ...prev.cookingHistory] };
@@ -470,14 +483,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const subtotalUah = sumShoppingPrices(cartItems);
   const basketMissing = activeProjection?.missing.length ?? 0;
   const value = useMemo<CartContextValue>(() => ({
-    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
     setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket, shoppingFinance, unpricedPurchaseRows, toggleUnpricedPurchase,
     plannedGroceries, plannedSubstitutes, planLoading, menuConflictCount, planUnavailable: hasPlan && planUnavailable,
     addItem, addRecipePurchases, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, preparedMenuBatches, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,
   }), [
-    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
+    selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
     setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket, shoppingFinance, unpricedPurchaseRows, toggleUnpricedPurchase,
     plannedGroceries, plannedSubstitutes, planLoading, planUnavailable, hasPlan, menuConflictCount,
     addItem, addRecipePurchases, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,

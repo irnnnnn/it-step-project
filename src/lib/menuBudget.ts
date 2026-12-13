@@ -1,5 +1,5 @@
 import type { PantryStock } from '@/src/data/pantryStock';
-import { createGroceryCalculator, type calculateGroceries, type RecipeSelection } from '@/src/lib/groceryRequirements';
+import { createGroceryCalculator, type calculateGroceries, type DatedPantry, type RecipeSelection } from '@/src/lib/groceryRequirements';
 import { estimateQuantityInUnit, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
 import { normalizeQuantity, quantityShortage, requiredPackCount } from '@/src/lib/measurementUnits';
 import { packCostKopiykas, toKopiykas } from '@/src/lib/retailMath';
@@ -116,8 +116,9 @@ export function createMenuBudgetEvaluator(
   pantry: Readonly<Record<string, PantryStock>>,
   store: SupermarketInfo,
   basket?: BudgetBasket,
+  dated?: DatedPantry,
 ) {
-  const calculate = createGroceryCalculator(pantry, store);
+  const calculate = createGroceryCalculator(pantry, store, dated);
   const quote = createGroceryQuote(pantry, store, basket);
   return (selections: readonly RecipeSelection[]) => quote(calculate(selections));
 }
