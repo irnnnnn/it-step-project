@@ -151,7 +151,10 @@ jobs:
           SMAKOTA_SECURITY_EMULATORS=1 ./node_modules/.bin/firebase emulators:exec --only auth,firestore --project demo-smakota 'node --import tsx tests/browser/productionSecurityFlow.mjs' 2>&1 |
             tee "$RUNNER_TEMP/smakota-ci/firebase-security-headers.log"
       - name: Assistant with emulator authentication and fixture responses
-        run: npm run test:assistant:browser 2>&1 | tee "$RUNNER_TEMP/smakota-ci/assistant-browser.log"
+        run: |
+          npm run test:assistant:browser 2>&1 |
+            sed -uE 's#https?://[^[:space:]]+/emulator/action\?[^[:space:]]+#[emulator action removed]#g' |
+            tee "$RUNNER_TEMP/smakota-ci/assistant-browser.log"
       - name: Upload failure logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

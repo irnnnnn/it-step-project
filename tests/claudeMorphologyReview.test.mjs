@@ -3,6 +3,7 @@ import test from 'node:test';
 import { answerAssistant } from '../server/assistantAnswer.ts';
 import { readRequest } from '../src/lib/assistant/contract.ts';
 import { assistantCatalog, explicitRestrictions } from '../src/lib/assistant/food.ts';
+import { recognizeIngredientIds } from '../src/lib/food/lexicon.ts';
 import { parseFoodRequest } from '../src/lib/food/request.ts';
 import { getRecipeSearchIndex, prepareRecipeQuery, rankRecipeSearch } from '../src/lib/recipeSearch.ts';
 
@@ -31,6 +32,9 @@ test('independent English search and boundary cases exclude unrelated concepts',
   assert.ok(ukrainian.includes('roasted-chicken-potatoes'));
   assert.deepEqual(collect('potatoes').map(({ id }) => id), ukrainian);
   assert.equal(collect('картоплю бзджґрфл').length, 0);
+  assert.deepEqual(recognizeIngredientIds('помідорами'), recognizeIngredientIds('томатами'));
+  assert.deepEqual(recognizeIngredientIds('courgettes'), recognizeIngredientIds('zucchini'));
+  assert.deepEqual(recognizeIngredientIds('sweet potato'), ['sweet_potato']);
   const english = parseFoodRequest('Fish-free soup with mushrooms');
   assert.deepEqual(english.excludedCategories, ['fish']);
   assert.ok(english.wanted.some((group) => group.includes('mushrooms')));
@@ -45,7 +49,7 @@ test('catalog and returned recipes keep saved allergens even if harmless text ap
   const input = readRequest({
     message: 'Cook with chicken and potatoes, but I ran out of onions',
     language: 'en', intent: 'ideas', candidates: dairy.slice(0, 4).map(({ id }) => id),
-    history: [{ role: 'user', text: 'Potatoes are fine.' }],
+    history: [{ role: 'user', text: 'Dairy is fine.' }],
     context: { restrictions: { selectedAllergens: ['dairy'] } },
   });
   let candidates;
@@ -69,4 +73,9 @@ test('second explicit verb should reset the exclusion scope', { todo: 'Confirmed
   assert.ok(input.excludedIds.includes('mushrooms'));
   assert.ok(!input.excludedIds.includes('onion'));
   assert.ok(input.wanted.some((group) => group.includes('onion')));
+});
+
+test('English synonym eggplant applies the same request exclusion as aubergine', { todo: 'Confirmed English lexicon follow-up' }, () => {
+  assert.ok(parseFoodRequest('without aubergine').excludedIds.includes('eggplant'));
+  assert.ok(parseFoodRequest('without eggplant').excludedIds.includes('eggplant'));
 });
