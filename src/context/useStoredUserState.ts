@@ -55,7 +55,8 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
           publish({ raw, data: current });
           return current;
         }
-        if (canWrite && !canWrite(parseStoredState(raw, versions))) {
+        const saved = parseStoredState(raw, versions);
+        if (canWrite && !canWrite(saved)) {
           reportStorageFailure(key, 'damaged');
           return current;
         }
@@ -65,8 +66,14 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
           publish({ raw, data: current });
           return current;
         }
-        if (raw !== null && (oldVersion !== version || !preservesSavedValues(current, parseStoredState(raw, versions)))) {
-          if (!preserveStorageSnapshot(`${key}:backup:v${oldVersion}`, raw)) {
+        if (raw !== null) {
+          const damaged = !preservesSavedValues(current, saved);
+          // Keep the original available for recovery until the user saves a change.
+          if (data === current && auditVersions?.includes(oldVersion) && damaged) {
+            publish({ raw, data: current });
+            return current;
+          }
+          if ((oldVersion !== version || damaged) && !preserveStorageSnapshot(`${key}:backup:v${oldVersion}`, raw)) {
             publish({ raw, data: current });
             return current;
           }
@@ -90,7 +97,7 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
       reportStorageFailure(key, 'coordination');
       return latest.current.data;
     }
-  }, [key, version, versions, decode, publish, storage, storageKey, cloud]);
+  }, [key, version, versions, auditVersions, canWrite, decode, publish, storage, storageKey, cloud]);
 
   useEffect(() => {
     const refresh = () => {
