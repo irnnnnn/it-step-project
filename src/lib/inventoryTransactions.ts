@@ -2,6 +2,7 @@ import { isEntityId, isRecipeUnit, isServingCount } from '@/src/lib/domainValida
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { isPantryQuantity, isPantryUnit, type PantryStock, type PantryUnit } from '@/src/data/pantryStock';
 import { normalizeQuantity, normalizeRecipeAmount, normalizeStock, quantityShortage } from '@/src/lib/measurementUnits';
+import { allocatePantryLots, groupPantryLots, isPantryLotId, type PantryLotDemand, type PantryLots } from './pantryLots';
 import { isPantryExpired, type PantryProductDetails } from '@/src/lib/pantryDetails';
 import { asRecord, readInteger } from '@/src/lib/localStorage';
 import type { RecipeUnit } from '@/src/types/navigation';
@@ -12,7 +13,9 @@ type StockById = Record<string, PantryStock>;
 export type InventoryUnit = PantryUnit | RecipeUnit;
 export type InventoryAmount = { value: number; unit: InventoryUnit };
 type BaseAmount = { value: number; unit: 'g' | 'ml' | 'piece' };
-export type StockDeduction = BaseAmount & { pantryId: string; stockUnit: PantryUnit };
+export type StockDeduction = BaseAmount & {
+  pantryId: string; stockUnit: PantryUnit; lotId?: string; remaining?: number | null;
+};
 export type IngredientUse = { pantryId?: string; amount: InventoryAmount | null };
 export type CookingDraft = {
   id: string; recipeId: string; cookedAt: string; servings: number; rating: number | null; note: string;
@@ -25,7 +28,7 @@ export type PurchaseCandidate = {
   incompatibleForm?: true;
 };
 export type PurchaseTransfer = Pick<PurchaseCandidate, 'source' | 'id' | 'token'> & {
-  pantryId: string; amount: InventoryAmount;
+  pantryId: string; amount: InventoryAmount; expiresOn?: string | null;
 };
 
 export const pantryItemIds = new Set(HOME_PANTRY_ITEMS.map(({ id }) => id));
@@ -72,8 +75,9 @@ export function addToPantry(pantry: Readonly<StockById>, pantryId: string, amoun
 
 export function previewConsumption(
   pantry: Readonly<StockById>, ingredients: readonly IngredientUse[],
-  availability?: { details: Readonly<Record<string, PantryProductDetails>>; today: string },
+  availability?: { details: Readonly<Record<string, PantryProductDetails>>; today: string; lots?: PantryLots | null },
 ) {
+  if (availability?.lots) return previewLotConsumption(pantry, availability.lots, ingredients, availability.today);
   const next = { ...pantry };
   const deductions: StockDeduction[] = [];
   const lines = ingredients.map(({ pantryId, amount }) => {
@@ -96,7 +100,59 @@ export function previewConsumption(
     deductions.push({ pantryId, stockUnit: stock.unit, value: deducted, unit: used.unit });
     return { used, deducted, needsConfirmation: false };
   });
-  return { pantryStock: next, deductions, lines };
+  return { pantryStock: next, pantryLots: undefined, deductions, lines };
+}
+
+function previewLotConsumption(
+  stock: Readonly<StockById>, lots: PantryLots, ingredients: readonly IngredientUse[], today: string,
+) {
+  const groups = groupPantryLots(lots);
+  const demands: PantryLotDemand[] = [];
+  const rows = ingredients.map(({ pantryId, amount }) => {
+    const used = amount && inventoryAmount(amount);
+    const group = pantryId ? groups.get(pantryId) ?? [] : [];
+    const relevant = group.filter((lot) => !isPantryExpired(lot.expiresOn, today));
+    const index = used && pantryId && pantryItemIds.has(pantryId) ? demands.push({ ...used, ingredientId: pantryId, on: today }) - 1 : -1;
+    return { index, used, expired: Boolean(group.length && !relevant.length), needsConfirmation: relevant.some((lot) =>
+      lot.stock.quantity === null || !used || normalizeStock(1, lot.stock.unit).unit !== used.unit) };
+  });
+  const plans = allocatePantryLots(Object.values(lots), demands);
+  const next = { ...lots };
+  const deductions = new Map<string, StockDeduction>();
+  const lines = rows.map(({ index, used, expired, needsConfirmation }) => {
+    const line = plans[index];
+    for (const { lot, quantity, unit } of line?.deductions ?? []) {
+      const current = next[lot.id];
+      if (current.stock.quantity === null) continue;
+      const remainingBase = quantityShortage(normalizeStock(current.stock.quantity, current.stock.unit).value, quantity);
+      const remaining = remainingBase > 0
+        ? normalizeQuantity(remainingBase / normalizeStock(1, current.stock.unit).value) : null;
+      next[lot.id] = remaining === null ? { ...current, depleted: true } : { ...current, stock: { ...current.stock, quantity: remaining } };
+      deductions.set(lot.id, { pantryId: lot.ingredientId!, lotId: lot.id, value: normalizeQuantity((deductions.get(lot.id)?.value ?? 0) + quantity),
+        unit, stockUnit: current.stock.unit, remaining });
+    }
+    return { used, expired, needsConfirmation, deducted: line ? quantityShortage(line.demand.value, line.shortage) : 0 };
+  });
+  return { pantryStock: stock, pantryLots: next, deductions: [...deductions.values()], lines };
+}
+
+export function reverseLotConsumption(lots: PantryLots, deductions: readonly StockDeduction[]): PantryLots | null {
+  const next = { ...lots };
+  const seen = new Set<string>();
+  for (const deduction of deductions) {
+    const { lotId, value, unit, pantryId, stockUnit, remaining } = deduction;
+    if (!lotId || seen.has(lotId) || remaining === undefined) return null;
+    seen.add(lotId);
+    const lot = next[lotId];
+    if (!lot || lot.ingredientId !== pantryId || lot.stock.unit !== stockUnit || Boolean(lot.depleted) !== (remaining === null) ||
+        (!lot.depleted && lot.stock.quantity !== remaining)) return null;
+    const restored = (remaining ?? 0) + (convertInventoryQuantity(value, unit, stockUnit) ?? NaN);
+    const quantity = normalizeQuantity(restored);
+    if (!isPantryQuantity(quantity, stockUnit)) return null;
+    const { depleted: _, ...active } = lot;
+    next[lotId] = { ...active, stock: { quantity, unit: stockUnit } };
+  }
+  return next;
 }
 
 export function reverseConsumption(pantry: Readonly<StockById>, deductions: readonly StockDeduction[]): StockById | null {
@@ -118,10 +174,11 @@ export function restoreCookingHistory(value: unknown): CookedDish[] {
       typeof cookedAt !== 'string' || !Number.isFinite(Date.parse(cookedAt)) || !isServingCount(servings)) return [];
     seen.add(id);
     const validDeductions = (Array.isArray(deductions) ? deductions : []).flatMap((item): StockDeduction[] => {
-      const { pantryId, stockUnit, value, unit } = asRecord(item);
+      const { pantryId, stockUnit, value, unit, lotId, remaining } = asRecord(item);
       if (typeof pantryId !== 'string' || !pantryItemIds.has(pantryId) || !isPantryUnit(stockUnit) || !isPantryQuantity(value) ||
         (unit !== 'g' && unit !== 'ml' && unit !== 'piece') || normalizeStock(1, stockUnit).unit !== unit) return [];
-      return [{ pantryId, stockUnit, value, unit }];
+      if (lotId !== undefined && (!isPantryLotId(lotId) || (remaining !== null && !isPantryQuantity(remaining, stockUnit)))) return [];
+      return [{ pantryId, stockUnit, value, unit, ...(isPantryLotId(lotId) && (remaining === null || typeof remaining === 'number') && { lotId, remaining }) }];
     });
     return [{ id, recipeId, cookedAt, servings, rating: readInteger(rating, 1, 5) ?? null,
       note: typeof note === 'string' ? note : '', deductions: validDeductions, reversed: reversed === true,

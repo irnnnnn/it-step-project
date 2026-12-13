@@ -10,10 +10,12 @@ interface StateSchema<T> {
   key: string;
   version: number;
   versions: readonly number[];
+  auditVersions?: readonly number[];
+  canWrite?: (value: Record<string, unknown>) => boolean;
   restore: (value: Record<string, unknown>, version?: number) => T;
 }
 
-export function useStoredUserState<T>({ key: storageKey, version, versions, restore }: StateSchema<T>) {
+export function useStoredUserState<T>({ key: storageKey, version, versions, restore, canWrite, auditVersions }: StateSchema<T>) {
   const { keyFor, storage, cloud } = useUserDataScope();
   const key = keyFor(storageKey);
   const decode = useCallback((raw: string | null) => {
@@ -24,9 +26,10 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
     const value = parseStoredState(raw, versions);
     const storedVersion = getStoredVersion(raw);
     const data = restore(value, storedVersion);
-    if (storedVersion === version && !preservesSavedValues(data, value)) reportStorageFailure(key, 'damaged');
+    if (canWrite && !canWrite(value)) reportStorageFailure(key, 'damaged');
+    if ((storedVersion === version || (storedVersion !== undefined && auditVersions?.includes(storedVersion))) && !preservesSavedValues(data, value)) reportStorageFailure(key, 'damaged');
     return data;
-  }, [key, versions, version, restore]);
+  }, [key, versions, version, restore, canWrite, auditVersions]);
   const [snapshot, setSnapshot] = useState(() => {
     const read = storage.read(key);
     const raw = read.ok ? read.value : null;
@@ -50,6 +53,10 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
         const current = raw === latest.current.raw ? latest.current.data : decode(raw);
         if (!isCompatibleStoredState(raw, versions)) {
           publish({ raw, data: current });
+          return current;
+        }
+        if (canWrite && !canWrite(parseStoredState(raw, versions))) {
+          reportStorageFailure(key, 'damaged');
           return current;
         }
         const data = apply(current);

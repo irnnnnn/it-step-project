@@ -1,3 +1,4 @@
+import type { DatedPantry } from './groceryRequirements';
 import type { PantryStock } from '@/src/data/pantryStock';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import type { SupermarketInfo } from '@/src/types/supermarket';
@@ -17,6 +18,7 @@ export type Nutrient = typeof NUTRIENTS[number];
 
 interface Settings {
   pantry: Readonly<Record<string, PantryStock>>;
+  dated?: DatedPantry;
   details: Readonly<Record<string, PantryProductDetails>>;
   store: SupermarketInfo;
   food: UserPayload<'foodPreferences'>;
@@ -54,9 +56,9 @@ export function nutritionEvidence(recipe: RecipeSummary, goals: Settings['goals'
 }
 
 export function createRecommendationModel(settings: Settings) {
-  const { details, store, food, goals, preferences, restrictions, today, recipes } = settings;
-  const pantry = usablePantryStock(settings.pantry, details, today);
-  const matchRecipe = createRecipeMatcher(pantry, store);
+  const { details, dated, store, food, goals, preferences, restrictions, today, recipes } = settings;
+  const pantry = dated ? settings.pantry : usablePantryStock(settings.pantry, details, today);
+  const matchRecipe = createRecipeMatcher(pantry, store, dated);
   const hidden = new Set(preferences.hidden);
   const favoriteIds = new Set(settings.favoriteIds);
   const favoriteIngredients = new Set<string>();
@@ -82,12 +84,18 @@ export function createRecommendationModel(settings: Settings) {
   }
 
   const nextDays = new Date(todayMs + 3 * dayMs).toISOString().slice(0, 10);
-  const expiring = new Map(Object.values(details).flatMap(({ ingredientId, expiresOn, openedOn }) => {
-    const stock = ingredientId && pantry[ingredientId];
-    if (!ingredientId || !stock || stock.quantity === null || !expiresOn || expiresOn < today || expiresOn > nextDays) return [];
-    return [[ingredientId, { available: normalizeStock(stock.quantity, stock.unit), expiresOn,
-      opened: Boolean(openedOn && openedOn <= today) }]] as const;
-  }));
+  const expiring = new Map<string, { id: string; available: ReturnType<typeof normalizeStock>; expiresOn: string; opened: boolean }[]>();
+  const candidates = dated ? dated.lots.filter((lot) => !lot.depleted && (!lot.acquiredOn || lot.acquiredOn <= today))
+    : Object.values(details).map((item) => ({ ...item, stock: item.ingredientId ? pantry[item.ingredientId] : undefined }));
+  for (const { ingredientId: id, stock, expiresOn, openedOn } of candidates) {
+    if (!id || !stock || stock.quantity === null || !expiresOn || expiresOn < today || expiresOn > nextDays) continue;
+    const available = normalizeStock(stock.quantity, stock.unit);
+    const key = `${id}/${available.unit}`;
+    const list = expiring.get(key) ?? [];
+    list.push({ id, available, expiresOn, opened: Boolean(openedOn && openedOn <= today) });
+    expiring.set(key, list);
+  }
+  for (const list of expiring.values()) list.sort((a, b) => a.expiresOn.localeCompare(b.expiresOn));
   const dishBudget = preferences.dishBudget ??
     (settings.weeklyBudget && settings.mealsPerDay ? settings.weeklyBudget / (7 * settings.mealsPerDay) : null);
   const menuPreferences = { ...DEFAULT_MENU_PREFERENCES, maxMinutes: food.maxMinutes ?? 0, maxDifficulty: food.maxDifficulty ?? 'hard' };
@@ -109,18 +117,27 @@ export function createRecommendationModel(settings: Settings) {
     const required = new Map<string, number>();
     if (expiring.size) for (const ingredient of recipe.ingredients) {
       const id = ingredient.ingredientId ?? ingredient.pantryId;
-      const stock = id ? expiring.get(id) : undefined;
-      if (!id || !stock || ingredient.measurementBasis) continue;
+      if (!id || ingredient.measurementBasis) continue;
       const scaled = scaleIngredientAmount(ingredient.amount, recipe.baseServings, servings);
       if (!scaled) continue;
       const amount = normalizeRecipeAmount(scaled);
-      if (amount.unit === stock.available.unit) required.set(id, (required.get(id) ?? 0) + amount.value);
+      const key = `${id}/${amount.unit}`;
+      if (expiring.has(key)) required.set(key, (required.get(key) ?? 0) + amount.value);
     }
-    const usesExpiring = [...required].map(([id, amount]) => {
-      const { available, expiresOn, opened } = expiring.get(id)!;
-      const used = Math.min(amount, available.value);
-      return { id, expiresOn, opened, used: { ...available, value: used }, remaining: available.value - used, share: used / available.value };
-    }).sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || b.share - a.share || a.id.localeCompare(b.id, 'en'));
+    const usedByIngredient = new Map<string, Recommendation['usesExpiring'][number]>();
+    for (const [key, amount] of required) {
+      let need = amount;
+      for (const { id, available, expiresOn, opened } of expiring.get(key) ?? []) {
+        if (need <= 0) break;
+        const used = Math.min(need, available.value);
+        need -= used;
+        if (!usedByIngredient.has(id)) usedByIngredient.set(id, {
+          id, expiresOn, opened, used: { ...available, value: used }, remaining: available.value - used, share: used / available.value,
+        });
+      }
+    }
+    const usesExpiring = [...usedByIngredient.values()].sort((a, b) =>
+      a.expiresOn.localeCompare(b.expiresOn) || b.share - a.share || a.id.localeCompare(b.id, 'en'));
     const nutrition = nutritionEvidence(recipe, goals, settings.mealsPerDay);
     const duration = recipe.cookingTimeMinutes + (recipe.waitingTimeMinutes ?? 0);
     const checkout = matched.basketUnpriced === 0 && matched.unpriced === 0
@@ -159,7 +176,7 @@ export function createRecommendationModel(settings: Settings) {
     return result;
   }
 
-  return { evaluate, pantry };
+  return { evaluate, pantry, dated };
 }
 
 export interface Recommendation {

@@ -11,11 +11,12 @@ interface Props {
   details?: PantryProductDetails;
   onSave: (data: PantryProductDetails) => Promise<void>;
   onClose: () => void;
+  onOpenLots?: () => void;
   restoreFocus: () => void;
 }
 
 const input = 'block min-h-11 w-full rounded-xl border border-input bg-background px-3 text-base';
-export function PantryDetailsDialog({ label, ingredientId, details, onSave, onClose, restoreFocus }: Props) {
+export function PantryDetailsDialog({ label, ingredientId, details, onSave, onClose, onOpenLots, restoreFocus }: Props) {
   const { language, t } = useSettings();
   const [dates, setDates] = useState(() => details ?? EMPTY_DATES);
   const [name, setName] = useState(details?.name ?? '');
@@ -66,7 +67,10 @@ export function PantryDetailsDialog({ label, ingredientId, details, onSave, onCl
           <input className={input} type="date" value={dates.openedOn ?? ''} min="2000-01-01" max="2099-12-31"
             onChange={(event) => setDates({ ...dates, openedOn: event.target.value || null })} />
         </label>
-        <Button type="submit" disabled={Boolean(invalid) || saving}>{t('Зберегти', 'Save')}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={Boolean(invalid) || saving}>{t('Зберегти', 'Save')}</Button>
+          {onOpenLots && <Button type="button" variant="outline" disabled={saving} onClick={onOpenLots}>{t('Відкрити партії', 'Open lots')}</Button>}
+        </div>
       </form>
     </DialogContent>
   </Dialog>;

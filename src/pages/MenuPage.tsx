@@ -1,3 +1,4 @@
+import { hasCalendarSensitiveStock } from '@/src/lib/groceryRequirements';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Plus, RotateCcw, ShoppingBag, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
@@ -95,7 +96,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     [evaluateBudget, scopedRows, blockedCount, preparedMenuBatches]);
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
   const generationOptions: AutoMenuOptions = {
-    slots, recipes, servings: defaultServings, evaluate: evaluateBudget, weeklyBudget, resolvedEntries: scopedRows, datedStock: Boolean(datedPlanningPantry),
+    slots, recipes, servings: defaultServings, evaluate: evaluateBudget, weeklyBudget, resolvedEntries: scopedRows, datedStock: hasCalendarSensitiveStock(datedPlanningPantry),
     preferences: enabled ? accountGenerationPreferences(menuPreferences, food) : menuPreferences, selectedVibes, children: diners.children,
     excludedRecipeIds: automaticExclusions, preparedBatches: preparedMenuBatches,
     recipePreference: (recipe) => (recommendationModel.evaluate(recipe)?.score ?? 0) / 8,

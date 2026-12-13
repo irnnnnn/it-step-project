@@ -7,6 +7,11 @@ const crossChecks: Partial<Record<UserCollection, string>> = {
   cookingProgress: `d.localKey.matches('^smakota-cooking:.+$') && d.session.matches('^[{]"version":1,"data":[{].*[}][}]$')`,
   pantry: `((d.quantity == null && d.unit == null) || (d.present && d.quantity != null && d.unit != null
         && (!(d.unit in ['kg', 'l']) || d.quantity <= ${MAX_BASE_QUANTITY / 1000})))`,
+  pantryLots: `((d.ingredientId == null) != (d.name == null)) && ((d.ingredientId == null) == (d.customProductId != null))
+        && ((d.quantity == null && d.unit == null && !d.depleted) || (d.quantity != null && d.unit != null
+        && (!(d.unit in ['kg', 'l']) || d.quantity <= ${MAX_BASE_QUANTITY / 1000})))`,
+  cookingLotDeductions: `(!(d.stockUnit in ['kg', 'l']) || (d.quantity <= ${MAX_BASE_QUANTITY / 1000}
+        && (d.remaining == null || d.remaining <= ${MAX_BASE_QUANTITY / 1000})))`,
   pantryDetails: `(d.ingredientId == null ? d.name != null : (d.ingredientId == id && d.name == null && d.quantity == null))
         && ((d.quantity == null && d.unit == null) || (d.quantity != null && d.unit != null
         && (!(d.unit in ['kg', 'l']) || d.quantity <= ${MAX_BASE_QUANTITY / 1000})))`,
@@ -28,7 +33,8 @@ const crossChecks: Partial<Record<UserCollection, string>> = {
 function keyCheck(collection: UserCollection) {
   if (isSingletonCollection(collection)) return "id == 'main'";
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return 'weekKey(id)';
-  if (collection === 'inventoryOperations' || collection === 'cookingHistory') return 'digest(id)';
+  if (collection === 'pantryLots') return 'lotId(id)';
+  if (collection === 'inventoryOperations' || collection === 'cookingHistory' || collection === 'lotOperations' || collection === 'cookingLotDeductions') return 'digest(id)';
   return 'entityId(id)';
 }
 
@@ -37,19 +43,36 @@ const collectionRules = (Object.keys(userFields) as UserCollection[]).map((name)
   const predicate = ['d is map', `exact(d, ${JSON.stringify(fields.map(([key]) => key))})`,
     ...fields.map(([key, spec]) => `(${spec.rule(`d.${key}`)})`), ...(crossChecks[name] ? [crossChecks[name]] : [])].join('\n        && ');
   const writePredicate = `${keyCheck(name)} && valid(request.resource.data.data, id)`;
-  const writes = name === 'syncSignals'
+  const protectedWrite = name === 'pantryDetails' ? ' && !pantryLocked(uid)' : '';
+  const writes = name === 'pantryMigration'
+    ? `allow create: if owner(uid) && creating() && ${writePredicate} && !request.resource.data.deleted
+          && !request.resource.data.data.complete && pantrySignalWritten(uid);
+      allow update: if owner(uid) && updating() && ${writePredicate} && !request.resource.data.deleted
+          && !resource.data.data.complete && request.resource.data.data.complete && pantrySignalWritten(uid)
+          && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['complete']);`
+    : name === 'pantryLots'
+    ? `allow create: if owner(uid) && creating() && ${writePredicate} && !request.resource.data.deleted && pantryLockedAfter(uid)
+          && pantrySignalWritten(uid);
+      allow update: if owner(uid) && updating() && ${writePredicate} && !resource.data.deleted && pantryReady(uid)
+          && pantrySignalWritten(uid) && request.resource.data.data.ingredientId == resource.data.data.ingredientId
+          && request.resource.data.data.customProductId == resource.data.data.customProductId
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);`
+    : name === 'cookingLotDeductions' || name === 'lotOperations'
+    ? `allow create: if owner(uid) && creating() && ${writePredicate}
+          && pantryReady(uid) && !request.resource.data.deleted && syncSignalWritten(uid);`
+    : name === 'syncSignals'
     ? `allow create: if owner(uid) && creating() && ${writePredicate} && !request.resource.data.deleted;
       allow update: if owner(uid) && updating() && ${writePredicate} && !request.resource.data.deleted
           && ${SIGNAL_COLLECTIONS.map((key) => `request.resource.data.data.versions.${key} >= resource.data.data.versions.${key}`).join('\n          && ')};`
     : name === 'pantry'
     ? `allow create, update: if owner(uid) && ${writePredicate}
           && (resource == null ? creating() : updating())
-          && !request.resource.data.deleted && stockReceipt(uid, id, request.resource.data.data.lastOperationId);`
+          && !request.resource.data.deleted && !pantryLocked(uid) && stockReceipt(uid, id, request.resource.data.data.lastOperationId);`
     : name === 'inventoryOperations'
       ? `allow create: if owner(uid) && creating() && ${writePredicate} && !request.resource.data.deleted
           && allStockWritten(uid, id, request.resource.data.data.stockIds);`
-      : `allow create: if owner(uid) && creating() && ${writePredicate} && !request.resource.data.deleted;
-      allow update: if owner(uid) && updating() && ${writePredicate}
+      : `allow create: if owner(uid)${protectedWrite} && creating() && ${writePredicate} && !request.resource.data.deleted;
+      allow update: if owner(uid)${protectedWrite} && updating() && ${writePredicate}
           && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);`;
   return `    match /users/{uid}/${name}/{id} {
       function valid(d, id) {
@@ -75,6 +98,27 @@ service cloud.firestore {
     }
     function entityId(v) {
       return v is string && v.matches('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$');
+    }
+    function lotId(v) {
+      return entityId(v) || (v is string && v.matches('^legacy-(ingredient|custom)-[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$'));
+    }
+    function pantryLocked(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)/pantryMigration/main);
+    }
+    function pantryLockedAfter(uid) {
+      return existsAfter(/databases/$(database)/documents/users/$(uid)/pantryMigration/main);
+    }
+    function pantryReady(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)/pantryMigration/main).data.data.complete == true;
+    }
+    function syncSignalWritten(uid) {
+      return getAfter(/databases/$(database)/documents/users/$(uid)/syncSignals/main).data.updatedAt == request.time;
+    }
+    function pantrySignalWritten(uid) {
+      let path = /databases/$(database)/documents/users/$(uid)/syncSignals/main;
+      return syncSignalWritten(uid) && (exists(path)
+        ? getAfter(path).data.data.versions.pantryDetails > get(path).data.data.versions.pantryDetails
+        : getAfter(path).data.data.versions.pantryDetails > 0);
     }
     function digest(v) {
       return v is string && v.matches('^[a-f0-9]{64}$');

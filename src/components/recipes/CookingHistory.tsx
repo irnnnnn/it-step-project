@@ -38,12 +38,14 @@ export function CookingHistory({ catalog, onOpenRecipe }: {
 
 function HistoryEntry({ dish, title, onOpenRecipe }: { dish: CookedDish; title: string; onOpenRecipe?: () => void }) {
   const { language, t } = useSettings();
-  const { undoCookingDeduction, saveCookingFeedback } = useCart();
+  const { undoCookingDeduction, saveCookingFeedback, pantryLots } = useCart();
   const [editing, setEditing] = useState(false);
   const [rating, setRating] = useState(dish.rating);
   const [note, setNote] = useState(dish.note);
   const [pending, setPending] = useState(false);
   const [undoError, setUndoError] = useState(false);
+
+  const legacyDeduction = Boolean(pantryLots && dish.deductions.some((deduction) => !deduction.lotId));
 
   async function undo() {
     setPending(true);
@@ -90,12 +92,16 @@ function HistoryEntry({ dish, title, onOpenRecipe }: { dish: CookedDish; title: 
         <Button type="button" variant="outline" size="sm" onClick={() => { setRating(dish.rating); setNote(dish.note); setEditing(true); }}>
           {t('Оцінка й нотатка', 'Rating and note')}
         </Button>
-        {!dish.reversed && dish.deductions.length > 0 && <Button type="button" variant="outline" size="sm" disabled={pending}
+        {!dish.reversed && dish.deductions.length > 0 && !legacyDeduction && <Button type="button" variant="outline" size="sm" disabled={pending}
           onClick={() => { void undo(); }}><RotateCcw className="size-4" aria-hidden="true" />{t('Скасувати списання', 'Undo deduction')}</Button>}
       </div>}
       {dish.reversed && <p role="status" className="text-sm text-[#487253] dark:text-[#9AC9A6]">{t('Списання скасовано. Продукти повернуто в запаси.', 'Deduction undone. Ingredients were returned to the pantry.')}</p>}
-      {undoError && !dish.reversed && <p role="alert" className="text-sm">{t('Поточні одиниці запасів несумісні зі списанням. Перевірте одиниці вимірювання.',
-        'The current pantry units conflict with this deduction. Review the units and try again.')}</p>}
+      {legacyDeduction && !dish.reversed && <p className="text-sm text-muted-foreground">
+        {t('Це списання збережено до переходу на партії. За потреби відкоригуйте запас вручну.',
+          'This deduction predates pantry lots. Adjust the stock manually if needed.')}
+      </p>}
+      {undoError && !dish.reversed && <p role="alert" className="text-sm">{t('Запас змінився після приготування. Перевірте актуальні партії та кількості.',
+        'Stock has changed since cooking. Check the current lots and amounts.')}</p>}
     </li>
   );
 }

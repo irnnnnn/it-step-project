@@ -5,6 +5,7 @@ import {
 import { PANTRY_UNITS, isPantryQuantity } from '@/src/data/pantryStock';
 import { isBoundedInteger, isEntityId, MAX_BASE_QUANTITY, MAX_INGREDIENTS, MAX_PACKAGES, MAX_SERVINGS } from '@/src/lib/domainValidation';
 import { MENU_DIFFICULTY, MENU_MODES, MENU_TIME_LIMITS, type MenuPreferences } from '@/src/lib/menuPreferences';
+import { isPantryLotId, readPantryLot } from '@/src/lib/pantryLots';
 import { isPantryDate } from '@/src/lib/pantryDetails';
 import { isCompatibleStoredState } from '@/src/lib/localStorage';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
@@ -19,14 +20,20 @@ export const SIGNAL_COLLECTIONS = ['settings', 'plannerPreferences', 'menuWeeks'
   'shoppingLists', 'shoppingItems', 'favorites', 'collections', 'collectionRecipes', 'recipeNotes', 'recipeExclusions',
   'cookingHistory', 'cookingDeductions', 'substitutions', 'cookingProgress'] as const;
 export type SignalCollection = typeof SIGNAL_COLLECTIONS[number];
-export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS];
+export const LOT_COLLECTIONS = ['pantryMigration', 'pantryLots', 'cookingLotDeductions'] as const;
+export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS, ...LOT_COLLECTIONS];
+export function isLotCollection(name: SyncCollection): boolean {
+  return LOT_COLLECTIONS.some((collection) => collection === name);
+}
 export type SyncCollection = typeof SYNC_COLLECTIONS[number];
-export const SINGLETON_COLLECTIONS = ['settings', 'plannerPreferences', 'syncSignals', ...PERSONAL_COLLECTIONS] as const;
+export const SINGLETON_COLLECTIONS = ['settings', 'plannerPreferences', 'syncSignals', 'pantryMigration', ...PERSONAL_COLLECTIONS] as const;
 export function isSingletonCollection(collection: UserCollection): collection is typeof SINGLETON_COLLECTIONS[number] {
   return (SINGLETON_COLLECTIONS as readonly UserCollection[]).includes(collection);
 }
 export function signalCollection(collection: SyncCollection): SignalCollection {
   // Settings are one revision group so older clients can continue reading the same signal shape.
+  if (collection === 'pantryLots' || collection === 'pantryMigration') return 'pantryDetails';
+  if (collection === 'cookingLotDeductions') return 'cookingDeductions';
   return Object.hasOwn(PERSONAL_KEYS, collection) ? 'settings' : collection as SignalCollection;
 }
 
@@ -41,6 +48,7 @@ function field<T>(accepts: (value: unknown) => boolean, rule: (expression: strin
 
 const boolean = field<boolean>((value) => typeof value === 'boolean', (x) => `${x} is bool`);
 const id = field<string>(isEntityId, (x) => `entityId(${x})`);
+const lotId = field<string>(isPantryLotId, (x) => `lotId(${x})`);
 const digest = field<string>((v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v), (x) => `digest(${x})`);
 const week = field<string>(isMenuWeek, (x) => `weekKey(${x})`);
 const isoPattern = '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$';
@@ -149,6 +157,13 @@ export const userFields = {
   menuWeeks: { week, initialized: boolean },
   menuEntries: { week, entryId: id, recipeId: id, day: choice(ids(WEEK_DAYS)), meal: choice(ids(MEAL_OPTIONS)),
     servings: integer(1, MAX_SERVINGS), source: nullable(choice(['automatic', 'manual'])), pinned: boolean, leftoverOf: nullable(id), position },
+  pantryMigration: { count: integer(0, 2147483647), fingerprint: digest, complete: boolean,
+    stockVersion: integer(0, 2147483647), detailsVersion: integer(0, 2147483647) },
+  pantryLots: { ingredientId: nullable(id), name: nullable(text(160, 1)), customProductId: nullable(lotId), quantity: nullable(quantity),
+    unit: nullable(pantryUnit), acquiredOn: nullable(pantryDate), expiresOn: nullable(pantryDate), openedOn: nullable(pantryDate),
+    createdAt: nullable(isoTime), updatedAt: nullable(isoTime), note: nullable(text(500)), depleted: boolean },
+  cookingLotDeductions: { historyId: digest, lotId, ingredientId: id, quantity, remaining: nullable(quantity), stockUnit: pantryUnit },
+  lotOperations: { kind: choice(['adjust', 'purchase', 'cook', 'undo-cook', 'import']), fingerprint: digest },
   pantry: { present: boolean, quantity: nullable(quantity), unit: nullable(pantryUnit), lastOperationId: digest },
   pantryDetails: { ingredientId: nullable(id), name: nullable(text(160, 1)), quantity: nullable(quantity),
     unit: nullable(pantryUnit), expiresOn: nullable(pantryDate), openedOn: nullable(pantryDate) },
@@ -178,7 +193,7 @@ export type UserCollection = keyof typeof userFields;
 export type UserPayload<C extends UserCollection> = {
   -readonly [K in keyof typeof userFields[C]]: typeof userFields[C][K] extends Field<infer V> ? V : never
 };
-export type EditableCollection = Exclude<UserCollection, 'pantry' | 'inventoryOperations'>;
+export type EditableCollection = Exclude<UserCollection, 'pantry' | 'inventoryOperations' | 'lotOperations' | 'pantryMigration' | 'pantryLots' | 'cookingLotDeductions'>;
 export type PagedCollection = Exclude<UserCollection, typeof SINGLETON_COLLECTIONS[number]>;
 export type UserRecord = { [C in UserCollection]: { collection: C; id: string; data: UserPayload<C> } }[UserCollection];
 
@@ -194,7 +209,8 @@ export function isDocumentKey(collection: UserCollection, key: string): boolean 
   if (!isUserCollection(collection)) return false;
   if (isSingletonCollection(collection)) return key === 'main';
   if (collection === 'menuWeeks' || collection === 'shoppingLists') return isMenuWeek(key);
-  if (collection === 'cookingHistory' || collection === 'inventoryOperations') return digest.accepts(key);
+  if (collection === 'pantryLots') return isPantryLotId(key);
+  if (collection === 'cookingHistory' || collection === 'inventoryOperations' || collection === 'lotOperations' || collection === 'cookingLotDeductions') return digest.accepts(key);
   return isEntityId(key);
 }
 
@@ -211,6 +227,14 @@ export function matchesUserDocument(record: UserRecord): boolean {
   switch (record.collection) {
     case 'cookingProgress': return record.data.localKey.startsWith('smakota-cooking:') &&
       !record.data.localKey.includes(':backup:') && isCompatibleStoredState(record.data.session, [1]);
+    case 'pantryLots': {
+      const { quantity, unit, depleted, ...details } = record.data;
+      return readPantryLot({ ...details, id: record.id, stock: { quantity, unit }, ...(depleted && { depleted }) }) !== null;
+    }
+    case 'cookingLotDeductions': {
+      const { quantity, remaining, stockUnit } = record.data;
+      return isPantryQuantity(quantity, stockUnit) && (remaining === null || isPantryQuantity(remaining, stockUnit));
+    }
     case 'pantryDetails': {
       const { ingredientId, name, quantity, unit } = record.data;
       return (ingredientId === null ? name !== null : ingredientId === record.id && name === null && quantity === null) &&

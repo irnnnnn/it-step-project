@@ -1,15 +1,16 @@
 import { accountStorageKey, accountStorageLocalKey, createAccountStorage } from './accountStorage';
 import { createUserRepository, SyncConflictError, UserDataError, type SyncSignal, type UserDataFailure } from './repository';
 import type { FirebaseServices } from './client';
-import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, signalCollection } from './userSchema';
+import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, isLotCollection, signalCollection, type SyncCollection } from './userSchema';
 import { userStorage, type UserStorage } from '@/src/lib/localStorage';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
-import { CART_STORAGE_KEY } from '@/src/lib/cartStorage';
+import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
 import { PLANNER_STORAGE_KEY } from '@/src/lib/plannerStorage';
 import type { MenuUndo } from '@/src/lib/mealPlan';
 import { currentMenuWeek } from '@/src/lib/menuWeeks';
 import { withStorageTransaction } from '@/src/lib/storageTransaction';
 import { PERSONAL_COLLECTIONS, PERSONAL_KEYS } from '@/src/lib/accountOptions';
+import { legacyLotRecords, pantryLotFingerprint } from './pantryRecords';
 import { stableDigest } from './operations';
 import { previewGuestImport } from './guestImport';
 import { encodeRecords, isCookingKey, isMenuUndo, isSyncedKey, projectSnapshots, rebaseRecord, recordKey, repairCachedMenuLinks, sameRecord,
@@ -150,6 +151,8 @@ export class CloudSync {
   private connectionIssue?: UserDataFailure;
   private restartObserver?: () => void;
   private guestNotice = false;
+  private lotRulesUnavailable = false;
+  private pantryMigrationRequested = false;
   private guestRequest = 0;
   private decoded?: { raw: string; cache: Cache };
 
@@ -383,21 +386,25 @@ export class CloudSync {
       const { raw, cache } = this.read();
       const olderSignal = cache.signal && (!nextSignal || cache.signal.revision > nextSignal.revision);
       const signal = olderSignal ? cache.signal : nextSignal;
-      const changed = SYNC_COLLECTIONS.filter((name) => !cache.synced ||
+      const changed = SYNC_COLLECTIONS.filter((name) => !isLotCollection(name) && (!cache.synced ||
         (name === 'pantry' && !cache.stockRevisions) ||
         (isSingletonCollection(name) && PERSONAL_COLLECTIONS.some((collection) => collection === name) &&
           !Object.hasOwn(cache.cloud, `${name}/main`)) ||
-        (signal?.versions[signalCollection(name)] ?? 0) !== (cache.signal?.versions[signalCollection(name)] ?? 0));
+        (signal?.versions[signalCollection(name)] ?? 0) !== (cache.signal?.versions[signalCollection(name)] ?? 0)));
+      const markerKey = 'pantryMigration/main';
+      const pantryChanged = !this.lotRulesUnavailable && (!Object.hasOwn(cache.cloud, markerKey) ||
+        signal?.versions.pantryDetails !== cache.signal?.versions.pantryDetails);
+      const receiptsChanged = signal?.versions.cookingDeductions !== cache.signal?.versions.cookingDeductions;
       const operations = completed ? cache.operations.filter(({ id }) => id !== completed) : cache.operations;
-      if (!changed.length && operations.length === cache.operations.length) return;
+      if (!changed.length && !pantryChanged && operations.length === cache.operations.length) return;
 
       const cloud = { ...cache.cloud };
       const stockRevisions = { ...cache.stockRevisions };
       // Paginate each collection; older cooking history is already in the UID cache on subsequent opens.
-      await Promise.all(changed.map(async (name) => {
+      const readCollection = async (name: SyncCollection, full = false) => {
         let after: { time: NonNullable<SyncSignal>['time']; id: string } | undefined;
         do {
-          const since = name === 'pantry' && !cache.stockRevisions ? undefined : cache.signal?.time;
+          const since = full || (name === 'pantry' && !cache.stockRevisions) ? undefined : cache.signal?.time;
           const page = await this.repo.readSyncChanges(name, since, after);
           for (const { key, record, revision } of page.documents) {
             cloud[key] = record;
@@ -405,7 +412,26 @@ export class CloudSync {
           }
           after = page.next;
         } while (after && !this.closed);
-      }));
+      };
+      await Promise.all([...changed.map((name) => readCollection(name)), (async () => {
+        if (pantryChanged) {
+          try {
+            const marker = await this.repo.get('pantryMigration', 'main');
+            cloud[markerKey] = marker ? { collection: 'pantryMigration', id: 'main', data: marker.data } : null;
+          } catch (error) {
+            if (errorCode(error) !== 'permission-denied' || cache.cloud[markerKey]) throw error;
+            this.lotRulesUnavailable = true;
+            return;
+          }
+          if (cloud[markerKey]) await readCollection('pantryLots', !cache.cloud[markerKey]);
+        }
+        const marker = cloud[markerKey];
+        const previous = cache.cloud[markerKey];
+        if (marker?.collection === 'pantryMigration' && marker.data.complete &&
+            (receiptsChanged || previous?.collection !== 'pantryMigration' || !previous.data.complete)) {
+          await readCollection('cookingLotDeductions', previous?.collection !== 'pantryMigration' || !previous.data.complete);
+        }
+      })()]);
       const overlay = { ...cloud };
       for (const operation of operations) {
         if (operation.critical) continue;
@@ -416,7 +442,7 @@ export class CloudSync {
             // Keep unsent edits visible with the pending/conflict indicator.
             const current = overlay[id] ?? null;
             const archived = cloud[id] === null && current === null;
-            if (archived && ((record.collection === 'menuEntries' && !isMenuUndo(record, operation.menuUndo)) ||
+            if (archived && (record.collection === 'pantryLots' || (record.collection === 'menuEntries' && !isMenuUndo(record, operation.menuUndo)) ||
               (record.collection === 'pantry' && (change.before || operation.stockRestores?.[record.id] !== stockRevisions[record.id])))) continue;
             const rebased = rebaseRecord(withoutDefaultExpectation(change, current), current, false, operation.resolutions?.[id]);
             overlay[id] = 'next' in rebased ? rebased.next : change.after;
@@ -432,6 +458,9 @@ export class CloudSync {
           // Keep the failed draft in the queue without hiding a menu archive behind its stale snapshot.
           if (operation.key === PLANNER_STORAGE_KEY &&
               Object.entries(cloud).some(([key, record]) => record === null && key.startsWith('menuEntries/'))) continue;
+          const marker = cloud['pantryMigration/main'];
+          if (operation.key === CART_STORAGE_KEY && marker?.collection === 'pantryMigration' && marker.data.complete &&
+              !readCart(operation.after[CART_STORAGE_KEY] ?? null).pantryLots) continue;
           snapshots[operation.key] = repairCachedMenuLinks(operation.after, cloud)[operation.key];
         }
       }
@@ -476,6 +505,14 @@ export class CloudSync {
           return { active: claimed };
         });
         if (!active) {
+          const { cache: latest } = this.read();
+          const marker = latest.cloud['pantryMigration/main'];
+          const resumingMigration = marker?.collection === 'pantryMigration' && !marker.data.complete;
+          const canBegin = this.pantryMigrationRequested && !failure && !delayed.size &&
+            !latest.operations.some(({ key }) => operationScope(key) === PLANNER_STORAGE_KEY);
+          if (!this.lotRulesUnavailable && (resumingMigration || canBegin)) {
+            if (await this.advancePantryMigration(latest)) continue;
+          }
           this.setStatus(failure?.status ?? (delayed.size ? 'pending' : 'saved'));
           if (delayed.size) this.schedule(1000);
           return;
@@ -515,6 +552,58 @@ export class CloudSync {
       this.observedSignal = undefined;
       this.setStatus(this.connectionIssue === 'unavailable' ? 'offline' : 'error');
     }
+  }
+
+  async ensurePantryLots() {
+    if (this.closed || !navigator.onLine) return false;
+    this.pantryMigrationRequested = true;
+    this.lotRulesUnavailable = false;
+    // Re-probe after rules are published, even if this tab previously detected the legacy rules.
+    await this.runWithTimeout();
+    const ready = () => {
+      const marker = this.read().cache.cloud['pantryMigration/main'];
+      return marker?.collection === 'pantryMigration' && marker.data.complete;
+    };
+    if (!ready() && !this.busy && !this.lotRulesUnavailable && !this.connectionIssue) await this.runWithTimeout();
+    return ready();
+  }
+
+  private async advancePantryMigration(cache: Cache) {
+    if (!cache.synced) return false;
+    const existing = cache.cloud['pantryMigration/main'];
+    const marker = existing?.collection === 'pantryMigration' ? existing : null;
+    if (marker?.data.complete) {
+      this.pantryMigrationRequested = false;
+      return false;
+    }
+    const expected = legacyLotRecords(cache.cloud);
+    const fingerprint = await pantryLotFingerprint(expected);
+    const oldStock = cache.signal?.versions.pantry ?? 0;
+    const oldDetails = cache.signal?.versions.pantryDetails ?? 0;
+    if (marker && (marker.data.fingerprint !== fingerprint || marker.data.count !== expected.length ||
+        marker.data.stockVersion !== oldStock)) throw new UserDataError('review-required');
+
+    const existingLots = Object.values(cache.cloud).filter((item): item is (typeof expected)[number] => item?.collection === 'pantryLots');
+    const existingById = new Map(existingLots.map((item) => [item.id, item]));
+    const expectedById = new Map(expected.map((item) => [item.id, item]));
+    if (existingLots.some((item) => !sameRecord(item, expectedById.get(item.id) ?? null))) throw new UserDataError('review-required');
+    const missing = expected.filter(({ id }) => !existingById.has(id));
+    const changes: RecordChange[] = !marker ? [{ before: null, after: { collection: 'pantryMigration', id: 'main',
+      data: { count: expected.length, fingerprint, complete: false, stockVersion: oldStock, detailsVersion: oldDetails },
+    } }] : missing.length ? missing.slice(0, 100).map((after) => ({ before: null, after }))
+      : [{ before: marker, after: { ...marker, data: { ...marker.data, complete: true } } }];
+    try {
+      await this.repo.applySync(changes, { operationId: newInventoryId(), kind: 'import', pantryMigration: true,
+        strictVersions: { pantry: oldStock, pantryDetails: oldDetails } });
+    } catch (error) {
+      if (errorCode(error) !== 'conflict' && errorCode(error) !== 'review-required') throw error;
+      const latest = await this.repo.readSignal();
+      if (latest?.revision === cache.signal?.revision) throw error;
+      await this.reconcile(latest);
+      return true;
+    }
+    await this.reconcile(await this.repo.readSignal());
+    return true;
   }
 
   private async send(operation: Operation) {
@@ -686,9 +775,45 @@ export class CloudSync {
       data: { present: true, quantity: stock?.quantity ?? null, unit: stock?.unit ?? null, lastOperationId: '0'.repeat(64) },
     })));
     await this.reconcile(await this.repo.readSignal());
-    const { cache } = this.read();
-    const review: EditableImport = { records: [], conflicts: [], unchanged: 0, issues: issues.length, skippedRelated: 0, guestFingerprints: fingerprints };
-    for (const record of [...records as SyncRecord[], ...stocks]) {
+    const incoming = records as SyncRecord[];
+    let { cache } = this.read();
+    const requiresLots = incoming.some((record) => record.collection === 'pantryLots' || record.collection === 'cookingLotDeductions');
+    if (requiresLots && !cache.cloud['pantryMigration/main'] && !(await this.ensurePantryLots())) {
+      throw new UserDataError('review-required');
+    }
+    ({ cache } = this.read());
+    const target = cache.cloud['pantryMigration/main'];
+    let candidates = [...incoming, ...stocks];
+    const possibleDuplicates: EditableImport['conflicts'] = [];
+    if (target?.collection === 'pantryMigration') {
+      if (!target.data.complete && !(await this.ensurePantryLots())) throw new UserDataError('review-required');
+      ({ cache } = this.read());
+      const namespace = source === 'guest' ? await this.guestPantryKey() : `previous:${this.uid}`;
+      const remap = async (id: string) => `import-${await stableDigest(JSON.stringify([namespace, id]))}`;
+      const legacy = legacyLotRecords(Object.fromEntries(candidates.map((record) => [recordKey(record), record])));
+      const cloudLegacy = new Map(legacyLotRecords(cache.cloud).map((record) => [record.id, record]));
+      const updated = await Promise.all([...incoming, ...legacy].map(async (record): Promise<SyncRecord | null> => {
+        if (record.collection === 'pantryDetails') return null;
+        if (record.collection === 'pantryLots') {
+          // The matching aggregate could already have been imported by an older client.
+          // Keep the original guest copy and surface an ambiguous match in import review.
+          const prior = record.id.startsWith('legacy-') ? cloudLegacy.get(record.id) : undefined;
+          const existing = cache.cloud[recordKey(record)];
+          if (sameRecord(record, prior ?? null) && existing) {
+            possibleDuplicates.push({ local: { ...record, id: await remap(record.id) }, cloud: existing });
+            return null;
+          }
+          return { ...record, id: await remap(record.id), data: {
+            ...record.data, customProductId: record.data.customProductId ? await remap(record.data.customProductId) : null,
+          } };
+        }
+        if (record.collection === 'cookingLotDeductions') return { ...record, data: { ...record.data, lotId: await remap(record.data.lotId) } };
+        return record;
+      }));
+      candidates = updated.filter((record): record is SyncRecord => record !== null);
+    }
+    const review: EditableImport = { records: [], conflicts: possibleDuplicates, unchanged: 0, issues: issues.length, skippedRelated: 0, guestFingerprints: fingerprints };
+    for (const record of candidates) {
       const key = recordKey(record);
       const knownMissingPersonal = PERSONAL_COLLECTIONS.some((collection) => collection === record.collection) &&
         cache.cloud[key] === null;
@@ -705,10 +830,25 @@ export class CloudSync {
       const existing = cache.cloud[`pantry/${id}`] ?? null;
       return existing !== null && !sameRecord(existing, incomingStock.get(id) ?? null);
     })) groups.add('history');
+    if (review.records.some((record) => record.collection === 'cookingLotDeductions' && groups.has(`lot/${record.data.lotId}`))) {
+      groups.add('history');
+    }
     const compatible = review.records.filter((record) => !groups.has(importGroup(record)));
     review.skippedRelated = review.records.length - compatible.length;
     review.records = compatible;
     return review;
+  }
+
+  private async guestPantryKey() {
+    const key = 'smakota-guest-pantry-id';
+    return withStorageTransaction(key, () => {
+      const saved = userStorage.read(key);
+      if (!saved.ok) throw new UserDataError('storage');
+      if (saved.value) return saved.value;
+      const value = newInventoryId();
+      if (!userStorage.write(key, value)) throw new UserDataError('storage');
+      return value;
+    });
   }
 
   async importReviewed(review: EditableImport) {
@@ -756,8 +896,9 @@ async function guestFingerprints(snapshot = guestSnapshots()): Promise<string[]>
 function importGroup(record: SyncRecord) {
   switch (record.collection) {
     case 'menuEntries': case 'menuWeeks': case 'plannerPreferences': case 'recipeExclusions': return 'menu';
-    case 'cookingHistory': case 'cookingDeductions': return 'history';
+    case 'cookingHistory': case 'cookingDeductions': case 'cookingLotDeductions': return 'history';
     case 'substitutions': return record.data.historyId ? 'history' : 'menu';
+    case 'pantryLots': return `lot/${record.id}`;
     case 'pantry': return `stock/${record.id}`;
     case 'pantryDetails': return record.data.ingredientId ? `stock/${record.data.ingredientId}` : '';
     case 'collections': return `collection/${record.id}`;

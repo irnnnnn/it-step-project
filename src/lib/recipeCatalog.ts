@@ -1,3 +1,4 @@
+import type { DatedPantry } from './groceryRequirements';
 import { EMPTY_PANTRY_STARTERS, getRecipeCollection, type RecipeCollectionId } from '@/src/data/recipeCollections';
 import { BATCH_COOKING_RECIPES, type RecipeThemeId } from '@/src/data/recipeThemes';
 import type { PantryStock } from '@/src/data/pantryStock';
@@ -61,9 +62,9 @@ export type RecipeCatalogSort = 'pantry' | 'stock' | 'missing' | 'personal' | 'e
 type ServingCost = ReturnType<typeof estimateRecipeServingCost>;
 const costsByStore = new WeakMap<SupermarketInfo, WeakMap<PlannerRecipe, ServingCost>>();
 
-export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo) {
+export function buildRecipeCatalog(recipes: readonly PlannerRecipe[], pantry: Readonly<Record<string, PantryStock>>, store: SupermarketInfo, dated?: DatedPantry) {
   const prices = getRecipePriceIndex(store);
-  const matchRecipe = createRecipeMatcher(pantry, store);
+  const matchRecipe = createRecipeMatcher(pantry, store, dated);
   let costs = costsByStore.get(store);
   if (!costs) costsByStore.set(store, costs = new WeakMap());
   const servingCosts = costs;

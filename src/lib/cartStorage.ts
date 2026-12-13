@@ -10,10 +10,12 @@ import { restorePantryData, type UnmatchedPantryStock } from '@/src/lib/pantryMi
 import { getCheckedOfferId, getPackAmount, type CartEntry, type CustomShoppingItem } from '@/src/lib/shoppingBasket';
 import type { SupermarketId } from '@/src/types/supermarket';
 import { restorePantryDetails, type PantryProductDetails } from '@/src/lib/pantryDetails';
+import { groupPantryLots, projectLegacyPantryLots, projectPantryLotStock, restorePantryLots, type PantryLots } from '@/src/lib/pantryLots';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 
 export interface CartState {
   selectedStoreId: SupermarketId | null;
+  pantryLots: PantryLots | null;
   pantryStock: Record<string, PantryStock>;
   pantryDetails: Record<string, PantryProductDetails>;
   unmatchedPantryStock: UnmatchedPantryStock[];
@@ -27,8 +29,8 @@ export interface CartState {
 }
 
 export const CART_STORAGE_KEY = 'smakota-cart';
-export const CART_STORAGE_VERSION = 5;
-export const CART_READ_VERSIONS = [1, 2, 3, 4, CART_STORAGE_VERSION];
+export const CART_STORAGE_VERSION = 6;
+export const CART_READ_VERSIONS = [1, 2, 3, 4, 5, CART_STORAGE_VERSION];
 const allStoreProducts = new Map(SUPERMARKETS.flatMap((store) => store.products.map((product) => [product.pantryMatchId, product] as const)));
 const legacyProductIds = new Map(SUPERMARKETS.flatMap((store) => store.products.map((product) => [product.id, product.pantryMatchId] as const)));
 
@@ -101,7 +103,8 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
     return pantryItemIds.has(id) && count !== undefined ? [[id, count]] : [];
   }));
 
-  return {
+  const restored: CartState = {
+    pantryLots: null,
     selectedStoreId: store?.id ?? null,
     ...restorePantryData(saved),
     recentPantryIds: rememberPantryItems(readIds(
@@ -118,6 +121,8 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
     customItems,
     cookingHistory: restoreCookingHistory(saved.cookingHistory),
   };
+  const lots = restorePantryLots(saved.pantryLots);
+  return lots ? withPantryLots(restored, lots) : restored;
 }
 
 export function getWeekCartEntries(state: CartState, week: string, legacyWeek: string) {
@@ -143,4 +148,24 @@ export function setWeekCartEntry(state: CartState, week: string, legacyWeek: str
 
 export function readCart(raw: string | null) {
   return restoreCart(parseStoredState(raw, CART_READ_VERSIONS));
+}
+
+export function legacyLots(cart: CartState): PantryLots {
+  return Object.fromEntries(projectLegacyPantryLots(cart.pantryStock, cart.pantryDetails).map((lot) => [lot.id, lot]));
+}
+
+/** Keep legacy-shaped display fields as derived projections for existing UI consumers. */
+export function withPantryLots(cart: CartState, pantryLots: PantryLots): CartState {
+  const pantryDetails: CartState['pantryDetails'] = {};
+  const pantryStock = projectPantryLotStock(pantryLots);
+  for (const [id, list] of groupPantryLots(pantryLots)) {
+    const { ingredientId, name, openedOn, expiresOn, stock } = list[0];
+    if (!ingredientId) {
+      pantryDetails[id] = { ingredientId, name, openedOn: list.length === 1 ? openedOn : null, expiresOn: list.length === 1 ? expiresOn : null,
+        stock: list.length === 1 ? stock : { quantity: null, unit: null } };
+    } else if (list.length === 1 && (openedOn || expiresOn)) {
+      pantryDetails[ingredientId] = { ingredientId, name, openedOn, expiresOn, stock: { quantity: null, unit: null } };
+    }
+  }
+  return { ...cart, pantryLots, pantryStock, pantryDetails };
 }

@@ -4,27 +4,27 @@ import { getIngredient } from '@/src/data/ingredients';
 import type { PantryStock } from '@/src/data/pantryStock';
 import { formatBudgetMoney } from '@/src/components/menu/MenuBudgetStatus';
 import { GroceryQuantities } from '@/src/components/shopping/GroceryQuantities';
-import { calculateGroceries } from '@/src/lib/groceryRequirements';
+import { type DatedPantry, calculateGroceries } from '@/src/lib/groceryRequirements';
 import { createGroceryQuote } from '@/src/lib/menuBudget';
 import { estimateMenuIngredientCost, getRecipePriceIndex } from '@/src/lib/recipeServingCost';
 import { estimateIngredientShortage } from '@/src/lib/shoppingBudget';
 import type { RecipeSummary } from '@/src/types/navigation';
 import type { SupermarketInfo } from '@/src/types/supermarket';
 
-export function RecipePriceBreakdown({ recipe, servings, stock, store }: {
-  recipe: RecipeSummary; servings: number; stock: Readonly<Record<string, PantryStock>>; store: SupermarketInfo;
+export function RecipePriceBreakdown({ recipe, servings, stock, dated, store }: {
+  recipe: RecipeSummary; servings: number; stock: Readonly<Record<string, PantryStock>>; dated?: DatedPantry; store: SupermarketInfo;
 }) {
   const { language, t } = useSettings();
   const { cooking, shortage, checkout, purchases } = useMemo(() => {
     const selection = [{ recipe, servings }];
-    const groceries = calculateGroceries(selection, stock, store);
+    const groceries = calculateGroceries(selection, stock, store, dated);
     return {
       cooking: estimateMenuIngredientCost(selection, getRecipePriceIndex(store)),
       shortage: estimateIngredientShortage(groceries.needs, store, stock, {}),
       checkout: createGroceryQuote(stock, store)(groceries),
       purchases: groceries.purchases,
     };
-  }, [recipe, servings, stock, store]);
+  }, [recipe, servings, stock, store, dated]);
   const money = (value: number, unpriced: number) => unpriced && !value
     ? t('Потрібно уточнити', 'Needs confirmation')
     : `${unpriced ? t('Від', 'From') : '≈'} ${formatBudgetMoney(value, language)}`;

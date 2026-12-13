@@ -1,3 +1,4 @@
+import { pantryStockForAmount } from '@/src/lib/pantryLots';
 import { useState } from 'react';
 import type { RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import { Check, RefreshCw } from 'lucide-react';
@@ -20,7 +21,7 @@ export function IngredientSubstitutionDialog({ source, index, servings, choices,
   const { language, t } = useSettings();
   const { recipeRestrictions } = usePlanner();
   const [remember, setRemember] = useState(false);
-  const { pantryStock, selectedStore } = useCart();
+  const { usableStock, pantryLots, pantryDay, selectedStore } = useCart();
   const ingredient = localizeRecipe(source, language).ingredients[index];
   const required = scaleIngredientAmount(ingredient.amount, source.baseServings, servings);
   const selected = choices?.[index];
@@ -60,7 +61,7 @@ export function IngredientSubstitutionDialog({ source, index, servings, choices,
           </label>}
           {required && eligible.map((rule) => {
             const amount = getSubstituteAmount(required, rule);
-            const stock = getSubstituteStock(amount, pantryStock[rule.to]);
+            const stock = getSubstituteStock(amount, pantryStockForAmount(pantryLots, rule.to, amount, pantryDay, usableStock[rule.to]));
             const status = {
               enough: t('У запасах достатньо', 'Enough in your pantry'),
               partial: t('У запасах є частина', 'Some in your pantry'),
