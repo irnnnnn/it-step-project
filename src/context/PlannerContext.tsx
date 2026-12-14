@@ -32,7 +32,7 @@ interface PlannerContextValue extends Omit<PlannerState, 'selectedAppliances'> {
   selectedAppliances: KitchenApplianceId[];
   recipeRestrictions: RecipeRestrictions;
   plannedServings: number;
-  readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan' | 'savedMenuWeeks'> & { recipeRestrictions: RecipeRestrictions } | null;
+  readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan'> & { recipeRestrictions: RecipeRestrictions } | null;
   setActiveStep: PlannerSetter<'activeStep'>;
   markSummaryReached: () => void;
   setDiners: PlannerSetter<'diners'>;
@@ -88,7 +88,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const readPlan = useMemo(() => () => {
     const saved = latest();
     return saved ? { menuEntries: saved.menuEntries, menuWeek: saved.menuWeek, legacyMenuWeek: saved.legacyMenuWeek,
-      usePantryForPlan: saved.usePantryForPlan, savedMenuWeeks: saved.savedMenuWeeks, recipeRestrictions: enabled ? accountRecipeRestrictions(getRestrictions(saved), food) : getRestrictions(saved) } : null;
+      usePantryForPlan: saved.usePantryForPlan, recipeRestrictions: enabled ? accountRecipeRestrictions(getRestrictions(saved), food) : getRestrictions(saved) } : null;
   }, [latest, enabled, food]);
   const { keyFor, storage } = useUserDataScope();
   const cartKey = keyFor(CART_STORAGE_KEY);

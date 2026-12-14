@@ -214,7 +214,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const saved = readPlan();
     if (!saved || saved.menuWeek !== menuWeek || (saved.menuEntries.length > 0 && !catalog)) return null;
     const prepared = getCookedMenuBatches(current.cookingHistory, saved.menuWeek, saved.legacyMenuWeek);
-    const fridge = preparedMenuSources(current.preparedDishes, current.preparedUses, plannedPreparedMeals(plannerWeeks(saved)), saved.menuWeek, recipesById);
+    const fridge = preparedMenuSources(current.preparedDishes, current.preparedUses, plannedPreparedMeals(plannerWeeks({ ...saved, savedMenuWeeks })), saved.menuWeek, recipesById);
     const rows = resolveMenuEntries(saved.menuEntries, recipesById, saved.recipeRestrictions, undefined, prepared, fridge);
     const selections = getResolvedMenuSelections(rows, undefined, prepared);
     const today = pantryDate();
@@ -224,7 +224,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const store = getStoreById(current.selectedStoreId ?? shopping.store ?? shopping.priorities[0] ?? null);
     return { groceries: calculateGroceries(selections, pantry, store, dates), pantry, store, usePantry: saved.usePantryForPlan,
       entries: getWeekCartEntries(current, saved.menuWeek, saved.legacyMenuWeek) };
-  }, [readPlan, catalog, recipesById, menuWeek, shopping]);
+  }, [readPlan, catalog, recipesById, menuWeek, shopping, savedMenuWeeks]);
 
   const plannedSubstitutes = useMemo(() => {
     const labels = new Map<string, Map<string, { uk: string; en: string }>>();
