@@ -13,9 +13,9 @@ import { calculateGroceries } from '../src/lib/groceryRequirements.ts';
 import { estimateRecipeServingCost, getRecipePriceIndex } from '../src/lib/recipeServingCost.ts';
 import { getCompatibleRecipe } from '../src/lib/recipeMatching.ts';
 
-test('hydrates 500 recipes on demand and preserves instruction IDs, labels and quantities', async () => {
-  assert.equal(PLANNER_RECIPES.length, 500);
-  assert.equal(expansionRecipes.length, 200);
+test('hydrates 508 recipes on demand and preserves instruction IDs, labels and quantities', async () => {
+  assert.equal(PLANNER_RECIPES.length, 508);
+  assert.equal(expansionRecipes.length, 208);
   const raw = new Map(RAW_RECIPES.map((recipe) => [recipe.id, recipe]));
   for (const summary of PLANNER_RECIPES) {
     assert.equal(getLoadedRecipe(summary), undefined);

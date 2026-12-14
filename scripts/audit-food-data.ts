@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { INGREDIENTS, LEGACY_INGREDIENT_IDS, getIngredient } from '@/src/data/ingredients';
 import { INGREDIENT_PORTION_WEIGHTS } from '@/src/data/ingredientPortionWeights';
 import { ingredientSubstitutionRules } from '@/src/data/ingredientSubstitutionRules';
-import { HOME_PANTRY_CATEGORIES } from '@/src/data/planner';
+import { HOME_PANTRY_CATEGORIES, KITCHEN_APPLIANCES, mentionsOutdoorHeat } from '@/src/data/planner';
 import { EMPTY_PANTRY_STARTERS, RECIPE_COLLECTION_MEMBERS } from '@/src/data/recipeCollections';
 import { BATCH_COOKING_RECIPES } from '@/src/data/recipeThemes';
 import recipePreviewIds from '@/src/data/recipePreviewIds.json';
@@ -63,6 +63,7 @@ let drainedLines = 0;
 let householdLines = 0;
 let supplyLines = 0;
 const recipes = new Map(RAW_RECIPES.map((recipe) => [recipe.id, recipe]));
+const cookware = new Set(KITCHEN_APPLIANCES.map(({ id }) => id));
 unique(RAW_RECIPES.map(({ id }) => id), 'recipe IDs');
 const collectionIds = Object.values(RECIPE_COLLECTION_MEMBERS).flat();
 unique(collectionIds, 'recipe collection members');
@@ -93,6 +94,13 @@ for (const recipe of RAW_RECIPES) {
   if (!recipe.id || !Number.isSafeInteger(recipe.baseServings) || recipe.baseServings < 1 ||
     recipe.ingredients.length !== recipe.english.ingredients.length) errors.push(`Invalid recipe or parallel translations: ${recipe.id}`);
   if (!classified.has(recipe.id)) errors.push(`Missing editorial collection for ${recipe.id}`);
+  if ([recipe, ...(recipe.alternatives ?? [])].some(({ appliances }) => appliances.some((id) => !cookware.has(id)))) {
+    errors.push(`Unsupported kitchen equipment: ${recipe.id}`);
+  }
+  if ([...recipe.steps, ...recipe.english.steps].some(({ instruction }) => mentionsOutdoorHeat(instruction)) ||
+    recipe.alternatives?.some(({ steps }) => steps.some(({ uk, en }) => mentionsOutdoorHeat(uk) || mentionsOutdoorHeat(en)))) {
+    errors.push(`Outdoor cooking instructions in home catalog: ${recipe.id}`);
+  }
   const imagePath = recipe.imageSrc.startsWith('/src/') ? `..${recipe.imageSrc}` : `../public${recipe.imageSrc}`;
   if (!recipe.imageSrc.startsWith('/') || !existsSync(new URL(imagePath, import.meta.url))) {
     errors.push(`Missing local recipe photo for ${recipe.id}`);

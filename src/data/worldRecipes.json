@@ -3652,7 +3652,7 @@
     "imageAlt": "Сувлакі",
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
-    "cookingTimeMinutes": 35,
+    "cookingTimeMinutes": 40,
     "baseServings": 4,
     "nutrition": {
       "kcal": 660,
@@ -3660,7 +3660,7 @@
       "fatG": 38,
       "carbsG": 32
     },
-    "shortDescription": "Грецькі шашлички зі свинини з лимоном, орегано й оливковою олією.",
+    "shortDescription": "Грецькі шашлички зі свинини з лимоном та орегано. Їх можна підрум’янити на сковороді або запекти в духовці.",
     "ingredients": [
       {
         "ingredientId": "pork_shoulder",
@@ -3719,7 +3719,7 @@
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Змішайте олію, сік і цедру лимона, орегано, подрібнений часник, сіль і перець. Обмазати м’ясо і залишити на дві години, але не більше чотирьох.",
+        "instruction": "Відкладіть трохи олії та один зубчик часнику для цацикі. Решту змішайте із соком і цедрою лимона, орегано, сіллю й перцем. Обкачайте свинину в маринаді та поставте в холодильник на 2 години, максимум на 4.",
         "minutes": 120
       },
       {
@@ -3729,24 +3729,24 @@
       },
       {
         "stepNumber": "03",
-        "instruction": "Нанизати м’ясо на шампури нещільно — між шматками має потрапити тепло. Щільно набитий шампур залишається сирим посередині.",
+        "instruction": "Зніміть зайвий маринад, щоб часник не пригорів. Нанизайте м’ясо на короткі металеві шпажки, які поміщаються у сковороду. Між шматочками залиште невеликі проміжки.",
         "minutes": 8
       },
       {
         "stepNumber": "04",
-        "instruction": "Готуйте на розпеченому грилі або решітці по три хвилини з кожної з чотирьох сторін. М’ясо має потемніти, а не побліднути.",
-        "minutes": 12
+        "instruction": "Добре розігрійте важку сковороду. Смажте порціями на середньо-сильному нагріві 12–14 хв, повертаючи шпажки приблизно кожні 3 хв. Перевірте термометром, що найбільший шматок досяг 63 °C усередині.",
+        "minutes": 14
       },
       {
         "stepNumber": "05",
-        "instruction": "Дайте м’ясу відпочити п’ять хвилин, прогрійте лаваш тридцять секунд збоку та подавайте з цацикі та лимоном.",
-        "minutes": 6
+        "instruction": "Дайте свинині відпочити щонайменше 3 хв. Прогрійте піти на сухій сковороді по 30 секунд з кожного боку й подавайте із цацикі.",
+        "minutes": 5
       }
     ],
     "english": {
       "title": "Souvlaki",
       "imageAlt": "Souvlaki",
-      "shortDescription": "Pork on skewers in lemon, oregano and olive oil, cooked fast over a fierce heat.",
+      "shortDescription": "Greek pork skewers in lemon and oregano, browned in a hot skillet or roasted in the oven.",
       "ingredients": [
         {
           "name": "Pork shoulder",
@@ -3785,7 +3785,7 @@
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Mix the oil, lemon juice and zest, oregano, crushed garlic, salt and pepper. Coat the meat and leave it two hours, and no more than four.",
+          "instruction": "Set aside a little oil and one garlic clove for the tzatziki. Mix the rest with the lemon juice and zest, oregano, salt and pepper. Coat the pork and refrigerate for 2 hours, at most 4.",
           "minutes": 120
         },
         {
@@ -3795,18 +3795,18 @@
         },
         {
           "stepNumber": "03",
-          "instruction": "Thread the meat onto skewers loosely — the heat has to get between the pieces. A tightly packed skewer stays raw in the middle.",
+          "instruction": "Remove excess marinade so the garlic does not scorch. Thread the pork onto short metal skewers that fit the pan, leaving a little room between the pieces.",
           "minutes": 8
         },
         {
           "stepNumber": "04",
-          "instruction": "Cook on a hot grill or griddle, three minutes on each of the four sides. The meat should darken rather than pale.",
-          "minutes": 12
+          "instruction": "Heat a heavy skillet. Sear in batches over medium-high heat for 12–14 minutes, turning about every 3 minutes. Check that the largest piece reaches 63 °C internally.",
+          "minutes": 14
         },
         {
           "stepNumber": "05",
-          "instruction": "Rest the meat for five minutes, warm the pitas thirty seconds a side, and serve with the tzatziki and lemon.",
-          "minutes": 6
+          "instruction": "Rest the pork for at least 3 minutes. Warm the pitas in a dry skillet for 30 seconds per side and serve with tzatziki.",
+          "minutes": 5
         }
       ]
     },
@@ -3831,22 +3831,27 @@
     "alternatives": [
       {
         "appliances": [
-          "grill"
+          "oven"
         ],
         "label": {
-          "uk": "На грилі над вугіллям",
-          "en": "On a charcoal grill"
+          "uk": "У духовці",
+          "en": "In the oven"
         },
         "steps": [
           {
+            "stepNumber": "03",
+            "uk": "Розігрійте духовку до 220 °C. Зніміть зайвий маринад і нанизайте свинину на короткі металеві шпажки. Розкладіть їх на змащеному деку з проміжками.",
+            "en": "Heat the oven to 220 °C. Remove excess marinade and thread the pork onto short metal skewers. Space them apart on an oiled baking tray."
+          },
+          {
             "stepNumber": "04",
-            "uk": "Викладіть шампури на гарячу решітку над розжареним вугіллям. Смажте по три хвилини з кожного з чотирьох боків до рум’яної скоринки.",
-            "en": "Place the skewers on a hot grate over glowing coals. Grill for three minutes on each of the four sides, until browned."
+            "uk": "Запікайте 12–16 хв на верхній третині духовки, перевернувши один раз. Готовність перевірте термометром: 63 °C усередині найбільшого шматка.",
+            "en": "Roast on the upper third rack for 12–16 minutes, turning once. Check the largest piece with a thermometer for an internal temperature of 63 °C."
           },
           {
             "stepNumber": "05",
-            "uk": "Дайте м’ясу відпочити п’ять хвилин. Прогрійте піти на решітці по тридцять секунд із кожного боку й подавайте із цацикі та лимоном.",
-            "en": "Rest the meat for five minutes. Warm the pitas on the grate for thirty seconds on each side and serve with the tzatziki and lemon."
+            "uk": "Дайте свинині відпочити щонайменше 3 хв. Тим часом прогрійте піти в духовці 1–2 хв і подавайте із цацикі.",
+            "en": "Rest the pork for at least 3 minutes. Meanwhile warm the pitas in the oven for 1–2 minutes and serve with tzatziki."
           }
         ]
       }
@@ -11689,7 +11694,7 @@
       },
       {
         "stepNumber": "03",
-        "instruction": "Обсмажте помідори на вогні до почорніння, підсмажте чилі та кунжут на сухій сковороді та змішайте з сіллю в соус.",
+        "instruction": "Розріжте помідори навпіл. Підрум’яньте зрізом донизу на сухій розігрітій сковороді 4–5 хв, переверніть і готуйте ще 3–4 хв до м’якості. Окремо коротко підсмажте чилі й кунжут. Збийте все із сіллю в соус.",
         "minutes": 15
       },
       {
@@ -11699,7 +11704,7 @@
       },
       {
         "stepNumber": "05",
-        "instruction": "Змастіть пароварку маслом і готуйте момо десять хвилин над сильною парою, щоб вони не торкалися.",
+        "instruction": "Змастіть парову вставку олією. Розкладіть момо з проміжками, накрийте й готуйте над киплячою водою 10–12 хв, до 71 °C у центрі м’ясної начинки. Подавайте із соусом.",
         "minutes": 12
       }
     ],
@@ -11764,7 +11769,7 @@
         },
         {
           "stepNumber": "03",
-          "instruction": "Char the tomatoes over a flame until blackened, toast the chillies and sesame in a dry pan, and blend everything with salt into a sauce.",
+          "instruction": "Halve the tomatoes. Brown cut side down in a hot dry pan for 4–5 minutes, then turn and cook for another 3–4 minutes until soft. Briefly toast the chillies and sesame separately. Blend everything with salt into a sauce.",
           "minutes": 15
         },
         {
@@ -11774,7 +11779,7 @@
         },
         {
           "stepNumber": "05",
-          "instruction": "Oil the steamer and cook the momo ten minutes over a fierce steam, keeping them from touching.",
+          "instruction": "Oil a steamer basket. Space the momo apart, cover and steam over boiling water for 10–12 minutes, until the meat filling reaches 71 °C. Serve with the sauce.",
           "minutes": 12
         }
       ]
@@ -11820,7 +11825,7 @@
     "imageAlt": "Чевапі — балканські ковбаски",
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
-    "cookingTimeMinutes": 45,
+    "cookingTimeMinutes": 55,
     "baseServings": 4,
     "nutrition": {
       "kcal": 680,
@@ -11828,7 +11833,7 @@
       "fatG": 42,
       "carbsG": 30
     },
-    "shortDescription": "Балканські м’ясні ковбаски без оболонки, зі свіжою цибулею та коржем для подачі.",
+    "shortDescription": "Балканські м’ясні ковбаски без оболонки, підрум’янені на сковороді. Подавайте зі свіжою цибулею та теплим коржем.",
     "ingredients": [
       {
         "ingredientId": "beef_mince",
@@ -11901,8 +11906,8 @@
       },
       {
         "stepNumber": "02",
-        "instruction": "Протирайте вручну протягом десяти хвилин, потроху додаючи крижану воду, поки маса не стане липкою і однорідною.",
-        "minutes": 12
+        "instruction": "Вимішуйте руками близько 10 хв, поступово додаючи крижану воду, доки фарш стане липким та однорідним.",
+        "minutes": 10
       },
       {
         "stepNumber": "03",
@@ -11916,18 +11921,19 @@
       },
       {
         "stepNumber": "05",
-        "instruction": "Смажити на розжареному вугіллі або на сковороді по три хвилини з боку, один раз перевернувши.",
-        "minutes": 6
+        "instruction": "Розігрійте важку сковороду на середньо-сильному нагріві. Смажте ковбаски порціями 8–10 хв, повертаючи для рівномірної скоринки. За потреби зменште нагрів. Фарш усередині має досягти 71 °C.",
+        "minutes": 10
       },
       {
         "stepNumber": "06",
-        "instruction": "Розділіть теплий сомун, засуньте всередину чевапи та додайте купку сирої цибулі та каймак."
+        "instruction": "Зніміть ковбаски зі сковороди. Прогрійте сомун на чистій сухій сковороді, розріжте його й подайте з чевапі, сирою цибулею та каймаком або сметаною.",
+        "minutes": 3
       }
     ],
     "english": {
       "title": "Ćevapi",
       "imageAlt": "Ćevapi",
-      "shortDescription": "Skinless minced-meat sausages over coals, with raw onion and somun flatbread.",
+      "shortDescription": "Pan-seared Balkan minced-meat sausages without casings, served with raw onion and warm somun flatbread.",
       "ingredients": [
         {
           "name": "Minced beef"
@@ -11976,8 +11982,8 @@
         },
         {
           "stepNumber": "02",
-          "instruction": "Work it by hand for ten minutes, adding the iced water a little at a time, until the mass turns tacky and even.",
-          "minutes": 12
+          "instruction": "Knead by hand for about 10 minutes, adding the iced water gradually until the mince is tacky and even.",
+          "minutes": 10
         },
         {
           "stepNumber": "03",
@@ -11991,12 +11997,13 @@
         },
         {
           "stepNumber": "05",
-          "instruction": "Grill over hot coals or on a griddle three minutes a side, turning once.",
-          "minutes": 6
+          "instruction": "Heat a heavy skillet over medium-high heat. Cook the sausages in batches for 8–10 minutes, rolling them for an even crust. Reduce the heat if needed. The centre of the minced meat must reach 71 °C.",
+          "minutes": 10
         },
         {
           "stepNumber": "06",
-          "instruction": "Split the warm somun, tuck the ćevapi inside and add a pile of raw onion and kajmak."
+          "instruction": "Take the sausages out of the skillet. Warm the somun in a clean dry pan, split it open and serve with ćevapi, raw onion and kajmak or sour cream.",
+          "minutes": 3
         }
       ]
     },
@@ -12017,29 +12024,6 @@
     ],
     "appliances": [
       "stove"
-    ],
-    "alternatives": [
-      {
-        "appliances": [
-          "grill"
-        ],
-        "label": {
-          "uk": "На грилі над вугіллям",
-          "en": "On a charcoal grill"
-        },
-        "steps": [
-          {
-            "stepNumber": "05",
-            "uk": "Викладіть чевапи на гарячу решітку над розжареним вугіллям і готуйте по три хвилини з кожного боку, перевернувши один раз.",
-            "en": "Lay the ćevapi on a hot grate over glowing coals and grill for three minutes on each side, turning once."
-          },
-          {
-            "stepNumber": "06",
-            "uk": "Прогрійте сомун на краю решітки. Розріжте його, покладіть усередину чевапи та додайте сиру цибулю й каймак.",
-            "en": "Warm the somun at the edge of the grate. Split it open, tuck in the ćevapi, and add the raw onion and kajmak."
-          }
-        ]
-      }
     ],
     "allergens": [
       "dairy",
@@ -19145,10 +19129,10 @@
     "origin": "PT",
     "difficulty": "easy",
     "dishType": "main",
-    "title": "Сардини на грилі по-португальськи",
+    "title": "Сардини в духовці по-португальськи",
     "category": "Вечеря",
     "imageSrc": "/src/assets/images/recipes/sardinhas-assadas.webp",
-    "imageAlt": "Сардини на грилі по-португальськи",
+    "imageAlt": "Сардини в духовці по-португальськи",
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "cookingTimeMinutes": 55,
@@ -19159,18 +19143,18 @@
       "fatG": 34,
       "carbsG": 34
     },
-    "shortDescription": "Цілі сардини, підрум’янені на грилі, з лимоном і хлібом.",
+    "shortDescription": "Підрум’янені сардини з духовки на хрусткому хлібі, з картоплею та салатом із печеного перцю.",
     "ingredients": [
       {
         "ingredientId": "sardines",
         "name": "Сардини",
         "amount": {"value": 1500, "unit": "g"},
-        "note": "цілий, великий"
+        "note": "цілі, випатрані; зняти луску"
       },
       {
         "ingredientId": "salt",
         "name": "Крупна сіль",
-        "amount": {"value": 150, "unit": "g"}
+        "amount": {"value": 8, "unit": "g"}
       },
       {
         "ingredientId": "white_bread",
@@ -19206,53 +19190,58 @@
         "ingredientId": "parsley",
         "name": "Петрушка",
         "amount": {"value": 20, "unit": "g"}
+      },
+      {
+        "ingredientId": "lemon",
+        "name": "Лимон",
+        "amount": {"value": 1, "unit": "piece"}
       }
     ],
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Промийте сардини, не випатраючи їх, і обсушіть зовні.",
+        "instruction": "Розігрійте духовку до 230 °C. Видаліть луску, нутрощі й зябра сардин, якщо рибу не почистили заздалегідь. Обсушіть ззовні та всередині.",
         "minutes": 10
       },
       {
         "stepNumber": "02",
-        "instruction": "Закопати рибу в крупну сіль з усіх боків і залишити на півгодини при кімнатній температурі.",
-        "minutes": 32
-      },
-      {
-        "stepNumber": "03",
-        "instruction": "Розпаліть вугілля і дайте йому попелитися; відкритий вогонь обпікає шкіру протягом хвилини.",
-        "minutes": 25
-      },
-      {
-        "stepNumber": "04",
-        "instruction": "Перець обсмажити на вугіллі, очистити від шкірки і заправити олією, часником і оцтом.",
+        "instruction": "Наріжте картоплю великими шматками й відваріть 15–20 хв до м’якості. Злийте воду й накрийте, щоб зберегти тепло.",
         "minutes": 20
       },
       {
+        "stepNumber": "03",
+        "instruction": "Поки вариться картопля, розріжте перець навпіл і видаліть насіння. Викладіть шкіркою догори й запікайте 18–22 хв до пухирців і темних плям.",
+        "minutes": 22
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Перекладіть перець у миску, накрийте та дайте постояти 7–10 хв. Очистьте, наріжте смужками й додайте частину олії, подрібнений часник та оцет.",
+        "minutes": 10
+      },
+      {
         "stepNumber": "05",
-        "instruction": "Струсіть з риби зайву сіль і викладіть її на гарячу, змащену маслом решітку.",
+        "instruction": "Вистеліть окреме деко фольгою та змастіть частиною олії. Злегка посоліть рибу, змастіть олією й розкладіть в один шар із проміжками.",
         "minutes": 5
       },
       {
         "stepNumber": "06",
-        "instruction": "Смажте на грилі по чотири хвилини, перевертаючи їх рівно один раз.",
-        "minutes": 8
+        "instruction": "Запікайте сардини при 230 °C 10–13 хв. Товста частина риби має досягти 63 °C, а м’якоть легко відділятися від кістки. Наприкінці підсушіть хліб на сусідній полиці 2–3 хв.",
+        "minutes": 13
       },
       {
         "stepNumber": "07",
-        "instruction": "Викладіть сардини на скибочки хліба і подавайте з відвареною картоплею і салатом з перцю.",
-        "minutes": 8
+        "instruction": "Покладіть сардини на хліб, полийте рештою олії за смаком і посипте петрушкою. Подавайте з лимоном, картоплею й салатом із перцю.",
+        "minutes": 3
       }
     ],
     "english": {
-      "title": "Sardinhas assadas",
-      "imageAlt": "Sardinhas assadas",
-      "shortDescription": "Whole sardines salted coarsely and grilled over coals, served on a slice of bread.",
+      "title": "Portuguese oven-roasted sardines",
+      "imageAlt": "Portuguese oven-roasted sardines",
+      "shortDescription": "Oven-roasted sardines on crisp bread, with boiled potatoes and a roasted pepper salad.",
       "ingredients": [
         {
           "name": "Sardines",
-          "note": "whole, large"
+          "note": "whole, gutted and scaled"
         },
         {
           "name": "Coarse salt"
@@ -19277,43 +19266,46 @@
         },
         {
           "name": "Parsley"
+        },
+        {
+          "name": "Lemon"
         }
       ],
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Rinse the sardines without gutting them and pat them dry on the outside.",
+          "instruction": "Heat the oven to 230 °C. Scale the sardines and remove the guts and gills if they have not already been cleaned. Pat dry inside and out.",
           "minutes": 10
         },
         {
           "stepNumber": "02",
-          "instruction": "Bury the fish in coarse salt on all sides and leave it half an hour at room temperature.",
-          "minutes": 32
-        },
-        {
-          "stepNumber": "03",
-          "instruction": "Light the coals and let them ash over; an open flame burns the skin within a minute.",
-          "minutes": 25
-        },
-        {
-          "stepNumber": "04",
-          "instruction": "Char the peppers on the coals, peel them and dress them with oil, garlic and vinegar.",
+          "instruction": "Cut the potatoes into large pieces and boil for 15–20 minutes until tender. Drain and cover to keep warm.",
           "minutes": 20
         },
         {
+          "stepNumber": "03",
+          "instruction": "While the potatoes cook, halve and deseed the peppers. Roast them skin side up for 18–22 minutes, until blistered and dark in spots.",
+          "minutes": 22
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Put the peppers in a covered bowl for 7–10 minutes. Peel and slice into strips, then add some of the oil, crushed garlic and vinegar.",
+          "minutes": 10
+        },
+        {
           "stepNumber": "05",
-          "instruction": "Shake the excess salt off the fish and lay them on a hot, oiled grate.",
+          "instruction": "Line a separate tray with foil and brush with some oil. Lightly salt and oil the fish, then arrange in a single layer with space between them.",
           "minutes": 5
         },
         {
           "stepNumber": "06",
-          "instruction": "Grill four minutes a side, turning them exactly once.",
-          "minutes": 8
+          "instruction": "Roast the sardines at 230 °C for 10–13 minutes, until they reach 63 °C at the thickest part and the flesh flakes easily. Toast the bread on a separate rack for the last 2–3 minutes.",
+          "minutes": 13
         },
         {
           "stepNumber": "07",
-          "instruction": "Lay the sardines on slices of bread and serve with boiled potatoes and the pepper salad.",
-          "minutes": 8
+          "instruction": "Lay the sardines on the bread and finish with the remaining oil to taste and the parsley. Serve with lemon, the potatoes and the pepper salad.",
+          "minutes": 3
         }
       ]
     },
@@ -19333,8 +19325,8 @@
       "home_classic"
     ],
     "appliances": [
-      "stove",
-      "grill"
+      "oven",
+      "stove"
     ],
     "allergens": [
       "fish",
@@ -19343,7 +19335,8 @@
     "dislikableIngredients": [
       "bell_pepper",
       "garlic"
-    ]
+    ],
+    "preparationTimeMinutes": 20
   },
   {
     "id": "chakhokhbili",
@@ -21607,13 +21600,13 @@
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Обсмажте перець на вогні або під грилем, поки шкірка не почорніє.",
-        "minutes": 20
+        "instruction": "Розігрійте духовку до 230 °C. Перець розріжте навпіл, вийміть насіння та покладіть на деко шкіркою догори. Запікайте 20–25 хв до м’якості й темних пухирців на шкірці.",
+        "minutes": 25
       },
       {
         "stepNumber": "02",
-        "instruction": "Викласти їх в миску, накрити плівкою на п’ятнадцять хвилин і очистити від шкірки і насіння.",
-        "minutes": 20
+        "instruction": "Перекладіть гарячий перець у миску, накрийте на 15 хв і зніміть шкірку.",
+        "minutes": 15
       },
       {
         "stepNumber": "03",
@@ -21627,8 +21620,8 @@
       },
       {
         "stepNumber": "05",
-        "instruction": "Змастіть перець часником, гранатовою патокою, лимоном, кмином і алепським перцем.",
-        "minutes": 6
+        "instruction": "Збийте м’якоть перцю з часником, гранатовим сиропом, лимонним соком, кмином та алепським перцем.",
+        "minutes": 5
       },
       {
         "stepNumber": "06",
@@ -21637,8 +21630,8 @@
       },
       {
         "stepNumber": "07",
-        "instruction": "Тонкою цівкою, помішуючи, влити оливкову олію і охолодити за годину до подачі.",
-        "minutes": 8
+        "instruction": "Вмішайте оливкову олію тонкою цівкою. Охолодіть приблизно годину в холодильнику й подавайте з пітою.",
+        "minutes": 60
       }
     ],
     "english": {
@@ -21684,13 +21677,13 @@
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Char the peppers over a flame or under the grill until the skin blackens all over.",
-          "minutes": 20
+          "instruction": "Heat the oven to 230 °C. Halve and deseed the peppers, then place them skin side up on a tray. Roast for 20–25 minutes, until soft and darkly blistered.",
+          "minutes": 25
         },
         {
           "stepNumber": "02",
-          "instruction": "Put them in a bowl, cover it with film for fifteen minutes and remove the skin and seeds.",
-          "minutes": 20
+          "instruction": "Put the hot peppers in a bowl, cover for 15 minutes and peel away the skins.",
+          "minutes": 15
         },
         {
           "stepNumber": "03",
@@ -21704,8 +21697,8 @@
         },
         {
           "stepNumber": "05",
-          "instruction": "Blitz the peppers with the garlic, pomegranate molasses, lemon, cumin and Aleppo pepper.",
-          "minutes": 6
+          "instruction": "Blend the pepper flesh with the garlic, pomegranate molasses, lemon juice, cumin and Aleppo pepper.",
+          "minutes": 5
         },
         {
           "stepNumber": "06",
@@ -21714,8 +21707,8 @@
         },
         {
           "stepNumber": "07",
-          "instruction": "Pour in the olive oil in a thin stream, stirring, and chill it an hour before serving.",
-          "minutes": 8
+          "instruction": "Stir in the olive oil in a thin stream. Chill for about an hour in the refrigerator and serve with pita.",
+          "minutes": 60
         }
       ]
     },
@@ -21737,6 +21730,7 @@
     ],
     "appliances": [
       "stove",
+      "oven",
       "blender"
     ],
     "allergens": [
@@ -21747,7 +21741,8 @@
       "bell_pepper",
       "chili",
       "garlic"
-    ]
+    ],
+    "waitingTimeMinutes": 60
   },
   {
     "id": "french-onion-soup",

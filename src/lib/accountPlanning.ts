@@ -1,4 +1,4 @@
-import { MEAL_OPTIONS, WEEK_DAYS } from '@/src/data/planner';
+import { activeAppliances, MEAL_OPTIONS, WEEK_DAYS } from '@/src/data/planner';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import type { UserPayload } from '@/src/lib/firebase/userSchema';
 import { MENU_DIFFICULTY, type MenuPreferences } from '@/src/lib/menuPreferences';
@@ -19,7 +19,7 @@ export function accountRecipeRestrictions(current: RecipeRestrictions, food: Foo
     accountDiet: useFoodDefaults ? food.diet ?? undefined : current.accountDiet,
     selectedDiet: current.selectedDiet,
     selectedAppliances: useFoodDefaults && food.appliances !== null
-      ? food.appliances.filter((id) => !current.selectedAppliances || current.selectedAppliances.includes(id))
+      ? activeAppliances(food.appliances).filter((id) => !current.selectedAppliances || current.selectedAppliances.includes(id))
       : current.selectedAppliances,
   };
 }
@@ -45,7 +45,7 @@ export function applyAccountMenuDefaults(plan: PlannerState, food: Food, househo
       : plan.selectedDays,
     selectedDislikes: food.disliked.length ? food.disliked : plan.selectedDislikes,
     selectedDiet: food.diet ?? plan.selectedDiet,
-    selectedAppliances: food.appliances ?? plan.selectedAppliances,
+    selectedAppliances: food.appliances === null ? plan.selectedAppliances : activeAppliances(food.appliances),
     hasSelectedAppliances: food.appliances !== null || plan.hasSelectedAppliances,
     weeklyBudget: shopping.budget ?? plan.weeklyBudget,
     menuPreferences: {

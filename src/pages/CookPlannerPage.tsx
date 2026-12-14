@@ -9,8 +9,6 @@ import {
   Check,
   Coffee,
   CookingPot,
-  Flame,
-  Grid2X2,
   Minus,
   Moon,
   Plus,
@@ -744,20 +742,14 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
                       }
                       aria-pressed={isSelected}
                       className={cn(
-                        'group relative flex flex-col overflow-hidden rounded-3xl border text-left transition-all duration-200 active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
+                        'group relative flex flex-col overflow-hidden rounded-3xl border text-left transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
                         isSelected
-                          ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE]/75 dark:bg-[#202A22] -translate-y-0.5'
+                          ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE]/75 dark:bg-[#202A22]'
                           : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] hover:border-[#7DA988] dark:hover:border-[#639470]'
                       )}
                     >
                       <div className="relative w-full p-3 pb-0">
-                        {appliance.imageSrc ? (
-                          <FoodImage src={appliance.imageSrc} alt={appliance.imageAlt} />
-                        ) : (
-                          <div aria-hidden="true" className="grid aspect-[4/3] place-items-center rounded-2xl bg-[#EDF4EE] text-[#568362] dark:bg-[#202A22] dark:text-[#82B38E]">
-                            {appliance.id === 'grill' ? <Flame className="size-12" /> : <Grid2X2 className="size-12" />}
-                          </div>
-                        )}
+                        <FoodImage src={appliance.imageSrc} alt={appliance.imageAlt} />
                         <span
                           className={cn(
                             'absolute right-6 top-6 inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors',

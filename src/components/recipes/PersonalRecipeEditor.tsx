@@ -4,7 +4,7 @@ import { useCookbook } from '@/src/context/CookbookContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useUserDataScope } from '@/src/context/UserDataScope';
 import { INGREDIENTS, type BaseIngredient } from '@/src/data/ingredients';
-import { KITCHEN_APPLIANCES, MEAL_OPTIONS } from '@/src/data/planner';
+import { activeAppliances, KITCHEN_APPLIANCES, MEAL_OPTIONS } from '@/src/data/planner';
 import { RECIPE_DIFFICULTIES, RECIPE_DISH_TYPES } from '@/src/data/recipeCatalogLabels';
 import { localizeAppliance, localizeMeal } from '@/src/data/translations';
 import { isRecipeUnit } from '@/src/lib/domainValidation';
@@ -282,10 +282,14 @@ export function PersonalRecipeEditor({ id: editId, initial, onClose, onSaved }: 
           </div>
           <details className="rounded-xl border border-border px-3">
             <summary className="cursor-pointer py-3 text-sm font-semibold">{t('Кухонна техніка', 'Kitchen equipment')}</summary>
+            {form.appliances.includes('grill') && <p className="pb-2 text-sm text-muted-foreground">
+              {t('Рецепт потребує застарілого обладнання. Щоб адаптувати його, оновіть інструкції та виберіть доступну техніку.',
+                'This recipe requires retired equipment. Update the instructions and choose available appliances to adapt it.')}
+            </p>}
             <div className="flex flex-wrap gap-x-4 pb-3">
               {KITCHEN_APPLIANCES.map((item) => <label className="inline-flex min-h-10 items-center gap-2 text-sm" key={item.id}>
                 <input type="checkbox" checked={form.appliances.includes(item.id)} onChange={(event) => change({ appliances: event.target.checked
-                  ? [...form.appliances, item.id] : form.appliances.filter((id) => id !== item.id) })} />{localizeAppliance(item, language).name}
+                  ? [...activeAppliances(form.appliances), item.id] : activeAppliances(form.appliances).filter((id) => id !== item.id) })} />{localizeAppliance(item, language).name}
               </label>)}
             </div>
           </details>

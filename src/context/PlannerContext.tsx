@@ -7,7 +7,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import { MEAL_OPTIONS, PLANNER_STEPS, WEEK_DAYS, type PlannerStepId } from '@/src/data/planner';
+import { activeAppliances, MEAL_OPTIONS, PLANNER_STEPS, WEEK_DAYS, type PlannerStepId } from '@/src/data/planner';
 import { usePersonalization } from './PersonalizationContext';
 import { accountRecipeRestrictions, applyAccountMenuDefaults } from '@/src/lib/accountPlanning';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
@@ -17,6 +17,7 @@ import { canUseLeftover, restoreMenuEntries, updateMenuDraft, type MenuEntry, ty
 import { copyPreviousMenu, isMenuWeek, shiftMenuWeek } from '@/src/lib/menuWeeks';
 import { getCookedMenuBatches, newInventoryId } from '@/src/lib/inventoryTransactions';
 import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
+import type { KitchenApplianceId } from '@/src/types/supermarket';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import { restoreSubstitutionChoices, substitutionsByRecipe } from '@/src/lib/recipeSubstitutions';
 import { KITCHEN_STEP_INDEX, PLANNER_READ_VERSIONS, PLANNER_STORAGE_KEY, PLANNER_STORAGE_VERSION,
@@ -26,7 +27,8 @@ export type { PlannerStepId };
 
 type PlannerSetter<K extends keyof PlannerState> = Dispatch<SetStateAction<PlannerState[K]>>;
 
-interface PlannerContextValue extends PlannerState {
+interface PlannerContextValue extends Omit<PlannerState, 'selectedAppliances'> {
+  selectedAppliances: KitchenApplianceId[];
   recipeRestrictions: RecipeRestrictions;
   plannedServings: number;
   readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan'> & { recipeRestrictions: RecipeRestrictions } | null;
@@ -35,7 +37,7 @@ interface PlannerContextValue extends PlannerState {
   setDiners: PlannerSetter<'diners'>;
   setSelectedMeals: PlannerSetter<'selectedMeals'>;
   setSelectedDays: PlannerSetter<'selectedDays'>;
-  setSelectedAppliances: PlannerSetter<'selectedAppliances'>;
+  setSelectedAppliances: Dispatch<SetStateAction<KitchenApplianceId[]>>;
   setSelectedDiet: PlannerSetter<'selectedDiet'>;
   setSelectedVibes: PlannerSetter<'selectedVibes'>;
   setSelectedAllergens: PlannerSetter<'selectedAllergens'>;
@@ -66,7 +68,7 @@ const schema = {
 };
 
 function getRestrictions({ selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances }: PlannerState): RecipeRestrictions {
-  return { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances: hasSelectedAppliances ? selectedAppliances : undefined };
+  return { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances: hasSelectedAppliances ? activeAppliances(selectedAppliances) : undefined };
 }
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
@@ -114,10 +116,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
-    const setSelectedAppliances: PlannerSetter<'selectedAppliances'> = (next) => {
+    const setSelectedAppliances: PlannerContextValue['setSelectedAppliances'] = (next) => {
       setState((prev) => ({
         ...prev,
-        selectedAppliances: typeof next === 'function' ? next(prev.selectedAppliances) : next,
+        selectedAppliances: typeof next === 'function' ? next(activeAppliances(prev.selectedAppliances)) : next,
         hasSelectedAppliances: true,
       }));
     };
@@ -263,14 +265,15 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     };
   }, [persist, state.menuWeek, state.weeklyBudget, cartKey, storage, enabled, food, goals.goal, household, shopping]);
 
-  const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances } = state;
+  const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances: storedAppliances, hasSelectedAppliances } = state;
+  const selectedAppliances = useMemo(() => activeAppliances(storedAppliances), [storedAppliances]);
   const recipeRestrictions = useMemo<RecipeRestrictions>(() => {
     const current = { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances: hasSelectedAppliances ? selectedAppliances : undefined };
     return enabled ? accountRecipeRestrictions(current, food) : current;
   }, [selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances, enabled, food]);
   const plannedServings = household.servings ?? getPlannedServings(state.diners);
-  const value = useMemo<PlannerContextValue>(() => ({ ...state, ...actions, recipeRestrictions, readPlan, plannedServings }),
-    [state, actions, recipeRestrictions, readPlan, plannedServings]);
+  const value = useMemo<PlannerContextValue>(() => ({ ...state, ...actions, selectedAppliances, recipeRestrictions, readPlan, plannedServings }),
+    [state, actions, selectedAppliances, recipeRestrictions, readPlan, plannedServings]);
 
   return (
     <PlannerContext.Provider value={value}>{children}</PlannerContext.Provider>

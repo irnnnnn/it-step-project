@@ -175,7 +175,7 @@ export function acceptsGenerated(recipe: GeneratedRecipe, restrictions: RecipeRe
   return restrictions.selectedDiet === 'no_limits' && (!restrictions.accountDiet || restrictions.accountDiet === 'no_limits') &&
     restrictions.selectedDislikes.length === 0 && !generatedAllergens(recipe).some((allergen) => restrictions.selectedAllergens.includes(allergen)) &&
     !recipe.ingredients.some(({ id }) => restrictions.avoidedIngredients?.includes(id)) &&
-    (!restrictions.selectedAppliances || recipe.appliances.every((item) => restrictions.selectedAppliances!.includes(item)));
+    recipe.appliances.every((item) => item !== 'grill' && (!restrictions.selectedAppliances || restrictions.selectedAppliances.includes(item)));
 }
 
 export function generatedServingSubstitutions(recipe: GeneratedRecipe, restrictions = emptyRestrictions) {

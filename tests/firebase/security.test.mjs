@@ -16,6 +16,7 @@ import {
   limit, query, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { getFirebaseAuth, getFirebaseServices } from '../../src/lib/firebase/client.ts';
+import { ACCOUNT_DEFAULTS } from '../../src/lib/accountDefaults.ts';
 import { createUserRepository } from '../../src/lib/firebase/repository.ts';
 import { previewGuestImport } from '../../src/lib/firebase/guestImport.ts';
 
@@ -88,6 +89,19 @@ test('denies guests, other UIDs, undeclared collections, and user writes to syst
   await assertFails(getDoc(path(alice, 'alice', 'system', 'some-other-document')));
   await assertFails(setDoc(path(alice, 'alice', 'profiles', 'main'), envelope({ displayName: 'A', role: 'admin' })));
   await assertFails(setDoc(path(alice, 'alice', 'profiles', 'main'), envelope({ displayName: 'A', premium: true })));
+});
+
+test('accepts legacy equipment in synced food preferences and lets owners save the current choices', async () => {
+  const alice = user('alice');
+  const repo = repository(alice);
+  const previous = { ...ACCOUNT_DEFAULTS.foodPreferences, appliances: ['grill', 'airfryer'], allergens: ['eggs'] };
+  const ref = path(alice, 'alice', 'foodPreferences', 'main');
+  await assertSucceeds(setDoc(ref, envelope(previous)));
+  assert.deepEqual((await repo.get('foodPreferences', 'main')).data, previous);
+  const current = { ...previous, appliances: ['airfryer', 'waffle_iron'] };
+  await assertSucceeds(repo.save('foodPreferences', 'main', current, 1));
+  assert.deepEqual((await repo.get('foodPreferences', 'main')).data, current);
+  await assertFails(getDoc(path(user('bob'), 'alice', 'foodPreferences', 'main')));
 });
 
 test('rejects malformed fields, out-of-range servings, falsified metadata and physical deletion', async () => {

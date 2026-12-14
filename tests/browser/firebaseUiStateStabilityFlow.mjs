@@ -4,9 +4,10 @@ import { build, preview } from 'vite';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { ACCOUNT_DEFAULTS } from '../../src/lib/accountDefaults.ts';
 import { cloudCacheKey } from '../../src/lib/firebase/cloudSync.ts';
 import { createUserRepository } from '../../src/lib/firebase/repository.ts';
-import { openAccountCloud } from './accountNavigation.mjs';
+import { openAccountCloud, openAccountSection } from './accountNavigation.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 const projectId = 'demo-smakota';
@@ -150,6 +151,24 @@ try {
     await expect(lots.getByText('450 г', { exact: true })).toBeVisible();
     await expect(button(firstPantry, 'Партії · Картопля')).toContainText('450 г');
     console.log('Emulator delivered a stale base during reconnect: planner step and local stock stayed visible, unrelated stock merged, lot edits synced.');
+
+    await repo.applySync([{ before: null, after: { collection: 'foodPreferences', id: 'main', data: {
+      ...ACCOUNT_DEFAULTS.foodPreferences, appliances: ['grill', 'airfryer'], allergens: ['eggs'],
+    } } }], { operationId: 'legacy-appliances-fixture', kind: 'adjust' });
+    for (const { page } of [first, second]) {
+      await page.goto(origin + '/account');
+      await openAccountSection(page, 'food');
+      await expect(button(page, 'Видалити Аерогриль')).toBeVisible();
+      await expect(button(page, 'Видалити grill')).toHaveCount(0);
+      await expect(page.getByRole('combobox', { name: 'Доступна кухонна техніка' }).locator('option[value="grill"]')).toHaveCount(0);
+    }
+    await first.page.getByRole('combobox', { name: 'Доступна кухонна техніка' }).selectOption('waffle_iron');
+    await button(first.page, 'Зберегти зміни').click();
+    await expect(button(second.page, 'Видалити Вафельниця')).toBeVisible();
+    const updated = (await repo.get('foodPreferences', 'main')).data;
+    assert.deepEqual(updated.appliances, ['airfryer', 'waffle_iron']);
+    assert.deepEqual(updated.allergens, ['eggs']);
+    console.log('Legacy equipment synchronized across two sessions, and editing retained the air fryer and allergies.');
   } finally {
     await first.context.close();
     await second.context.close();

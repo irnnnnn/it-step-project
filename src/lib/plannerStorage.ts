@@ -1,5 +1,5 @@
 import {
-  BUDGET_MAX, BUDGET_MIN, COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS,
+  BUDGET_MAX, BUDGET_MIN, COMMON_DISLIKES, DIET_STYLES, STORED_KITCHEN_APPLIANCES, MAJOR_ALLERGENS,
   MAX_DINERS_PER_GROUP, MEAL_OPTIONS, PLANNER_STEPS, RECIPE_VIBES, WEEK_DAYS, type PlannerStepId,
 } from '@/src/data/planner';
 import { isEntityId } from '@/src/lib/domainValidation';
@@ -9,7 +9,7 @@ import { migrateFlatMenu, restoreMenuEntries, type MenuEntry } from '@/src/lib/m
 import { DEFAULT_MENU_PREFERENCES, MENU_MODES, MENU_DIFFICULTY, MENU_TIME_LIMITS, type MenuPreferences } from '@/src/lib/menuPreferences';
 import { currentMenuWeek, isMenuWeek } from '@/src/lib/menuWeeks';
 import { restoreRecipeSubstitutions, type SavedRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
-import type { AllergenId, DietStyleId, DinersState, DislikedFoodId, KitchenApplianceId, MealTypeId, RecipeVibeId, WeekDayId } from '@/src/types/supermarket';
+import type { AllergenId, DietStyleId, DinersState, DislikedFoodId, KitchenApplianceId, MealTypeId, RecipeVibeId, StoredKitchenApplianceId, WeekDayId } from '@/src/types/supermarket';
 
 export interface PlannerState {
   activeStep: PlannerStepId;
@@ -17,7 +17,7 @@ export interface PlannerState {
   diners: DinersState;
   selectedMeals: MealTypeId[];
   selectedDays: WeekDayId[];
-  selectedAppliances: KitchenApplianceId[];
+  selectedAppliances: StoredKitchenApplianceId[];
   hasSelectedAppliances: boolean;
   selectedDiet: DietStyleId;
   selectedVibes: RecipeVibeId[];
@@ -62,13 +62,13 @@ export function restorePlanner(saved: Record<string, unknown>, version = PLANNER
   const hasInitializedPlan = typeof saved.hasInitializedPlan === 'boolean'
     ? saved.hasInitializedPlan
     : menuEntries.length > 0 || activeStep === 'summary';
-  const selectedAppliances = readIds(saved.selectedAppliances, KITCHEN_APPLIANCES, DEFAULT_APPLIANCES);
+  const selectedAppliances = readIds(saved.selectedAppliances, STORED_KITCHEN_APPLIANCES, DEFAULT_APPLIANCES);
   const progressedPastKitchen = PLANNER_STEPS.findIndex(({ id }) => id === activeStep) > KITCHEN_STEP_INDEX;
   const hasSelectedAppliances = typeof saved.hasSelectedAppliances === 'boolean'
     ? saved.hasSelectedAppliances
     : progressedPastKitchen || saved.hasReachedSummary === true || (isLegacyPlan && hasInitializedPlan) ||
       selectedAppliances.length !== DEFAULT_APPLIANCES.length ||
-      selectedAppliances.some((id) => !DEFAULT_APPLIANCES.includes(id));
+      selectedAppliances.some((id) => id === 'grill' || !DEFAULT_APPLIANCES.includes(id));
 
   const preferences = asRecord(saved.menuPreferences);
   const legacyMenuWeek = isMenuWeek(saved.legacyMenuWeek) ? saved.legacyMenuWeek

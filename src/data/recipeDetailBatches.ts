@@ -25,4 +25,5 @@ export const recipeDetailBatches = [
   () => import('./recipeDetails/22.json'),
   () => import('./recipeDetails/23.json'),
   () => import('./recipeDetails/24.json'),
+  () => import('./recipeDetails/25.json'),
 ];

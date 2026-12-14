@@ -543,6 +543,16 @@
       "kcal": 375.0
     }
   },
+  "dark_chocolate": {
+    "fdcId": 170273,
+    "food": "Chocolate, dark, 70-85% cacao solids",
+    "per100g": {
+      "kcal": 598,
+      "proteinG": 7.79,
+      "fatG": 42.63,
+      "carbsG": 45.9
+    }
+  },
   "dill": {
     "fdcId": 172233,
     "food": "Dill weed, fresh",
@@ -762,6 +772,16 @@
       "kcal": 389.0,
       "proteinG": 0.0,
       "carbsG": 99.77
+    }
+  },
+  "icing_sugar": {
+    "fdcId": 169656,
+    "food": "Sugars, powdered",
+    "per100g": {
+      "kcal": 389,
+      "proteinG": 0,
+      "fatG": 0,
+      "carbsG": 99.8
     }
   },
   "kefir": {

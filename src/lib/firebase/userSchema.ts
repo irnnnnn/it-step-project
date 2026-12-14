@@ -1,5 +1,5 @@
 import {
-  BUDGET_MAX, BUDGET_MIN, COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS,
+  BUDGET_MAX, BUDGET_MIN, COMMON_DISLIKES, DIET_STYLES, STORED_KITCHEN_APPLIANCES, MAJOR_ALLERGENS,
   MAX_DINERS_PER_GROUP, MEAL_OPTIONS, PLANNER_STEPS, RECIPE_VIBES, WEEK_DAYS,
 } from '@/src/data/planner';
 import { PANTRY_UNITS, isPantryQuantity } from '@/src/data/pantryStock';
@@ -138,7 +138,7 @@ export const userFields = {
   foodPreferences: {
     favorites: boundedList(id, FOOD_FAVORITE_LIMIT), avoidedIngredients: boundedList(id, FOOD_FAVORITE_LIMIT), cuisines: boundedList(cuisine, CUISINE_LIMIT),
     disliked: choices(ids(COMMON_DISLIKES)), allergens: choices(ids(MAJOR_ALLERGENS)),
-    diet: nullable(choice(ids(DIET_STYLES))), appliances: nullable(choices(ids(KITCHEN_APPLIANCES))),
+    diet: nullable(choice(ids(DIET_STYLES))), appliances: nullable(choices(ids(STORED_KITCHEN_APPLIANCES))),
     maxMinutes: nullable(choice(MENU_TIME_LIMITS)), maxDifficulty: nullable(choice(Object.keys(MENU_DIFFICULTY) as MenuPreferences['maxDifficulty'][])),
   },
   nutritionGoals: {
@@ -162,7 +162,7 @@ export const userFields = {
   plannerPreferences: {
     activeStep: choice(ids(PLANNER_STEPS)), summaryReached: boolean, activeWeek: week, legacyWeek: week,
     adults: integer(0, MAX_DINERS_PER_GROUP), children: integer(0, MAX_DINERS_PER_GROUP),
-    meals: choices(ids(MEAL_OPTIONS)), days: choices(ids(WEEK_DAYS)), appliances: choices(ids(KITCHEN_APPLIANCES)),
+    meals: choices(ids(MEAL_OPTIONS)), days: choices(ids(WEEK_DAYS)), appliances: choices(ids(STORED_KITCHEN_APPLIANCES)),
     hasSelectedAppliances: boolean, diet: choice(ids(DIET_STYLES)), vibes: choices(ids(RECIPE_VIBES)),
     allergens: choices(ids(MAJOR_ALLERGENS)), disliked: choices(ids(COMMON_DISLIKES)), usePantry: boolean,
     weeklyBudget: integer(BUDGET_MIN, BUDGET_MAX), store: nullable(choice(STORES)),

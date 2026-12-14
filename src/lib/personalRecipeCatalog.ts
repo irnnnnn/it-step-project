@@ -1,5 +1,5 @@
 import { getIngredient } from '@/src/data/ingredients';
-import { COMMON_DISLIKES, MEAL_OPTIONS } from '@/src/data/planner';
+import { activeAppliances, COMMON_DISLIKES, MEAL_OPTIONS } from '@/src/data/planner';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import { generatedNutrition } from '@/src/lib/assistant/nutrients';
 import type { PersonalRecipe } from '@/src/lib/personalRecipes';
@@ -29,7 +29,8 @@ export function personalRecipeSummary(id: string, saved: PersonalRecipe, sources
         name: defs[index]?.labelEn ?? item.name, note: 'note' in item ? item.note : undefined,
       })) },
     origin: 'home', difficulty: own?.difficulty ?? 'medium', dishType: own?.dishType ?? 'main',
-    meals: own ? [own.meal] : MEAL_OPTIONS.map(({ id }) => id), diets: [], vibes: [], appliances,
+    meals: own ? [own.meal] : MEAL_OPTIONS.map(({ id }) => id), diets: [], vibes: [], appliances: activeAppliances(appliances),
+    ...(appliances.includes('grill') && { requiresRetiredAppliance: true }),
     allergens: [...new Set(defs.flatMap((item) => item?.allergens ?? []))],
     dislikableIngredients: COMMON_DISLIKES.filter(({ id }) => ids.has(id) || (id === 'chili' && ids.has('chilli'))).map(({ id }) => id),
     pantryIds: [...ids],

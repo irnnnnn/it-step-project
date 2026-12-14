@@ -76,7 +76,7 @@ export function parseExpansion() {
         const steps = translated.map(([uk], index) => step(uk, index));
         const regular = tags.includes('t') ? 'UA' : 'home';
         const classification = tags.includes('t') ? 'traditional' : tags.includes('b') ? 'budget' : tags.includes('o') ? 'occasion' : 'everyday';
-        const appliances = gear ? gear.replace(/_/g, '').split(',').filter(Boolean)
+        const appliances = gear ? gear.split(',').filter(Boolean)
           : method === 'puree' ? ['stove', 'blender']
             : ['roast', 'quickbread', 'yeast', 'pastry', 'custard', 'crumble'].includes(method) ? ['oven']
               : ['salad', 'spread'].includes(method) ? [] : ['stove'];
