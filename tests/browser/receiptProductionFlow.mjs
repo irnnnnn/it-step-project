@@ -92,6 +92,10 @@ try {
       assert.ok([2, 20].includes(Number(await eggs.inputValue())));
       await eggs.fill('20');
       assert.equal(Number(await list.getByRole('spinbutton', { name: /Сума, ₴ · .*СМЕТАНА/ }).inputValue()), 30);
+      const cream = list.getByRole('spinbutton', { name: /Кількість · .*СМЕТАНА/ });
+      await expect(cream).toHaveValue('');
+      await cream.fill('350');
+      await list.getByRole('combobox', { name: /Одиниця · .*СМЕТАНА/ }).selectOption('g');
       assert.equal((await lots()).length, 0, 'reading and review do not change the pantry');
       for (const [printedName, id] of [['КАРТОПЛЯ', 'potato'], ['ЯЙЦЯ', 'eggs'], ['СМЕТАНА', 'sour_cream']]) {
         await list.getByRole('combobox', { name: new RegExp(`Продукт у запасах · .*${printedName}`) }).selectOption(id);

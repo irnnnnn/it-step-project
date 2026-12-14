@@ -15,22 +15,27 @@ function purchases(text) {
     receipt,
     items: receipt.lines.map((line) => {
       const match = matchReceiptName(line.name);
-      return { product: match.ingredientId ?? match.kind, stock: JSON.stringify(receiptStock(line)), total: line.total };
+      return { product: match.ingredientId, stock: receiptStock(line), total: line.total, excluded: match.kind === 'non-food' };
     }),
   };
 }
 function compareItems(expected, actual) {
-  const left = [...actual.items];
+  const left = actual.items.filter(({ excluded }) => !excluded);
+  const known = expected.items.filter(({ product }) => product !== null);
   let product = 0, complete = 0;
-  for (const item of expected.items) {
-    const index = left.findIndex((other) => other.product === item.product);
+  for (const item of known) {
+    const same = (other) => other.product === item.product;
+    const precise = left.findIndex((other) => same(other) && other.total === item.total &&
+      JSON.stringify(other.stock) === JSON.stringify(item.stock));
+    const index = precise === -1 ? left.findIndex(same) : precise;
     if (index < 0) continue;
     product++;
-    if (left[index].stock === item.stock && left[index].total === item.total) complete++;
+    if (precise !== -1) complete++;
     left.splice(index, 1);
   }
   return {
-    expectedItems: expected.items.length, foundItems: actual.items.length, sameProduct: product, sameProductAmountAndPrice: complete,
+    expectedItems: known.length, foundItems: actual.items.filter(({ excluded }) => !excluded).length,
+    sameProduct: product, sameProductAmountAndPrice: complete,
     extraItems: left.length, storeOk: expected.receipt.store?.id === actual.receipt.store?.id,
     dateOk: expected.receipt.purchasedOn === actual.receipt.purchasedOn, totalOk: expected.receipt.total === actual.receipt.total,
   };
@@ -40,7 +45,9 @@ const baseUrl = process.argv[2] ?? 'http://127.0.0.1:3000';
 const dir = path.resolve('tests/fixtures/receipts');
 const fixtures = readdirSync(dir).filter((name) => name.endsWith('.txt') && name !== 'ocr-noisy.txt').sort();
 // Conditions: clean scan, phone-like (slight blur, skew, uneven light, JPEG), and a sideways photo the user rotates back.
-const conditions = (process.env.OCR_CONDITIONS ?? 'clean,phone,rotated').split(',');
+const conditions = (process.env.OCR_CONDITIONS ?? 'clean,phone,rotated,framed').split(',');
+const profile = process.env.OCR_PROFILE;
+const chosen = process.env.OCR_FIXTURES?.split(',');
 
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 const page = await browser.newPage();
@@ -57,10 +64,10 @@ for (let attempt = 0; ; attempt++) {
 }
 
 const results = [];
-for (const name of fixtures) {
+for (const name of fixtures.filter((name) => !chosen || chosen.includes(name))) {
   const text = readFileSync(path.join(dir, name), 'utf8');
   for (const condition of conditions) {
-    const outcome = await page.evaluate(async ({ text, condition }) => {
+    const outcome = await page.evaluate(async ({ text, condition, profile }) => {
       const lines = text.split('\n');
       const font = 26, lineHeight = 36, padding = 40;
       const probe = document.createElement('canvas').getContext('2d');
@@ -88,22 +95,37 @@ for (const name of fixtures) {
         p.drawImage(canvas, -width / 2, -height / 2);
         image = photo;
       }
+      if (condition === 'framed') {
+        const frame = document.createElement('canvas');
+        frame.width = width + 460;
+        frame.height = height + 290;
+        const f = frame.getContext('2d');
+        f.fillStyle = '#575048';
+        f.fillRect(0, 0, frame.width, frame.height);
+        f.translate(frame.width / 2, frame.height / 2);
+        f.rotate(3.6 * Math.PI / 180);
+        f.filter = 'blur(0.45px) contrast(0.74)';
+        f.drawImage(canvas, -width / 2, -height / 2);
+        image = frame;
+      }
       const blob = await new Promise((resolve) => image.toBlob(resolve, condition === 'clean' ? 'image/png' : 'image/jpeg', 0.82));
       const { recognizeReceiptImage } = await import('/src/lib/receipts/ocr.ts');
-      const result = await recognizeReceiptImage(blob, { rotation: condition === 'rotated' ? 270 : 0 });
+      const result = await recognizeReceiptImage(blob, { rotation: condition === 'rotated' ? 270 : 0, profile });
       return { text: result.text, confidence: result.confidence, durationMs: result.durationMs, bytes: blob.size };
-    }, { text, condition });
+    }, { text, condition, profile });
 
     const norm = (value) => value.split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
     const expected = norm(text), actual = norm(outcome.text);
     const distance = levenshtein(expected, actual);
     const expectedLines = expected.split('\n');
     const actualLines = new Set(actual.split('\n'));
+    const expectedItems = purchases(text), actualItems = purchases(outcome.text);
     results.push({
       fixture: name, condition, confidence: outcome.confidence, durationMs: outcome.durationMs, imageBytes: outcome.bytes,
       charAccuracy: Number((1 - distance / expected.length).toFixed(4)),
       exactLines: Number((expectedLines.filter((line) => actualLines.has(line)).length / expectedLines.length).toFixed(4)),
-      endToEnd: compareItems(purchases(text), purchases(outcome.text)),
+      endToEnd: compareItems(expectedItems, actualItems),
+      sourceItems: expectedItems.items, recognizedItems: actualItems.items,
       text: actual,
     });
     process.stderr.write(`${name} ${condition}: ${results.at(-1).charAccuracy} (${outcome.durationMs} ms)\n`);

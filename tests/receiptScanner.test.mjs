@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { normalizeReceiptLine, packageAmountFromName, parseReceiptText } from '../src/lib/receipts/parse.ts';
-import { isNonFoodName, matchReceiptName, receiptStock } from '../src/lib/receipts/match.ts';
+import { isNonFoodName, matchReceiptName, receiptReviewMatch, receiptStock } from '../src/lib/receipts/match.ts';
 import { buildReceiptLots, isValidReceiptDraft, receiptAcquiredOn, receiptFingerprint, receiptLineKeys, receiptLotId } from '../src/lib/receipts/importPlan.ts';
 import { checkReceiptImage } from '../src/lib/receipts/ocr.ts';
+import { orderReceiptLines } from '../src/lib/receipts/ocrLayout.ts';
 import { readPantryLot } from '../src/lib/pantryLots.ts';
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/receipts/${name}.txt`, import.meta.url), 'utf8');
@@ -21,9 +22,9 @@ const pcs = (quantity) => ({ quantity, unit: 'pcs' });
 
 const expected = {
   'atb-style': { store: 'atb', date: '2026-12-13', total: 307.74, items: [
-    ['milk', g(900)], ['chicken_fillet', kg(0.812)], ['potato', kg(1.456)], ['eggs', pcs(10)], ['sour_cream', g(350)], ['non-food', pcs(1)]] },
+    ['milk', g(900)], ['chicken_fillet', kg(0.812)], ['potato', kg(1.456)], ['eggs', null], ['sour_cream', null], ['non-food', null]] },
   'silpo-style': { store: 'silpo', date: '2026-12-10', total: 318.28, items: [
-    ['milk', l(1)], ['kefir', g(1800)], ['bananas', kg(1.234)], ['cottage_cheese', g(350)], ['white_bread', g(500)], ['non-food', pcs(100)]] },
+    ['milk', null], ['kefir', g(1800)], ['bananas', kg(1.234)], ['cottage_cheese', null], ['white_bread', null], ['non-food', null]] },
   'novus-style': { store: 'novus', date: '2026-12-09', total: 433.62, items: [
     ['buckwheat', kg(1)], ['rice', g(1800)], ['oil', l(0.85)], ['sugar', kg(1)], ['pasta', g(1200)], ['non-food', pcs(1)]] },
   'varus-style': { store: 'varus', date: '2026-12-11', total: 153.42, items: [
@@ -33,7 +34,11 @@ const expected = {
   'english-mixed': { store: 'metro', date: '2026-12-05', total: 414.9, items: [
     ['chicken_fillet', kg(1)], ['bananas', kg(1.05)], ['mozzarella', g(250)], ['none', l(1.5)]] },
   'ocr-noisy': { store: 'atb', date: '2026-12-12', total: 198.12, items: [
-    ['milk', g(900)], ['eggs', pcs(10)], ['chicken_fillet', kg(0.504)], ['non-food', pcs(1)]] },
+    ['milk', g(900)], ['eggs', null], ['chicken_fillet', kg(0.504)], ['non-food', null]] },
+  'fora-style': { store: 'fora', date: '2026-12-10', total: 126.9, items: [
+    ['milk', g(1800)], ['potato', kg(0.75)], ['buckwheat', null], ['non-food', null]] },
+  'auchan-style': { store: 'auchan', date: '2026-12-12', total: 148.44, warnings: ['adjusted-items'], items: [
+    ['chicken_fillet', g(812)], ['milk', { quantity: 800, unit: 'ml' }]] },
 };
 
 for (const [name, want] of Object.entries(expected)) {
@@ -43,7 +48,7 @@ for (const [name, want] of Object.entries(expected)) {
     assert.equal(receipt.purchasedOn, want.date);
     assert.equal(receipt.total, want.total);
     assert.equal(receipt.linesTotal, want.total, 'line sums minus discounts add up to the printed total');
-    assert.deepEqual(receipt.warnings, []);
+    assert.deepEqual(receipt.warnings, want.warnings ?? []);
     assert.deepEqual(summary(fixture(name)), want.items);
   });
 }
@@ -190,7 +195,7 @@ test('named refunds and explicit cancellations never add pantry lots', () => {
   assert.equal(result.linesTotal, 170);
   assert.deepEqual(result.warnings, ['adjusted-items']);
   assert.deepEqual(summary(fixture('adjustment-style')), [
-    ['chicken_fillet', kg(0.5)], ['potato', kg(0.5)], ['sour_cream', g(350)], ['eggs', pcs(20)],
+    ['chicken_fillet', kg(0.5)], ['potato', kg(0.5)], ['sour_cream', null], ['eggs', pcs(20)],
   ]);
 
   const partial = parseReceiptText([
@@ -201,4 +206,77 @@ test('named refunds and explicit cancellations never add pantry lots', () => {
   assert.equal(partial.total, -5);
   assert.equal(partial.linesTotal, -5);
   assert.ok(partial.warnings.includes('adjusted-items'));
+});
+
+test('OCR splits priced items joined on one line and aligns separate amount columns', () => {
+  const fragment = (text, confidence, x0, x1, y0) => ({ text, confidence, bbox: { x0, x1, y0, y1: y0 + 20 } });
+  const lines = orderReceiptLines([
+    fragment('2 x 25,00 50,00 А', 91, 540, 740, 11),
+    fragment('0,8 кг x 20,00 16,00 А', 69, 520, 740, 36),
+    fragment('МОЛОКО 1Л', 95, 10, 450, 10),
+    fragment('КАРТОПЛЯ МИТА', 97, 10, 460, 35),
+    fragment('ЯБЛУКА', 92, 10, 175, 60),
+    fragment('ГРУШІ 1 x 22,00 22,00 А', 91, 210, 740, 60),
+  ]);
+  assert.deepEqual(lines.map(({ confidence }) => confidence), [91, 69, 92, 91]);
+  const receipt = parseReceiptText(lines.slice(0, 2));
+  assert.deepEqual(receipt.lines.map(receiptStock), [l(2), kg(0.8)]);
+  assert.equal(receiptReviewMatch(receipt.lines[0]).ingredientId, 'milk');
+  assert.deepEqual(receiptReviewMatch(receipt.lines[1]).candidates.map(({ ingredientId }) => ingredientId), ['potato']);
+  assert.equal(receiptReviewMatch(receipt.lines[1]).ingredientId, null);
+  const joined = parseReceiptText('МОЛОКО 1Л 1 x 40,00 40,00 А КАРТОПЛЯ 0,500 x 20,00 10,00 А');
+  assert.deepEqual(joined.lines.map(({ name, total }) => [name, total]), [['МОЛОКО 1Л', 40], ['КАРТОПЛЯ', 10]]);
+  assert.deepEqual(joined.lines.map(receiptStock), [l(1), kg(0.5)]);
+});
+
+test('confidence follows wrapped lines and detached quantity without crossing headers', () => {
+  const receipt = parseReceiptText([
+    { text: 'ФОРА', confidence: 99 }, { text: 'МАГАЗИН № 123', confidence: 99 },
+    { text: 'МОЛОКО', confidence: 97 }, { text: '2,5% 1Л 50,00 А', confidence: 83 }, { text: '2 шт × 25,00', confidence: 65 },
+    { text: 'БАНАНИ ВАГ 30,00 А', confidence: 98 }, { text: '0,500 кг × 18,00', confidence: 99 },
+    { text: 'СПИСАНО БОНУСІВ 5,00', confidence: 85 }, { text: 'ГРЕЧКА 1КГ 45,00 А', confidence: 97 },
+  ]);
+  assert.deepEqual(receipt.lines.map(({ name, confidence }) => [name, confidence]), [
+    ['МОЛОКО 2,5% 1Л', 65], ['БАНАНИ ВАГ', 98], ['ГРЕЧКА 1КГ', 97],
+  ]);
+  assert.deepEqual(receipt.lines.map(receiptStock), [l(2), null, null]);
+  assert.equal(receipt.lines[2].packageAmount.value, 1);
+  assert.equal(receipt.lines[2].unitPrice, null);
+  const adjusted = parseReceiptText(fixture('auchan-style'));
+  assert.equal(adjusted.receiptDiscount, 5);
+  assert.equal(adjusted.lines[1].discount, null);
+  assert.deepEqual(parseReceiptText('СІК 750 мл × 80,00 60,00 А').lines.map(receiptStock), [{ quantity: 750, unit: 'ml' }]);
+  assert.deepEqual(parseReceiptText('КАРТОПЛЯ ВАГ 1,000 × 25,00 25,00 А').lines.map(receiptStock), [kg(1)]);
+  const ambiguous = parseReceiptText('СІЛЬПО\nМОЛОКО 1Л 30,00 А\n2 x 15,00\nКЕФІР 1Л 30,00 А');
+  assert.deepEqual(ambiguous.lines.map(receiptStock), [null, null], 'an amount matching both adjacent items is not assigned by guessing');
+  const cancelled = parseReceiptText('МОЛОКО 1Л 2 x 20,00 40,00 А\n-2 x 20,00 -40,00 А\nСУМА 0,00');
+  assert.equal(cancelled.lines.length, 0);
+  assert.equal(cancelled.linesTotal, 0);
+});
+
+test('mixed letters and abbreviations resolve, damaged or merged names need a choice', () => {
+  for (const [name, id] of [['MОЛOКO', 'milk'], ['KAPTОПЛЯ мита', 'potato'], ['ГРEЧК', 'buckwheat']]) {
+    assert.equal(matchReceiptName(name).ingredientId, id);
+  }
+  for (const [name, id] of [['ГРЕЧКЯ', 'buckwheat'], ['КАРТОЛЯ', 'potato'], ['ФІЛЄ КУР ОХОЛ', 'chicken_fillet']]) {
+    const match = matchReceiptName(name);
+    assert.equal(match.ingredientId, null);
+    assert.equal(match.candidates[0].ingredientId, id);
+  }
+  const merged = matchReceiptName('КАРТОПЛЯ ЯБЛУКА');
+  assert.equal(merged.ingredientId, null);
+  assert.deepEqual(merged.candidates.map(({ ingredientId }) => ingredientId).sort(), ['apples', 'potato']);
+  assert.equal(matchReceiptName('СОЄВЕ МОЛОКО').ingredientId, 'soy_drink');
+});
+
+test('explicitly unknown quantities round-trip without a unit or repeated lot id', async () => {
+  const receipt = parseReceiptText('ФОРА\nГРЕЧКА 1КГ 45,00 А\nСУМА 45,00');
+  const draft = { ingredientId: 'buckwheat', name: 'ГРЕЧКА', quantity: null, unit: null, expiresOn: null };
+  assert.ok(isValidReceiptDraft(draft));
+  assert.ok(!isValidReceiptDraft({ ...draft, unit: 'kg' }));
+  const fingerprint = await receiptFingerprint(receipt);
+  assert.equal(fingerprint, await receiptFingerprint({ ...receipt, lines: [{ ...receipt.lines[0], quantity: 1 }] }));
+  const [lot] = await buildReceiptLots([draft], fingerprint, '0', null, new Date('2026-12-14T12:00:00Z'));
+  assert.deepEqual(readPantryLot(lot).stock, { quantity: null, unit: null });
+  assert.equal(lot.id, await receiptLotId(fingerprint, 'buckwheat#1', '0'));
 });

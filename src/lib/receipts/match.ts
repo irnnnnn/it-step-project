@@ -1,17 +1,16 @@
 // Maps a receipt product name to stable catalog ingredient ids with the shared food lexicon (stage 19.1).
 // Receipt names are abbreviated ("ФІЛЕ КУР ОХОЛ"), so a small list of receipt abbreviations is expanded
-// first. Nothing is guessed from string similarity: a product is preselected only when the lexicon names
-// it, and a name with several readings keeps every reading for the user to choose.
+// first. Approximate spellings are suggestions and do not select a product automatically.
 import { getIngredient } from '@/src/data/ingredients';
 import { getFoodConcept, recognizeFoodTokens, type FoodMention } from '@/src/lib/food/lexicon';
 import { foodTokens, searchStem } from '@/src/lib/food/normalize';
 import type { PantryUnit } from '@/src/data/pantryStock';
-import type { ReceiptAmount, ReceiptLine } from './parse';
+import { normalizeReceiptLine, type ReceiptAmount, type ReceiptLine } from './parse';
 
 export type ReceiptMatchKind =
   /** One reading, preselected. */
   | 'exact'
-  /** Preselected, but only because a descriptive word or a typo-tolerant match decided it. */
+  /** A likely reading from descriptive words or a suggested correction. */
   | 'probable'
   /** Several readings and no reason to prefer one; the user chooses. */
   | 'ambiguous'
@@ -119,12 +118,18 @@ function recognize(tokens: readonly string[]): { mentions: FoodMention[]; approx
     }
   }
   const fuzzy = recognizeFoodTokens(tokens, { approximate: true });
+  if (!fuzzy.length && tokens.includes('філє')) {
+    // A common OCR confusion in «ФІЛЕ КУР». Only offer the repaired reading as a suggestion.
+    const corrected = recognize(tokens.map((token) => token === 'філє' ? 'філе' : token));
+    return { mentions: corrected.mentions.map((mention) => ({ ...mention, approximate: true })), approximate: true };
+  }
   return { mentions: fuzzy, approximate: fuzzy.length > 0 };
 }
 
 export function matchReceiptName(name: string): ReceiptMatch {
-  if (isNonFoodName(name)) return { kind: 'non-food', ingredientId: null, candidates: [] };
-  const tokens = receiptNameTokens(name);
+  const normalized = normalizeReceiptLine(name, /\p{Script=Cyrillic}/u.test(name));
+  if (isNonFoodName(normalized)) return { kind: 'non-food', ingredientId: null, candidates: [] };
+  const tokens = receiptNameTokens(normalized);
   if (!tokens.length) return { kind: 'none', ingredientId: null, candidates: [] };
   const { mentions, approximate } = recognize(tokens);
   if (!mentions.length) return { kind: 'none', ingredientId: null, candidates: [] };
@@ -142,10 +147,14 @@ export function matchReceiptName(name: string): ReceiptMatch {
   const scored = candidates.map((item) => ({ item, score: overlap(item.ingredientId, stems) }))
     .sort((a, b) => b.score - a.score);
   const ordered = scored.map(({ item }) => item);
+  if (head.approximate || head.start > 0) return { kind: 'probable', ingredientId: null, candidates: ordered.slice(0, 6) };
 
   const single = readings.length === 1 && !readings[0].concept.category && candidate(readings[0].main);
   if (single) {
     const main = readings[0].main;
+    const separateName = mentions.some((mention) => mention.start >= head.end && mention.concepts.some((concept) =>
+      !concept.category && !head.ids.includes(concept.ids[0]) && named(concept.ids[0], stems)));
+    if (separateName) return { kind: 'ambiguous', ingredientId: null, candidates: ordered.slice(0, 6) };
     // A more specific catalog product named by the extra words wins over the concept's main product.
     const best = scored[0];
     const mainScore = scored.find(({ item }) => item.ingredientId === main)?.score ?? 0;
@@ -172,6 +181,14 @@ export function conceptLabel(key: string) {
   return getFoodConcept(key)?.label ?? null;
 }
 
+export const RECEIPT_OCR_REVIEW_THRESHOLD = 70;
+
+export function receiptReviewMatch(line: Pick<ReceiptLine, 'name' | 'uncertain' | 'confidence'>) {
+  const match = matchReceiptName(line.name);
+  const lowConfidence = line.confidence !== undefined && line.confidence < RECEIPT_OCR_REVIEW_THRESHOLD;
+  return { ...match, ingredientId: lowConfidence || line.uncertain.includes('name') ? null : match.ingredientId, lowConfidence };
+}
+
 export interface ReceiptStock { quantity: number; unit: PantryUnit }
 
 /**
@@ -179,10 +196,9 @@ export interface ReceiptStock { quantity: number; unit: PantryUnit }
  * millilitres stay millilitres: no density is assumed. Returns null when the receipt does not say.
  */
 export function receiptStock(line: Pick<ReceiptLine, 'quantity' | 'quantityUnit' | 'packageAmount' | 'weighed'>): ReceiptStock | null {
-  if (line.quantity === null || line.quantity <= 0) return null;
-  // Weighed goods: the printed weight.
-  if (line.weighed || line.quantityUnit === 'kg') return { quantity: round3(line.quantity), unit: 'kg' };
-  if (!Number.isInteger(line.quantity)) return null;
+  if (line.quantity === null || line.quantity <= 0 || line.quantityUnit === null) return null;
+  if (line.quantityUnit !== 'pcs') return { quantity: round3(line.quantity), unit: line.quantityUnit };
+  if (line.weighed || !Number.isInteger(line.quantity)) return null;
   const pack: ReceiptAmount | null = line.packageAmount;
   if (!pack) return { quantity: line.quantity, unit: 'pcs' };
   return { quantity: round3(pack.value * line.quantity), unit: pack.unit };

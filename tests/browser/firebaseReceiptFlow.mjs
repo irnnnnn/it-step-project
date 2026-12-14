@@ -25,6 +25,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const password = 'ReceiptDemo1!';
 const novus = readFileSync('tests/fixtures/receipts/novus-style.txt', 'utf8');
 const tavria = readFileSync('tests/fixtures/receipts/tavria-style.txt', 'utf8');
+const unknown = 'ФОРА\nКЕФІР 1Л 35,00 А\nСУМА 35,00\n10.12.2026';
 const errors = [];
 const apps = [];
 
@@ -60,13 +61,17 @@ try {
     return { context, page };
   }
 
-  async function review(page, text) {
+  async function review(page, text, unknownQuantity = false) {
     await page.goto(origin + '/pantry');
     await page.getByRole('button', { name: 'Сканувати чек' }).click();
     const dialog = page.getByRole('dialog', { name: 'Сканувати чек' });
     await dialog.getByText('Вставити текст чека').click();
     await dialog.getByRole('textbox', { name: 'Текст чека' }).fill(text);
     await dialog.getByRole('button', { name: 'Розібрати текст' }).click();
+    if (unknownQuantity) {
+      await expect(dialog.getByRole('spinbutton', { name: 'Кількість · КЕФІР 1Л' })).toHaveValue('');
+      await dialog.getByRole('checkbox', { name: 'Кількість невідома' }).check();
+    }
     await dialog.getByRole('button', { name: /^Далі/ }).click();
     return dialog;
   }
@@ -112,6 +117,22 @@ try {
   await expect(dialog.getByText('Цей чек уже імпортовано раніше', { exact: false })).toBeVisible({ timeout: 20000 });
   assert.equal((await receiptLots()).length, 8);
   await dialog.getByRole('button', { name: 'Закрити вікно' }).click();
+
+  dialog = await review(second.page, unknown, true);
+  await dialog.getByRole('button', { name: 'Підтвердити й додати (1)' }).dblclick();
+  await expect(dialog.getByText('Додано до запасів: 1 партій.')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => (await receiptLots()).length, { timeout: 20_000 }).toBe(9);
+  const kefir = (await receiptLots()).find(({ data }) => data.ingredientId === 'kefir');
+  assert.equal(kefir?.data.quantity, null);
+  assert.equal(kefir?.data.unit, null);
+  await first.page.goto(origin + '/pantry');
+  await expect(first.page.getByText('Кефір', { exact: true })).toBeVisible();
+  await first.page.reload();
+  await expect(first.page.getByText('Кефір', { exact: true })).toBeVisible();
+  dialog = await review(first.page, unknown, true);
+  await dialog.getByRole('button', { name: 'Підтвердити й додати (1)' }).click();
+  await expect(dialog.getByText('Цей чек уже імпортовано раніше', { exact: false })).toBeVisible({ timeout: 20_000 });
+  assert.equal((await receiptLots()).length, 9);
 
   // Another account sees none of it and cannot read it.
   const stranger = await device('receipt-other@example.test', false);
