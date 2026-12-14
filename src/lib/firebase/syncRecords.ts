@@ -253,6 +253,8 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   const customItems: object[] = [];
   const actualPrices: Record<string, object> = {};
   const trips = new Map<string, Extract<SyncRecord, { collection: 'shoppingTrips' }>['data']>();
+  const preparedDishes: object[] = [];
+  const preparedUses: object[] = [];
   const tripItems = new Map<string, Extract<SyncRecord, { collection: 'shoppingTripItems' }>['data'][]>();
   const activeLots = records.some((record) => record.collection === 'pantryMigration' && record.data.complete);
   const pantryLots: Record<string, unknown> = {};
@@ -310,6 +312,12 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
         break;
       }
       case 'shoppingTrips': trips.set(record.id, record.data); break;
+      case 'preparedDishes': preparedDishes.push({ id: record.id, ...record.data }); break;
+      case 'preparedDishUses': {
+        const { week, ...use } = record.data;
+        preparedUses.push({ id: record.id, ...use, menuWeek: week });
+        break;
+      }
       case 'shoppingTripItems': {
         const list = tripItems.get(record.data.tripId) ?? [];
         list.push(record.data);
@@ -393,7 +401,7 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   let priorCart: Record<string, unknown> = {};
   try { priorCart = asRecord(JSON.parse(previous[CART_STORAGE_KEY] ?? '{}').data); } catch { /* Preserved by the local recovery cache. */ }
   const cart = restoreCart({ ...priorCart, selectedStoreId: preferences?.store, entries, weeklyEntries, pantryStock, pantryDetails, pantryLots: activeLots ? pantryLots : null,
-    unpricedPurchaseChecks, customItems, cookingHistory: history, actualPrices,
+    unpricedPurchaseChecks, customItems, cookingHistory: history, actualPrices, preparedDishes, preparedUses,
     // A trip whose item documents have not all arrived yet is left out rather than shown incomplete.
     shoppingTrips: [...trips].flatMap(([id, trip]) => {
       const items = (tripItems.get(id) ?? []).sort((a, b) => a.position - b.position);

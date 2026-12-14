@@ -1195,6 +1195,8 @@ function importGroup(record: SyncRecord) {
   switch (record.collection) {
     case 'menuEntries': case 'menuWeeks': case 'plannerPreferences': case 'recipeExclusions': return 'menu';
     case 'cookingHistory': case 'cookingDeductions': case 'cookingLotDeductions': return 'history';
+    case 'preparedDishes': return `prepared/${record.id}`;
+    case 'preparedDishUses': return `prepared/${record.data.dishId}`;
     case 'substitutions': return record.data.historyId ? 'history' : 'menu';
     case 'pantryLots': return `lot/${record.id}`;
     case 'pantry': return `stock/${record.id}`;

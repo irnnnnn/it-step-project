@@ -10,6 +10,7 @@ import { isPantryDate } from '@/src/lib/pantryDetails';
 import { isCompatibleStoredState } from '@/src/lib/localStorage';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 import { MAX_KOPECKS, PRICE_BASES, PURCHASE_SOURCES, TRIP_ITEM_LIMIT } from '@/src/lib/shoppingTrips';
+import { PREPARED_NAME_LIMIT, PREPARED_STORAGE, PREPARED_USE_KINDS } from '@/src/lib/preparedDishes';
 import { CUISINE_LIMIT, FOOD_FAVORITE_LIMIT, HIDDEN_RECOMMENDATION_LIMIT, NUTRITION_GOALS, PERSONAL_COLLECTIONS, PERSONAL_KEYS, RECENT_RECIPE_LIMIT, RECOMMENDED_DISH_TYPES, STORES } from '@/src/lib/accountOptions';
 
 import { decodePersonalRecipe, isPersonalRecipeId, MAX_PERSONAL_RECIPE_SIZE, RECIPE_TAG_LIMIT, RECIPE_TAG_LENGTH } from '@/src/lib/personalRecipes';
@@ -27,13 +28,17 @@ export const LOT_COLLECTIONS = ['pantryMigration', 'pantryLots', 'cookingLotDedu
 export const COOKBOOK_COLLECTIONS = ['personalRecipes', 'recipeProfiles', 'savedRecipes'] as const;
 /** Shopping spending and history. They share the shoppingItems signal so the signal document keeps its shape for older clients. */
 export const PURCHASE_COLLECTIONS = ['shoppingPurchases', 'shoppingTrips', 'shoppingTripItems'] as const;
-export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS, ...LOT_COLLECTIONS, ...COOKBOOK_COLLECTIONS, ...PURCHASE_COLLECTIONS];
+/** Cooked food kept for later. They share the cookingHistory signal so the signal document keeps its shape for older clients. */
+export const PREPARED_COLLECTIONS = ['preparedDishes', 'preparedDishUses'] as const;
+export const SYNC_COLLECTIONS = [...SIGNAL_COLLECTIONS, ...PERSONAL_COLLECTIONS, ...LOT_COLLECTIONS, ...COOKBOOK_COLLECTIONS, ...PURCHASE_COLLECTIONS,
+  ...PREPARED_COLLECTIONS];
 export function isCookbookCollection(name: SyncCollection): name is typeof COOKBOOK_COLLECTIONS[number] {
   return COOKBOOK_COLLECTIONS.some((collection) => collection === name);
 }
 /** Collections added after the first rules deployment: their first read tolerates older deployed rules. */
 export function isLateCollection(name: SyncCollection): boolean {
-  return isCookbookCollection(name) || PURCHASE_COLLECTIONS.some((collection) => collection === name);
+  return isCookbookCollection(name) || PURCHASE_COLLECTIONS.some((collection) => collection === name) ||
+    PREPARED_COLLECTIONS.some((collection) => collection === name);
 }
 export function isLotCollection(name: SyncCollection): boolean {
   return LOT_COLLECTIONS.some((collection) => collection === name);
@@ -48,6 +53,7 @@ export function signalCollection(collection: SyncCollection): SignalCollection {
   if (collection === 'pantryLots' || collection === 'pantryMigration') return 'pantryDetails';
   if (collection === 'cookingLotDeductions') return 'cookingDeductions';
   if ((PURCHASE_COLLECTIONS as readonly string[]).includes(collection)) return 'shoppingItems';
+  if ((PREPARED_COLLECTIONS as readonly string[]).includes(collection)) return 'cookingHistory';
   if (isCookbookCollection(collection)) return 'collections';
   return Object.hasOwn(PERSONAL_KEYS, collection) ? 'settings' : collection as SignalCollection;
 }
@@ -212,6 +218,11 @@ export const userFields = {
   substitutions: { recipeId: id, ingredientIndex: integer(0, MAX_INGREDIENTS - 1), ruleId: id,
     week: weekOrNull, entryId: nullable(id), historyId: nullable(digest) },
   inventoryOperations: { kind: choice(['adjust', 'purchase', 'cook', 'undo-cook', 'import']), fingerprint: digest, stockIds },
+  preparedDishes: { recipeId: nullable(id), name: nullable(text(PREPARED_NAME_LIMIT, 1)), servings: integer(1, MAX_SERVINGS),
+    cookedOn: pantryDate, expiresOn: nullable(pantryDate), storage: choice(PREPARED_STORAGE), cookingId: nullable(text(500, 1)),
+    createdAt: isoTime, updatedAt: isoTime },
+  preparedDishUses: { dishId: id, servings: integer(1, MAX_SERVINGS), kind: choice(PREPARED_USE_KINDS), at: isoTime,
+    week: weekOrNull, entryId: nullable(id), reversed: boolean },
 } as const;
 
 export type UserCollection = keyof typeof userFields;
@@ -289,6 +300,9 @@ export function matchesUserDocument(record: UserRecord): boolean {
     }
     case 'cookingHistory': return (record.data.week === null) === (record.data.entryId === null);
     case 'shoppingTripItems': return (record.data.amount === null) === (record.data.unit === null);
+    case 'preparedDishes': return (record.data.recipeId !== null || record.data.name !== null) &&
+      (record.data.expiresOn === null || record.data.expiresOn >= record.data.cookedOn);
+    case 'preparedDishUses': return (record.data.week === null) === (record.data.entryId === null);
     case 'cookingDeductions': {
       const base = { g: 'g', kg: 'g', ml: 'ml', l: 'ml', pcs: 'piece' };
       return base[record.data.stockUnit] === record.data.unit;

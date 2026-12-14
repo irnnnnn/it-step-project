@@ -15,6 +15,7 @@ import { useUserDataScope } from './UserDataScope';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { canUseLeftover, restoreMenuEntries, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { copyPreviousMenu, isMenuWeek, shiftMenuWeek } from '@/src/lib/menuWeeks';
+import { preparedDishIdFromRef } from '@/src/lib/preparedDishes';
 import { getCookedMenuBatches, newInventoryId } from '@/src/lib/inventoryTransactions';
 import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
 import type { KitchenApplianceId } from '@/src/types/supermarket';
@@ -31,7 +32,7 @@ interface PlannerContextValue extends Omit<PlannerState, 'selectedAppliances'> {
   selectedAppliances: KitchenApplianceId[];
   recipeRestrictions: RecipeRestrictions;
   plannedServings: number;
-  readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan'> & { recipeRestrictions: RecipeRestrictions } | null;
+  readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan' | 'savedMenuWeeks'> & { recipeRestrictions: RecipeRestrictions } | null;
   setActiveStep: PlannerSetter<'activeStep'>;
   markSummaryReached: () => void;
   setDiners: PlannerSetter<'diners'>;
@@ -87,7 +88,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const readPlan = useMemo(() => () => {
     const saved = latest();
     return saved ? { menuEntries: saved.menuEntries, menuWeek: saved.menuWeek, legacyMenuWeek: saved.legacyMenuWeek,
-      usePantryForPlan: saved.usePantryForPlan, recipeRestrictions: enabled ? accountRecipeRestrictions(getRestrictions(saved), food) : getRestrictions(saved) } : null;
+      usePantryForPlan: saved.usePantryForPlan, savedMenuWeeks: saved.savedMenuWeeks, recipeRestrictions: enabled ? accountRecipeRestrictions(getRestrictions(saved), food) : getRestrictions(saved) } : null;
   }, [latest, enabled, food]);
   const { keyFor, storage } = useUserDataScope();
   const cartKey = keyFor(CART_STORAGE_KEY);
@@ -226,8 +227,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           if (existing && cooked?.get(existing.id)?.recipeId === existing.recipeId) return previous;
           const choices = draft.substitutions ?? (existing?.recipeId === draft.recipeId ? existing.substitutions : undefined) ??
             previous.recipeSubstitutions[draft.recipeId];
-          const source = draft.leftoverOf ? previous.menuEntries.find((item) => item.id === draft.leftoverOf) : undefined;
-          if (draft.leftoverOf) {
+          const fromFridge = preparedDishIdFromRef(draft.leftoverOf) !== null;
+          const source = draft.leftoverOf && !fromFridge ? previous.menuEntries.find((item) => item.id === draft.leftoverOf) : undefined;
+          // Portions of a prepared dish are checked against the fridge by the caller and again when the menu is resolved.
+          if (draft.leftoverOf && !fromFridge) {
             if (!source || !canUseLeftover(source, draft)) return previous;
             const otherPortions = previous.menuEntries.reduce((sum, item) =>
               sum + (item.id !== draft.id && item.leftoverOf === source.id && canUseLeftover(source, item) ? item.servings : 0), 0);

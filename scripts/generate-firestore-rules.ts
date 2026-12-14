@@ -29,6 +29,8 @@ const crossChecks: Partial<Record<UserCollection, string>> = {
           : (d.pantryId != null && d.name == null && (d.source == 'store' || (d.week != null && d.checkToken != null))))`,
   cookingHistory: '(d.week == null) == (d.entryId == null)',
   shoppingTripItems: '(d.amount == null) == (d.unit == null)',
+  preparedDishes: '(d.recipeId != null || d.name != null) && (d.expiresOn == null || d.expiresOn >= d.cookedOn)',
+  preparedDishUses: '(d.week == null) == (d.entryId == null)',
   cookingDeductions: `((d.unit == 'g' && d.stockUnit in ['g', 'kg']) || (d.unit == 'ml' && d.stockUnit in ['ml', 'l'])
         || (d.unit == 'piece' && d.stockUnit == 'pcs'))`,
   substitutions: '(d.week == null) == (d.entryId == null) && (d.historyId == null || d.week == null)',

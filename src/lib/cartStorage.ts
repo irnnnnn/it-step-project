@@ -13,6 +13,7 @@ import { restorePantryDetails, type PantryProductDetails } from '@/src/lib/pantr
 import { groupPantryLots, projectLegacyPantryLots, projectPantryLotStock, restorePantryLots, type PantryLots } from '@/src/lib/pantryLots';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
 import { restoreActualPrices, restoreTrips, type ActualPrice, type ShoppingTrip } from '@/src/lib/shoppingTrips';
+import { restorePreparedDishes, restorePreparedUses, type PreparedDish, type PreparedUse } from '@/src/lib/preparedDishes';
 
 export interface CartState {
   selectedStoreId: SupermarketId | null;
@@ -31,6 +32,10 @@ export interface CartState {
   actualPrices: Readonly<Record<string, ActualPrice>>;
   /** Completed shopping trips, newest first. History only: never re-added to pantry stock. */
   shoppingTrips: ShoppingTrip[];
+  /** Cooked food kept for later. Its ingredients were deducted once, by the cooking record. */
+  preparedDishes: PreparedDish[];
+  /** Eaten or written-off portions of prepared dishes. */
+  preparedUses: PreparedUse[];
 }
 
 export const CART_STORAGE_KEY = 'smakota-cart';
@@ -127,7 +132,11 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
     cookingHistory: restoreCookingHistory(saved.cookingHistory),
     actualPrices: restoreActualPrices(saved.actualPrices),
     shoppingTrips: restoreTrips(saved.shoppingTrips),
+    preparedDishes: restorePreparedDishes(saved.preparedDishes),
+    preparedUses: [],
   };
+  const dishIds = new Set(restored.preparedDishes.map(({ id }) => id));
+  restored.preparedUses = restorePreparedUses(saved.preparedUses).filter(({ dishId }) => dishIds.has(dishId));
   const lots = restorePantryLots(saved.pantryLots);
   return lots ? withPantryLots(restored, lots) : restored;
 }
