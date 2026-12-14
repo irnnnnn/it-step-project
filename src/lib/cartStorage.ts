@@ -12,6 +12,7 @@ import type { SupermarketId } from '@/src/types/supermarket';
 import { restorePantryDetails, type PantryProductDetails } from '@/src/lib/pantryDetails';
 import { groupPantryLots, projectLegacyPantryLots, projectPantryLotStock, restorePantryLots, type PantryLots } from '@/src/lib/pantryLots';
 import { isMenuWeek } from '@/src/lib/menuWeeks';
+import { restoreActualPrices, restoreTrips, type ActualPrice, type ShoppingTrip } from '@/src/lib/shoppingTrips';
 
 export interface CartState {
   selectedStoreId: SupermarketId | null;
@@ -26,6 +27,10 @@ export interface CartState {
   unpricedPurchaseChecks: Readonly<Record<string, string>>;
   customItems: CustomShoppingItem[];
   cookingHistory: CookedDish[];
+  /** Actual paid prices of checked lines, keyed by `${source}:${id}` and bound to the check token. */
+  actualPrices: Readonly<Record<string, ActualPrice>>;
+  /** Completed shopping trips, newest first. History only: never re-added to pantry stock. */
+  shoppingTrips: ShoppingTrip[];
 }
 
 export const CART_STORAGE_KEY = 'smakota-cart';
@@ -120,6 +125,8 @@ export function restoreCart(saved: Record<string, unknown>): CartState {
       key.length <= 320 && isMenuWeek(key.split('/')[0]) && isEntityId(token) ? [[key, token] as const] : [])),
     customItems,
     cookingHistory: restoreCookingHistory(saved.cookingHistory),
+    actualPrices: restoreActualPrices(saved.actualPrices),
+    shoppingTrips: restoreTrips(saved.shoppingTrips),
   };
   const lots = restorePantryLots(saved.pantryLots);
   return lots ? withPantryLots(restored, lots) : restored;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useCart } from '@/src/context/CartContext';
@@ -66,7 +66,7 @@ export function CustomShoppingProductForm({ compact = false }: { compact?: boole
   );
 }
 
-export function CustomShoppingProductRow({ item, storeId, compact = false }: { item: CustomShoppingItem; storeId: SupermarketId; compact?: boolean }) {
+export function CustomShoppingProductRow({ item, storeId, compact = false, children }: { item: CustomShoppingItem; storeId: SupermarketId; compact?: boolean; children?: ReactNode }) {
   const { t } = useSettings();
   const { updateCustomItem, removeCustomItem } = useCart();
   const buttonClass = cn(iconClass, compact && 'size-11');
@@ -100,6 +100,7 @@ export function CustomShoppingProductRow({ item, storeId, compact = false }: { i
           <Trash2 className="size-4" aria-hidden="true" />
         </button>}
       </div>
+      {children && <div className="basis-full">{children}</div>}
     </li>
   );
 }

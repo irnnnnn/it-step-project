@@ -174,6 +174,27 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
     quantity: item.quantity, amount: null, unit: null, checked: item.checked,
     checkedQuantity: null, checkedUnit: null, checkedOfferId: null, checkToken: item.checkedId ?? null, basis: null, fulfilled: false,
   } });
+  for (const [key, price] of Object.entries(cart.actualPrices)) {
+    const separator = key.indexOf(':');
+    const source = key.slice(0, separator);
+    if (source !== 'store' && source !== 'custom' && source !== 'unpriced') continue;
+    const localId = key.slice(separator + 1);
+    add({ collection: 'shoppingPurchases', id: await compositeId('price', source, localId), data: {
+      source, localId, checkToken: price.token, basis: price.basis, priceKopecks: price.priceKopecks, totalKopecks: price.totalKopecks,
+    } });
+  }
+  for (const trip of cart.shoppingTrips) {
+    add({ collection: 'shoppingTrips', id: trip.id, data: {
+      completedAt: trip.completedAt, purchasedOn: trip.purchasedOn, store: trip.storeId, itemCount: trip.items.length,
+    } });
+    for (const [position, item] of trip.items.entries()) {
+      add({ collection: 'shoppingTripItems', id: await compositeId('trip', trip.id, position), data: {
+        tripId: trip.id, position, source: item.source, pantryId: item.pantryId, name: item.name, category: item.category,
+        packages: item.packages, amount: item.amount?.value ?? null, unit: item.amount?.unit ?? null,
+        totalKopecks: item.totalKopecks, transferred: item.transferred,
+      } });
+    }
+  }
 
   for (const dish of cart.cookingHistory) {
     const historyId = await compositeId(dish.id);

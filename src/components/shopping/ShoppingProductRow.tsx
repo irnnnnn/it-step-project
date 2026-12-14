@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useCart } from '@/src/context/CartContext';
@@ -16,7 +17,7 @@ import type { SupermarketId } from '@/src/types/supermarket';
 const touchButton = 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[#EDF4EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:hover:bg-[#29362C]';
 const names = new Map(HOME_PANTRY_ITEMS.map(({ id, label }) => [id, label]));
 
-export function ShoppingProductRow({ item, storeId, compact }: { item: ShoppingListItemDetail; storeId: SupermarketId; compact: boolean }) {
+export function ShoppingProductRow({ item, storeId, compact, children }: { item: ShoppingListItemDetail; storeId: SupermarketId; compact: boolean; children?: ReactNode }) {
   const { language, t } = useSettings();
   const { plannedSubstitutes, addItem, setQuantity, removeItem, toggleChecked } = useCart();
   const { product, quantity, lineTotalUah, checked, planned, requested } = item;
@@ -79,6 +80,7 @@ export function ShoppingProductRow({ item, storeId, compact }: { item: ShoppingL
           <Trash2 className="size-4" aria-hidden="true" />
         </button>}
       </div>
+      {children && <div className="basis-full">{children}</div>}
     </li>
   );
 }

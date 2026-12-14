@@ -1,7 +1,7 @@
 import { accountStorageKey, accountStorageLocalKey, createAccountStorage } from './accountStorage';
 import { createUserRepository, SyncConflictError, UserDataError, type SyncSignal, type UserDataFailure } from './repository';
 import type { FirebaseServices } from './client';
-import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, isLotCollection, isCookbookCollection, signalCollection, type SyncCollection } from './userSchema';
+import { ATOMIC_STOCK_LIMIT, SYNC_COLLECTIONS, STOCK_BATCH_LIMIT, matchesUserDocument, isSingletonCollection, isLotCollection, isLateCollection, signalCollection, type SyncCollection } from './userSchema';
 import { userStorage, type UserStorage } from '@/src/lib/localStorage';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
@@ -498,7 +498,7 @@ export class CloudSync {
       const changed = SYNC_COLLECTIONS.filter((name) => !isLotCollection(name) && (!cache.synced ||
         (refreshPantry && (name === 'pantry' || name === 'pantryDetails')) ||
         (name === 'pantry' && !cache.stockRevisions) ||
-        (isCookbookCollection(name) && !cache.loadedCookbookCollections?.includes(name)) ||
+        (isLateCollection(name) && !cache.loadedCookbookCollections?.includes(name)) ||
         (isSingletonCollection(name) && PERSONAL_COLLECTIONS.some((collection) => collection === name) &&
           !Object.hasOwn(cache.cloud, `${name}/main`)) ||
         (signal?.versions[signalCollection(name)] ?? 0) !== (cache.signal?.versions[signalCollection(name)] ?? 0)));
@@ -526,12 +526,13 @@ export class CloudSync {
           after = page.next;
         } while (after && !this.closed);
       };
+      // The cache field keeps its original name so caches written by earlier clients stay readable; it now lists every late collection.
       const loadedCookbookCollections = new Set(cache.loadedCookbookCollections);
       await Promise.all([...changed.map(async (name) => {
-        const firstCookbookRead = isCookbookCollection(name) && !loadedCookbookCollections.has(name);
+        const firstCookbookRead = isLateCollection(name) && !loadedCookbookCollections.has(name);
         try {
           await readCollection(name, firstCookbookRead || (refreshPantry && (name === 'pantry' || name === 'pantryDetails')));
-          if (isCookbookCollection(name)) loadedCookbookCollections.add(name);
+          if (isLateCollection(name)) loadedCookbookCollections.add(name);
         } catch (error) {
           // Deployments with older rules can still synchronize existing collections.
           if (!firstCookbookRead || errorCode(error) !== 'permission-denied') throw error;
@@ -1200,7 +1201,7 @@ function importGroup(record: SyncRecord) {
     case 'pantryDetails': return record.data.ingredientId ? `stock/${record.data.ingredientId}` : '';
     case 'collections': return `collection/${record.id}`;
     case 'collectionRecipes': return `collection/${record.data.collectionId}`;
-    case 'shoppingLists': case 'shoppingItems': return 'shopping';
+    case 'shoppingLists': case 'shoppingItems': case 'shoppingPurchases': case 'shoppingTrips': case 'shoppingTripItems': return 'shopping';
     default: return '';
   }
 }

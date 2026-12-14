@@ -34,7 +34,9 @@ import type { SupermarketId, SupermarketInfo } from '@/src/types/supermarket';
 import { getCookedMenuBatches, inventoryAmount, isInventoryQuantity, newInventoryId, pantryItemIds, previewConsumption, reverseConsumption, reverseLotConsumption,
   type CookedDish, type CookingDraft, type IngredientUse, type PurchaseCandidate, type PurchaseTransfer, type StockDeduction,
 } from '@/src/lib/inventoryTransactions';
-import { getPurchasedItems, getUnpricedPurchaseRows, transferPurchaseLots } from '@/src/lib/purchaseTransfers';
+import { finishShoppingTrip, getPurchasedItems, getUnpricedPurchaseRows, purchaseRefKey, transferPurchaseLots } from '@/src/lib/purchaseTransfers';
+import { lineTotalKopecks, purchaseKey, type ActualPrice, type PriceBasis, type ShoppingTrip } from '@/src/lib/shoppingTrips';
+import { PRODUCT_CATEGORY_EN } from '@/src/data/translations';
 
 import { UserDataError } from '@/src/lib/firebase/userDataError';
 import { sameValue } from '@/src/lib/firebase/syncRecords';
@@ -102,6 +104,16 @@ interface CartContextValue {
   saveCookingFeedback: (id: string, rating: number | null, note: string) => Promise<void>;
   purchasedItems: PurchaseCandidate[];
   transferPurchasedItems: (transfers: PurchaseTransfer[]) => Promise<boolean>;
+  /** Actual paid prices of purchased lines. A price only counts while its line stays checked with the same token. */
+  actualPrices: Readonly<Record<string, ActualPrice>>;
+  setActualPrice: (line: Pick<PurchaseCandidate, 'source' | 'id' | 'token'>, price: { basis: PriceBasis; priceKopecks: number;
+    packages: number | null; amount: PurchaseCandidate['amount'] | null } | null) => Promise<boolean>;
+  shoppingTrips: ShoppingTrip[];
+  /** Finish the trip: transfer chosen food to new lots, record history, and remove finished lines from the list. */
+  finishShopping: (request: { purchasedOn: string | null; transfers: PurchaseTransfer[];
+    skipped: Pick<PurchaseCandidate, 'source' | 'id' | 'token'>[] }) => Promise<'saved' | 'duplicate' | 'stale' | 'failed'>;
+  /** Put the items of a past trip back on the active list. Never changes pantry stock. */
+  repeatTrip: (tripId: string) => Promise<{ added: number; present: number } | null>;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -500,6 +512,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setState((previous) => ({
       ...restoreCart(resetPantry ? { pantryLots: previous.pantryLots ? {} : null } : { pantryLots: previous.pantryLots, pantryStock: previous.pantryStock, pantryDetails: previous.pantryDetails, unmatchedPantryStock: previous.unmatchedPantryStock, recentPantryIds: previous.recentPantryIds, pantryAddCounts: previous.pantryAddCounts }),
       cookingHistory: previous.cookingHistory,
+      shoppingTrips: previous.shoppingTrips,
     }));
   }, [setState]);
 
@@ -618,6 +631,116 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return saved === expected;
   }, [getLatestGroceries, setState, menuWeek, legacyMenuWeek, ensurePantryLots]);
 
+  const getLatestPurchases = useCallback((prev: CartState) => {
+    const projection = getLatestGroceries(prev);
+    if (!projection) return null;
+    const { groceries, pantry, store, entries } = projection;
+    const basket = store ? priceShoppingBasket(store, getBasketNeeds(groceries.needs, entries, pantry), entries) : null;
+    const rows = [...(basket?.priced.values() ?? [])];
+    const unpriced = store && basket ? getUnpricedPurchaseRows(basket.missing, prev.unpricedPurchaseChecks, menuWeek, store.id) : [];
+    return { ...projection, rows, unpriced, purchased: getPurchasedItems(rows, entries, prev.customItems, unpriced) };
+  }, [getLatestGroceries, menuWeek]);
+
+  const setActualPrice = useCallback<CartContextValue['setActualPrice']>(async (line, price) => {
+    const key = purchaseKey(line.source, line.id);
+    const total = price ? lineTotalKopecks(price.basis, price.priceKopecks, price) : null;
+    if (price && total === null) return false;
+    let expected: CartState | undefined;
+    const saved = await setState((prev) => {
+      const latest = getLatestPurchases(prev);
+      const live = latest?.purchased.some((item) => purchaseRefKey(item) === purchaseRefKey(line));
+      if (price && !live) return prev;
+      const actualPrices = { ...prev.actualPrices };
+      if (price && total !== null) actualPrices[key] = { token: line.token, basis: price.basis, priceKopecks: price.priceKopecks, totalKopecks: total };
+      else if (actualPrices[key]?.token === line.token) delete actualPrices[key];
+      else return prev;
+      expected = { ...prev, actualPrices };
+      return expected;
+    });
+    return saved === expected;
+  }, [getLatestPurchases, setState]);
+
+  const finishShopping = useCallback<CartContextValue['finishShopping']>(async ({ purchasedOn, transfers, skipped }) => {
+    const finished = [...transfers, ...skipped];
+    if (!finished.length) return 'failed';
+    const lotIds = await Promise.all(transfers.map(async ({ source, id, token }) =>
+      `purchase-${await stableDigest(JSON.stringify([source, id, token]))}`));
+    // The same set of checked purchases always produces the same trip, so a repeated or replayed finish is recognised.
+    const tripId = await stableDigest(JSON.stringify(['trip', ...finished.map(purchaseRefKey).sort()]));
+    if (transfers.length) {
+      // A deleted lot id stays archived in the cloud and cannot be created again, so it also counts as transferred.
+      if (cloud?.knownPantryLotIds(lotIds).length) return 'duplicate';
+      if (!(await ensurePantryLots().catch(() => false))) return 'failed';
+    }
+    let outcome: 'duplicate' | 'stale' | undefined;
+    let expected: CartState | undefined;
+    const saved = await setState((prev) => {
+      const latest = getLatestPurchases(prev);
+      if (!latest) {
+        outcome = 'stale';
+        return prev;
+      }
+      const result = finishShoppingTrip({ lots: prev.pantryLots, entries: latest.entries, customItems: prev.customItems,
+        prices: prev.actualPrices, trips: prev.shoppingTrips, purchased: latest.purchased, rows: latest.rows, unpriced: latest.unpriced,
+        usePantry: latest.usePantry, transfers, skipped, lotIds, tripId, purchasedOn, storeId: latest.store?.id ?? null, now: new Date() });
+      if (result === 'duplicate' || !result) {
+        outcome = result ?? 'stale';
+        return prev;
+      }
+      const finishedUnpriced = new Set(result.finishedUnpriced);
+      let next: CartState = { ...prev, customItems: result.customItems, actualPrices: result.actualPrices, shoppingTrips: result.shoppingTrips,
+        unpricedPurchaseChecks: Object.fromEntries(Object.entries(prev.unpricedPurchaseChecks).filter(([id]) => !finishedUnpriced.has(id))),
+        recentPantryIds: transfers.length ? rememberPantryItems(prev.recentPantryIds, transfers.map(({ pantryId }) => pantryId)) : prev.recentPantryIds };
+      if (transfers.length && result.pantryLots) next = withPantryLots(next, result.pantryLots);
+      for (const id of new Set([...result.finishedStore, ...result.fulfilled])) {
+        next = setWeekCartEntry(next, menuWeek, legacyMenuWeek, id, result.entries[id],
+          Boolean(result.fulfilled.has(id) || result.entries[id]?.basis || prev.weeklyEntries[menuWeek]?.[id]));
+      }
+      expected = next;
+      return next;
+    }, false, transfers.length ? 'purchase' : undefined);
+    if (outcome) return outcome;
+    return saved === expected ? 'saved' : 'failed';
+  }, [cloud, ensurePantryLots, getLatestPurchases, setState, menuWeek, legacyMenuWeek]);
+
+  const repeatTrip = useCallback<CartContextValue['repeatTrip']>(async (tripId) => {
+    let counts: { added: number; present: number } | null = null;
+    await setState((prev) => {
+      const trip = prev.shoppingTrips.find(({ id }) => id === tripId);
+      const latest = getLatestPurchases(prev);
+      if (!trip || !latest) return prev;
+      const onList = new Set([...latest.rows.map(({ product }) => product.pantryMatchId), ...latest.unpriced.map(({ pantryId }) => pantryId)]);
+      const customNames = new Set(prev.customItems.map(({ name }) => name.toLocaleLowerCase('uk')));
+      let next = prev;
+      let added = 0;
+      let present = 0;
+      for (const item of trip.items) {
+        const product = item.pantryId ? latest.store?.products.find(({ pantryMatchId }) => pantryMatchId === item.pantryId) : undefined;
+        if ((item.pantryId && onList.has(item.pantryId)) || customNames.has(item.name.toLocaleLowerCase('uk'))) {
+          present++;
+          continue;
+        }
+        if (product && item.source === 'store') {
+          const updated = updateProductQuantity(next, product.id, (current) => current + (item.packages ?? 1));
+          if (updated !== next) {
+            next = updated;
+            added++;
+            continue;
+          }
+        }
+        const category = item.category && (Object.hasOwn(PRODUCT_CATEGORY_EN, item.category) || item.category === 'Заморожені продукти')
+          ? item.category as CustomShoppingItem['category'] : 'Інше';
+        next = { ...next, customItems: [...next.customItems, { id: newInventoryId(), name: item.name, category,
+          quantity: item.packages ?? 1, checked: false }] };
+        customNames.add(item.name.toLocaleLowerCase('uk'));
+        added++;
+      }
+      counts = { added, present };
+      return next;
+    });
+    return counts;
+  }, [getLatestPurchases, setState, updateProductQuantity]);
+
   const totalItemsCount = [...cartItems, ...customItems].reduce((sum, item) => sum + item.quantity, 0);
   const subtotalUah = sumShoppingPrices(cartItems);
   const basketMissing = activeProjection?.missing.length ?? 0;
@@ -628,6 +751,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     addItem, addRecipePurchases, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, preparedMenuBatches, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,
+    actualPrices: state.actualPrices, setActualPrice, shoppingTrips: state.shoppingTrips, finishShopping, repeatTrip,
   }), [
     selectedStoreId, setSelectedStoreId, selectedStore, pantryStock, pantryLots, pantryLotGroups, usableStock, currentPantry, ensurePantryLots, savePantryLot, removePantryLot, importReceiptLots, pantryDay, pantryDetails, setPantryDetails, planningPantryStock, datedPlanningPantry, unmatchedPantryStock, recentPantryIds, pantryAddCounts, addPantryItems,
     setPantryStock, clearPantry, cartItems, totalItemsCount, subtotalUah, budgetBasket, shoppingFinance, unpricedPurchaseRows, toggleUnpricedPurchase,
@@ -635,6 +759,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     addItem, addRecipePurchases, setQuantity, removeItem, toggleChecked, clearCart, resetShoppingSetup, customItems, addCustomItem, updateCustomItem, removeCustomItem,
     storeComparison, basketMissing, missingBasketLabels,
     cookingHistory, preparedMenuBatches, recordCooking, undoCookingDeduction, saveCookingFeedback, purchasedItems, transferPurchasedItems,
+    state.actualPrices, setActualPrice, state.shoppingTrips, finishShopping, repeatTrip,
   ]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
