@@ -47,7 +47,7 @@ export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
 
   function restoreFocus() {
     const trigger = dialogTrigger.current;
-    (trigger?.isConnected && trigger.getClientRects().length ? trigger : addButton.current)?.focus();
+    (trigger?.isConnected && trigger.getClientRects().length ? trigger : addButton.current)?.focus({ preventScroll: true });
   }
 
   function openAdd(trigger: HTMLButtonElement) {
@@ -169,8 +169,6 @@ export function HomePantryStep({ onBack, onNext }: HomePantryStepProps) {
         onClose={() => setLotProduct(undefined)} restoreFocus={restoreFocus} />}
       {adding && <PantryAddDialog onClose={() => setAdding(false)} restoreFocus={restoreFocus} onAdded={(count) => {
         setAdding(false);
-        setClarifying(false);
-        setCollapsed([]);
         setAnnouncement(count ? t(`Додано до запасів · ${count}`, `Added to your pantry · ${count}`)
           : t('Вибрані продукти вже у запасах.', 'The selected ingredients are already in your pantry.'));
       }} />}

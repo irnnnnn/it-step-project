@@ -83,7 +83,7 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
 
   function restoreFocus() {
     const trigger = dialogTrigger.current;
-    (trigger?.isConnected ? trigger : addButton.current)?.focus();
+    (trigger?.isConnected ? trigger : addButton.current)?.focus({ preventScroll: true });
   }
 
   async function remove(id: string) {
@@ -252,8 +252,6 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
       {adding && <PantryAddDialog onClose={() => setAdding(false)} restoreFocus={restoreFocus} onAdded={(count) => {
         setAdding(false);
         setAddedCount(count);
-        updateSearch('');
-        setCollapsed([]);
       }} />}
       {clearing && <PantryClearDialog onClose={() => setClearing(false)} restoreFocus={restoreFocus} onCleared={() => {
         dialogTrigger.current = addButton.current;
