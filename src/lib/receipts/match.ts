@@ -39,7 +39,7 @@ const ABBREVIATIONS: Readonly<Record<string, string>> = {
 
 /** Words that describe the sale, not the product: weight, grade, packaging, brand markers. */
 const SALE_WORDS = new Set([
-  'ваг', 'вагова', 'ваговий', 'вагове', 'вагові', 'вагов', 'на', 'вагу', 'фас', 'фасов', 'фасована', 'фасований', 'уп', 'упак', 'пак',
+  'ваг', 'вагова', 'ваговий', 'вагове', 'вагові', 'вагов', 'ваі', 'ват', 'на', 'вагу', 'фас', 'фасов', 'фасована', 'фасований', 'уп', 'упак', 'пак',
   'пет', 'пл', 'пляш', 'бут', 'ст', 'б', 'с0', 'с1', 'с2', 'св', 'сі', 'тм', 'тов', 'гр', 'г', 'кг', 'мл', 'л', 'шт', 'kg', 'g', 'ml', 'l', 'pcs',
   'сітка', 'сітці', 'пакет', 'лоток', 'лотку', 'акція', 'мита', 'митий', 'мита', 'гладкі', 'ріпчаста', 'weight', 'loose', 'pack',
 ]);
@@ -187,6 +187,10 @@ export function receiptReviewMatch(line: Pick<ReceiptLine, 'name' | 'uncertain' 
   const match = matchReceiptName(line.name);
   const lowConfidence = line.confidence !== undefined && line.confidence < RECEIPT_OCR_REVIEW_THRESHOLD;
   return { ...match, ingredientId: lowConfidence || line.uncertain.includes('name') ? null : match.ingredientId, lowConfidence };
+}
+
+export function preselectReceiptLine(line: ReceiptLine, { ingredientId }: ReceiptMatch = receiptReviewMatch(line)) {
+  return ingredientId !== null && receiptStock(line) !== null && line.uncertain.length === 0;
 }
 
 export interface ReceiptStock { quantity: number; unit: PantryUnit }

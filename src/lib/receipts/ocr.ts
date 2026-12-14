@@ -4,8 +4,8 @@
 // when the user starts recognition, so it does not add to the app's start-up bundle.
 
 import { OCR_BASE, OCR_WORKER_PATH } from './assetPaths';
-import { prepareReceiptImage, type OcrProfile, type Rotation } from './imagePreparation';
-import { orderReceiptLines, type OcrLine } from './ocrLayout';
+import { prepareReceiptPages, type OcrProfile, type Rotation } from './imagePreparation';
+import { mergeReceiptPages, orderReceiptLines, type LocatedLine, type OcrLine } from './ocrLayout';
 export type { OcrProfile, Rotation } from './imagePreparation';
 export const RECEIPT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 /** Phone photos are 2–8 MB; anything larger is not a receipt photo we can process comfortably on a phone. */
@@ -73,29 +73,33 @@ export async function recognizeReceiptImage(
   if (signal?.aborted) throw cancelled();
   if (typeof WebAssembly !== 'object' || typeof Worker !== 'function') throw new OcrError('engine');
   onProgress?.({ stage: 'preparing', progress: 0 });
-  const canvas = await prepareReceiptImage(image, rotation, profile).catch((cause: unknown) => { throw new OcrError('image', { cause }); });
-  if (signal?.aborted) throw cancelled();
-  onProgress?.({ stage: 'loading', progress: 0 });
-
-  const { default: { createWorker, OEM, PSM } } = await import('@/vendor/ocr/tesseract.esm.min.js');
-  if (signal?.aborted) throw cancelled();
-  let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
+  const prepared = await prepareReceiptPages(image, rotation, profile).catch((cause: unknown) => { throw new OcrError('image', { cause }); });
+  let canvas: HTMLCanvasElement | undefined;
+  let worker: import('@/vendor/ocr/tesseract.esm.min.js').TesseractWorker | undefined;
   let finished = false;
   let rejectCancelled: (error: OcrError) => void;
   const cancellation = new Promise<never>((_, reject) => { rejectCancelled = reject; });
+  void cancellation.catch(() => undefined);
   const abort = () => rejectCancelled(cancelled());
   signal?.addEventListener('abort', abort, { once: true });
   try {
+    if (signal?.aborted) throw cancelled();
+    if (signal?.aborted) throw cancelled();
+    onProgress?.({ stage: 'loading', progress: 0 });
+    const { default: { createWorker, OEM, PSM } } = await import('@/vendor/ocr/tesseract.esm.min.js');
+    if (signal?.aborted) throw cancelled();
     let failed: ((error: unknown) => void) | undefined;
     const crashed = new Promise<never>((_, reject) => { failed = reject; });
     crashed.catch(() => undefined);
+    let part = 0;
+    const partCount = prepared.pages.length;
     const loading = createWorker(['ukr', 'eng'], OEM.LSTM_ONLY, {
       workerPath: OCR_WORKER_PATH, corePath: corePath(), langPath: OCR_BASE.replace(/\/$/u, ''),
       workerBlobURL: false, gzip: true, cacheMethod: 'write',
       errorHandler: (error: unknown) => failed?.(error),
       logger: ({ status, progress }) => {
         if (finished || signal?.aborted) return;
-        if (status === 'recognizing text') onProgress?.({ stage: 'recognizing', progress });
+        if (status === 'recognizing text') onProgress?.({ stage: 'recognizing', progress: (part + progress) / partCount });
         else onProgress?.({ stage: 'loading', progress: Number.isFinite(progress) ? progress : 0 });
       },
     }).then((instance) => {
@@ -103,17 +107,33 @@ export async function recognizeReceiptImage(
       return instance;
     });
     worker = await within(Promise.race([cancellation, crashed, loading]), LOAD_TIMEOUT_MS);
-    const recognizing = worker.setParameters({ tessedit_pageseg_mode: profile === 'faded' ? PSM.SINGLE_COLUMN : PSM.SINGLE_BLOCK,
-      preserve_interword_spaces: '1', user_defined_dpi: '300' }).then(() => {
-      if (finished) throw cancelled();
-      return worker!.recognize(canvas, {}, { text: true, blocks: true });
-    });
-    const { data } = await within(Promise.race([cancellation, crashed, recognizing]), RECOGNITION_TIMEOUT_MS);
-    const fragments = (data.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines));
-    const lines = fragments.every(({ bbox }) => bbox) ? orderReceiptLines(fragments) : [];
-    if (!data.text.trim()) throw new OcrError('empty');
-    const text = lines.length ? lines.map((line) => line.text).join('\n') : data.text;
-    return { text, confidence: Math.round(data.confidence), lines, durationMs: Math.round(performance.now() - started) };
+    const setParameters = worker.setParameters({ tessedit_pageseg_mode: profile === 'faded' ? PSM.SINGLE_COLUMN : PSM.SINGLE_BLOCK,
+      preserve_interword_spaces: '1', user_defined_dpi: '300' });
+    await within(Promise.race([cancellation, crashed, setParameters]), RECOGNITION_TIMEOUT_MS);
+    const getLines = (blocks: Awaited<ReturnType<NonNullable<typeof worker>['recognize']>>['data']['blocks']) =>
+      (blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines));
+    const recognize = (source: HTMLCanvasElement) => within(Promise.race([cancellation, crashed,
+      worker!.recognize(source, {}, { text: true, blocks: true })]), RECOGNITION_TIMEOUT_MS);
+    const pages: Array<{ from: number; to: number; offset: number; lines: LocatedLine[] }> = [];
+    const fallback: string[] = [];
+    let combinedConfidence = 0;
+    for (const { render, from, to, offset } of prepared.pages) {
+      if (signal?.aborted) throw cancelled();
+      canvas = render();
+      const { data } = await recognize(canvas);
+      canvas.width = canvas.height = 0;
+      canvas = undefined;
+      pages.push({ from, to, offset, lines: getLines(data.blocks).filter(({ bbox }) => bbox) });
+      fallback.push(data.text);
+      combinedConfidence += data.confidence;
+      part++;
+    }
+    const hasGeometry = !pages.some((page, index) => !page.lines.length && fallback[index].trim());
+    const lines = !hasGeometry ? [] : pages.length === 1 ? orderReceiptLines(pages[0].lines) : mergeReceiptPages(pages);
+    const text = lines.length ? lines.map((line) => line.text).join('\n') : fallback.join('\n');
+    const confidence = combinedConfidence / partCount;
+    if (!text.trim()) throw new OcrError('empty');
+    return { text, confidence: Math.round(confidence), lines, durationMs: Math.round(performance.now() - started) };
   } catch (error) {
     if (error instanceof OcrError) throw error;
     if (signal?.aborted) throw cancelled();
@@ -125,6 +145,7 @@ export async function recognizeReceiptImage(
     finished = true;
     signal?.removeEventListener('abort', abort);
     await worker?.terminate().catch(() => undefined);
-    canvas.width = canvas.height = 0;
+    if (canvas) canvas.width = canvas.height = 0;
+    prepared.close();
   }
 }

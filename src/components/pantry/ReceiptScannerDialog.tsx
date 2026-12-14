@@ -14,10 +14,9 @@ import { normalizeStock } from '@/src/lib/measurementUnits';
 import { searchPantryItems } from '@/src/lib/pantryCatalog';
 import type { PantryLot } from '@/src/lib/pantryLots';
 import { parseReceiptText, type ParsedReceipt, type ReceiptField } from '@/src/lib/receipts/parse';
-import { RECEIPT_OCR_REVIEW_THRESHOLD, receiptReviewMatch, receiptStock, type ReceiptCandidate, type ReceiptMatchKind } from '@/src/lib/receipts/match';
+import { RECEIPT_OCR_REVIEW_THRESHOLD, preselectReceiptLine, receiptReviewMatch, receiptStock, type ReceiptCandidate, type ReceiptMatchKind } from '@/src/lib/receipts/match';
 import { buildReceiptLots, isValidReceiptDraft, receiptAcquiredOn, receiptFingerprint, type ReceiptImportDraft } from '@/src/lib/receipts/importPlan';
 import { checkReceiptImage, OcrError, recognizeReceiptImage, type OcrProfile, type OcrProgress, type Rotation } from '@/src/lib/receipts/ocr';
-import type { OcrLine } from '@/src/lib/receipts/ocrLayout';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
@@ -26,6 +25,18 @@ import { cn } from '@/src/lib/utils';
 
 type Step = 'upload' | 'recognizing' | 'review' | 'confirm' | 'result';
 const STEPS: readonly Step[] = ['upload', 'recognizing', 'review', 'confirm', 'result'];
+
+// The caller supplies this only when the authorized server transport is available. The adapter
+// validates the route's structured response and converts it to the shared review contract.
+export type ReceiptAiRecognition = (request: {
+  photo: File;
+  language: 'uk' | 'en';
+  rotation: Rotation;
+  signal: AbortSignal;
+  onProgress: (progress: OcrProgress) => void;
+}) => Promise<ParsedReceipt>;
+
+type ReviewPass = { profile: OcrProfile; source: 'local' | 'ai'; compare: boolean };
 
 interface Row {
   key: string;
@@ -58,7 +69,7 @@ function rowsFrom(receipt: ParsedReceipt): Row[] {
     if (!stock && !uncertain.includes('quantity')) uncertain.push('quantity');
     return {
       key: line.key, manual: false, name: line.name, printedName: line.name,
-      selected: match.ingredientId !== null && stock !== null && !uncertain.includes('quantity') && !uncertain.includes('total'),
+      selected: preselectReceiptLine(line, match),
       ingredientId: match.ingredientId, candidates: match.candidates, match: match.kind,
       quantity: stock ? String(stock.quantity) : '', unit: stock?.unit ?? 'pcs',
       unknownQuantity: false, lowConfidence: match.lowConfidence,
@@ -73,10 +84,11 @@ function draftOf(row: Row): ReceiptImportDraft {
     unit: row.unknownQuantity ? null : row.unit, expiresOn: row.expiresOn || null };
 }
 
-export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
+export function ReceiptScannerDialog({ onClose, restoreFocus, onImported, recognizeWithAi }: {
   onClose: () => void;
   restoreFocus: () => void;
   onImported: (count: number) => void;
+  recognizeWithAi?: ReceiptAiRecognition;
 }) {
   const { language, t } = useSettings();
   const { pantryLotGroups, importReceiptLots } = useCart();
@@ -92,7 +104,9 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
   const [ocrConfidence, setOcrConfidence] = useState<number | null>(null);
   const [profile, setProfile] = useState<OcrProfile>('document');
   const [attempted, setAttempted] = useState(false);
-  const [retryResult, setRetryResult] = useState<{ receipt: ParsedReceipt; confidence: number; profile: OcrProfile } | null>(null);
+  const [retryResult, setRetryResult] = useState<{ receipt: ParsedReceipt; confidence: number | null; pass: ReviewPass } | null>(null);
+  const [aiConsent, setAiConsent] = useState(false);
+  const [aiDraft, setAiDraft] = useState(false);
   const [search, setSearch] = useState<{ key: string; query: string } | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [purchasedOn, setPurchasedOn] = useState('');
@@ -133,10 +147,14 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     setPreview(URL.createObjectURL(next));
   }
 
-  function adopt(parsed: ParsedReceipt, confidence: number | null) {
+  function adopt(parsed: ParsedReceipt, confidence: number | null, pass?: ReviewPass) {
+    const isAi = pass?.source === 'ai';
     setReceipt(parsed);
     setOcrConfidence(confidence);
-    setRows(rowsFrom(parsed));
+    setAiDraft(isAi);
+    if (pass?.source === 'local') setProfile(pass.profile);
+    const nextRows = rowsFrom(parsed);
+    setRows(isAi ? nextRows.map((row) => ({ ...row, selected: false })) : nextRows);
     setPurchasedOn(receiptAcquiredOn(parsed.purchasedOn, today) ?? '');
     setProblem(null);
     setRetryResult(null);
@@ -144,24 +162,25 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     setStep('review');
   }
 
-  function review(input: string | readonly OcrLine[], confidence: number | null, retryProfile?: OcrProfile) {
-    const parsed = parseReceiptText(input);
+  function review(parsed: ParsedReceipt, confidence: number | null, pass?: ReviewPass) {
     if (!parsed.lines.length) {
-      setProblem(confidence === null
+      setProblem(!pass
         ? ['У тексті не знайдено покупок. Перевірте, що вставлено рядки товарів із сумами.', 'No purchases were found in the text. Make sure it contains item lines with amounts.']
         : ['На фото не вдалося знайти покупки. Сфотографуйте чек ближче, рівно й при доброму світлі або вставте текст.', 'No purchases were found in the photo. Take a closer, straight, well-lit photo or paste the text.']);
-      setStep(retryProfile ? 'review' : 'upload');
+      setStep(pass?.compare ? 'review' : 'upload');
       return;
     }
-    if (retryProfile && confidence !== null) {
-      setRetryResult({ receipt: parsed, confidence, profile: retryProfile });
+    if (pass?.compare) {
+      setRetryResult({ receipt: parsed, confidence, pass });
       setStep('review');
-    } else adopt(parsed, confidence);
+    } else adopt(parsed, confidence, pass);
   }
 
-  async function recognize(nextProfile: OcrProfile = 'document') {
+  async function recognize(nextProfile: OcrProfile = 'document', source: ReviewPass['source'] = 'local') {
     if (!file || abort.current) return;
-    const compare = receipt !== null;
+    if (source === 'ai' && (!recognizeWithAi || !aiConsent)) return;
+    const pass = { profile: nextProfile, source, compare: receipt !== null };
+    setAiConsent(false);
     setProblem(null);
     setRetryResult(null);
     setAttempted(true);
@@ -170,22 +189,25 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     const controller = new AbortController();
     abort.current = controller;
     try {
-      const result = await recognizeReceiptImage(file, { rotation, profile: nextProfile, signal: controller.signal,
-        onProgress: (next) => { if (!controller.signal.aborted) setProgress(next); } });
+      const onProgress = (next: OcrProgress) => { if (!controller.signal.aborted) setProgress(next); };
+      if (source === 'ai' && recognizeWithAi) {
+        const parsed = await recognizeWithAi({ photo: file, language, rotation, signal: controller.signal, onProgress });
+        if (!controller.signal.aborted) review(parsed, null, pass);
+        return;
+      }
+      const result = await recognizeReceiptImage(file, { rotation, profile: nextProfile, signal: controller.signal, onProgress });
       const lines = result.lines.length ? result.lines : result.text.split(/\r?\n/u)
         .map((text) => ({ text, confidence: result.confidence }));
-      if (!controller.signal.aborted) {
-        if (!compare) setProfile(nextProfile);
-        review(lines, result.confidence, compare ? nextProfile : undefined);
-      }
+      if (!controller.signal.aborted) review(parseReceiptText(lines), result.confidence, pass);
     } catch (error) {
       if (controller.signal.aborted) return;
       const reason = error instanceof OcrError ? error.reason : 'engine';
-      setProblem(reason === 'blocked' ? ['Розпізнавання фото вимкнене налаштуваннями безпеки цього сайту. Вставте текст чека — він обробляється так само.', 'Photo recognition is switched off by this site’s security settings. Paste the receipt text instead — it is processed the same way.']
+      setProblem(source === 'ai' ? ['ШІ-розпізнавання недоступне. Можна продовжити локальну перевірку.', 'AI recognition is unavailable. You can continue the local review.']
+        : reason === 'blocked' ? ['Розпізнавання фото вимкнене налаштуваннями безпеки цього сайту. Вставте текст чека — він обробляється так само.', 'Photo recognition is switched off by this site’s security settings. Paste the receipt text instead — it is processed the same way.']
         : reason === 'image' ? ['Не вдалося відкрити зображення. Спробуйте інше фото.', 'The image could not be opened. Try another photo.']
         : reason === 'empty' ? ['На фото не знайдено тексту. Сфотографуйте чек ближче або поверніть зображення.', 'No text was found. Take a closer photo or rotate the image.']
           : ['Не вдалося запустити розпізнавання на цьому пристрої. Перевірте з’єднання для першого завантаження або вставте текст чека.', 'Recognition could not start on this device. Check the connection for the first download or paste the receipt text.']);
-      setStep(compare ? 'review' : 'upload');
+      setStep(pass.compare ? 'review' : 'upload');
     } finally {
       if (abort.current === controller) abort.current = null;
     }
@@ -250,6 +272,8 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     setSearch(null);
     setProfile('document');
     setAttempted(false);
+    setAiDraft(false);
+    setAiConsent(false);
     setProblem(null);
     setStep('upload');
   }
@@ -265,6 +289,8 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
   const amount = (row: Pick<Row, 'quantity' | 'unit' | 'unknownQuantity'>) => row.unknownQuantity ? unknownAmount
     : `${formatPantryQuantity(number(row.quantity), language)} ${PANTRY_UNITS[row.unit][language]}`;
   const productName = (row: Row) => row.ingredientId ? labelOf(row.ingredientId) : row.name;
+  const canOfferAi = recognizeWithAi && file && attempted && !retryResult &&
+    (step === 'upload' || (step === 'review' && !aiDraft && (problem || receipt?.warnings.includes('total-mismatch') || rows.some((row) => row.lowConfidence))));
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
@@ -275,7 +301,9 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
           <div className="space-y-2 pr-12">
             <DialogTitle ref={heading} tabIndex={-1} className="focus:outline-none">{t('Сканувати чек', 'Scan a receipt')}</DialogTitle>
             <DialogDescription id="receipt-scanner-description">
-              {t('Фото обробляється лише на цьому пристрої: його не надсилаємо й не зберігаємо. Запаси зміняться тільки після вашого підтвердження.',
+              {recognizeWithAi ? t('Локальне розпізнавання обробляє фото на цьому пристрої. Надіслати його для ШІ-розпізнавання можна лише за вашою згодою.',
+                'Local recognition processes the photo on your device. Sending it for AI recognition requires your consent.')
+                : t('Фото обробляється лише на цьому пристрої: його не надсилаємо й не зберігаємо. Запаси зміняться тільки після вашого підтвердження.',
                 'The photo is processed only on this device: it is not uploaded or stored. Your pantry changes only after you confirm.')}
             </DialogDescription>
           </div>
@@ -290,6 +318,17 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
           </ol>
 
           {problem && <p role="alert" className="rounded-xl bg-[#FBEDEA] px-3 py-2 text-sm text-[#8E4234] dark:bg-[#3A2522] dark:text-[#F0A698]">{t(...problem)}</p>}
+
+          {canOfferAi && (aiConsent ? <section className="space-y-2 rounded-2xl border border-[#D2DDD4] p-3 text-sm dark:border-[#3A4B3E]">
+            <p>{t('Ваше фото буде надіслано на ШІ-розпізнавання. Запит використає AI-квоту. Перевірте, чи на фото немає даних, якими ви не хочете ділитися.',
+              'Your photo will be sent for AI recognition. This uses your AI quota. Check the photo for information you do not want to share.')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setAiConsent(false)}>{t('Продовжити локально', 'Continue locally')}</Button>
+              <Button type="button" size="sm" onClick={() => { void recognize('document', 'ai'); }}>{t('Погоджуюсь надіслати фото', 'I agree to send the photo')}</Button>
+            </div>
+          </section> : <Button type="button" variant="outline" size="sm" onClick={() => setAiConsent(true)}>
+            {t('Спробувати розпізнавання за допомогою ШІ', 'Try AI recognition')}
+          </Button>)}
 
           {step === 'upload' && <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
@@ -330,7 +369,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
                 <textarea value={pasted} onChange={(event) => setPasted(event.target.value)} rows={7} maxLength={20000}
                   aria-label={t('Текст чека', 'Receipt text')} className={cn(field, 'py-2 font-mono')}
                   placeholder={t('Наприклад: МОЛОКО 2,5% 900Г   38,90', 'For example: MILK 2.5% 900G   38.90')} />
-                <Button type="button" variant="secondary" size="sm" disabled={!pasted.trim()} onClick={() => review(pasted, null)}>
+                <Button type="button" variant="secondary" size="sm" disabled={!pasted.trim()} onClick={() => review(parseReceiptText(pasted), null)}>
                   {t('Розібрати текст', 'Read the text')}
                 </Button>
               </div>
@@ -350,6 +389,8 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
           </div>}
 
           {step === 'review' && receipt && <div className="space-y-4">
+            {aiDraft && <p className={warn}>{t('Результат ШІ. Звірте з чеком і відмітьте кожен товар, який хочете додати.',
+              'AI result. Compare it with the receipt and select each item you want to add.')}</p>}
             <div className="grid gap-2 rounded-2xl bg-[#EDF4EE]/60 p-3 text-sm dark:bg-[#202A22] sm:grid-cols-3">
               <p><span className="block text-xs text-muted-foreground">{t('Магазин', 'Store')}</span>{receipt.store?.name ?? t('Не визначено', 'Not detected')}</p>
               <label className="block">
@@ -371,7 +412,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
             {ocrConfidence !== null && ocrConfidence < RECEIPT_OCR_REVIEW_THRESHOLD && <p className={warn}>
               {t('Фото прочитано з низькою впевненістю. Уважно перевірте назви й кількості.', 'The photo was read with low confidence. Check names and amounts carefully.')}
             </p>}
-            {ocrConfidence !== null && file && !retryResult && <Button type="button" variant="outline" size="sm"
+            {(ocrConfidence !== null || aiDraft) && file && !retryResult && <Button type="button" variant="outline" size="sm"
               onClick={() => { void recognize(profile === 'document' ? 'faded' : 'document'); }}>
               {t('Повторити локально', 'Retry locally')}
             </Button>}
@@ -383,10 +424,9 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setRetryResult(null)}>{t('Зберегти поточні правки', 'Keep current edits')}</Button>
-                <Button type="button" size="sm" onClick={() => {
-                  setProfile(retryResult.profile);
-                  adopt(retryResult.receipt, retryResult.confidence);
-                }}>{t('Замінити результат і правки', 'Replace scan and edits')}</Button>
+                <Button type="button" size="sm" onClick={() => adopt(retryResult.receipt, retryResult.confidence, retryResult.pass)}>
+                  {t('Замінити результат і правки', 'Replace scan and edits')}
+                </Button>
               </div>
             </div>}
             <p className="text-xs text-muted-foreground">{t('Ціни потрібні лише для перевірки: їх не зберігаємо в запасах і не використовуємо для каталогу цін. Терміни придатності не вигадуємо — вкажіть їх, якщо знаєте.',

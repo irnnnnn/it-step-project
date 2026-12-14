@@ -5,6 +5,8 @@ import express from 'express';
 import { chromium, expect, webkit } from 'playwright/test';
 import { createAssistantApp } from '../../server/assistant.ts';
 import { OCR_BASE, OCR_WORKER_PATH } from '../../src/lib/receipts/assetPaths.ts';
+import { receiptPhotoSample, renderReceiptPhoto } from '../receipts/receiptPhotoSamples.mjs';
+import { matchReceiptRows } from '../receipts/receiptPhotoScoring.mjs';
 
 const text = readFileSync('tests/fixtures/receipts/adjustment-style.txt', 'utf8');
 const dist = resolve(process.env.SMAKOTA_AUDIT_DIST ?? 'dist');
@@ -115,6 +117,29 @@ try {
       assert.ok(ocrRequests.some(([, filename]) => filename.endsWith('.wasm')), 'local WASM was fetched');
       assert.deepEqual(external, []);
       console.log(`${engine.name()}: production receipt JPEG recognized locally, corrections excluded, four lots saved once.`);
+
+      await dialog.getByRole('button', { name: 'Готово' }).click();
+      const sample = receiptPhotoSample('silpo');
+      const photo = await page.evaluate(renderReceiptPhoto, { sample, condition: 'angled' });
+      await open.click();
+      await dialog.getByTestId('receipt-file').setInputFiles({ name: 'long-receipt.jpg', mimeType: 'image/jpeg',
+        buffer: Buffer.from(photo.encoded.split(',')[1], 'base64') });
+      await dialog.getByRole('button', { name: 'Розпізнати чек' }).click();
+      await expect(list).toBeVisible({ timeout: 90_000 });
+      const products = await list.getByRole('listitem').evaluateAll((rows) => rows.map((row) => ({
+        name: row.querySelector('input[aria-label^="Назва ·"]')?.value ?? '',
+        product: row.querySelector('select[aria-label^="Продукт у запасах ·"]')?.value ?? null,
+        total: Number(row.querySelector('input[aria-label^="Сума, ₴ ·"]')?.value),
+        auto: row.querySelector('input[aria-label^="Додати до запасів ·"]')?.checked === true,
+      })));
+      const aligned = matchReceiptRows(sample.gold, products);
+      assert.ok(aligned.length >= Math.ceil(sample.gold.length * 0.9), `${aligned.length}/${sample.gold.length} long receipt items recognized`);
+      const expectedByIndex = new Map(aligned.map(({ target, found }) => [found, sample.gold[target].product]));
+      assert.ok(products.every((item, index) => !item.auto || item.product === expectedByIndex.get(index)), 'no incorrect products preselected');
+      await expect(dialog.getByRole('button', { name: 'Спробувати розпізнавання за допомогою ШІ' })).toHaveCount(0);
+      assert.equal((await lots()).length, 4, 'reviewing an additional image never creates pantry lots');
+      assert.deepEqual(external, []);
+      console.log(`${engine.name()}: ${aligned.length}/${sample.gold.length} items on the long angled JPEG, no erroneous preselection or network upload.`);
     } finally { await browser.close(); }
   }
 } finally {
