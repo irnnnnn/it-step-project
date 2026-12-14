@@ -29,7 +29,11 @@ const item = (overrides = {}) => ({
   alternatives: [], photos: [0], ...overrides,
 });
 /** The exact error object @google/genai throws for a non-OK HTTP answer. */
-const apiError = (status, word, message = 'private provider text that must not be logged') =>
+// A provider message with secrets mixed in: the readable reason is logged, the secrets are not.
+const leakyKey = 'AIza' + 'S'.repeat(35);
+const leakyData = 'QUJD'.repeat(30);
+const providerText = `Request contains an invalid argument. key=${leakyKey} data=${leakyData} owner@example.com`;
+const apiError = (status, word, message = providerText) =>
   new ApiError({ status, message: JSON.stringify({ error: { code: status, message, status: word } }) });
 
 // Keywords the Gemini API documents as supported in responseJsonSchema (@google/genai GenerationConfig docs).
@@ -89,12 +93,14 @@ test('Gemini and answer failures are classified into distinct, safe codes', () =
   for (const [error, code, httpStatus, clientError] of cases) {
     const result = classifyRecognitionFailure(error, plain);
     assert.deepEqual([result.code, result.httpStatus, result.error], [code, httpStatus, clientError], code);
-    assert.ok(!JSON.stringify(result).includes('private provider text'));
+    const logged = JSON.stringify(result);
+    for (const secret of [leakyKey, leakyData, 'owner@example.com']) assert.ok(!logged.includes(secret));
   }
   assert.equal(classifyRecognitionFailure(new Error('aborted'), { timedOut: true, disconnected: false }).code, 'gemini_timeout');
   assert.equal(classifyRecognitionFailure(new Error('aborted'), { timedOut: false, disconnected: true }).code, 'cancelled');
-  assert.deepEqual(providerDetails(apiError(503, 'UNAVAILABLE')), { status: 503, reason: 'UNAVAILABLE' });
-  assert.deepEqual(providerDetails(apiError(503, 'not a known word')), { status: 503, reason: undefined });
+  assert.deepEqual(providerDetails(apiError(503, 'UNAVAILABLE')), { status: 503, reason: 'UNAVAILABLE',
+    message: 'Request contains an invalid argument. key=[key] [data] [email]', fields: undefined });
+  assert.equal(providerDetails(apiError(503, 'not a known word')).reason, undefined);
 });
 
 async function withRoute(overrides, run, env = {}) {
@@ -114,7 +120,7 @@ async function withRoute(overrides, run, env = {}) {
     body: JSON.stringify({ requestId: id, language: 'uk', mode: 'check', images: [photo] }) });
   try { await run({ post, logs, stages }); } finally { await new Promise((resolve) => server.close(resolve)); }
   const text = JSON.stringify([logs, stages]);
-  for (const secret of [uid, token, photo.data.slice(0, 40), 'private provider text', 'Молоко']) {
+  for (const secret of [uid, token, photo.data.slice(0, 40), leakyKey, leakyData, 'owner@example.com', 'Молоко']) {
     assert.ok(!text.includes(secret), 'logs never contain ' + secret.slice(0, 12));
   }
   return { logs, stages };

@@ -30,22 +30,54 @@ export interface ClassifiedFailure {
   error: PhotoClientError;
   upstreamStatus?: number;
   upstreamReason?: string;
+  upstreamMessage?: string;
+  upstreamFields?: string[];
   timeout?: true;
 }
 
-/** Reads the HTTP status and the Google status word of an SDK error without keeping its message. */
-export function providerDetails(error: unknown): { status?: number; reason?: string } {
+/**
+ * Makes a provider error message safe to log. Gemini's messages name the rejected field and the reason; they do not
+ * echo the photos. Still, anything that could carry data is removed: long base64-like runs, API keys, JWTs, emails,
+ * URLs, quoted values and control characters. The result is short plain text.
+ */
+export function sanitizeProviderMessage(message: unknown, max = 300): string | undefined {
+  if (typeof message !== 'string' || !message.trim()) return undefined;
+  const clean = message.normalize('NFC')
+    .replace(/AIza[\w-]{20,}/g, '[key]')
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, '[token]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+    .replace(/https?:\/\/\S+/g, '[url]')
+    .replace(/[A-Za-z0-9+/=_-]{40,}/g, '[data]')
+    .replace(/"[^"]{60,}"/g, '"[value]"')
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return clean ? clean.slice(0, max) : undefined;
+}
+
+const fieldPath = /^[A-Za-z_][\w.[\]]{0,119}$/;
+
+/** Reads the HTTP status, the Google status word, a safe message and the names of rejected fields of an SDK error. */
+export function providerDetails(error: unknown): { status?: number; reason?: string; message?: string; fields?: string[] } {
   const status = (error as { status?: unknown } | null)?.status;
   const numeric = typeof status === 'number' && Number.isInteger(status) && status >= 100 && status < 600 ? status : undefined;
   let reason: string | undefined;
-  const message = error instanceof Error ? error.message : undefined;
-  if (numeric && message && message.length < 20_000) {
+  let message: string | undefined;
+  let fields: string[] | undefined;
+  const raw = error instanceof Error ? error.message : undefined;
+  if (numeric && raw && raw.length < 20_000) {
     try {
-      const word = (JSON.parse(message) as { error?: { status?: unknown } } | null)?.error?.status;
-      if (typeof word === 'string' && providerReasons.has(word)) reason = word;
+      const body = (JSON.parse(raw) as { error?: { status?: unknown; message?: unknown; details?: unknown } } | null)?.error;
+      if (typeof body?.status === 'string' && providerReasons.has(body.status)) reason = body.status;
+      message = sanitizeProviderMessage(body?.message);
+      // google.rpc.BadRequest lists the exact rejected fields, for example "generation_config.response_json_schema".
+      const names = (Array.isArray(body?.details) ? body.details : []).flatMap((detail) =>
+        Array.isArray((detail as { fieldViolations?: unknown })?.fieldViolations)
+          ? (detail as { fieldViolations: { field?: unknown }[] }).fieldViolations.map(({ field }) => field) : [])
+        .filter((field): field is string => typeof field === 'string' && fieldPath.test(field));
+      if (names.length) fields = [...new Set(names)].slice(0, 5);
     } catch { /* Not the SDK's JSON message: keep only the number. */ }
   }
-  return { status: numeric, reason };
+  return { status: numeric, reason, message, fields };
 }
 
 /**
@@ -60,8 +92,9 @@ export function classifyRecognitionFailure(error: unknown, { timedOut, disconnec
   if (reason === 'max-tokens') return { stage: 'validation', code: 'response_truncated', httpStatus: 502, error: 'response' };
   if (reason === 'invalid') return { stage: 'validation', code: 'response_schema', httpStatus: 502, error: 'response' };
   if (reason === 'provider-blocked') return { stage: 'model', code: 'gemini_blocked', httpStatus: 422, error: 'blocked' };
-  const { status, reason: word } = providerDetails(error);
-  const upstream = { ...(status && { upstreamStatus: status }), ...(word && { upstreamReason: word }) };
+  const { status, reason: word, message, fields } = providerDetails(error);
+  const upstream = { ...(status && { upstreamStatus: status }), ...(word && { upstreamReason: word }),
+    ...(message && { upstreamMessage: message }), ...(fields && { upstreamFields: fields }) };
   if (status === 429 || word === 'RESOURCE_EXHAUSTED') {
     return { stage: 'model', code: 'gemini_quota', httpStatus: 429, error: 'provider-quota', ...upstream };
   }
@@ -93,8 +126,17 @@ export interface PhotoStageEvent {
   durationMs: number;
   upstreamStatus?: number;
   upstreamReason?: string;
+  /** Gemini's own explanation after sanitizeProviderMessage, for example which schema part it could not use. */
+  upstreamMessage?: string;
+  upstreamFields?: string[];
   timeout?: true;
   photos?: number;
+  /** MIME types and byte sizes of the photos, in order. Never their content. */
+  mimeTypes?: string[];
+  photoBytes?: number[];
+  /** Which request reached Gemini: the schema request, or the plain JSON request after an INVALID_ARGUMENT. */
+  attempt?: 'schema' | 'plain-json';
+  fallback?: true;
   bytes?: number;
   items?: number;
   issues?: number;
