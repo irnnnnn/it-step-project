@@ -144,7 +144,27 @@ Production-лог запиту `225308b85b7d` показав:
 
 ### Перевірки
 
-RESULTS_PLACEHOLDER
+Локально, Chromium:
+
+| Перевірка | Результат |
+| --- | --- |
+| TypeScript, аудит даних, перевірка контенту рецептів і правил Firestore (`npm run lint`) | ✅ |
+| Unit-тести (`npm test`) | ✅ 327 пройшли, 0 упало, 3 TODO (давні сценарії морфології) |
+| Production build і перевірка розміру | ✅ `dist` 35 525 431 байт; бюджет у CI 200 МБ, ліміт AI Studio 250 МБ |
+| `npm run test:browser` (10 сценаріїв) | ✅ |
+| `test:firebase:guest`, `routeLayoutFlow`, `recommendationsFlow`, `productionSecurityFlow` | ✅ |
+| Firebase Emulator: `npm run test:firebase` | ✅ |
+| Firebase Emulator: `firebasePantryLotsFlow`, `syncRecoveryFlow`, `firebaseReceiptFlow`, `firebaseShoppingFlow`, `firebaseUiStateStabilityFlow` | ✅ |
+| Production CSP з емуляторами | ✅ |
+| Помічник і розпізнавання фото з емуляторами (`test:assistant:browser`) | ✅ «photo recognition flow: ok (8 fixture recognitions…)» |
+
+Що не пройшло або не запускалося локально (у CI ці кроки виконуються):
+
+- `firebaseAuthFlow` зупиняється на вході через Google (`openGoogle`), бо мережа цього середовища блокує `apis.google.com`.
+- `receiptProductionFlow` падає на рядку 84 так само, як на чистому `main` (перевірено раніше). OCR чеків цей PR не змінює.
+- **WebKit** у цьому середовищі не встановлено. WebKit-сценарії перевіряються лише в CI.
+
+Результати GitHub Actions: CI_PLACEHOLDER
 
 ## 6. Чи виконано реальний мультимодальний запит
 
