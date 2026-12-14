@@ -167,7 +167,7 @@
 | `test:browser` (Chromium), кожен флоу | ✅ recipePantryFlow, persistentPantryLotsFlow, ukrainianSearchFlow, receiptScannerFlow, cookingModeFlow, cookbookFlow, shoppingListV2Flow, **shoppingExperienceFlow (новий)**, uiStateStabilityFlow, kitchenEquipmentFlow |
 | `routeLayoutFlow`, `recommendationsFlow`, `productionSecurityFlow`, `test:firebase:guest` | ✅ |
 | `npm run test:firebase` (Firebase Emulator: правила й атомарні операції) | ✅ |
-| Емулятор, браузер: `firebasePantryLotsFlow`, `syncRecoveryFlow`, `firebaseReceiptFlow`, `firebaseShoppingFlow`, `firebaseUiStateStabilityFlow` | EMULATOR_RESULTS |
+| Емулятор, браузер: `firebasePantryLotsFlow`, `syncRecoveryFlow`, `firebaseReceiptFlow`, `firebaseShoppingFlow`, `firebaseUiStateStabilityFlow` | ✅ усі 5 (запуск окремо в одному `emulators:exec`) |
 | Production CSP із емуляторами (`SMAKOTA_SECURITY_EMULATORS=1`) | ✅ |
 | `test:assistant:browser` (емулятор) | ✅ |
 | WebKit | ⚠️ Лише в CI: локально WebKit не встановлено (`/opt/pw-browsers/webkit-*` відсутній). Новий флоу підтримує `SMAKOTA_TEST_WEBKIT=1`. |
