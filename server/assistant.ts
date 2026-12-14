@@ -15,6 +15,13 @@ import { classifyRecognitionFailure, newRequestId, stageTimer, type PhotoCode, t
 import { MAX_PHOTO_REQUEST_BYTES, readPhotoRecognition, readPhotoRequest, type PhotoRecognition } from '@/src/lib/pantryPhotos/contract';
 
 type Verify = (token: string) => Promise<string | null>;
+
+/** Optional separate model for photos. An invalid name disables only the photo route, never the assistant. */
+export function readPhotoModel(env: NodeJS.ProcessEnv, fallback: string | undefined) {
+  const value = env.GEMINI_PHOTO_MODEL?.trim();
+  if (!value) return fallback;
+  return /^[a-z][a-z0-9.-]{1,70}$/.test(value) ? value : undefined;
+}
 const quotaTimeout = 3000;
 
 function quotaBackend(env: NodeJS.ProcessEnv, limits: QuotaLimits): Promise<AssistantQuota | undefined> {
@@ -156,7 +163,9 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
   // Grocery recognition on photos. It reuses the assistant's verifier, quota backend, Gemini key and model, so a
   // photo request counts against the same per-user and service limits and cannot run in parallel with a chat request.
   // Every stage writes one safe structured log line with the request id (see pantryPhotoDiagnostics.ts).
-  const recognize = verify ? overrides.recognize ?? (key && model && !overrides.generate ? createGeminiPhotoModel(key, model) : undefined) : undefined;
+  // GEMINI_PHOTO_MODEL may name a separate multimodal model for photos; without it photos use GEMINI_MODEL.
+  const photoModel = readPhotoModel(env, model);
+  const recognize = verify ? overrides.recognize ?? (key && photoModel && !overrides.generate ? createGeminiPhotoModel(key, photoModel) : undefined) : undefined;
   const replays = new Map<string, { at: number; result: Promise<PhotoRecognition> }>();
   const photoTimeoutMs = overrides.photoTimeoutMs ?? photoGenerationTimeout;
   const emitStage = (event: PhotoStageEvent) => {
@@ -277,10 +286,23 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
     const deadline = AbortSignal.timeout(photoTimeoutMs);
     const signal = AbortSignal.any([disconnect.signal, deadline]);
     const { language, images } = parsed.request;
+    const modelName = overrides.recognize ? 'fixture' : photoModel;
+    // Safe request facts for every model log line: MIME types and byte sizes, never the photos.
+    const sent = { model: modelName, mimeTypes: images.map(({ type }) => type), photoBytes: parsed.bytes.map((item) => item.length) };
     let answered = false;
-    const result = recognize({ language, images }, signal).then((raw) => {
+    let attempt: 'schema' | 'plain-json' = 'schema';
+    const result = recognize({ language, images }, signal, { onFallback: (error) => {
+      // The first request was rejected with INVALID_ARGUMENT. Log exactly what Gemini said, then one plain JSON request follows.
+      const rejected = classifyRecognitionFailure(error, { timedOut: false, disconnected: false });
+      stage('model', 'error', rejected.code, { ...sent, attempt: 'schema', fallback: true,
+        ...(rejected.upstreamStatus && { upstreamStatus: rejected.upstreamStatus }),
+        ...(rejected.upstreamReason && { upstreamReason: rejected.upstreamReason }),
+        ...(rejected.upstreamMessage && { upstreamMessage: rejected.upstreamMessage }),
+        ...(rejected.upstreamFields && { upstreamFields: rejected.upstreamFields }) });
+      attempt = 'plain-json';
+    } }).then((raw) => {
       answered = true;
-      stage('model', 'ok', 'ok', { model: overrides.recognize ? 'fixture' : model });
+      stage('model', 'ok', 'ok', { ...sent, attempt });
       return readPhotoRecognition(raw, images.length);
     });
     replays.set(replayKey, { at: now, result });
@@ -297,9 +319,11 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
       });
       // A failure after the model answered is always a check of the answer, whatever the error type.
       const failedStage = answered ? 'validation' : failure.stage;
-      stage(failedStage, 'error', failure.code, { model: overrides.recognize ? 'fixture' : model,
+      stage(failedStage, 'error', failure.code, { ...sent, attempt,
         ...(failure.upstreamStatus && { upstreamStatus: failure.upstreamStatus }),
-        ...(failure.upstreamReason && { upstreamReason: failure.upstreamReason }), ...(failure.timeout && { timeout: true as const }) });
+        ...(failure.upstreamReason && { upstreamReason: failure.upstreamReason }),
+        ...(failure.upstreamMessage && { upstreamMessage: failure.upstreamMessage }),
+        ...(failure.upstreamFields && { upstreamFields: failure.upstreamFields }), ...(failure.timeout && { timeout: true as const }) });
       report({ outcome: outcomeFor(failure.code), code: failure.code });
       if (res.destroyed) return;
       res.status(failure.httpStatus).json({ error: failure.error });

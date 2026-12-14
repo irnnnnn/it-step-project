@@ -87,11 +87,14 @@
 
 ### JSON-схема для Gemini
 
-Лише ключові слова, які Gemini підтримує в `responseJsonSchema`: `type`, `enum`, `items`, `minItems`, `maxItems`,
-`minimum`, `maximum`, `anyOf`, `properties`, `required`, `description`. Без `maxLength`, `minLength`, `pattern`, `format`
-поза переліком: обмеження довжини й формату дат перевіряються після відповіді. Тест
-`tests/photoRecognitionProduction.test.mjs` («root cause: …») показує, як перевірити схему; для чеків
-його варто повторити для нової схеми.
+Production-лог фото (запит `225308b85b7d`) показав, що Gemini відповідає 400 `INVALID_ARGUMENT` на схему фото з
+числовими межами, `maxItems` на вкладених масивах і `anyOf` з `null`. Для чеків схема має бути так само простою:
+лише `type`, `enum`, `items`, `properties`, `required`, `description`; без `minimum`/`maximum`, `minItems`/`maxItems`,
+`anyOf`/`oneOf`, `maxLength`, `pattern`. Поля, які можуть бути невідомими (ціна, кількість, дата), — необов'язкові:
+модель їх пропускає, а не вигадує. Усі межі перевіряє сервер після відповіді. Якщо Gemini все ж відхилить схему
+(400), маршрут робить рівно один запит без схеми з описом формату в інструкції (як `createGeminiPhotoModel`),
+у межах тієї самої квоти й тайм-ауту. Тести `tests/geminiPhotoRequest.test.mjs` показують, як перевірити фактичне
+тіло HTTP-запиту.
 
 `maxOutputTokens`: 80 рядків × ≈ 90 токенів → 8192. Тайм-аут сервера 45 с, браузера 60 с.
 
@@ -129,8 +132,9 @@
 
 Кожен етап пише рядок `pantry_photo_stage` (для чеків — `receipt_photo_stage`) і в кінці — підсумок.
 Поля: `requestId`, `stage`, `status`, `code`, `durationMs`, `severity`, за потреби `upstreamStatus`, `upstreamReason`,
-`timeout`, `photos`, `bytes`, `items`, `issues`, `model`. Ніколи: фото, base64, токени, ключі, uid, email,
-назви продуктів, текст чека, повідомлення Gemini.
+`upstreamMessage` (повідомлення Gemini після `sanitizeProviderMessage`), `upstreamFields` (назви відхилених полів),
+`timeout`, `photos`, `bytes`, `mimeTypes`, `photoBytes`, `attempt`, `fallback`, `items`, `issues`, `model`.
+Ніколи: фото, base64, токени, ключі, uid, email, назви продуктів, текст чека, повний вміст запиту.
 
 ## 7. Сумісність із Google AI Studio Starter Tier
 

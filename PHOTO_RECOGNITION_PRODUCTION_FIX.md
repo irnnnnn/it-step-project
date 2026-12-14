@@ -244,7 +244,7 @@
 - **WebKit** у цьому середовищі не встановлено: WebKit-сценарії перевіряються лише в CI.
 - **Реальні виклики Gemini, Firebase Auth і Firestore у production** не виконувалися (розділ 3.3). Усі сценарії Gemini вище — на фікстурах, що відтворюють помилки SDK.
 
-Результати GitHub Actions: CI_PLACEHOLDER
+Результати GitHub Actions для PR №73 (коміт 61ad25f, run 49272088819): «Quality and build», «Chromium and WebKit» і «Firebase Emulator» — успішно. Після публікації production-лог показав 400 `INVALID_ARGUMENT` від Gemini; продовження — у `GEMINI_PHOTO_FIX_REPORT.md`.
 
 ## 8. Дії власниці після злиття
 
