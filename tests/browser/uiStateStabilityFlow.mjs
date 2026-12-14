@@ -25,6 +25,7 @@ async function watch(page, type) {
           progress: main?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'),
           heading: main?.querySelector('h2')?.textContent,
           y: window.scrollY,
+          savedStep: JSON.parse(localStorage.getItem('smakota-planner') ?? '{}').data?.activeStep,
         };
       } else {
         state = {
@@ -97,14 +98,26 @@ try {
       const newHeading = loc('Хто буде їсти?', 'Who will be eating?');
       await expect(page.getByRole('heading', { name: oldHeading, exact: true })).toBeVisible();
       await watch(page, 'planner');
-      await button(page, loc('Далі: Хто буде їсти?', 'Next: Who is eating?')).click();
+      await page.evaluate(() => new Promise((locked) => {
+        void navigator.locks.request('smakota-planner', () => new Promise((release) => {
+          window.releasePlannerWrite = release;
+          locked();
+        }));
+      }));
+      try {
+        await button(page, loc('Далі: Хто буде їсти?', 'Next: Who is eating?')).click();
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      } finally {
+        await page.evaluate(() => window.releasePlannerWrite());
+      }
       await expect(page.getByRole('heading', { name: newHeading, exact: true })).toBeVisible();
       // A locator can see the DOM before the first animation frame paints it.
       await page.waitForFunction((heading) => window.uiStates.some(({ state }) => state.progress === '20' && state.heading === heading), newHeading);
       const planner = await stop(page);
       check(planner.some((state) => state.progress === '20') &&
-        planner.filter((state) => state.progress === '20').every((state) => state.heading === newHeading && state.y < 1),
-      'Planner progress and body must change together without scrolling through stale content', planner);
+        planner.filter((state) => state.progress === '20').every((state) =>
+          state.heading === newHeading && state.savedStep === 'diners' && state.y < 1),
+      'The planner must show the new panel and progress together after the local step is durable', planner);
 
       const next = button(page, loc('Далі: Прийоми їжі', 'Next: Meal schedule'));
       await next.click();

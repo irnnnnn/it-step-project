@@ -34,7 +34,7 @@ interface PlannerContextValue extends Omit<PlannerState, 'selectedAppliances'> {
   plannedServings: number;
   hasSavedPlanner: boolean;
   readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan'> & { recipeRestrictions: RecipeRestrictions } | null;
-  setActiveStep: (step: PlannerStepId, fromStep?: PlannerStepId) => void;
+  setActiveStep: (step: PlannerStepId, fromStep?: PlannerStepId) => Promise<PlannerState>;
   markSummaryReached: () => void;
   setDiners: PlannerSetter<'diners'>;
   setSelectedMeals: PlannerSetter<'selectedMeals'>;
@@ -49,7 +49,7 @@ interface PlannerContextValue extends Omit<PlannerState, 'selectedAppliances'> {
   removeMenuDish: (id: string, exclude: boolean) => Promise<MenuRemovalResult>;
   undoMenuRemoval: (removed: RemovedMenuDish) => Promise<boolean>;
   clearMenuExclusions: () => void;
-  confirmPantryForPlan: (usePantry: boolean) => void;
+  confirmPantryForPlan: (usePantry: boolean) => Promise<PlannerState>;
   updateMenu: PlannerSetter<'menuEntries'>;
   commitGeneratedMenu: (expected: MenuEntry[], generated: MenuEntry[], confirmedBudget?: number) => Promise<boolean>;
   selectMenuWeek: (week: string) => void;
@@ -58,7 +58,7 @@ interface PlannerContextValue extends Omit<PlannerState, 'selectedAppliances'> {
   setRecipeSubstitution: (recipeId: string, index: number, ruleId: string | null) => void;
   setMenuSubstitutions: (entryId: string, update: (choices: NonNullable<MenuEntry['substitutions']>) => NonNullable<MenuEntry['substitutions']>) => void;
   requestAutoFill: () => void;
-  resetPlanner: () => void;
+  resetPlanner: () => Promise<PlannerState>;
 }
 
 export type RemovedMenuDish = { week: string; entry: MenuEntry; index: number };
@@ -109,13 +109,13 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     const persistNavigation = (step: PlannerStepId, apply: (previous: PlannerState) => PlannerState) => {
       const navigation = { step };
       setPendingNavigation(navigation);
-      void persist(apply).finally(() => {
+      return persist(apply).finally(() => {
         setPendingNavigation((pending) => pending === navigation ? undefined : pending);
       });
     };
 
     const setActiveStep: PlannerContextValue['setActiveStep'] = (activeStep, fromStep) => {
-      persistNavigation(activeStep, (prev) => {
+      const apply = (prev: PlannerState) => {
         const leavingKitchen = (fromStep ?? prev.activeStep) === 'kitchen' &&
           PLANNER_STEPS.findIndex(({ id }) => id === activeStep) > KITCHEN_STEP_INDEX;
         return {
@@ -124,7 +124,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           hasReachedSummary: prev.hasReachedSummary || activeStep === 'summary',
           hasSelectedAppliances: prev.hasSelectedAppliances || leavingKitchen,
         };
-      });
+      };
+      return fromStep ? persist(apply) : persistNavigation(activeStep, apply);
     };
 
     const setSelectedAppliances: PlannerContextValue['setSelectedAppliances'] = (next) => {
@@ -183,7 +184,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         return saved.menuWeek === week && saved.menuEntries.some(({ id }) => id === entry.id);
       },
       clearMenuExclusions: () => setState((prev) => ({ ...prev, excludedRecipeIds: [] })),
-      confirmPantryForPlan: (usePantryForPlan: boolean) => setState((prev) => ({ ...prev, usePantryForPlan, activeStep: 'budget' })),
+      confirmPantryForPlan: (usePantryForPlan: boolean) => persist((prev) => ({ ...prev, usePantryForPlan, activeStep: 'budget' })),
       updateMenu,
       commitGeneratedMenu: async (expected, generated, confirmedBudget) => {
         if (confirmedBudget !== undefined && !isBoundedInteger(confirmedBudget, 0, 15000)) return false;

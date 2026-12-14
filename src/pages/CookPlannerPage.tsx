@@ -31,6 +31,7 @@ import {
   localizeWeekDay,
 } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
+import type { PlannerState } from '@/src/lib/plannerStorage';
 import {
   usePlanner,
   type PlannerStepId,
@@ -116,6 +117,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   const [sessionStep, setSessionStep] = useState<PlannerStepId>();
   const activeStep = sessionStep ?? savedStep;
   const previousStep = useRef(activeStep);
+  const stepWrite = useRef<Promise<PlannerState>>(undefined);
 
   // Resume from the first account snapshot. After that this open page owns navigation.
   useLayoutEffect(() => {
@@ -140,10 +142,14 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   );
 
   const keepCurrentStep = () => setSessionStep((step) => step ?? activeStep);
-  const goToStep = (step: PlannerStepId) => {
-    setSessionStep(step);
-    setActiveStep(step, activeStep);
+  const showSavedStep = (step: PlannerStepId, write: Promise<PlannerState>) => {
+    stepWrite.current = write;
+    void write.then((saved) => {
+      if (stepWrite.current !== write || saved.activeStep !== step) return;
+      setSessionStep(step);
+    });
   };
+  const goToStep = (step: PlannerStepId) => showSavedStep(step, setActiveStep(step, activeStep));
 
   const handleSelectStore = (storeId: SupermarketId) => {
     setSelectedStoreId(storeId);
@@ -189,9 +195,9 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
             <span>{t('На головну', 'Back to Home')}</span>
           </button>
 
-          <RestartPlannerButton onReset={() => {
-            setSessionStep('supermarket');
-            window.scrollTo({ top: 0, behavior: 'instant' });
+          <RestartPlannerButton onReset={(saved) => {
+            showSavedStep('supermarket', saved);
+            if (activeStep === 'supermarket') window.scrollTo({ top: 0, behavior: 'instant' });
           }} />
         </div>
 
@@ -784,10 +790,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           {activeStep === 'pantry' && (
             <HomePantryStep
               onBack={() => goToStep('allergies')}
-              onNext={(usePantry) => {
-                setSessionStep('budget');
-                confirmPantryForPlan(usePantry);
-              }}
+              onNext={(usePantry) => showSavedStep('budget', confirmPantryForPlan(usePantry))}
             />
           )}
 
