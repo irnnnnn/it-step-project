@@ -15,10 +15,11 @@ import { StoreShoppingActions } from '@/src/components/shopping/StoreShoppingAct
 import { GroceryReview } from '@/src/components/shopping/GroceryQuantities';
 import { StoreBasketComparison } from '@/src/components/shopping/StoreBasketComparison';
 import { PurchaseTransferDialog, type FinishOutcome } from '@/src/components/shopping/PurchaseTransferDialog';
-import { ActualPriceEditor, SpendingSummary } from '@/src/components/shopping/ShoppingSpending';
+import { ActualPriceEditor, SpendingSummary, useShoppingSpending } from '@/src/components/shopping/ShoppingSpending';
+import { StockConfirmationsProvider } from '@/src/components/shopping/PantryStockStatus';
+import { UnpricedShoppingRow } from '@/src/components/shopping/UnpricedShoppingRow';
 import { ShoppingHistory } from '@/src/components/shopping/ShoppingHistory';
 import { CustomShoppingProductForm, CustomShoppingProductRow } from '@/src/components/shopping/CustomShoppingProducts';
-import { ShoppingCheckControl } from '@/src/components/shopping/ShoppingCheckControl';
 import { ShoppingProductRow } from '@/src/components/shopping/ShoppingProductRow';
 import { ShoppingFinance } from '@/src/components/shopping/ShoppingFinance';
 import { formatBudgetMoney } from '@/src/components/menu/MenuBudgetStatus';
@@ -39,8 +40,8 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
   const { language, t } = useSettings();
   const {
     selectedStore, setSelectedStoreId, cartItems, customItems, storeComparison, basketMissing,
-    missingBasketLabels, subtotalUah, clearCart, plannedGroceries, plannedSubstitutes, planLoading, planUnavailable, menuConflictCount,
-    unpricedPurchaseRows, toggleUnpricedPurchase, purchasedItems,
+    missingBasketLabels, subtotalUah, clearCart, plannedGroceries, planLoading, planUnavailable, menuConflictCount,
+    unpricedPurchaseRows, purchasedItems,
   } = useCart();
   const { hasReachedSummary, setActiveStep, menuEntries, menuWeek, weeklyBudget } = usePlanner();
   const { keyFor, storage, cloud } = useUserDataScope();
@@ -68,6 +69,8 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
   const money = (amount: number) => formatBudgetMoney(amount, language);
   const itemCount = cartItems.length + customItems.length + unpricedPurchaseRows.length;
   const boughtCount = purchasedItems.length;
+  const spending = useShoppingSpending(weeklyBudget);
+  const progress = spending.lines ? Math.round(spending.purchased / spending.lines * 100) : 0;
   // In store mode purchased lines move to their own collapsible section, so the remaining ones stay at the top.
   const groupLines = (show: (checked: boolean) => boolean) => shoppingGroups.flatMap((group) => {
     const items = cartItems.filter(({ product, checked }) => show(checked) &&
@@ -127,193 +130,219 @@ export function ShoppingListPage({ onNavigate }: { onNavigate: (route: AppRoute)
 
   type LineGroup = ReturnType<typeof groupLines>[number];
   const renderGroup = ({ group, items, custom, unpriced }: LineGroup, bought: boolean) => (
-                <section key={`${bought}-${group.value}`} className="mt-3">
-                  <h3 className="rounded-lg bg-[#EDF4EE] px-3 py-2 text-sm font-semibold dark:bg-[#202A22]">{group[language]}</h3>
-                  <ul className="divide-y divide-[#E3EAE4] px-1 dark:divide-[#2A372D]">
-                    {items.map((item) => {
-                      const line = bought ? purchaseLine('store', item.product.pantryMatchId) : undefined;
-                      return <ShoppingProductRow key={item.product.id} item={item} storeId={activeStore.id} compact={inStore}>
-                        {line && <ActualPriceEditor line={line} packages={item.quantity} name={localizeProduct(item.product, language).name} />}
-                      </ShoppingProductRow>;
-                    })}
-                    {unpriced.map((row) => {
-                      const name = language === 'uk' ? row.title : row.titleEn ?? row.title;
-                      const substitutions = plannedSubstitutes.get(row.pantryId);
-                      return <li key={row.id} className="py-2.5">
-                        <ShoppingCheckControl name={name} checked={Boolean(row.token)} compact={inStore} onToggle={() => toggleUnpricedPurchase(row.id)}>
-                          <span className="min-w-0 break-words">
-                            <span className={cn('block text-sm font-semibold', row.token && 'line-through')}>{name}</span>
-                            <span className="block text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                              {row.need.shortage ? `${t('Докупити', 'Still needed')} ${formatIngredientAmount(row.need.shortage, language, 'measured')} · ` : ''}
-                              {t('Ціну або фасування уточніть у магазині', 'Check the price or pack size in store')}
-                            </span>
-                            {substitutions && [...substitutions].map(([rule, label]) => <span key={rule}
-                              className="block text-xs text-[#487253] dark:text-[#9AC9A6]">
-                              {t('Для заміни оберіть', 'For the substitution, choose')} · {label[language]}
-                            </span>)}
-                          </span>
-                        </ShoppingCheckControl>
-                        {bought && purchaseLine('unpriced', row.id) && <ActualPriceEditor line={purchaseLine('unpriced', row.id)!} packages={null} name={name} />}
-                      </li>;
-                    })}
-                    {custom.map((item) => {
-                      const line = bought ? purchaseLine('custom', item.id) : undefined;
-                      return <CustomShoppingProductRow key={item.id} item={item} storeId={activeStore.id} compact={inStore}>
-                        {line && <ActualPriceEditor line={line} packages={item.quantity} name={item.name} />}
-                      </CustomShoppingProductRow>;
-                    })}
-                  </ul>
-                </section>
+    <section key={`${bought}-${group.value}`} className="mt-2 first:mt-0">
+      <h3 className={cn('rounded-lg px-3 py-1.5 text-sm font-semibold', bought ? 'text-[#5C695F] dark:text-[#A9B8AC]' : 'bg-[#EDF4EE] dark:bg-[#202A22]')}>
+        {group[language]}
+      </h3>
+      <ul className="divide-y divide-[#E3EAE4] px-1 dark:divide-[#2A372D]">
+        {items.map((item) => {
+          const line = bought ? purchaseLine('store', item.product.pantryMatchId) : undefined;
+          return <ShoppingProductRow key={item.product.id} item={item} storeId={activeStore.id} compact={inStore}>
+            {line && <ActualPriceEditor line={line} packages={item.quantity} name={localizeProduct(item.product, language).name} />}
+          </ShoppingProductRow>;
+        })}
+        {unpriced.map((row) => {
+          const line = bought ? purchaseLine('unpriced', row.id) : undefined;
+          return <UnpricedShoppingRow key={row.id} row={row} compact={inStore}>
+            {line && <ActualPriceEditor line={line} packages={null} name={language === 'uk' ? row.title : row.titleEn ?? row.title} />}
+          </UnpricedShoppingRow>;
+        })}
+        {custom.map((item) => {
+          const line = bought ? purchaseLine('custom', item.id) : undefined;
+          return <CustomShoppingProductRow key={item.id} item={item} storeId={activeStore.id} compact={inStore}>
+            {line && <ActualPriceEditor line={line} packages={item.quantity} name={item.name} />}
+          </CustomShoppingProductRow>;
+        })}
+      </ul>
+    </section>
   );
 
-  return (
-    <section className={cn('mx-auto px-4 sm:px-6 lg:px-8', inStore ? 'max-w-[760px] py-5 sm:py-8' : 'max-w-[1320px] py-7 sm:py-10')}>
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E3EAE4] pb-4 dark:border-[#2A372D]">
-        <div className="min-w-0">
-          {!inStore && <div className="flex flex-wrap items-center gap-3 text-sm font-medium text-[#487253] dark:text-[#9AC9A6]">
-            <button type="button" onClick={hasReachedSummary ? showSummary : () => onNavigate('/')} className="inline-flex cursor-pointer items-center gap-1.5 hover:underline">
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              {hasReachedSummary ? t('Повернутися до підсумку', 'Back to summary') : t('На головну', 'Back to Home')}
-            </button>
-            {menuEntries.length > 0 && <button type="button" onClick={() => onNavigate('/menu')} className="cursor-pointer hover:underline">
-              {t('Моє меню', 'My Menu')}
-            </button>}
-          </div>}
-          <h1 className={cn('font-serif text-3xl font-semibold tracking-tight sm:text-4xl', !inStore && 'mt-2')}>
-            {t('Список покупок', 'Shopping List')}
-          </h1>
-          <p className="mt-1 text-sm font-medium tabular-nums text-[#487253] dark:text-[#9AC9A6]">
-            {formatMenuWeek(menuWeek, language)}
-          </p>
-        </div>
-        <div role="group" aria-label={t('Режим списку покупок', 'Shopping list view')}
-          className="inline-flex max-w-full gap-1 rounded-xl bg-[#EDF4EE] p-1 dark:bg-[#202A22]">
-          <Button type="button" size="sm" variant={inStore ? 'ghost' : 'default'} aria-pressed={!inStore} onClick={() => showMode(false)}>
-            {t('Огляд', 'Overview')}
+  const modeSwitch = <div role="group" aria-label={t('Режим списку покупок', 'Shopping list view')}
+    className={cn('inline-flex max-w-full gap-1 rounded-xl bg-[#EDF4EE] dark:bg-[#202A22]', inStore ? 'p-0.5' : 'p-1')}>
+    <Button type="button" size="sm" variant={inStore ? 'ghost' : 'default'} aria-pressed={!inStore} onClick={() => showMode(false)} className={cn(inStore && 'px-2.5')}>
+      {t('Огляд', 'Overview')}
+    </Button>
+    <Button type="button" size="sm" variant={inStore ? 'default' : 'ghost'} aria-pressed={inStore} onClick={() => showMode(true)} className={cn(inStore && 'px-2.5')}>
+      <ShoppingCart className="size-4" aria-hidden="true" />{t('У магазині', 'In store')}
+    </Button>
+  </div>;
+
+  const list = itemCount > 0 ? (
+    <div className={cn(panel, inStore ? 'p-2 sm:p-4' : 'p-3 sm:p-5')}>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#E3EAE4] px-1 pb-2 dark:border-[#2A372D]">
+        {inStore ? <p className="text-sm font-semibold tabular-nums">
+          {t(`Залишилося купити: ${itemCount - boughtCount}`, `Left to buy: ${itemCount - boughtCount}`)}
+        </p> : <h2 className="font-serif text-base font-semibold tabular-nums sm:text-lg">
+          {t(`Позицій у списку: ${itemCount}`, `Items on the list: ${itemCount}`)}
+        </h2>}
+        {!inStore && <div className="flex flex-wrap items-center gap-2">
+          {boughtCount > 0 && <Button type="button" size="sm" onClick={openTransfer}>
+            <PackageCheck aria-hidden="true" />{t('Перенести в запаси', 'Transfer to pantry')}
+          </Button>}
+          <Button type="button" variant="secondary" size="icon" className="size-11" onClick={() => void copyList()}
+            aria-label={copied ? t('Скопійовано', 'Copied') : t('Копіювати', 'Copy list')} title={t('Копіювати список', 'Copy the list')}>
+            {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           </Button>
-          <Button type="button" size="sm" variant={inStore ? 'default' : 'ghost'} aria-pressed={inStore} onClick={() => showMode(true)}>
-            <ShoppingCart className="size-4" aria-hidden="true" />{t('У магазині', 'In store')}
+          <Button type="button" variant="outline" size="icon" className="size-11" onClick={clearCart}
+            aria-label={t('Очистити', 'Clear')} title={t('Очистити список', 'Clear the list')}>
+            <Trash2 aria-hidden="true" />
           </Button>
+        </div>}
+      </div>
+      {groups.length === 0 && <p className="p-3 text-sm">{t('Усі позиції позначено придбаними.', 'All items are marked purchased.')}</p>}
+      {groups.map((entry) => renderGroup(entry, false))}
+      {boughtGroups.length > 0 && <details open className="mt-3 rounded-xl border border-dashed border-[#C2D1C5] bg-[#F5F8F5] px-2 pb-2 dark:border-[#3A4B3E] dark:bg-[#151C17]">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-1 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]">
+          <Check className="size-4 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
+          {t(`Придбане (${boughtCount}) · ціни та завершення`, `Purchased (${boughtCount}) · prices and finishing`)}
+        </summary>
+        {boughtGroups.map((entry) => renderGroup(entry, true))}
+      </details>}
+    </div>
+  ) : planLoading ? (
+    <p role="status" className="rounded-2xl bg-[#EDF4EE] p-4 text-sm dark:bg-[#202A22]">{t('Розраховуємо покупки…', 'Calculating shopping list…')}</p>
+  ) : (
+    <div className="rounded-3xl border border-dashed border-[#C2D1C5] bg-[#EDF4EE]/45 p-6 text-center dark:border-[#3A4B3E] dark:bg-[#202A22]/60">
+      <ListChecks className="mx-auto size-8 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
+      <h2 className="mt-2 font-serif text-xl font-semibold">{t('Список покупок порожній', 'Your shopping list is empty')}</h2>
+      <p className="mx-auto mt-1 max-w-md text-sm text-[#5C695F] dark:text-[#A9B8AC]">{menuEntries.length
+        ? t('Перегляньте своє меню або додайте товар вручну.', 'Review your menu or add a shopping item.')
+        : t('Додайте товар або складіть меню для розрахунку покупок.', 'Add an item or plan a menu to calculate groceries.')}</p>
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => onNavigate('/recipes')}>{t('Переглянути всі рецепти', 'Browse all recipes')}</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => onNavigate('/cook')}>{t('Перейти до підбору рецептів', 'Go to meal planner')}</Button>
+      </div>
+    </div>
+  );
+
+  const notices = <>
+    <GroceryReview needs={review} storeSelected={Boolean(selectedStore)} />
+    {missingBasketLabels.length > 0 && (
+      <details className={cn(panel, 'p-3 text-sm')}>
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">{t('Позиції без ціни або сумісної упаковки', 'Items without a price or matching pack')}</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {missingBasketLabels.map((name, index) => <li key={index}>{name[language]}</li>)}
+        </ul>
+      </details>
+    )}
+    {menuConflictCount > 0 && <div role="status" className="rounded-xl bg-[#FEF0E8] p-3 text-sm text-[#74392F] dark:bg-[#372522] dark:text-[#F0A698]">
+      <p>{t(`Сума неповна. Страв із конфліктом у меню — ${menuConflictCount}.`, `The cost is partial. Dishes with menu conflicts — ${menuConflictCount}.`)}</p>
+      <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => onNavigate('/menu')}>{t('Переглянути меню', 'Review menu')}</Button>
+    </div>}
+    {planUnavailable && <p role="status" className="text-sm">{t('Не вдалося завантажити рецепти плану.', 'Could not load the planned recipes.')}</p>}
+  </>;
+
+  const finishedNotice = <>
+    {finished && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#EDF4EE] px-3 py-2 dark:bg-[#202A22]">
+      <p role="status" className="text-sm">
+        {finished.transferred > 0 ? t(`Перенесено в запаси · ${finished.transferred} поз.`, `Transferred to pantry · ${finished.transferred}`)
+          : t('Покупку завершено', 'Shopping finished')}
+        {finished.skipped > 0 && t(` · без перенесення: ${finished.skipped}`, ` · not transferred: ${finished.skipped}`)}
+        {t(' · збережено в історії покупок', ' · saved to purchase history')}
+      </p>
+      {finished.transferred > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => onNavigate('/pantry')}>{t('Відкрити запаси', 'Open pantry')}</Button>}
+    </div>}
+    {transferOpen && <PurchaseTransferDialog onClose={() => setTransferOpen(false)} onSuccess={(outcome) => {
+      setFinished(outcome);
+      setTransferOpen(false);
+    }} />}
+  </>;
+
+  if (inStore) return (
+    <StockConfirmationsProvider>
+      <section className="mx-auto max-w-[760px] px-3 pb-6 pt-3 sm:px-6 sm:pt-6">
+        <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <div className="min-w-0">
+            <h1 className="font-serif text-xl font-semibold tracking-tight sm:text-2xl">{t('Список покупок', 'Shopping List')}</h1>
+            <p className="text-xs font-medium tabular-nums text-[#487253] dark:text-[#9AC9A6]">{formatMenuWeek(menuWeek, language)}</p>
+          </div>
+          {modeSwitch}
+        </header>
+        {/* One compact bar stays under the site header: progress and the store, so the first item is on the first screen. */}
+        <div className="sticky top-[69px] z-30 -mx-3 mt-2 border-b border-[#E3EAE4] bg-[#FDFCFA]/95 px-3 py-2 backdrop-blur-sm sm:mx-0 sm:rounded-xl sm:border dark:border-[#2A372D] dark:bg-[#111612]/95">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p role="status" className="text-sm font-semibold tabular-nums">
+              {t(`Придбано ${spending.purchased} із ${spending.lines}`, `Purchased ${spending.purchased} of ${spending.lines}`)}
+            </p>
+            <select value={selectedStore?.id ?? ''} aria-label={t('Магазин для покупок', 'Shopping store')} onChange={(event) => {
+              const store = stores.find(({ id }) => id === event.target.value);
+              if (store) setSelectedStoreId(store.id);
+            }} className="min-h-11 max-w-[11rem] rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]">
+              <option value="" disabled>{t('Оберіть магазин', 'Choose a store')}</option>
+              {stores.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </div>
+          <div role="progressbar" aria-label={t('Прогрес покупок', 'Shopping progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
+            className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#E3EAE4] dark:bg-[#2A372D]">
+            <div className="h-full rounded-full bg-[#568362] transition-[width] motion-reduce:transition-none dark:bg-[#82B38E]" style={{ width: `${progress}%` }} />
+          </div>
         </div>
-      </header>
-      {!inStore && <AssistantLink intent="shopping">{t("Як оптимізувати покупки?", "How can I optimize shopping?")}</AssistantLink>}
-
-      {!inStore && <StoreBasketComparison stores={stores} selectedStore={activeStore}
-        comparison={storeComparison} customCount={customItems.length} loading={planLoading}
-        incompleteMenu={menuConflictCount > 0 || planUnavailable} onSelect={setSelectedStoreId} />}
-      {inStore && <label className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
-        {t('Магазин для покупок', 'Shopping store')}
-        <select value={selectedStore?.id ?? ''} onChange={(event) => {
-          const store = stores.find(({ id }) => id === event.target.value);
-          if (store) setSelectedStoreId(store.id);
-        }} className="min-h-11 max-w-full rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]">
-          <option value="" disabled>{t('Оберіть магазин', 'Choose a store')}</option>
-          {stores.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>}
-
-      {finished && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-[#EDF4EE] px-3 py-2 dark:bg-[#202A22]">
-        <p role="status" className="text-sm">
-          {finished.transferred > 0 ? t(`Перенесено в запаси · ${finished.transferred} поз.`, `Transferred to pantry · ${finished.transferred}`)
-            : t('Покупку завершено', 'Shopping finished')}
-          {finished.skipped > 0 && t(` · без перенесення: ${finished.skipped}`, ` · not transferred: ${finished.skipped}`)}
-          {t(' · збережено в історії покупок', ' · saved to purchase history')}
-        </p>
-        {finished.transferred > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => onNavigate('/pantry')}>{t('Відкрити запаси', 'Open pantry')}</Button>}
-      </div>}
-      {transferOpen && <PurchaseTransferDialog onClose={() => setTransferOpen(false)} onSuccess={(outcome) => {
-        setFinished(outcome);
-        setTransferOpen(false);
-      }} />}
-
-      <div className={cn('mt-4 grid items-start gap-4', !inStore && 'lg:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]')}>
-        <div className="min-w-0 space-y-3">
-          {inStore && itemCount > 0 && <SpendingSummary budget={weeklyBudget} compact />}
-          {inStore && <CustomShoppingProductForm compact />}
-          {inStore && <details className={cn(panel, 'p-3')}>
-            <summary className="cursor-pointer font-serif text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]">
-              {t('Додати з каталогу', 'Add from catalogue')}
-            </summary>
-            <QuickAddProduct store={rawStore} bare />
-          </details>}
-          {itemCount > 0 ? (
-            <div className={cn(panel, inStore ? 'p-2 sm:p-4' : 'p-3 sm:p-5')}>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3EAE4] px-1 pb-2 dark:border-[#2A372D]">
-                <p className="text-sm font-semibold tabular-nums">
-                  {inStore ? t(`Залишилося купити: ${itemCount - boughtCount}`, `Left to buy: ${itemCount - boughtCount}`)
-                    : t(`Позицій у списку: ${itemCount}`, `Items on the list: ${itemCount}`)}
-                </p>
-                {!inStore && <div className="flex flex-wrap gap-2">
-                  {boughtCount > 0 && <Button type="button" size="sm" onClick={openTransfer}>
-                    <PackageCheck aria-hidden="true" />{t('Перенести в запаси', 'Transfer to pantry')}
-                  </Button>}
-                  <Button type="button" variant="secondary" size="sm" onClick={() => void copyList()}>
-                    {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                    {copied ? t('Скопійовано', 'Copied') : t('Копіювати', 'Copy list')}
-                  </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={clearCart}>
-                    <Trash2 aria-hidden="true" />{t('Очистити', 'Clear')}
-                  </Button>
-                </div>}
-              </div>
-              {groups.length === 0 && <p className="p-3 text-sm">{t('Усі позиції позначено придбаними.', 'All items are marked purchased.')}</p>}
-              {groups.map((entry) => renderGroup(entry, false))}
-              {boughtGroups.length > 0 && <details open className="mt-4 rounded-xl border border-[#E3EAE4] px-2 pb-2 dark:border-[#2A372D]">
-                <summary className="flex min-h-11 cursor-pointer items-center px-1 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]">
-                  {t(`Придбане (${boughtCount}) · ціни та завершення`, `Purchased (${boughtCount}) · prices and finishing`)}
-                </summary>
-                {boughtGroups.map((entry) => renderGroup(entry, true))}
-              </details>}
-            </div>
-          ) : planLoading ? (
-            <p role="status" className="rounded-2xl bg-[#EDF4EE] p-4 text-sm dark:bg-[#202A22]">{t('Розраховуємо покупки…', 'Calculating shopping list…')}</p>
-          ) : (
-            <div className="rounded-3xl border border-dashed border-[#C2D1C5] bg-[#EDF4EE]/45 p-6 text-center dark:border-[#3A4B3E] dark:bg-[#202A22]/60">
-              <ListChecks className="mx-auto size-8 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
-              <h2 className="mt-2 font-serif text-xl font-semibold">{t('Список покупок порожній', 'Your shopping list is empty')}</h2>
-              <p className="mx-auto mt-1 max-w-md text-sm text-[#5C695F] dark:text-[#A9B8AC]">{menuEntries.length
-                ? t('Перегляньте своє меню або додайте товар вручну.', 'Review your menu or add a shopping item.')
-                : t('Додайте товар або складіть меню для розрахунку покупок.', 'Add an item or plan a menu to calculate groceries.')}</p>
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => onNavigate('/recipes')}>{t('Переглянути всі рецепти', 'Browse all recipes')}</Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => onNavigate('/cook')}>{t('Перейти до підбору рецептів', 'Go to meal planner')}</Button>
-              </div>
-            </div>
-          )}
-          <GroceryReview needs={review} storeSelected={Boolean(selectedStore)} />
-          {missingBasketLabels.length > 0 && (
-            <details className={cn(panel, 'p-3 text-sm')}>
-              <summary className="cursor-pointer font-semibold">{t('Позиції без ціни або сумісної упаковки', 'Items without a price or matching pack')}</summary>
-              <ul className="mt-2 list-disc space-y-1 pl-5">
-                {missingBasketLabels.map((name, index) => <li key={index}>{name[language]}</li>)}
-              </ul>
-            </details>
-          )}
-          {menuConflictCount > 0 && <div role="status" className="rounded-xl bg-[#FEF0E8] p-3 text-sm text-[#74392F] dark:bg-[#372522] dark:text-[#F0A698]">
-            <p>{t(`Сума неповна. Страв із конфліктом у меню — ${menuConflictCount}.`, `The cost is partial. Dishes with menu conflicts — ${menuConflictCount}.`)}</p>
-            <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => onNavigate('/menu')}>{t('Переглянути меню', 'Review menu')}</Button>
-          </div>}
-          {planUnavailable && <p role="status" className="text-sm">{t('Не вдалося завантажити рецепти плану.', 'Could not load the planned recipes.')}</p>}
-          {!inStore && <ShoppingHistory />}
-          {inStore && boughtCount > 0 && <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 mt-2 flex justify-end">
-            <Button type="button" className="min-h-11 shadow-lg" onClick={openTransfer}>
+        {finishedNotice}
+        <div className="mt-3 space-y-3">
+          {list}
+          {boughtCount > 0 && <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 flex justify-end">
+            <Button type="button" className="min-h-12 shadow-lg" onClick={openTransfer}>
               <PackageCheck aria-hidden="true" />{t('Перенести в запаси', 'Transfer to pantry')} ({boughtCount})
             </Button>
           </div>}
+          {notices}
+          {itemCount > 0 && <SpendingSummary budget={weeklyBudget} compact showProgress={false} />}
+          <CustomShoppingProductForm compact />
+          <details className={cn(panel, 'p-3')}>
+            <summary className="flex min-h-11 cursor-pointer items-center font-serif text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]">
+              {t('Додати з каталогу', 'Add from catalogue')}
+            </summary>
+            <QuickAddProduct store={rawStore} bare />
+          </details>
         </div>
+      </section>
+    </StockConfirmationsProvider>
+  );
 
-        {!inStore && <aside className="min-w-0 space-y-3">
-          {itemCount > 0 && <SpendingSummary budget={weeklyBudget} />}
-          <ShoppingFinance budget={weeklyBudget} storeName={activeStore.name} />
-          <CustomShoppingProductForm />
-          <QuickAddProduct store={rawStore} />
-          {itemCount > 0 && <div className={cn(panel, 'p-3')}>
-            <StoreShoppingActions key={activeStore.id} storeId={activeStore.id} items={cartItems} customItems={customItems} />
-          </div>}
-          <RestartPlannerButton onReset={() => onNavigate('/cook')} />
-        </aside>}
-      </div>
-    </section>
+  return (
+    <StockConfirmationsProvider>
+      <section className="mx-auto max-w-[1320px] px-4 pb-8 pt-4 sm:px-6 sm:py-10 lg:px-8">
+        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E3EAE4] pb-3 dark:border-[#2A372D]">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 text-sm font-medium text-[#487253] dark:text-[#9AC9A6]">
+              <button type="button" onClick={hasReachedSummary ? showSummary : () => onNavigate('/')} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 hover:underline">
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                {hasReachedSummary ? t('Повернутися до підсумку', 'Back to summary') : t('На головну', 'Back to Home')}
+              </button>
+              {menuEntries.length > 0 && <button type="button" onClick={() => onNavigate('/menu')} className="min-h-11 cursor-pointer hover:underline">
+                {t('Моє меню', 'My Menu')}
+              </button>}
+            </div>
+            <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">{t('Список покупок', 'Shopping List')}</h1>
+            <p className="mt-1 text-sm font-medium tabular-nums text-[#487253] dark:text-[#9AC9A6]">{formatMenuWeek(menuWeek, language)}</p>
+          </div>
+          {modeSwitch}
+        </header>
+        <AssistantLink intent="shopping">{t("Як оптимізувати покупки?", "How can I optimize shopping?")}</AssistantLink>
+        {finishedNotice}
+
+        <div className="mt-4 grid items-start gap-4 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
+          <div className="min-w-0 space-y-3">
+            <StoreBasketComparison stores={stores} selectedStore={activeStore}
+              comparison={storeComparison} customCount={customItems.length} loading={planLoading}
+              incompleteMenu={menuConflictCount > 0 || planUnavailable} onSelect={setSelectedStoreId} />
+            {list}
+            {notices}
+            <ShoppingHistory />
+          </div>
+          <aside className="min-w-0 space-y-3">
+            {itemCount > 0 && <SpendingSummary budget={weeklyBudget} />}
+            <ShoppingFinance budget={weeklyBudget} storeName={activeStore.name} />
+            <CustomShoppingProductForm />
+            <QuickAddProduct store={rawStore} />
+            {itemCount > 0 && <div className={cn(panel, 'p-3')}>
+              <StoreShoppingActions key={activeStore.id} storeId={activeStore.id} items={cartItems} customItems={customItems} />
+            </div>}
+            <RestartPlannerButton onReset={() => onNavigate('/cook')} />
+          </aside>
+        </div>
+      </section>
+    </StockConfirmationsProvider>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useCart } from '@/src/context/CartContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import { useUserDataScope } from '@/src/context/UserDataScope';
@@ -27,6 +27,8 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
   const [edits, setEdits] = useState<Record<string, Draft>>({});
   const [purchasedOn, setPurchasedOn] = useState(() => pantryDate());
   const [pending, setPending] = useState(false);
+  // A double tap can submit twice before the disabled state renders: only the first submit runs.
+  const submitting = useRef(false);
   const [stale, setStale] = useState<[string, string] | null>(null);
   const critical = useCriticalAction('purchase');
   const today = pantryDate();
@@ -54,7 +56,8 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || finishing === 0 || !dateValid) return;
+    if (submitting.current || pending || finishing === 0 || !dateValid) return;
+    submitting.current = true;
     setPending(true);
     setStale(null);
     critical.begin();
@@ -64,7 +67,10 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
       else if (outcome === 'duplicate') setStale(['Ці покупки вже перенесено. Повторно їх не додано.', 'These purchases were already transferred. Nothing was added twice.']);
       else if (outcome === 'stale') setStale(['Список покупок змінився. Перевірте позиції та підтвердьте ще раз.', 'The shopping list changed. Review the items and confirm again.']);
       else setStale(critical.explain());
-    } finally { setPending(false); }
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
   }
 
   const unitOptions = (item: PurchaseCandidate) => Object.entries(PANTRY_UNITS).filter(([unit]) => !item.amount ||
@@ -100,7 +106,7 @@ export function PurchaseTransferDialog({ onClose, onSuccess }: { onClose: () => 
                       <p className={draft.skip ? 'font-semibold text-[#627267] dark:text-[#A9B8AC]' : 'font-semibold'}>{name}</p>
                       <p className="text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
                         {item.amount && `${t('Упаковка', 'Pack')} ${formatIngredientAmount(item.amount, language, 'measured')} · `}
-                        {price ? `${t('Сплачено', 'Paid')} ${formatBudgetMoney(price.totalKopecks / 100, language)}` : t('Ціна невідома', 'Price unknown')}
+                        {price ? `${t('Сплачено', 'Paid')} ${formatBudgetMoney(price.totalKopecks / 100, language)}` : t('Фактичну ціну не вказано', 'Actual price not entered')}
                       </p>
                     </div>
                     {item.incompatibleForm && <p className="text-xs text-[#8E4234] dark:text-[#F0A698]">

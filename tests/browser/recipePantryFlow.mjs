@@ -519,6 +519,8 @@ try {
     await go('/shopping-list');
     const cream = page.getByRole('listitem').filter({hasText: 'Laciata 30'});
     const loin = page.getByRole('listitem').filter({hasText: 'Свиняча корейка'});
+    // Price sources sit in the line details since shopping experience 2.1.
+    await cream.getByRole('button', {name: /^Деталі · /}).click();
     await expect(cream.getByRole('link', {name: /Łaciata.*перевірено/})).toBeVisible();
     await expect(loin.getByText('Довідкова оцінка')).toBeVisible();
     await page.getByText('Позиції без ціни або сумісної упаковки', {exact:true}).click();

@@ -12,7 +12,7 @@ import type { SupermarketId } from '@/src/types/supermarket';
 import { cn } from '@/src/lib/utils';
 
 const fieldClass = 'h-10 w-full min-w-0 rounded-lg border border-[#D2DDD4] bg-[#FDFCFA] px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
-const iconClass = 'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[#EDF4EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:hover:bg-[#29362C]';
+const iconClass = 'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[#EDF4EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:hover:bg-[#29362C]';
 
 export function CustomShoppingProductForm({ compact = false }: { compact?: boolean }) {
   const { language, t } = useSettings();
@@ -69,17 +69,17 @@ export function CustomShoppingProductForm({ compact = false }: { compact?: boole
 export function CustomShoppingProductRow({ item, storeId, compact = false, children }: { item: CustomShoppingItem; storeId: SupermarketId; compact?: boolean; children?: ReactNode }) {
   const { t } = useSettings();
   const { updateCustomItem, removeCustomItem } = useCart();
-  const buttonClass = cn(iconClass, compact && 'size-11');
+  const buttonClass = iconClass;
   return (
-    <li className={cn('flex flex-wrap items-center justify-between gap-x-3', compact ? 'gap-y-1 py-2' : 'gap-y-3 py-4')}>
+    <li className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-1', compact ? 'py-1.5' : 'py-2.5')}>
       <div className="min-w-0 flex-[1_1_12rem]">
         <ShoppingCheckControl name={item.name} checked={item.checked} compact={compact}
           onToggle={() => updateCustomItem(item.id, { checked: !item.checked })}>
           <span className={cn('min-w-0 break-words text-sm font-medium', item.checked && 'line-through')}>{item.name}</span>
         </ShoppingCheckControl>
-        <div className={cn('mt-1 flex flex-wrap gap-x-2.5 text-xs text-[#5C695F] dark:text-[#A9B8AC]', compact ? 'ml-11' : 'ml-9')}>
+        <div className={cn('flex flex-wrap items-center gap-x-2.5 text-xs text-[#5C695F] dark:text-[#A9B8AC]', compact ? 'ml-11' : 'ml-9')}>
           <span>{t('Власний товар · ціна невідома', 'Custom item · price unknown')}</span>
-          {!compact && <a href={STOREFRONTS[storeId].search(item.name)} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+          {!compact && <a href={STOREFRONTS[storeId].search(item.name)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-2">
             {t('Знайти в магазині', 'Find in store')}
           </a>}
         </div>

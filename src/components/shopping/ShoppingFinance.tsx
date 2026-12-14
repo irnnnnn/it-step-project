@@ -51,7 +51,7 @@ export function ShoppingFinance({ budget, storeName }: { budget: number; storeNa
         </div>
       </dl>
       <details className="mt-2 rounded-xl border border-[#D2DDD4] p-2.5 text-xs dark:border-[#3A4B3E]">
-        <summary className="cursor-pointer font-semibold">{t('Як розраховано суми', 'How costs are calculated')}</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">{t('Як розраховано суми', 'How costs are calculated')}</summary>
         <p className="my-2 leading-relaxed">{t(
           'Вартість рецептів враховує лише використану частину кожного продукту. Додаткові продукти оцінено пропорційно кількості після віднімання запасів. Чек включає цілі упаковки й додані товари.',
           'Recipe costs use only the portion of each ingredient needed. Extra ingredients are priced by the amount required after pantry stock. Checkout includes full packs and added products.',
