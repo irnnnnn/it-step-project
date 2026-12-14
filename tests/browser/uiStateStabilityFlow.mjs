@@ -25,6 +25,7 @@ async function watch(page, type) {
           progress: main?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'),
           heading: main?.querySelector('h2')?.textContent,
           y: window.scrollY,
+          savedStep: JSON.parse(localStorage.getItem('smakota-planner') ?? '{}').data?.activeStep,
         };
       } else {
         state = {
@@ -97,14 +98,26 @@ try {
       const newHeading = loc('Хто буде їсти?', 'Who will be eating?');
       await expect(page.getByRole('heading', { name: oldHeading, exact: true })).toBeVisible();
       await watch(page, 'planner');
-      await button(page, loc('Далі: Хто буде їсти?', 'Next: Who is eating?')).click();
+      await page.evaluate(() => new Promise((locked) => {
+        void navigator.locks.request('smakota-planner', () => new Promise((release) => {
+          window.releasePlannerWrite = release;
+          locked();
+        }));
+      }));
+      try {
+        await button(page, loc('Далі: Хто буде їсти?', 'Next: Who is eating?')).click();
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      } finally {
+        await page.evaluate(() => window.releasePlannerWrite());
+      }
       await expect(page.getByRole('heading', { name: newHeading, exact: true })).toBeVisible();
       // A locator can see the DOM before the first animation frame paints it.
       await page.waitForFunction((heading) => window.uiStates.some(({ state }) => state.progress === '20' && state.heading === heading), newHeading);
       const planner = await stop(page);
       check(planner.some((state) => state.progress === '20') &&
-        planner.filter((state) => state.progress === '20').every((state) => state.heading === newHeading && state.y < 1),
-      'Planner progress and body must change together without scrolling through stale content', planner);
+        planner.filter((state) => state.progress === '20').every((state) =>
+          state.heading === newHeading && state.savedStep === 'diners' && state.y < 1),
+      'The planner must show the new panel and progress together after the local step is durable', planner);
 
       const next = button(page, loc('Далі: Прийоми їжі', 'Next: Meal schedule'));
       await next.click();
@@ -196,6 +209,52 @@ try {
       await button(picker, loc('Додати вибране', 'Add selected')).click();
       await expect(picker).toHaveCount(0);
       await expect(button(page, loc('Партії · Буряк', 'Lots · Beetroot'))).toContainText(loc('225 г', '225 g'));
+
+      const otherTab = await context.newPage();
+      try {
+        const otherPicker = await openPantryPicker(otherTab, loc);
+        for (const name of [loc('Яйця', 'Eggs'), loc('Помідори', 'Tomatoes'), loc('Огірки', 'Cucumbers')]) {
+          await otherPicker.getByRole('checkbox', { name, exact: true }).check();
+        }
+        picker = await openPantryPicker(page, loc);
+        const salt = picker.getByRole('checkbox', { name: loc('Сіль', 'Salt'), exact: true });
+        await salt.check();
+        await picker.evaluate(async (dialog) => {
+          await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+        });
+        await salt.evaluate((input) => {
+          const dialog = input.closest('[role="dialog"]');
+          const list = input.closest('.overscroll-contain');
+          const frames = [];
+          const sample = () => {
+            const state = {
+              dialog: dialog.isConnected, list: list.isConnected, selected: input.isConnected && input.checked,
+              scroll: list.scrollTop, top: Math.round(input.getBoundingClientRect().top),
+            };
+            if (JSON.stringify(state) !== JSON.stringify(frames.at(-1))) frames.push(state);
+          };
+          list.scrollTop = 180;
+          let frame;
+          const paint = () => { sample(); frame = requestAnimationFrame(paint); };
+          paint();
+          const observer = new MutationObserver(sample);
+          observer.observe(dialog, { subtree: true, childList: true, attributes: true });
+          window.stopCatalogObservation = () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+            return frames;
+          };
+        });
+        await button(otherPicker, loc('Додати вибране', 'Add selected')).click();
+        await expect(otherPicker).toHaveCount(0);
+        await expect(button(picker, loc('Додати партію · Яйця', 'Add lot · Eggs'))).toBeVisible();
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const catalog = await page.evaluate(() => window.stopCatalogObservation());
+        check(catalog.length === 1 && catalog[0].scroll > 0 && catalog[0].selected,
+          'An update from another tab must not move the open pantry catalog or reset the current selection', catalog);
+      } finally {
+        await otherTab.close();
+      }
     } finally {
       if (process.env.SMAKOTA_UI_TRACE) await context.tracing.stop({ path: `${process.env.SMAKOTA_UI_TRACE}-${engine.name()}.zip` });
       await context.close();

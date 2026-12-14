@@ -31,6 +31,7 @@ import {
   localizeWeekDay,
 } from '@/src/data/translations';
 import { useCart } from '@/src/context/CartContext';
+import type { PlannerState } from '@/src/lib/plannerStorage';
 import {
   usePlanner,
   type PlannerStepId,
@@ -78,7 +79,8 @@ function MealIcon({ id }: { id: MealTypeId }) {
 export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   const { language, t } = useSettings();
   const {
-    activeStep,
+    activeStep: savedStep,
+    hasSavedPlanner,
     setActiveStep,
     diners,
     setDiners,
@@ -112,7 +114,15 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   } = useCart();
 
   const [activeRecipe, setActiveRecipe] = useState<RecipeSummary | null>(null);
+  const [sessionStep, setSessionStep] = useState<PlannerStepId>();
+  const activeStep = sessionStep ?? savedStep;
   const previousStep = useRef(activeStep);
+  const stepWrite = useRef<Promise<PlannerState>>(undefined);
+
+  // Resume from the first account snapshot. After that this open page owns navigation.
+  useLayoutEffect(() => {
+    if (hasSavedPlanner) setSessionStep((step) => step ?? savedStep);
+  }, [hasSavedPlanner, savedStep]);
 
   useLayoutEffect(() => {
     if (previousStep.current === activeStep) return;
@@ -131,7 +141,15 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     ((currentStepIndex + 1) / PLANNER_STEPS.length) * 100
   );
 
-  const goToStep = (step: PlannerStepId) => setActiveStep(step);
+  const keepCurrentStep = () => setSessionStep((step) => step ?? activeStep);
+  const showSavedStep = (step: PlannerStepId, write: Promise<PlannerState>) => {
+    stepWrite.current = write;
+    void write.then((saved) => {
+      if (stepWrite.current !== write || saved.activeStep !== step) return;
+      setSessionStep(step);
+    });
+  };
+  const goToStep = (step: PlannerStepId) => showSavedStep(step, setActiveStep(step, activeStep));
 
   const handleSelectStore = (storeId: SupermarketId) => {
     setSelectedStoreId(storeId);
@@ -164,7 +182,8 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
   const localizedDays = WEEK_DAYS.map((d) => localizeWeekDay(d, language));
 
   return (
-    <section className={cn("mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8", isPantryStep && "max-sm:py-4")}>
+    <section className={cn("mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8", isPantryStep && "max-sm:py-4")}
+      onPointerDownCapture={keepCurrentStep} onKeyDownCapture={keepCurrentStep} onClickCapture={keepCurrentStep}>
       <div className={cn("flex flex-col gap-5 border-b border-[#E3EAE4] dark:border-[#2A372D] pb-7", isPantryStep && "max-sm:gap-2 max-sm:pb-3")}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <button
@@ -176,7 +195,10 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
             <span>{t('На головну', 'Back to Home')}</span>
           </button>
 
-          <RestartPlannerButton onReset={() => window.scrollTo({ top: 0, behavior: 'instant' })} />
+          <RestartPlannerButton onReset={(saved) => {
+            showSavedStep('supermarket', saved);
+            if (activeStep === 'supermarket') window.scrollTo({ top: 0, behavior: 'instant' });
+          }} />
         </div>
 
         <h1 className={cn("font-serif text-3xl font-semibold tracking-tight text-[#222B24] dark:text-[#F1F5F1] sm:text-4xl", isPantryStep && "max-sm:text-xl")}>
@@ -768,7 +790,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           {activeStep === 'pantry' && (
             <HomePantryStep
               onBack={() => goToStep('allergies')}
-              onNext={confirmPantryForPlan}
+              onNext={(usePantry) => showSavedStep('budget', confirmPantryForPlan(usePantry))}
             />
           )}
 

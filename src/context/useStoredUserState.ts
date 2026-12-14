@@ -119,5 +119,5 @@ export function useStoredUserState<T>({ key: storageKey, version, versions, rest
     return read.value === latest.current.raw ? latest.current.data : decode(read.value);
   }, [key, versions, decode, storage]);
 
-  return [snapshot.data, update, readLatest] as const;
+  return [snapshot.data, update, readLatest, snapshot.raw !== null] as const;
 }

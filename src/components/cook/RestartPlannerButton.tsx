@@ -3,10 +3,11 @@ import { RotateCcw } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
+import type { PlannerState } from '@/src/lib/plannerStorage';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/src/components/ui/dialog';
 
-export function RestartPlannerButton({ onReset }: { onReset: () => void }) {
+export function RestartPlannerButton({ onReset }: { onReset: (saved: Promise<PlannerState>) => void }) {
   const { t } = useSettings();
   const { resetPlanner } = usePlanner();
   const { resetShoppingSetup } = useCart();
@@ -41,10 +42,10 @@ export function RestartPlannerButton({ onReset }: { onReset: () => void }) {
           <div className="flex flex-wrap justify-end gap-2">
             <DialogClose asChild><Button type="button" variant="outline" size="sm">{t('Скасувати', 'Cancel')}</Button></DialogClose>
             <Button type="button" size="sm" onClick={() => {
-              resetPlanner();
+              const saved = resetPlanner();
               resetShoppingSetup(resetPantry);
               setOpen(false);
-              onReset();
+              onReset(saved);
             }}>{t('Скинути планування', 'Reset planner')}</Button>
           </div>
         </div>
