@@ -98,6 +98,8 @@ jobs:
           SMAKOTA_PANTRY_BROWSER=webkit node tests/browser/persistentPantryLotsFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/pantry-webkit.log"
           node tests/browser/routeLayoutFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/layout.log"
           node tests/browser/recommendationsFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/recommendations.log"
+      - name: Contextual ingredient substitutions
+        run: node tests/browser/ingredientSubstitutionFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/substitutions.log"
       - name: Production receipt OCR
         run: node --import tsx tests/browser/receiptProductionFlow.mjs 2>&1 | tee "$RUNNER_TEMP/smakota-ci/receipt-production.log"
       - name: Production response policy and client bundle
