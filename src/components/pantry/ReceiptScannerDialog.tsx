@@ -7,15 +7,17 @@ import { Camera, Check, ClipboardPaste, ImageUp, Loader2, Plus, RotateCcw, Rotat
 import { useCart } from '@/src/context/CartContext';
 import { useSettings } from '@/src/context/SettingsContext';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
-import { formatPantryQuantity, isPantryQuantity, PANTRY_UNITS, type PantryUnit } from '@/src/data/pantryStock';
+import { formatPantryQuantity, PANTRY_UNITS, type PantryUnit } from '@/src/data/pantryStock';
 import { localizePantryItem } from '@/src/data/translations';
 import { isPantryDate, pantryDate } from '@/src/lib/pantryDetails';
 import { normalizeStock } from '@/src/lib/measurementUnits';
+import { searchPantryItems } from '@/src/lib/pantryCatalog';
 import type { PantryLot } from '@/src/lib/pantryLots';
 import { parseReceiptText, type ParsedReceipt, type ReceiptField } from '@/src/lib/receipts/parse';
-import { matchReceiptName, receiptStock, type ReceiptCandidate, type ReceiptMatchKind } from '@/src/lib/receipts/match';
+import { RECEIPT_OCR_REVIEW_THRESHOLD, receiptReviewMatch, receiptStock, type ReceiptCandidate, type ReceiptMatchKind } from '@/src/lib/receipts/match';
 import { buildReceiptLots, isValidReceiptDraft, receiptAcquiredOn, receiptFingerprint, type ReceiptImportDraft } from '@/src/lib/receipts/importPlan';
-import { checkReceiptImage, OcrError, recognizeReceiptImage, type OcrProgress, type Rotation } from '@/src/lib/receipts/ocr';
+import { checkReceiptImage, OcrError, recognizeReceiptImage, type OcrProfile, type OcrProgress, type Rotation } from '@/src/lib/receipts/ocr';
+import type { OcrLine } from '@/src/lib/receipts/ocrLayout';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
@@ -35,8 +37,9 @@ interface Row {
   candidates: ReceiptCandidate[];
   match: ReceiptMatchKind;
   quantity: string;
+  unknownQuantity: boolean;
+  lowConfidence: boolean;
   unit: PantryUnit;
-  unitPrice: string;
   total: string;
   expiresOn: string;
   uncertain: ReceiptField[];
@@ -49,23 +52,25 @@ const number = (text: string) => Number(text.trim().replace(',', '.'));
 
 function rowsFrom(receipt: ParsedReceipt): Row[] {
   return receipt.lines.map((line) => {
-    const match = matchReceiptName(line.name);
+    const match = receiptReviewMatch(line);
     const stock = receiptStock(line);
     const uncertain = [...line.uncertain];
     if (!stock && !uncertain.includes('quantity')) uncertain.push('quantity');
     return {
       key: line.key, manual: false, name: line.name, printedName: line.name,
-      selected: (match.kind === 'exact' || match.kind === 'probable') && stock !== null && !uncertain.includes('quantity'),
+      selected: match.ingredientId !== null && stock !== null && !uncertain.includes('quantity') && !uncertain.includes('total'),
       ingredientId: match.ingredientId, candidates: match.candidates, match: match.kind,
       quantity: stock ? String(stock.quantity) : '', unit: stock?.unit ?? 'pcs',
-      unitPrice: money(line.unitPrice), total: money(line.total === null ? null : line.total - (line.discount ?? 0)),
+      unknownQuantity: false, lowConfidence: match.lowConfidence,
+      total: money(line.total === null ? null : line.total - (line.discount ?? 0)),
       expiresOn: '', uncertain,
     };
   });
 }
 
 function draftOf(row: Row): ReceiptImportDraft {
-  return { ingredientId: row.ingredientId, name: row.name.trim(), quantity: number(row.quantity), unit: row.unit, expiresOn: row.expiresOn || null };
+  return { ingredientId: row.ingredientId, name: row.name.trim(), quantity: row.unknownQuantity ? null : number(row.quantity),
+    unit: row.unknownQuantity ? null : row.unit, expiresOn: row.expiresOn || null };
 }
 
 export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
@@ -85,12 +90,17 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
   const [progress, setProgress] = useState<OcrProgress | null>(null);
   const [receipt, setReceipt] = useState<ParsedReceipt | null>(null);
   const [ocrConfidence, setOcrConfidence] = useState<number | null>(null);
+  const [profile, setProfile] = useState<OcrProfile>('document');
+  const [attempted, setAttempted] = useState(false);
+  const [retryResult, setRetryResult] = useState<{ receipt: ParsedReceipt; confidence: number; profile: OcrProfile } | null>(null);
+  const [search, setSearch] = useState<{ key: string; query: string } | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [purchasedOn, setPurchasedOn] = useState('');
   const [pending, setPending] = useState(false);
   const [duplicate, setDuplicate] = useState(false);
   const [imported, setImported] = useState<PantryLot[]>([]);
   const abort = useRef<AbortController | null>(null);
+  const confirming = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const today = pantryDate();
 
@@ -101,6 +111,9 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
   const options = useMemo(() => HOME_PANTRY_ITEMS.map((item) => localizePantryItem(item, language))
     .sort((a, b) => a.label.localeCompare(b.label, language)), [language]);
   const labelOf = (id: string) => options.find((item) => item.id === id)?.label ?? id;
+  const searchQuery = search?.query ?? '';
+  const matches = useMemo(() => searchQuery.trim() ? searchPantryItems(searchQuery).slice(0, 30)
+    .map((item) => localizePantryItem(item, language)) : [], [searchQuery, language]);
 
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const next = event.target.files?.[0];
@@ -116,36 +129,55 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     setProblem(null);
     setFile(next);
     setRotation(0);
+    setAttempted(false);
     setPreview(URL.createObjectURL(next));
   }
 
-  function review(text: string, confidence: number | null) {
-    const parsed = parseReceiptText(text);
-    if (!parsed.lines.length) {
-      setProblem(confidence === null
-        ? ['У тексті не знайдено покупок. Перевірте, що вставлено рядки товарів із сумами.', 'No purchases were found in the text. Make sure it contains item lines with amounts.']
-        : ['На фото не вдалося знайти покупки. Сфотографуйте чек ближче, рівно й при доброму світлі або вставте текст.', 'No purchases were found in the photo. Take a closer, straight, well-lit photo or paste the text.']);
-      setStep('upload');
-      return;
-    }
+  function adopt(parsed: ParsedReceipt, confidence: number | null) {
     setReceipt(parsed);
     setOcrConfidence(confidence);
     setRows(rowsFrom(parsed));
     setPurchasedOn(receiptAcquiredOn(parsed.purchasedOn, today) ?? '');
     setProblem(null);
+    setRetryResult(null);
+    setSearch(null);
     setStep('review');
   }
 
-  async function recognize() {
-    if (!file) return;
+  function review(input: string | readonly OcrLine[], confidence: number | null, retryProfile?: OcrProfile) {
+    const parsed = parseReceiptText(input);
+    if (!parsed.lines.length) {
+      setProblem(confidence === null
+        ? ['У тексті не знайдено покупок. Перевірте, що вставлено рядки товарів із сумами.', 'No purchases were found in the text. Make sure it contains item lines with amounts.']
+        : ['На фото не вдалося знайти покупки. Сфотографуйте чек ближче, рівно й при доброму світлі або вставте текст.', 'No purchases were found in the photo. Take a closer, straight, well-lit photo or paste the text.']);
+      setStep(retryProfile ? 'review' : 'upload');
+      return;
+    }
+    if (retryProfile && confidence !== null) {
+      setRetryResult({ receipt: parsed, confidence, profile: retryProfile });
+      setStep('review');
+    } else adopt(parsed, confidence);
+  }
+
+  async function recognize(nextProfile: OcrProfile = 'document') {
+    if (!file || abort.current) return;
+    const compare = receipt !== null;
     setProblem(null);
+    setRetryResult(null);
+    setAttempted(true);
     setProgress({ stage: 'preparing', progress: 0 });
     setStep('recognizing');
     const controller = new AbortController();
     abort.current = controller;
     try {
-      const result = await recognizeReceiptImage(file, { rotation, signal: controller.signal, onProgress: setProgress });
-      if (!controller.signal.aborted) review(result.text, result.confidence);
+      const result = await recognizeReceiptImage(file, { rotation, profile: nextProfile, signal: controller.signal,
+        onProgress: (next) => { if (!controller.signal.aborted) setProgress(next); } });
+      const lines = result.lines.length ? result.lines : result.text.split(/\r?\n/u)
+        .map((text) => ({ text, confidence: result.confidence }));
+      if (!controller.signal.aborted) {
+        if (!compare) setProfile(nextProfile);
+        review(lines, result.confidence, compare ? nextProfile : undefined);
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
       const reason = error instanceof OcrError ? error.reason : 'engine';
@@ -153,7 +185,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
         : reason === 'image' ? ['Не вдалося відкрити зображення. Спробуйте інше фото.', 'The image could not be opened. Try another photo.']
         : reason === 'empty' ? ['На фото не знайдено тексту. Сфотографуйте чек ближче або поверніть зображення.', 'No text was found. Take a closer photo or rotate the image.']
           : ['Не вдалося запустити розпізнавання на цьому пристрої. Перевірте з’єднання для першого завантаження або вставте текст чека.', 'Recognition could not start on this device. Check the connection for the first download or paste the receipt text.']);
-      setStep('upload');
+      setStep(compare ? 'review' : 'upload');
     } finally {
       if (abort.current === controller) abort.current = null;
     }
@@ -163,7 +195,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     abort.current?.abort();
     abort.current = null;
     setProblem(['Розпізнавання скасовано.', 'Recognition cancelled.']);
-    setStep('upload');
+    setStep(receipt ? 'review' : 'upload');
   }
 
   const update = (key: string, next: Partial<Row>) => setRows((current) => current.map((row) => row.key === key ? { ...row, ...next } : row));
@@ -174,7 +206,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
   const dateInvalid = purchasedOn !== '' && (!isPantryDate(purchasedOn) || purchasedOn > today);
 
   function unitConflict(row: Row) {
-    if (!row.ingredientId) return null;
+    if (!row.ingredientId || row.unknownQuantity || row.quantity === '') return null;
     const lots = pantryLotGroups.get(row.ingredientId)?.filter((lot) => !lot.depleted && lot.stock.quantity !== null) ?? [];
     const base = normalizeStock(1, row.unit).unit;
     const other = lots.find((lot) => normalizeStock(1, lot.stock.unit!).unit !== base);
@@ -182,7 +214,8 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
   }
 
   async function confirm(again = false) {
-    if (pending || !receipt || !selected.length || invalid.length || dateInvalid) return;
+    if (confirming.current || !receipt || !selected.length || invalid.length || dateInvalid) return;
+    confirming.current = true;
     setPending(true);
     setProblem(null);
     try {
@@ -200,6 +233,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     } catch {
       setProblem(['Не вдалося зберегти покупки. Запаси не змінено; спробуйте ще раз.', 'The purchases could not be saved. The pantry was not changed; try again.']);
     } finally {
+      confirming.current = false;
       setPending(false);
     }
   }
@@ -212,6 +246,10 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
     setRows([]);
     setImported([]);
     setDuplicate(false);
+    setRetryResult(null);
+    setSearch(null);
+    setProfile('document');
+    setAttempted(false);
     setProblem(null);
     setStep('upload');
   }
@@ -223,7 +261,9 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
   const fieldNames: Record<ReceiptField, [string, string]> = {
     name: ['назву', 'name'], quantity: ['кількість', 'quantity'], unitPrice: ['ціну', 'price'], total: ['суму', 'amount'], package: ['фасування', 'pack size'],
   };
-  const amount = (row: Pick<Row, 'quantity' | 'unit'>) => `${formatPantryQuantity(number(row.quantity), language)} ${PANTRY_UNITS[row.unit][language]}`;
+  const unknownAmount = t('Кількість невідома', 'Quantity unknown');
+  const amount = (row: Pick<Row, 'quantity' | 'unit' | 'unknownQuantity'>) => row.unknownQuantity ? unknownAmount
+    : `${formatPantryQuantity(number(row.quantity), language)} ${PANTRY_UNITS[row.unit][language]}`;
   const productName = (row: Row) => row.ingredientId ? labelOf(row.ingredientId) : row.name;
 
   return (
@@ -277,6 +317,9 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
                   <RotateCw className="size-4" aria-hidden="true" />{t('Повернути праворуч', 'Rotate right')}
                 </Button>
                 <Button type="button" size="sm" onClick={() => { void recognize(); }}>{t('Розпізнати чек', 'Recognise receipt')}</Button>
+                {attempted && <Button type="button" variant="outline" size="sm" onClick={() => { void recognize('faded'); }}>
+                  {t('Спробувати обробку тьмяного чека', 'Try faded receipt mode')}
+                </Button>}
               </figcaption>
             </figure>}
             <details className="rounded-2xl border border-[#E3EAE4] p-3 dark:border-[#2A372D]" open={!preview && pasted.length > 0 ? true : undefined}>
@@ -325,9 +368,27 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
               {t(`Сума позицій (${receipt.linesTotal.toFixed(2)} ₴) не збігається з підсумком чека. Можливо, якийсь рядок пропущено або прочитано з помилкою.`,
                 `The items add up to ${receipt.linesTotal.toFixed(2)} ₴, not the receipt total. A line may be missing or misread.`)}
             </p>}
-            {ocrConfidence !== null && ocrConfidence < 70 && <p className={warn}>
+            {ocrConfidence !== null && ocrConfidence < RECEIPT_OCR_REVIEW_THRESHOLD && <p className={warn}>
               {t('Фото прочитано з низькою впевненістю. Уважно перевірте назви й кількості.', 'The photo was read with low confidence. Check names and amounts carefully.')}
             </p>}
+            {ocrConfidence !== null && file && !retryResult && <Button type="button" variant="outline" size="sm"
+              onClick={() => { void recognize(profile === 'document' ? 'faded' : 'document'); }}>
+              {t('Повторити локально', 'Retry locally')}
+            </Button>}
+            {retryResult && <div className="space-y-2 rounded-2xl border border-[#D2DDD4] p-3 text-sm dark:border-[#3A4B3E]">
+              <p role="status">{t(`Повторне розпізнавання знайшло ${retryResult.receipt.lines.length} позицій. Поточні правки збережено.`,
+                `The new scan found ${retryResult.receipt.lines.length} items. Your current edits are intact.`)}</p>
+              <p className="max-h-24 overflow-auto break-words text-xs text-muted-foreground">
+                {retryResult.receipt.lines.map(({ name }) => name).join(' · ')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setRetryResult(null)}>{t('Зберегти поточні правки', 'Keep current edits')}</Button>
+                <Button type="button" size="sm" onClick={() => {
+                  setProfile(retryResult.profile);
+                  adopt(retryResult.receipt, retryResult.confidence);
+                }}>{t('Замінити результат і правки', 'Replace scan and edits')}</Button>
+              </div>
+            </div>}
             <p className="text-xs text-muted-foreground">{t('Ціни потрібні лише для перевірки: їх не зберігаємо в запасах і не використовуємо для каталогу цін. Терміни придатності не вигадуємо — вкажіть їх, якщо знаєте.',
               'Prices are only for checking: they are not stored in the pantry or used for the price catalog. Expiry dates are never guessed — enter them if you know them.')}</p>
 
@@ -336,6 +397,10 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
                 const conflict = unitConflict(row);
                 const bad = row.selected && !isValidReceiptDraft(draftOf(row));
                 const label = row.name || t('Нова позиція', 'New item');
+                const filtering = search?.key === row.key && search.query.trim() !== '';
+                const candidateIds = new Set(row.candidates.map(({ ingredientId }) => ingredientId));
+                const catalogItems = filtering ? matches.filter(({ id }) => !candidateIds.has(id)) : [];
+                const hasSelected = !row.ingredientId || candidateIds.has(row.ingredientId) || catalogItems.some(({ id }) => id === row.ingredientId);
                 return (
                   <li key={row.key} className={cn('space-y-2 rounded-2xl border p-3 text-sm', row.selected ? 'border-[#9AC9A6] dark:border-[#3E6447]' : 'border-[#E3EAE4] dark:border-[#2A372D]')}>
                     <div className="flex items-start gap-2">
@@ -348,25 +413,40 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
                             <input value={row.name} maxLength={160} onChange={(event) => update(row.key, { name: event.target.value })} className={field}
                               aria-label={t(`Назва · ${label}`, `Name · ${label}`)} />
                           </label>
-                          <label className="block">
-                            <span className="block pb-1 text-xs text-muted-foreground">{t('Продукт у запасах', 'Pantry ingredient')}</span>
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
+                              <span className="text-muted-foreground">{t('Продукт у запасах', 'Pantry ingredient')}</span>
+                              <button type="button" className="min-h-8 underline underline-offset-2" aria-expanded={search?.key === row.key}
+                                onClick={() => setSearch(search?.key === row.key ? null : { key: row.key, query: '' })}>
+                                {t('Пошук у каталозі', 'Search catalog')}
+                              </button>
+                            </div>
+                            {search?.key === row.key && <input type="search" value={search.query} className={cn(field, 'mb-2')}
+                              placeholder={t('Назва або синонім', 'Name or synonym')}
+                              aria-label={t(`Пошук у каталозі · ${label}`, `Search catalog · ${label}`)}
+                              onChange={(event) => setSearch({ key: row.key, query: event.target.value })} />}
                             <select value={row.ingredientId ?? ''} className={field} aria-label={t(`Продукт у запасах · ${label}`, `Pantry ingredient · ${label}`)}
-                              onChange={(event) => update(row.key, { ingredientId: event.target.value || null, selected: true })}>
+                              onChange={(event) => {
+                                update(row.key, { ingredientId: event.target.value || null, selected: true });
+                                setSearch(null);
+                              }}>
                               <option value="">{t('Власний продукт (без прив’язки)', 'Custom item (not linked)')}</option>
+                              {!hasSelected && row.ingredientId && <option value={row.ingredientId}>{labelOf(row.ingredientId)}</option>}
                               {row.candidates.length > 0 && <optgroup label={t('Схожі продукти', 'Likely matches')}>
                                 {row.candidates.map((item) => <option key={item.ingredientId} value={item.ingredientId}>{language === 'uk' ? item.label : item.labelEn}</option>)}
                               </optgroup>}
-                              <optgroup label={t('Усі продукти', 'All ingredients')}>
-                                {options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-                              </optgroup>
+                              {catalogItems.length > 0 && <optgroup label={t('Результати пошуку', 'Search results')}>
+                                {catalogItems.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                              </optgroup>}
                             </select>
-                          </label>
+                            {filtering && matches.length === 0 && <p className="text-xs text-muted-foreground">{t('Збігів немає', 'No matches')}</p>}
+                          </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          <input type="number" min="0" step="any" inputMode="decimal" value={row.quantity} className={field}
+                          <input type="number" min="0" step="any" inputMode="decimal" value={row.quantity} className={field} disabled={row.unknownQuantity}
                             onChange={(event) => update(row.key, { quantity: event.target.value })}
                             aria-label={t(`Кількість · ${label}`, `Quantity · ${label}`)} placeholder={t('Кількість', 'Quantity')} />
-                          <select value={row.unit} className={field} onChange={(event) => update(row.key, { unit: event.target.value as PantryUnit })}
+                          <select value={row.unit} className={field} disabled={row.unknownQuantity} onChange={(event) => update(row.key, { unit: event.target.value as PantryUnit })}
                             aria-label={t(`Одиниця · ${label}`, `Unit · ${label}`)}>
                             {(Object.keys(PANTRY_UNITS) as PantryUnit[]).map((unit) => <option key={unit} value={unit}>{PANTRY_UNITS[unit][language]}</option>)}
                           </select>
@@ -377,12 +457,18 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
                             onChange={(event) => update(row.key, { expiresOn: event.target.value })}
                             aria-label={t(`Термін придатності · ${label}`, `Expiry date · ${label}`)} title={t('Термін придатності (необов’язково)', 'Expiry date (optional)')} />
                         </div>
-                        {(row.uncertain.length > 0 || row.match === 'probable' || row.match === 'ambiguous' || row.match === 'none') && !row.manual &&
+                        {(!row.quantity || row.unknownQuantity) && <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs">
+                          <input type="checkbox" checked={row.unknownQuantity} className="size-5 accent-[#568362]"
+                            onChange={(event) => update(row.key, { unknownQuantity: event.target.checked, ...(event.target.checked ? { selected: true } : {}) })} />
+                          {unknownAmount}
+                        </label>}
+                        {(row.lowConfidence || row.uncertain.length > 0 || row.match === 'probable' || row.match === 'ambiguous' || row.match === 'none') && !row.manual &&
                           <p className={cn(warn, 'flex items-start gap-1')}>
                             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                             <span>
                               {row.match === 'ambiguous' && t('Назва може означати різні продукти — оберіть потрібний. ', 'The name can mean different products — choose one. ')}
-                              {row.match === 'probable' && t('Продукт підібрано приблизно — перевірте. ', 'The ingredient is a likely match — check it. ')}
+                              {row.lowConfidence && t('Рядок прочитано з низькою впевненістю. ', 'This line was read with low confidence. ')}
+                              {row.match === 'probable' && t('Є ймовірний відповідник — перевірте назву. ', 'A likely match is available — check the name. ')}
                               {row.match === 'none' && t('Продукт не знайдено в каталозі: оберіть його або залиште власну назву. ', 'Not found in the catalog: choose an ingredient or keep the name. ')}
                               {row.uncertain.length > 0 && t(`Перевірте ${row.uncertain.map((item) => fieldNames[item][0]).join(', ')}.`,
                                 `Check the ${row.uncertain.map((item) => fieldNames[item][1]).join(', ')}.`)}
@@ -390,7 +476,8 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
                           </p>}
                         {conflict && <p className={warn}>{t(`Ваші наявні партії цього продукту обліковуються в «${conflict}». Одиниці не перераховуються автоматично — за потреби змініть одиницю.`,
                           `Your existing lots of this ingredient use “${conflict}”. Units are not converted automatically — change the unit if needed.`)}</p>}
-                        {bad && <p className={warn}>{t('Вкажіть продукт або назву, кількість більше нуля та коректну дату.', 'Enter an ingredient or a name, a quantity above zero and a valid date.')}</p>}
+                        {bad && <p className={warn}>{t('Вкажіть назву або продукт, перевірте дату та введіть кількість або позначте її як невідому.',
+                          'Choose an ingredient or enter a name, check the date, and enter a quantity or mark it unknown.')}</p>}
                         {!row.manual && row.printedName !== row.name && <p className="text-xs text-muted-foreground">{t('У чеку:', 'On the receipt:')} {row.printedName}</p>}
                       </div>
                       <Button type="button" variant="ghost" size="sm" className="px-2" aria-label={t(`Видалити позицію · ${label}`, `Remove item · ${label}`)}
@@ -404,7 +491,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
             </ul>
             <Button type="button" variant="outline" size="sm" onClick={() => setRows((current) => [...current, {
               key: `manual-${newInventoryId()}`, manual: true, selected: true, name: '', printedName: '', ingredientId: null, candidates: [], match: 'none',
-              quantity: '', unit: 'pcs', unitPrice: '', total: '', expiresOn: '', uncertain: [],
+              quantity: '', unit: 'pcs', total: '', expiresOn: '', uncertain: [], unknownQuantity: false, lowConfidence: false,
             }])}>
               <Plus className="size-4" aria-hidden="true" />{t('Додати пропущену позицію', 'Add a missed item')}
             </Button>
@@ -436,7 +523,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported }: {
             </p>
             <ul className="list-disc pl-5 text-sm">
               {imported.map((lot) => <li key={lot.id}>{lot.ingredientId ? labelOf(lot.ingredientId) : lot.name} · {lot.stock.quantity !== null
-                ? `${formatPantryQuantity(lot.stock.quantity, language)} ${PANTRY_UNITS[lot.stock.unit][language]}` : ''}</li>)}
+                ? `${formatPantryQuantity(lot.stock.quantity, language)} ${PANTRY_UNITS[lot.stock.unit][language]}` : unknownAmount}</li>)}
             </ul>
           </div>}
         </div>

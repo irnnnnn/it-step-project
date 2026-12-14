@@ -14,8 +14,8 @@ export interface ReceiptImportDraft {
   ingredientId: string | null;
   /** Shown name for a product outside the catalog. */
   name: string;
-  quantity: number;
-  unit: PantryUnit;
+  quantity: number | null;
+  unit: PantryUnit | null;
   expiresOn: string | null;
 }
 
@@ -27,7 +27,8 @@ export interface ReceiptImportDraft {
 export async function receiptFingerprint(receipt: Pick<ParsedReceipt, 'store' | 'purchasedOn' | 'total' | 'lines'>) {
   const header = ['receipt-v1', receipt.store?.id ?? null, receipt.purchasedOn, receipt.total];
   return stableDigest(JSON.stringify(receipt.purchasedOn && receipt.total !== null ? header
-    : [...header, receipt.lines.map(({ name, quantity, total }) => [foodKey(name), quantity, total])]));
+    // Preserve the fallback fingerprint used before an unspecified package count stayed null.
+    : [...header, receipt.lines.map(({ name, quantity, total, weighed }) => [foodKey(name), quantity ?? (weighed ? null : 1), total])]));
 }
 
 /** Product identity inside a receipt: the catalog id (or the folded name) and its occurrence number. */
@@ -54,7 +55,8 @@ export function receiptAcquiredOn(purchasedOn: string | null, today: string) {
 export function isValidReceiptDraft(draft: ReceiptImportDraft) {
   const ingredient = draft.ingredientId ? getIngredient(draft.ingredientId) : undefined;
   const product = draft.ingredientId ? Boolean(ingredient && !ingredient.kind) : draft.name.trim().length > 0 && draft.name.trim().length <= 160;
-  return product && isPantryUnit(draft.unit) && isPantryQuantity(draft.quantity, draft.unit) &&
+  const amount = (draft.quantity === null && draft.unit === null) || (isPantryUnit(draft.unit) && isPantryQuantity(draft.quantity, draft.unit));
+  return product && amount &&
     (draft.expiresOn === null || isPantryDate(draft.expiresOn));
 }
 
@@ -64,6 +66,7 @@ export async function buildReceiptLots(
   const timestamp = now.toISOString();
   const keys = receiptLineKeys(drafts);
   return Promise.all(drafts.map(async (draft, index) => {
+    if (!isValidReceiptDraft(draft)) throw new TypeError(`Invalid receipt line ${keys[index]}`);
     const id = await receiptLotId(fingerprint, keys[index], attempt);
     const product = draft.ingredientId ? { ingredientId: draft.ingredientId, name: null }
       : { ingredientId: null, name: draft.name.trim(), customProductId: id };
