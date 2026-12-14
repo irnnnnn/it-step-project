@@ -29,6 +29,13 @@ import { applyRecipeSubstitutions } from '@/src/lib/recipeSubstitutions';
 
 import { PantryStockGroups } from '@/src/components/pantry/PantryStockGroups';
 import { UnmatchedPantryStock } from '@/src/components/pantry/UnmatchedPantryStock';
+import { UseFirstPanel } from '@/src/components/pantry/UseFirstPanel';
+import { PreparedDishesSection } from '@/src/components/pantry/PreparedDishesSection';
+import { PreparedDishDialog, type PreparedDishDialogMode } from '@/src/components/pantry/PreparedDishDialog';
+import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
+import { useCookbook } from '@/src/context/CookbookContext';
+import { getUseFirstItems } from '@/src/lib/useFirst';
+import { preparedDishTitle, type PreparedDish, type PreparedUseKind } from '@/src/lib/preparedDishes';
 
 // The scanner (receipt parser, catalog matcher and the OCR loader) is only downloaded when opened.
 // Photo recognition (image preparation and the review screen) is also downloaded only when opened.
@@ -37,7 +44,16 @@ const ReceiptScannerDialog = lazy(() => import('@/src/components/pantry/ReceiptS
 
 export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
-  const { pantryStock, pantryDetails, pantryDay, pantryLots, pantryLotGroups, usableStock, currentPantry, setPantryDetails, unmatchedPantryStock, setPantryStock } = useCart();
+  const { pantryStock, pantryDetails, pantryDay, pantryLots, pantryLotGroups, usableStock, currentPantry, setPantryDetails, unmatchedPantryStock, setPantryStock,
+    preparedDishes, preparedUses, undoPreparedUse } = useCart();
+  const { personalCatalog } = useCookbook();
+  const [dishDialog, setDishDialog] = useState<PreparedDishDialogMode>();
+  const [recipeId, setRecipeId] = useState<string>();
+  const [lastUse, setLastUse] = useState<{ id: string; kind: PreparedUseKind; servings: number; title: string }>();
+  const recipes = useMemo(() => new Map([...PLANNER_RECIPES.map((recipe) => [recipe.id, recipe] as const), ...personalCatalog]), [personalCatalog]);
+  const dishTitle = (dish: PreparedDish) => preparedDishTitle(dish, recipes, language) || t('Готова страва', 'Prepared dish');
+  const useFirst = useMemo(() => getUseFirstItems(pantryLotGroups, preparedDishes, preparedUses, pantryDay),
+    [pantryLotGroups, preparedDishes, preparedUses, pantryDay]);
   const { recipeRestrictions, recipeSubstitutions } = usePlanner();
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsed, setCollapsed] = useState<HomePantryCategoryId[]>([]);
@@ -151,6 +167,23 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
 
       <UnmatchedPantryStock entries={unmatchedPantryStock} />
 
+      {lastUse && <p role="status" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-[#EDF4EE] px-4 py-2 text-sm font-medium text-[#386342] dark:bg-[#202A22] dark:text-[#9AC9A6]">
+        <span className="min-w-0 flex-1">{lastUse.kind === 'eaten' ? t(`Позначено зʼїденим: ${lastUse.title} · ${lastUse.servings}`, `Marked as eaten: ${lastUse.title} · ${lastUse.servings}`)
+          : t(`Списано: ${lastUse.title} · ${lastUse.servings}`, `Written off: ${lastUse.title} · ${lastUse.servings}`)}</span>
+        <Button type="button" variant="ghost" size="sm" className="px-2" onClick={() => { void undoPreparedUse(lastUse.id).then(() => setLastUse(undefined)); }}>
+          {t('Скасувати', 'Undo')}
+        </Button>
+      </p>}
+
+      <UseFirstPanel current={useFirst.current} expired={useFirst.expired} dishTitle={dishTitle}
+        lotLabel={(product, lot) => {
+          const item = lot.ingredientId ? HOME_PANTRY_ITEMS.find(({ id }) => id === lot.ingredientId) : undefined;
+          return item ? localizePantryItem(item, language).label : lot.name ?? product;
+        }}
+        onLots={(product, label, trigger) => { dialogTrigger.current = trigger; setLotProduct({ id: product, label }); }}
+        onUseDish={(dish, trigger) => { dialogTrigger.current = trigger; setDishDialog({ kind: 'use', dish }); }}
+        onRecipe={setRecipeId} />
+
       {stocked.length || custom.length ? (
         <div className="mt-6 space-y-5">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -248,6 +281,16 @@ export function PantryPage({ onNavigate }: { onNavigate: (route: AppRoute) => vo
           dialogTrigger.current = event.currentTarget; setDetailId(newInventoryId());
         }}>{t('Додати власний продукт', 'Add custom pantry item')}</Button>
       </section>
+
+      <PreparedDishesSection dishes={preparedDishes} uses={preparedUses} today={pantryDay} dishTitle={dishTitle}
+        onAdd={(trigger) => { dialogTrigger.current = trigger; setDishDialog({ kind: 'add' }); }}
+        onEdit={(dish, trigger) => { dialogTrigger.current = trigger; setDishDialog({ kind: 'edit', dish }); }}
+        onUse={(dish, trigger) => { dialogTrigger.current = trigger; setDishDialog({ kind: 'use', dish }); }} />
+      {dishDialog && <PreparedDishDialog key={dishDialog.kind === 'add' ? 'add' : `${dishDialog.kind}-${dishDialog.dish.id}`} mode={dishDialog}
+        title={dishDialog.kind === 'add' ? '' : dishTitle(dishDialog.dish)} onClose={() => setDishDialog(undefined)} restoreFocus={restoreFocus}
+        onUsed={(id, kind, servings) => setLastUse({ id, kind, servings, title: dishDialog.kind === 'add' ? '' : dishTitle(dishDialog.dish) })} />}
+      <RecipeStepsDialog recipe={(recipeId && recipes.get(recipeId)) || null} open={Boolean(recipeId && recipes.has(recipeId))}
+        onOpenChange={(open) => { if (!open) setRecipeId(undefined); }} />
 
       {adding && <PantryAddDialog onClose={() => setAdding(false)} restoreFocus={restoreFocus} onAdded={(count) => {
         setAdding(false);

@@ -480,7 +480,8 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
 }
 
 export function regenerateMenu(entries: MenuEntry[], options: AutoMenuOptions, day?: WeekDayId) {
-  const retained = new Set(entries.filter((entry) => entry.pinned ||
+  // Ready food from the fridge was planned by hand on purpose; regeneration never drops it.
+  const retained = new Set(entries.filter((entry) => entry.pinned || entry.leftoverOf?.startsWith(PREPARED_REF_PREFIX) ||
     options.preparedBatches?.get(entry.leftoverOf ?? entry.id)?.recipeId === entry.recipeId ||
     (day ? entry.day !== day : entry.source !== 'automatic'))
     .map(({ id }) => id));

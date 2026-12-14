@@ -1,7 +1,10 @@
 import { useCookbook } from '@/src/context/CookbookContext';
 import { hasCalendarSensitiveStock } from '@/src/lib/groceryRequirements';
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Plus, RotateCcw, ShoppingBag, SlidersHorizontal, Trash2, Undo2, Users } from 'lucide-react';
+import { CalendarDays, Plus, Refrigerator, RotateCcw, ShoppingBag, SlidersHorizontal, Trash2, Undo2, Users } from 'lucide-react';
+import { MenuPreparedDialog, type PreparedOption } from '@/src/components/menu/MenuPreparedDialog';
+import { preparedDishIdFromRef, preparedDishTitle } from '@/src/lib/preparedDishes';
+import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner, type RemovedMenuDish } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
@@ -70,7 +73,9 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     recipeRestrictions, recipeSubstitutions, selectedDays, selectedMeals, selectedVibes, diners, weeklyBudget,
     menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval, plannedServings, usePantryForPlan } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, basketMissing, customItems, plannedGroceries, planLoading, planUnavailable,
-    planningPantryStock, datedPlanningPantry, budgetBasket, preparedMenuBatches } = useCart();
+    planningPantryStock, datedPlanningPantry, budgetBasket, preparedMenuBatches, preparedMenuSources, preparedDishes, consumePreparedDish, undoPreparedUse } = useCart();
+  const [fridgeSlot, setFridgeSlot] = useState<{ day: WeekDayId; meal: MenuEntry['meal']; label: string } | null>(null);
+  const [eatenUndo, setEatenUndo] = useState<{ useId: string; title: string } | null>(null);
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
     WEEK_DAYS.find(({ id }) => menuEntries.some((entry) => entry.day === id))?.id ??
     WEEK_DAYS.find(({ id }) => selectedDays.includes(id))?.id ?? 'mon'
@@ -113,8 +118,8 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const recipes = useMemo(() => candidates.flatMap((recipe) =>
     getCompatibleRecipe(applyRecipeSubstitutions(recipe, recipeSubstitutions[recipe.id], newMealRestrictions), newMealRestrictions) ?? []),
     [candidates, newMealRestrictions, recipeSubstitutions]);
-  const scopedRows = useMemo(() => resolveMenuEntries(menuEntries, catalogById, recipeRestrictions, undefined, preparedMenuBatches),
-    [menuEntries, catalogById, recipeRestrictions, preparedMenuBatches]);
+  const scopedRows = useMemo(() => resolveMenuEntries(menuEntries, catalogById, recipeRestrictions, undefined, preparedMenuBatches, preparedMenuSources),
+    [menuEntries, catalogById, recipeRestrictions, preparedMenuBatches, preparedMenuSources]);
   const priceIndex = useMemo(() => getRecipePriceIndex(priceStore), [priceStore]);
   const evaluateBudget = useMemo(() => createMenuBudgetEvaluator(planningPantryStock, priceStore, budgetBasket, datedPlanningPantry),
     [planningPantryStock, priceStore, budgetBasket, datedPlanningPantry]);
@@ -140,9 +145,18 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   }, [editor, scopedRows, catalogById, recipeRestrictions]);
   const editorRecipes = useMemo(() => existingRecipe
     ? [existingRecipe, ...recipes.filter(({ id }) => id !== existingRecipe.id)] : recipes, [existingRecipe, recipes]);
+  // Ready food from the fridge was paid for when it was cooked: it adds no ingredient cost.
   const dishes = useMemo(() => scopedRows.map((row) => ({
-    ...row, cost: row.recipe ? estimateRecipeIngredientCost(row.recipe, priceIndex, row.entry.servings) : null,
+    ...row, cost: row.recipe && !preparedDishIdFromRef(row.entry.leftoverOf) ? estimateRecipeIngredientCost(row.recipe, priceIndex, row.entry.servings) : null,
   })), [scopedRows, priceIndex]);
+  const fridgeOptions = (day: WeekDayId): PreparedOption[] => [...preparedMenuSources].flatMap(([ref, source]) => {
+    const planned = scopedRows.reduce((sum, { entry, recipe }) => sum + (entry.leftoverOf === ref && recipe && !source.consumedEntryIds.has(entry.id) ? entry.servings : 0), 0);
+    const available = source.available - planned;
+    const dish = preparedDishes.find(({ id }) => id === source.dishId);
+    const recipe = source.catalogRecipe ? getCompatibleRecipe(source.recipe, recipeRestrictions) : source.recipe;
+    if (!dish || !recipe || available < 1 || !source.days.has(day)) return [];
+    return [{ ref, source, available, title: preparedDishTitle(dish, catalogById, language) || t('Готова страва', 'Prepared dish') }];
+  });
   const dishesBySlot = useMemo(() => {
     const bySlot = new Map<string, typeof dishes>();
     for (const row of dishes) {
@@ -187,7 +201,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
 
   function estimateRows(draft: MenuEntryDraft) {
     return resolveMenuEntries(updateMenuDraft(menuEntries, draft, draft.id ?? 'menu-preview-new'), catalogById,
-      recipeRestrictions, undefined, preparedMenuBatches);
+      recipeRestrictions, undefined, preparedMenuBatches, preparedMenuSources);
   }
 
   async function removeDish(entry: MenuEntry, exclude: boolean, title: string) {
@@ -339,7 +353,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   }
   function estimateServings(ids: ReadonlySet<string>, servings: number) {
     const rows = resolveMenuEntries(rescaleMenuServings(menuEntries, ids, servings, preparedMenuBatches), catalogById,
-      recipeRestrictions, undefined, preparedMenuBatches);
+      recipeRestrictions, undefined, preparedMenuBatches, preparedMenuSources);
     return withMenuConflicts(evaluateBudget(getResolvedMenuSelections(rows, undefined, preparedMenuBatches)), rows.filter(({ conflict }) => conflict).length);
   }
   const slotLabel = (entry: MenuEntry) =>
@@ -514,6 +528,11 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
                     meals.length > 0 && 'bg-[#EDF4EE]/45 dark:bg-[#202A22]/60')}>
                     <div className="flex items-center justify-between gap-1 pl-1">
                       <h4 className="text-sm font-semibold">{meal.label}</h4>
+                      {fridgeOptions(day.id).length > 0 && <button type="button" onClick={() => setFridgeSlot({ day: day.id, meal: meal.id, label: slotLabel })}
+                        aria-label={`${t('Додати з холодильника', 'Add from the fridge')} · ${slotLabel}`} title={t('Додати з холодильника', 'Add from the fridge')}
+                        className="ml-auto inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg px-2 text-[#487253] hover:bg-[#DCE9DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:text-[#9AC9A6] dark:hover:bg-[#29362C]">
+                        <Refrigerator className="size-4" aria-hidden="true" />
+                      </button>}
                       <button type="button" onClick={() => setEditor({ day: day.id, meal: meal.id, recipeId: '', servings: defaultServings })}
                         aria-label={`${t('Додати страву', 'Add dish')} · ${slotLabel}`} title={t('Додати страву', 'Add dish')}
                         className="inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#487253] hover:bg-[#DCE9DE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:text-[#9AC9A6] dark:hover:bg-[#29362C]">
@@ -522,7 +541,28 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
                     </div>
                     {meals.map(({ entry, recipe, cost, conflict }) => {
                       const original = catalogById.get(entry.recipeId);
-                      const title = original ? (language === 'uk' ? original.title : original.english.title) : t('Рецепт недоступний', 'Recipe unavailable');
+                      const fridge = entry.leftoverOf ? preparedMenuSources.get(entry.leftoverOf) : undefined;
+                      const fromFridge = preparedDishIdFromRef(entry.leftoverOf) !== null;
+                      const named = original ?? fridge?.recipe;
+                      const title = named ? (language === 'uk' ? named.title : named.english.title) : t('Рецепт недоступний', 'Recipe unavailable');
+                      const eaten = fridge?.consumedEntryIds.has(entry.id) ?? false;
+                      if (fromFridge) {
+                        return <MenuDishCard key={entry.id} entry={entry} recipe={recipe ?? undefined} title={title} conflict={conflict}
+                          variant={view} readyLeftover fromFridge eaten={eaten} batchServings={entry.servings}
+                          calories={recipe?.nutrition && recipe.ingredientVariant?.nutrition !== 'partial' ? recipe.nutrition.kcal * entry.servings : undefined}
+                          onOpen={() => {}}
+                          onTogglePin={() => updateMenu((entries) => entries.map((item) => item.id === entry.id
+                            ? { ...item, pinned: item.pinned ? undefined : true } : item))}
+                          onRemove={() => removeDish(entry, false, title)}
+                          onMarkEaten={recipe && fridge && !eaten ? () => {
+                            const useId = newInventoryId();
+                            void consumePreparedDish({ id: useId, dishId: fridge.dishId, servings: entry.servings, kind: 'eaten', menuWeek, entryId: entry.id })
+                              .then((ok) => {
+                                if (ok) setEatenUndo({ useId, title });
+                                else setNotice(t('Не вдалося позначити: порцій уже недостатньо.', 'Could not mark it: not enough servings left.'));
+                              });
+                          } : undefined} />;
+                      }
                       const batchServings = getBatchServings(scopedRows, entry);
                       const record = preparedMenuBatches.get(entry.id);
                       const cooked = record?.recipeId === entry.recipeId ? record : undefined;
@@ -559,6 +599,13 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
         <p className="text-sm">{t('Меню змінено.', 'Menu changed.')}</p>
         <Button type="button" variant="outline" size="sm" onClick={undoChange}><Undo2 aria-hidden="true" />{t('Скасувати зміну', 'Undo change')}</Button>
         <Button type="button" variant="ghost" size="sm" onClick={() => setLastChange(null)}>{t('Сховати', 'Dismiss')}</Button>
+      </div>}
+      {eatenUndo && <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 mt-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 shadow-md dark:border-[#3A4B3E] dark:bg-[#202A22]">
+        <p role="status" className="text-sm">{t(`Позначено зʼїденим: ${eatenUndo.title}`, `Marked as eaten: ${eatenUndo.title}`)}</p>
+        <Button type="button" variant="outline" size="sm" onClick={() => { void undoPreparedUse(eatenUndo.useId).then(() => setEatenUndo(null)); }}>
+          <Undo2 aria-hidden="true" />{t('Скасувати', 'Undo')}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setEatenUndo(null)}>{t('Сховати', 'Dismiss')}</Button>
       </div>}
       {undoItem && <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 mt-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 shadow-md dark:border-[#3A4B3E] dark:bg-[#202A22]">
         <p role="status" className="text-sm">{t('Страву видалено.', 'Dish removed.')}</p>
@@ -598,6 +645,12 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
             dependents.every(({ entry }) => proposed.some((row) => row.entry.id === entry.id && row.recipe));
         }}
         onSave={commit} onClose={() => setEditor(null)} />}
+      {fridgeSlot && <MenuPreparedDialog slotLabel={fridgeSlot.label} options={fridgeOptions(fridgeSlot.day)} onClose={() => setFridgeSlot(null)}
+        onSave={(option, servings) => saveMenuEntry({ day: fridgeSlot.day, meal: fridgeSlot.meal, servings, leftoverOf: option.ref,
+          recipeId: option.source.catalogRecipe ? option.source.recipe.id : option.ref }).then((ok) => {
+          if (ok) setNotice(t('Готову страву додано в меню. Покупки не змінилися.', 'Prepared dish added to the menu. Shopping is unchanged.'));
+          return ok;
+        })} />}
       {confirm && <MenuConfirmDialog title={confirm.title} description={confirm.description} actions={confirm.actions}
         onClose={() => setConfirm(null)}>
         {confirm.details && <ul className="list-disc space-y-1 pl-5 text-sm">{confirm.details.map((line) => <li key={line}>{line}</li>)}</ul>}

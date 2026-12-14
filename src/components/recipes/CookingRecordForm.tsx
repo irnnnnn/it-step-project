@@ -9,6 +9,8 @@ import { formatIngredientAmount, isValidServingCount, scaleIngredientAmount } fr
 import { convertInventoryQuantity, isInventoryQuantity, pantryItemIds, previewConsumption, type CookedDish, type IngredientUse, type InventoryUnit } from '@/src/lib/inventoryTransactions';
 import type { RecipeSummary } from '@/src/types/navigation';
 import { useCriticalAction } from '@/src/components/account/criticalMessages';
+import { newInventoryId } from '@/src/lib/inventoryTransactions';
+import { PREPARED_STORAGE, type PreparedStorage } from '@/src/lib/preparedDishes';
 
 const fieldClass = 'min-h-11 min-w-0 w-full rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]';
 const pantryUnits = Object.keys(PANTRY_UNITS) as (keyof typeof PANTRY_UNITS)[];
@@ -30,9 +32,17 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
   const [note, setNote] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<[string, string] | null>(null);
+  // Leftovers: part of the batch kept for later. The id is fixed per form so a repeated submit cannot add a second dish.
+  const [leftoverId] = useState(newInventoryId);
+  const [keepInput, setKeepInput] = useState('0');
+  const [storage, setStorage] = useState<PreparedStorage>('fridge');
+  const [expiresOn, setExpiresOn] = useState('');
   const critical = useCriticalAction('cook');
   const servings = Number(portionInput);
   const validServings = isValidServingCount(servings);
+  const kept = Number(keepInput);
+  const validKept = keepInput.trim() === '' || (Number.isInteger(kept) && kept >= 0 && (!validServings || kept <= servings));
+  const keeping = validKept && kept > 0;
   const rows = recipe.ingredients.map((item, index) => {
     const amount = scaleIngredientAmount(item.amount, recipe.baseServings, validServings ? servings : initialServings);
     const originalUnit: InventoryUnit | undefined = amount?.unit === 'piece' ? 'pcs' : amount?.unit;
@@ -55,14 +65,14 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!validServings || invalidAmount || pending) return;
+    if (!validServings || invalidAmount || !validKept || pending) return;
     setPending(true);
     setError(null);
     critical.begin();
     try {
       const saved = await recordCooking({ id: attemptId, recipeId: recipe.id, cookedAt: new Date().toISOString(), servings, rating, note: note.trim(),
         ...(menuEntryId && menuWeek ? { menuEntryId, menuWeek, menuSubstitutions: recipe.ingredientVariant?.applied ?? {} } : {}) },
-        amounts, preview.deductions);
+        amounts, preview.deductions, keeping ? { id: leftoverId, servings: kept, storage, expiresOn: expiresOn || null } : undefined);
       if (saved) onSave(saved);
       else setError(critical.explain());
     } finally { setPending(false); }
@@ -81,6 +91,36 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
           <input className={`${fieldClass} mt-1`} type="number" inputMode="numeric" min="1" step="1" required value={portionInput}
             onChange={(event) => setPortionInput(event.target.value)} />
         </label>
+        <fieldset className="space-y-3 rounded-2xl border border-[#D2DDD4] p-3 dark:border-[#3A4B3E]">
+          <legend className="px-1 text-sm font-semibold">{t('Залишити на потім', 'Keep for later')}</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block text-sm">
+              {t('Порцій залишити', 'Servings to keep')}
+              <input className={`${fieldClass} mt-1`} type="number" inputMode="numeric" min="0" max={validServings ? servings : undefined} step="1"
+                value={keepInput} aria-describedby="cooking-keep-hint" onChange={(event) => setKeepInput(event.target.value)} />
+            </label>
+            {keeping && <>
+              <label className="block text-sm">
+                {t('Де зберігати', 'Storage')}
+                <select className={`${fieldClass} mt-1`} value={storage} onChange={(event) => setStorage(event.target.value as PreparedStorage)}>
+                  {PREPARED_STORAGE.map((option) => <option key={option} value={option}>
+                    {option === 'fridge' ? t('Холодильник', 'Fridge') : t('Морозильник', 'Freezer')}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm">
+                {t('Вжити до (необовʼязково)', 'Use by (optional)')}
+                <input className={`${fieldClass} mt-1`} type="date" min={pantryDay} value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} />
+              </label>
+            </>}
+          </div>
+          <p id="cooking-keep-hint" className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+            {!validKept ? t('Залишити можна від 0 до приготованої кількості порцій.', 'You can keep from 0 up to the servings you cooked.')
+              : keeping && validServings ? t(`З'їдено зараз: ${servings - kept}, на потім: ${kept}. Інгредієнти списуються один раз — зараз, за всю приготовану кількість.`,
+                `Eaten now: ${servings - kept}, kept: ${kept}. Ingredients are deducted once — now, for the whole batch.`)
+                : t('Залишки зʼявляться в холодильнику як готова страва. Повторно інгредієнти не списуються.',
+                  'Leftovers appear in your fridge as a prepared dish. Ingredients are never deducted twice.')}
+          </p>
+        </fieldset>
         <p role="status" className="rounded-2xl border border-[#D2DDD4] px-3 py-2.5 text-sm dark:border-[#3A4B3E]">
           {t(`Буде списано продуктів: ${summary.deducted}.`, `Products to deduct: ${summary.deducted}.`)}
           {summary.short > 0 && <span className="font-semibold text-[#8E4234] dark:text-[#F0A698]">
@@ -148,7 +188,7 @@ export function CookingRecordForm({ recipe, attemptId, initialServings, menuEntr
         {error && <p role="alert" className="text-sm">{t(...error)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onCancel}>{t('Назад', 'Back')}</Button>
-          <Button type="submit" size="sm" disabled={pending || !validServings || invalidAmount}>{t('Підтвердити приготування', 'Confirm cooking')}</Button>
+          <Button type="submit" size="sm" disabled={pending || !validServings || invalidAmount || !validKept}>{t('Підтвердити приготування', 'Confirm cooking')}</Button>
         </div>
       </div>
     </form>
