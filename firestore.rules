@@ -489,6 +489,64 @@ service cloud.firestore {
           && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
     }
 
+    match /users/{uid}/shoppingPurchases/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["source","localId","checkToken","basis","priceKopecks","totalKopecks"])
+        && (d.source in ["store","custom","unpriced"])
+        && (d.localId is string && d.localId.size() >= 1 && d.localId.size() <= 320)
+        && (d.checkToken is string && d.checkToken.size() >= 1 && d.checkToken.size() <= 320)
+        && (d.basis in ["line","pack","kg","l","piece"])
+        && (d.priceKopecks is int && d.priceKopecks >= 0 && d.priceKopecks <= 100000000)
+        && (d.totalKopecks is int && d.totalKopecks >= 0 && d.totalKopecks <= 100000000);
+      }
+      allow get: if owner(uid) && entityId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/shoppingTrips/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["completedAt","purchasedOn","store","itemCount"])
+        && (d.completedAt is string && d.completedAt.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$'))
+        && (d.purchasedOn == null || (d.purchasedOn is string && d.purchasedOn.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
+        && (d.store == null || (d.store in ["atb","silpo","varus","fozzy","tavria","kopiyka","metro"]))
+        && (d.itemCount is int && d.itemCount >= 1 && d.itemCount <= 100);
+      }
+      allow get: if owner(uid) && digest(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && digest(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && digest(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/shoppingTripItems/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["tripId","position","source","pantryId","name","category","packages","amount","unit","totalKopecks","transferred"])
+        && (digest(d.tripId))
+        && (d.position is int && d.position >= 0 && d.position <= 99)
+        && (d.source in ["store","custom","unpriced"])
+        && (d.pantryId == null || (entityId(d.pantryId)))
+        && (d.name is string && d.name.size() >= 1 && d.name.size() <= 400)
+        && (d.category == null || (d.category is string && d.category.size() >= 1 && d.category.size() <= 80))
+        && (d.packages == null || (d.packages is int && d.packages >= 1 && d.packages <= 10000))
+        && (d.amount == null || (d.amount is number && d.amount > 0 && d.amount <= 10000000))
+        && (d.unit == null || (d.unit in ["g","ml","piece"]))
+        && (d.totalKopecks == null || (d.totalKopecks is int && d.totalKopecks >= 0 && d.totalKopecks <= 100000000))
+        && (d.transferred is bool)
+        && (d.amount == null) == (d.unit == null);
+      }
+      allow get: if owner(uid) && entityId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
     match /users/{uid}/favorites/{id} {
       function valid(d, id) {
         return d is map

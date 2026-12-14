@@ -251,6 +251,9 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   const weeklyEntries: Record<string, Record<string, object>> = {};
   const unpricedPurchaseChecks: Record<string, string> = {};
   const customItems: object[] = [];
+  const actualPrices: Record<string, object> = {};
+  const trips = new Map<string, Extract<SyncRecord, { collection: 'shoppingTrips' }>['data']>();
+  const tripItems = new Map<string, Extract<SyncRecord, { collection: 'shoppingTripItems' }>['data'][]>();
   const activeLots = records.some((record) => record.collection === 'pantryMigration' && record.data.complete);
   const pantryLots: Record<string, unknown> = {};
   const pantryDetails: Record<string, unknown> = {};
@@ -299,6 +302,18 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
             checkedQuantity: item.checkedQuantity ?? undefined, checkedUnit: item.checkedUnit ?? undefined,
             checkedId: item.checkToken ?? undefined, checkedOfferId: item.checkedOfferId ?? undefined };
         }
+        break;
+      }
+      case 'shoppingPurchases': {
+        const { source, localId, checkToken, basis, priceKopecks, totalKopecks } = record.data;
+        actualPrices[`${source}:${localId}`] = { token: checkToken, basis, priceKopecks, totalKopecks };
+        break;
+      }
+      case 'shoppingTrips': trips.set(record.id, record.data); break;
+      case 'shoppingTripItems': {
+        const list = tripItems.get(record.data.tripId) ?? [];
+        list.push(record.data);
+        tripItems.set(record.data.tripId, list);
         break;
       }
       case 'substitutions': {
@@ -378,7 +393,16 @@ export function projectSnapshots(records: readonly SyncRecord[], previous: Snaps
   let priorCart: Record<string, unknown> = {};
   try { priorCart = asRecord(JSON.parse(previous[CART_STORAGE_KEY] ?? '{}').data); } catch { /* Preserved by the local recovery cache. */ }
   const cart = restoreCart({ ...priorCart, selectedStoreId: preferences?.store, entries, weeklyEntries, pantryStock, pantryDetails, pantryLots: activeLots ? pantryLots : null,
-    unpricedPurchaseChecks, customItems, cookingHistory: history });
+    unpricedPurchaseChecks, customItems, cookingHistory: history, actualPrices,
+    // A trip whose item documents have not all arrived yet is left out rather than shown incomplete.
+    shoppingTrips: [...trips].flatMap(([id, trip]) => {
+      const items = (tripItems.get(id) ?? []).sort((a, b) => a.position - b.position);
+      if (items.length !== trip.itemCount || items.some((item, index) => item.position !== index)) return [];
+      return [{ id, completedAt: trip.completedAt, purchasedOn: trip.purchasedOn, storeId: trip.store,
+        items: items.map(({ source, pantryId, name, category, packages, amount, unit, totalKopecks, transferred }) => ({
+          source, pantryId, name, category, packages, amount: amount !== null && unit ? { value: amount, unit } : null, totalKopecks, transferred,
+        })) }];
+    }) });
   output[CART_STORAGE_KEY] = rawSnapshot(cart, CART_STORAGE_VERSION);
   output[PLANNER_STORAGE_KEY] = rawSnapshot(planner, PLANNER_STORAGE_VERSION);
   output[COOKBOOK_KEY] = rawSnapshot({ favoriteIds: favorites.sort(byPosition).map(({ recipeId }) => recipeId), notes,
