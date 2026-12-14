@@ -16,8 +16,7 @@ import type { PantryLot } from '@/src/lib/pantryLots';
 import { parseReceiptText, type ParsedReceipt, type ReceiptField } from '@/src/lib/receipts/parse';
 import { RECEIPT_OCR_REVIEW_THRESHOLD, preselectReceiptLine, receiptReviewMatch, receiptStock, type ReceiptCandidate, type ReceiptMatchKind } from '@/src/lib/receipts/match';
 import { buildReceiptLots, isValidReceiptDraft, receiptAcquiredOn, receiptFingerprint, type ReceiptImportDraft } from '@/src/lib/receipts/importPlan';
-import { checkReceiptImage, OcrError, recognizeReceiptImage, type OcrProfile, type OcrProgress, type OcrResult, type Rotation } from '@/src/lib/receipts/ocr';
-import type { OcrLine } from '@/src/lib/receipts/ocrLayout';
+import { checkReceiptImage, OcrError, recognizeReceiptImage, type OcrProfile, type OcrProgress, type Rotation } from '@/src/lib/receipts/ocr';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { Button } from '@/src/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
@@ -27,13 +26,15 @@ import { cn } from '@/src/lib/utils';
 type Step = 'upload' | 'recognizing' | 'review' | 'confirm' | 'result';
 const STEPS: readonly Step[] = ['upload', 'recognizing', 'review', 'confirm', 'result'];
 
-// The caller supplies this only when the authorized server transport is available.
+// The caller supplies this only when the authorized server transport is available. The adapter
+// validates the route's structured response and converts it to the shared review contract.
 export type ReceiptAiRecognition = (request: {
   photo: File;
+  language: 'uk' | 'en';
   rotation: Rotation;
   signal: AbortSignal;
   onProgress: (progress: OcrProgress) => void;
-}) => Promise<OcrResult>;
+}) => Promise<ParsedReceipt>;
 
 type ReviewPass = { profile: OcrProfile; source: 'local' | 'ai'; compare: boolean };
 
@@ -103,7 +104,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported, recogn
   const [ocrConfidence, setOcrConfidence] = useState<number | null>(null);
   const [profile, setProfile] = useState<OcrProfile>('document');
   const [attempted, setAttempted] = useState(false);
-  const [retryResult, setRetryResult] = useState<{ receipt: ParsedReceipt; confidence: number; pass: ReviewPass } | null>(null);
+  const [retryResult, setRetryResult] = useState<{ receipt: ParsedReceipt; confidence: number | null; pass: ReviewPass } | null>(null);
   const [aiConsent, setAiConsent] = useState(false);
   const [aiDraft, setAiDraft] = useState(false);
   const [search, setSearch] = useState<{ key: string; query: string } | null>(null);
@@ -161,16 +162,15 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported, recogn
     setStep('review');
   }
 
-  function review(input: string | readonly OcrLine[], confidence: number | null, pass?: ReviewPass) {
-    const parsed = parseReceiptText(input);
+  function review(parsed: ParsedReceipt, confidence: number | null, pass?: ReviewPass) {
     if (!parsed.lines.length) {
-      setProblem(confidence === null
+      setProblem(!pass
         ? ['У тексті не знайдено покупок. Перевірте, що вставлено рядки товарів із сумами.', 'No purchases were found in the text. Make sure it contains item lines with amounts.']
         : ['На фото не вдалося знайти покупки. Сфотографуйте чек ближче, рівно й при доброму світлі або вставте текст.', 'No purchases were found in the photo. Take a closer, straight, well-lit photo or paste the text.']);
       setStep(pass?.compare ? 'review' : 'upload');
       return;
     }
-    if (pass?.compare && confidence !== null) {
+    if (pass?.compare) {
       setRetryResult({ receipt: parsed, confidence, pass });
       setStep('review');
     } else adopt(parsed, confidence, pass);
@@ -190,12 +190,15 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported, recogn
     abort.current = controller;
     try {
       const onProgress = (next: OcrProgress) => { if (!controller.signal.aborted) setProgress(next); };
-      const result = source === 'ai' && recognizeWithAi
-        ? await recognizeWithAi({ photo: file, rotation, signal: controller.signal, onProgress })
-        : await recognizeReceiptImage(file, { rotation, profile: nextProfile, signal: controller.signal, onProgress });
+      if (source === 'ai' && recognizeWithAi) {
+        const parsed = await recognizeWithAi({ photo: file, language, rotation, signal: controller.signal, onProgress });
+        if (!controller.signal.aborted) review(parsed, null, pass);
+        return;
+      }
+      const result = await recognizeReceiptImage(file, { rotation, profile: nextProfile, signal: controller.signal, onProgress });
       const lines = result.lines.length ? result.lines : result.text.split(/\r?\n/u)
         .map((text) => ({ text, confidence: result.confidence }));
-      if (!controller.signal.aborted) review(lines, result.confidence, pass);
+      if (!controller.signal.aborted) review(parseReceiptText(lines), result.confidence, pass);
     } catch (error) {
       if (controller.signal.aborted) return;
       const reason = error instanceof OcrError ? error.reason : 'engine';
@@ -366,7 +369,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported, recogn
                 <textarea value={pasted} onChange={(event) => setPasted(event.target.value)} rows={7} maxLength={20000}
                   aria-label={t('Текст чека', 'Receipt text')} className={cn(field, 'py-2 font-mono')}
                   placeholder={t('Наприклад: МОЛОКО 2,5% 900Г   38,90', 'For example: MILK 2.5% 900G   38.90')} />
-                <Button type="button" variant="secondary" size="sm" disabled={!pasted.trim()} onClick={() => review(pasted, null)}>
+                <Button type="button" variant="secondary" size="sm" disabled={!pasted.trim()} onClick={() => review(parseReceiptText(pasted), null)}>
                   {t('Розібрати текст', 'Read the text')}
                 </Button>
               </div>
@@ -409,7 +412,7 @@ export function ReceiptScannerDialog({ onClose, restoreFocus, onImported, recogn
             {ocrConfidence !== null && ocrConfidence < RECEIPT_OCR_REVIEW_THRESHOLD && <p className={warn}>
               {t('Фото прочитано з низькою впевненістю. Уважно перевірте назви й кількості.', 'The photo was read with low confidence. Check names and amounts carefully.')}
             </p>}
-            {ocrConfidence !== null && file && !retryResult && <Button type="button" variant="outline" size="sm"
+            {(ocrConfidence !== null || aiDraft) && file && !retryResult && <Button type="button" variant="outline" size="sm"
               onClick={() => { void recognize(profile === 'document' ? 'faded' : 'document'); }}>
               {t('Повторити локально', 'Retry locally')}
             </Button>}
