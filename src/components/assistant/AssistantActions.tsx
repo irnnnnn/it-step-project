@@ -271,7 +271,11 @@ function Substitutions({ reply }: { reply: Reply }) {
     <h3 className="font-semibold">{rule.name[language]}</h3>
     <p>{t('Пропорція за вагою або об’ємом відповідно до рецепта', 'Ratio by weight or volume as specified in the recipe')}
       {' · '}{rule.ratio}:1</p>
+    <p><span className="font-medium">{t('Коли підходить: ', 'Works for: ')}</span>{rule.context[language]}</p>
+    <p><span className="font-medium">{t('Не використовуйте для: ', 'Do not use for: ')}</span>{rule.notFor[language]}</p>
     <p>{rule.instructions[language]}</p><p>{rule.effect[language]}</p>
+    {rule.method && <p className="font-medium">{rule.method[language]}</p>}
+    {rule.safety && <p className="font-medium">{rule.safety[language]}</p>}
   </section>)}{matching.map(({ recipe, index, rule }) => {
     const from = getIngredient(rule.from)!, to = getIngredient(rule.to)!;
     const amount = getSubstituteAmount(recipe.ingredients[index].amount!, rule);
@@ -282,6 +286,8 @@ function Substitutions({ reply }: { reply: Reply }) {
       <h3 className="font-semibold">{t(from.label, from.labelEn)} → {t(to.label, to.labelEn)} · {formatIngredientAmount(amount, language)}</h3>
       <p className="text-muted-foreground">{formatServings(recipe.baseServings, language)}</p>
       <p>{rule.instructions[language]}</p><p>{rule.effect[language]}</p>
+      {rule.method && <p className="font-medium">{rule.method[language]}</p>}
+      {rule.safety && <p className="font-medium">{rule.safety[language]}</p>}
       <p>{stock.kind === 'enough' ? t('Запасу вистачає.', 'Enough in the pantry.') : t('Перевір доступну кількість.', 'Check the available quantity.')}</p>
       {price?.pack && typeof quantity === 'number' && <p>{t('Орієнтовна вартість потрібної кількості', 'Estimated cost of amount used')}
         {' · '}{hryvnias(quantity / price.pack.value * price.priceUah, language)}</p>}

@@ -183,8 +183,9 @@ test('five dinners for two with a budget use explicit request parameters and ver
   assert.deepEqual([plan.plan.days, plan.plan.servings, plan.plan.meals, plan.plan.budget], [5, 2, ['dinner'], 1500]);
   const ask = async (text, options) => answerAssistant(query(text, options),
     async () => modelReply('Запропоную відповідний варіант.'), signal);
-  assert.deepEqual((await ask('Чим можна замінити сметану?')).ingredientSubstitutions, ['plain-greek-yogurt']);
-  assert.equal((await ask('Чим замінити сметану в гарячому соусі?')).ingredientSubstitutions, undefined);
+  assert.deepEqual((await ask('Чим можна замінити сметану?')).ingredientSubstitutions, ['plain-greek-yogurt', 'lactose-free-sour-cream']);
+  // Yogurt can curdle in a hot sauce; only the lactose-free sour cream, verified for hot sauces, remains.
+  assert.deepEqual((await ask('Чим замінити сметану в гарячому соусі?')).ingredientSubstitutions, ['lactose-free-sour-cream']);
   assert.equal((await ask('Чим замінити сметану?', { context: { restrictions: { selectedAllergens: ['dairy'] } } })).ingredientSubstitutions, undefined);
 });
 

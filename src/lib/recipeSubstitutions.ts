@@ -1,3 +1,4 @@
+import { getIngredient } from '@/src/data/ingredients';
 import { isBoundedInteger, MAX_INGREDIENTS } from '@/src/lib/domainValidation';
 import { ingredientSubstitutionRules, type IngredientSubstitutionRule } from '@/src/data/ingredientSubstitutionRules';
 import type { PantryStock } from '@/src/data/pantryStock';
@@ -42,9 +43,12 @@ export function getSubstitutionRules(recipe: RecipeSummary, index: number): read
 
 export function isSubstitutionCompatible(recipe: RecipeSummary, rule: IngredientSubstitutionRule, settings: RecipeRestrictions): boolean {
   const source = (recipe.ingredientVariant?.source ?? recipe) as RecipeSummary & Partial<PlannerRecipe>;
-  const { selectedAllergens, selectedDislikes, selectedDiet, accountDiet } = settings;
+  const { selectedAllergens, selectedDislikes, selectedDiet, accountDiet, avoidedIngredients } = settings;
+  // Allergens are checked both on the curated rule and on the product catalog entry, so neither can mask the other.
+  const allergens = [...rule.allergens, ...(getIngredient(rule.to)?.allergens ?? [])];
   // These recipes retain their original dietary classifications. A replacement cannot clear a whole-dish restriction.
-  return !rule.allergens.some((allergen) => selectedAllergens.includes(allergen)) &&
+  return !allergens.some((allergen) => selectedAllergens.includes(allergen)) &&
+    !avoidedIngredients?.includes(rule.to) &&
     (!selectedAllergens.length || Boolean(source.allergens && !source.allergens.some((allergen) => selectedAllergens.includes(allergen)))) &&
     !rule.dislikes.some((food) => selectedDislikes.includes(food)) &&
     (!selectedDislikes.length || Boolean(source.dislikableIngredients && !source.dislikableIngredients.some((food) => selectedDislikes.includes(food)))) &&
