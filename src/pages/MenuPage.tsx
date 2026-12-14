@@ -1,7 +1,7 @@
 import { useCookbook } from '@/src/context/CookbookContext';
 import { hasCalendarSensitiveStock } from '@/src/lib/groceryRequirements';
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Plus, RotateCcw, ShoppingBag, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { CalendarDays, Plus, RotateCcw, ShoppingBag, SlidersHorizontal, Trash2, Undo2, Users } from 'lucide-react';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner, type RemovedMenuDish } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
@@ -15,6 +15,13 @@ import { MenuEntryDialog } from '@/src/components/menu/MenuEntryDialog';
 import { MenuPlanningControls } from '@/src/components/menu/MenuPlanningControls';
 import { MenuWeekNavigation, type MenuView } from '@/src/components/menu/MenuWeekNavigation';
 import { MenuBudgetStatus } from '@/src/components/menu/MenuBudgetStatus';
+import { MenuConfirmDialog, type MenuConfirmAction } from '@/src/components/menu/MenuConfirmDialog';
+import { MenuServingsDialog } from '@/src/components/menu/MenuServingsDialog';
+import { MenuWeeklyBudget } from '@/src/components/menu/MenuWeeklyBudget';
+import { buildMenuBudgetBreakdown } from '@/src/lib/menuBudgetBreakdown';
+import { clearMenuDay, dominantMenuServings, isCookedEntry, pantryPlanningPriority, removeMenuBatch, rescaleMenuServings,
+  servingsRecalculationCandidates, summarizeMenuChange, type BatchRemoval } from '@/src/lib/menuFamilyPlanner';
+import type { MenuRunMode } from '@/src/lib/menuPreferences';
 import { CookingRecordForm } from '@/src/components/recipes/CookingRecordForm';
 import { RecipeStepsDialog } from '@/src/components/recipes/RecipeStepsDialog';
 import { GroceryNeedsList } from '@/src/components/shopping/GroceryQuantities';
@@ -24,7 +31,7 @@ import { usePersonalization } from '@/src/context/PersonalizationContext';
 import { accountGenerationPreferences, accountRecipeRestrictions } from '@/src/lib/accountPlanning';
 import { useRecommendations } from '@/src/context/useRecommendations';
 import { MenuNutritionGoals } from '@/src/components/account/MenuNutritionGoals';
-import { canServeSolo, fillEmptyMenuSlots, getBatchServings, getMenuSlots, getResolvedMenuSelections, regenerateMenu, resolveMenuEntries, updateMenuDraft, type AutoMenuOptions, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
+import { canServeSolo, fillEmptyMenuSlots, getBatchServings, getMenuSlots, getResolvedMenuSelections, regenerateMenu, replaceMenuDish, resolveMenuEntries, updateMenuDraft, type AutoMenuOptions, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { createMenuBudgetEvaluator, withMenuConflicts } from '@/src/lib/menuBudget';
 import { summarizeMenuNutrition } from '@/src/lib/menuNutrition';
 import { menuDate, shiftMenuWeek } from '@/src/lib/menuWeeks';
@@ -44,6 +51,14 @@ const summaryTitle = 'text-xs font-semibold text-[#487253] dark:text-[#9AC9A6]';
 const summaryValue = 'mt-1 font-serif text-xl font-semibold tabular-nums';
 const summaryDetail = 'mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]';
 type DishDialog = { recipe: PlannerRecipe; servings: number; entryId: string; record?: true };
+type ConfirmState = { title: string; description: string; details?: string[]; actions: MenuConfirmAction[] };
+type ServingsState = { selected: string[]; servings: number; description?: string };
+type MenuChange = { week: string; before: MenuEntry[]; after: MenuEntry[] };
+const SERVINGS_NOTICE_KEY = 'smakota-menu-servings-notice';
+
+function readDismissedServings() {
+  try { return sessionStorage.getItem(SERVINGS_NOTICE_KEY) ?? ''; } catch { return ''; }
+}
 
 export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void }) {
   const { language, t } = useSettings();
@@ -53,7 +68,7 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     .filter(({ id }) => !personal.recipes[id].archived)], [personalCatalog, personal.recipes]);
   const { menuEntries, menuWeek, savedMenuWeeks, selectMenuWeek, copyPreviousWeek, updateMenu, commitGeneratedMenu, saveMenuEntry,
     recipeRestrictions, recipeSubstitutions, selectedDays, selectedMeals, selectedVibes, diners, weeklyBudget,
-    menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval, plannedServings } = usePlanner();
+    menuPreferences, excludedRecipeIds, removeMenuDish, undoMenuRemoval, plannedServings, usePantryForPlan } = usePlanner();
   const { selectedStore, setSelectedStoreId, subtotalUah, basketMissing, customItems, plannedGroceries, planLoading, planUnavailable,
     planningPantryStock, datedPlanningPantry, budgetBasket, preparedMenuBatches } = useCart();
   const [activeDay, setActiveDay] = useState<WeekDayId>(() =>
@@ -65,11 +80,18 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const [editor, setEditor] = useState<MenuEntryDraft | null>(null);
   const [openDish, setOpenDish] = useState<DishDialog | null>(null);
   const [removed, setRemoved] = useState<RemovedMenuDish[]>([]);
+  const [runMode, setRunMode] = useState<MenuRunMode | undefined>();
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [servingsDialog, setServingsDialog] = useState<ServingsState | null>(null);
+  const [lastChange, setLastChange] = useState<MenuChange | null>(null);
+  const [dismissedServings, setDismissedServings] = useState(readDismissedServings);
 
   useEffect(() => {
     setEditor(null);
     setOpenDish(null);
     setNotice('');
+    setConfirm(null);
+    setServingsDialog(null);
   }, [menuWeek]);
 
   const priceStore = selectedStore ?? SUPERMARKETS[0];
@@ -100,12 +122,15 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
   const budgetQuote = useMemo(() => withMenuConflicts(evaluateBudget(getResolvedMenuSelections(scopedRows, undefined, preparedMenuBatches)), blockedCount),
     [evaluateBudget, scopedRows, blockedCount, preparedMenuBatches]);
   const slots = useMemo(() => getMenuSlots(selectedDays, selectedMeals), [selectedDays, selectedMeals]);
+  const pantryPriority = useMemo(() => pantryPlanningPriority(planningPantryStock, datedPlanningPantry),
+    [planningPantryStock, datedPlanningPantry]);
   const generationOptions: AutoMenuOptions = {
     slots, recipes, servings: defaultServings, evaluate: evaluateBudget, weeklyBudget, resolvedEntries: scopedRows, datedStock: hasCalendarSensitiveStock(datedPlanningPantry),
     preferences: enabled ? accountGenerationPreferences(menuPreferences, food) : menuPreferences, selectedVibes, children: diners.children,
     excludedRecipeIds: automaticExclusions, preparedBatches: preparedMenuBatches,
     recipePreference: (recipe) => (recommendationModel.evaluate(recipe)?.score ?? 0) / 8,
     reservedIds: removed.filter(({ week }) => week === menuWeek).map(({ entry }) => entry.id),
+    runMode, pantryPriority,
   };
   const existingRecipe = useMemo(() => {
     if (editor?.id) return scopedRows.find(({ entry }) => entry.id === editor.id)?.recipe;
@@ -165,11 +190,12 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
       recipeRestrictions, undefined, preparedMenuBatches);
   }
 
-  async function removeDish(entry: MenuEntry, exclude: boolean) {
+  async function removeDish(entry: MenuEntry, exclude: boolean, title: string) {
     const result = await removeMenuDish(entry.id, exclude);
     if (result.status === 'has-dependents') {
-      setNotice(t('Спочатку відв’яжіть або видаліть готові порції цієї партії в інших днях.',
-        'Unlink or remove the cooked servings of this batch on other days first.'));
+      if (exclude) setNotice(t('Спочатку видаліть цю страву разом із порціями або залиште їх окремою стравою.',
+        'First remove this dish with its servings, or keep the servings as a separate dish.'));
+      confirmBatchRemoval(entry, title);
     } else if (result.status === 'removed') {
       if (!exclude) setRemoved((items) => [...items, result.dish]);
       setNotice('');
@@ -189,7 +215,32 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     }
   }
 
-  async function generate(day?: WeekDayId) {
+  async function applyMenuChange(next: MenuEntry[], success: string) {
+    if (!selectedStore) setSelectedStoreId(priceStore.id);
+    const before = menuEntries;
+    if (await commitGeneratedMenu(before, next)) {
+      setLastChange({ week: menuWeek, before, after: next });
+      setNotice(success);
+      return true;
+    }
+    setNotice(t('Не вдалося зберегти оновлення меню. Перевірте поточний тиждень і повторіть спробу.',
+      'The menu update could not be saved. Review the current week and try again.'));
+    return false;
+  }
+
+  const changeUndo = lastChange?.week === menuWeek ? lastChange : null;
+  async function undoChange() {
+    if (!changeUndo) return;
+    if (await commitGeneratedMenu(changeUndo.after, changeUndo.before)) {
+      setLastChange(null);
+      setNotice(t('Зміну скасовано.', 'Change undone.'));
+    } else {
+      setLastChange(null);
+      setNotice(t('Меню вже змінилося, тому попередній стан не відновлено.', 'The menu has changed since, so the previous state was not restored.'));
+    }
+  }
+
+  function generate(day?: WeekDayId) {
     const next = day || menuEntries.length ? regenerateMenu(menuEntries, generationOptions, day)
       : fillEmptyMenuSlots(menuEntries, generationOptions);
     if (next === menuEntries) {
@@ -198,19 +249,114 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
         : t('З поточними налаштуваннями й оцінками цін іншого варіанта не знайдено.', 'No alternative fits the current settings and price estimates.'));
       return;
     }
-    if (!selectedStore) setSelectedStoreId(priceStore.id);
-    if (await commitGeneratedMenu(menuEntries, next)) {
-      setNotice(day ? t('День оновлено.', 'Day updated.') : t('Автоматичні страви оновлено.', 'Automatically scheduled dishes updated.'));
+    const success = day ? t('День оновлено.', 'Day updated.') : t('Автоматичні страви оновлено.', 'Automatically scheduled dishes updated.');
+    const change = summarizeMenuChange(menuEntries, next);
+    if (!change.removed && !change.changed) {
+      void applyMenuChange(next, success);
+      return;
+    }
+    const dayLabel = day ? labelByDay.find(({ id }) => id === day)?.fullLabel : undefined;
+    setConfirm({
+      title: dayLabel ? t(`Оновити ${dayLabel.toLowerCase()}?`, `Update ${dayLabel}?`) : t('Оновити автоматичні страви?', 'Update automatic dishes?'),
+      description: t('Ручні, зафіксовані та вже приготовані страви залишаться без змін.', 'Manual, pinned and already cooked dishes stay unchanged.'),
+      details: [
+        t(`Буде замінено страв: ${change.removed + change.changed}`, `Dishes to replace: ${change.removed + change.changed}`),
+        ...(change.added > change.removed ? [t(`Нових страв: ${change.added - change.removed}`, `New dishes: ${change.added - change.removed}`)] : []),
+        t(`Залишаться без змін: ${change.kept}`, `Unchanged: ${change.kept}`),
+      ],
+      actions: [{ label: dayLabel ? t('Оновити день', 'Update day') : t('Оновити страви', 'Update dishes'), onConfirm: () => applyMenuChange(next, success) }],
+    });
+  }
+
+  function clearDay(day: WeekDayId, dayLabel: string) {
+    const result = clearMenuDay(menuEntries, day, preparedMenuBatches);
+    if (!result.removed.length) {
+      setNotice(t('У цьому дні немає страв, які можна очистити.', 'There are no dishes on this day that can be cleared.'));
+      return;
+    }
+    setConfirm({
+      title: t(`Очистити ${dayLabel.toLowerCase()}?`, `Clear ${dayLabel}?`),
+      description: t('Страви цього дня буде видалено з меню. Цю дію можна скасувати одразу після очищення.',
+        'The dishes on this day will be removed from the menu. You can undo this right after clearing.'),
+      details: [
+        t(`Буде видалено страв: ${result.removed.length - result.linkedElsewhere.length}`, `Dishes to remove: ${result.removed.length - result.linkedElsewhere.length}`),
+        ...(result.linkedElsewhere.length ? [t(`Також буде видалено заплановані порції цих партій в інші дні: ${result.linkedElsewhere.length}`,
+          `Planned servings from these batches on other days will also be removed: ${result.linkedElsewhere.length}`)] : []),
+        ...(result.keptCooked.length ? [t(`Приготовані страви залишаться: ${result.keptCooked.length}`, `Cooked dishes stay: ${result.keptCooked.length}`)] : []),
+      ],
+      actions: [{ label: t('Очистити день', 'Clear day'), onConfirm: () => applyMenuChange(result.entries, t('День очищено.', 'Day cleared.')) }],
+    });
+  }
+
+  function confirmBatchRemoval(entry: MenuEntry, title: string) {
+    const portions = menuEntries.filter(({ leftoverOf }) => leftoverOf === entry.id).length;
+    const remove = (mode: BatchRemoval) => applyMenuChange(removeMenuBatch(menuEntries, entry.id, mode, preparedMenuBatches),
+      t('Страву видалено.', 'Dish removed.'));
+    setConfirm({
+      title: t(`Видалити «${title}»?`, `Remove ${title}?`),
+      description: t(`Цю страву заплановано приготувати на кілька прийомів їжі. Готових порцій в інші дні: ${portions}.`,
+        `This dish is planned as one cooking for several meals. Servings on other days: ${portions}.`),
+      details: [t('Якщо залишити порції, перша з них стане окремим приготуванням. Інгредієнти буде враховано один раз.',
+        'If you keep the servings, the first one becomes a separate cooking. Ingredients are counted once.')],
+      actions: [
+        { label: t('Залишити порції', 'Keep servings'), variant: 'outline', onConfirm: () => remove('keep-portions') },
+        { label: t('Видалити разом із порціями', 'Remove with servings'), onConfirm: () => remove('with-portions') },
+      ],
+    });
+  }
+
+  async function replaceDish(entry: MenuEntry) {
+    const result = replaceMenuDish(menuEntries, entry.id, generationOptions);
+    if (result.status === 'replaced') {
+      const name = language === 'uk' ? result.recipe.title : result.recipe.english.title;
+      await applyMenuChange(result.entries, t(`Страву замінено на «${name}». Інші страви тижня не змінено.`,
+        `Dish replaced with ${name}. Other dishes of the week are unchanged.`));
+    } else if (result.status === 'linked') {
+      setNotice(t('Страву, пов’язану з готовою партією, змініть через редагування.', 'Edit a dish linked to a cooked batch instead.'));
+    } else if (result.status === 'cooked') {
+      setNotice(t('Приготовану страву не замінено.', 'A cooked dish is not replaced.'));
     } else {
-      setNotice(t('Не вдалося зберегти оновлення меню. Перевірте поточний тиждень і повторіть спробу.',
-        'The menu update could not be saved. Review the current week and try again.'));
+      setNotice(t('З поточними обмеженнями й бюджетом іншої страви для цього прийому їжі не знайдено.',
+        'No other dish for this meal fits the current restrictions and budget.'));
     }
   }
+
+  async function stepServings(entry: MenuEntry, delta: 1 | -1) {
+    if (!await saveMenuEntry({ ...entry, servings: entry.servings + delta })) {
+      setNotice(t('Кількість порцій не змінено. Перевірте партію та доступні готові порції.',
+        'Servings were not changed. Check the batch and the cooked servings available.'));
+    }
+  }
+
+  const recalculation = useMemo(() => servingsRecalculationCandidates(menuEntries, plannedServings, preparedMenuBatches),
+    [menuEntries, plannedServings, preparedMenuBatches]);
+  const commonServings = dominantMenuServings(menuEntries, preparedMenuBatches);
+  const servingsNoticeKey = `${menuWeek}:${plannedServings}:${commonServings}`;
+  const showServingsNotice = recalculation.length > 0 && dismissedServings !== servingsNoticeKey;
+  function dismissServingsNotice() {
+    try { sessionStorage.setItem(SERVINGS_NOTICE_KEY, servingsNoticeKey); } catch { /* The notice simply returns next session. */ }
+    setDismissedServings(servingsNoticeKey);
+  }
+  function estimateServings(ids: ReadonlySet<string>, servings: number) {
+    const rows = resolveMenuEntries(rescaleMenuServings(menuEntries, ids, servings, preparedMenuBatches), catalogById,
+      recipeRestrictions, undefined, preparedMenuBatches);
+    return withMenuConflicts(evaluateBudget(getResolvedMenuSelections(rows, undefined, preparedMenuBatches)), rows.filter(({ conflict }) => conflict).length);
+  }
+  const slotLabel = (entry: MenuEntry) =>
+    `${labelByDay.find(({ id }) => id === entry.day)?.fullLabel ?? entry.day} · ${labelByMeal.find(({ id }) => id === entry.meal)?.label ?? entry.meal}`;
+  const servingsRows = useMemo(() => [...menuEntries].sort((a, b) => (dayIndex.get(a.day) ?? 0) - (dayIndex.get(b.day) ?? 0)).map((entry) => {
+    const original = catalogById.get(entry.recipeId);
+    return { id: entry.id, servings: entry.servings, slot: slotLabel(entry), cooked: isCookedEntry(entry, preparedMenuBatches),
+      portion: Boolean(entry.leftoverOf),
+      title: original ? (language === 'uk' ? original.title : original.english.title) : t('Рецепт недоступний', 'Recipe unavailable') };
+  }), [menuEntries, catalogById, preparedMenuBatches, language]);
 
   const shoppingPrice = planLoading ? '…' : planUnavailable || (!selectedStore && dishes.length > 0) ? '—'
     : estimate(subtotalUah, blockedCount > 0 || basketMissing > 0 || customItems.length > 0);
   const budgetKnown = budgetQuote.status === 'verified' || budgetQuote.status === 'reference';
   const remaining = roundUah(weeklyBudget - budgetQuote.amountUah);
+  const budgetBreakdown = buildMenuBudgetBreakdown({ ingredientsUah: approximateCost, ingredientsIncomplete: incompleteCost,
+    needs: plannedGroceries.needs, prices: priceIndex, quote: budgetQuote, weeklyBudget });
   const hasPrevious = Boolean(savedMenuWeeks[shiftMenuWeek(menuWeek, -1)]?.entries.length);
   const displayedDays = view === 'day' ? labelByDay.filter(({ id }) => id === activeDay)
     : view === 'list' ? labelByDay.filter(({ id }) => menuEntries.some((entry) => entry.day === id)) : labelByDay;
@@ -284,16 +430,36 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
           <h2 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#487253] dark:text-[#9AC9A6]">
             <CalendarDays className="size-5" aria-hidden="true" />{t('Розклад на тиждень', 'Weekly schedule')}
           </h2>
+          <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto">
+          {menuEntries.length > 0 && <Button type="button" variant="outline" size="sm"
+            onClick={() => setServingsDialog({ selected: [], servings: plannedServings })}>
+            <Users aria-hidden="true" />{t('Порції', 'Servings')}
+          </Button>}
           <details className="w-full rounded-xl border border-[#E3EAE4] px-3 py-2 sm:w-auto dark:border-[#3A4B3E]">
             <summary className="cursor-pointer text-sm font-semibold">{t('Налаштування автопідбору', 'Auto-plan settings')}</summary>
             <div className="mt-2 space-y-2">
-              <MenuPlanningControls />
+              <MenuPlanningControls runMode={runMode} onRunMode={setRunMode} />
               <Button type="button" variant="outline" size="sm" onClick={() => generate()} disabled={!slots.length}>
                 <RotateCcw aria-hidden="true" />{t('Оновити автоматичні страви', 'Regenerate automatic dishes')}
               </Button>
             </div>
           </details>
+          </div>
         </div>
+        {showServingsNotice && <div role="status" className="mb-2.5 flex flex-col gap-2 rounded-xl border border-[#D2DDD4] bg-[#EDF4EE] px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between dark:border-[#3A4B3E] dark:bg-[#202A22]">
+          <p className="min-w-0 sm:flex-1">
+            {t(`Зараз планується ${formatServings(plannedServings, language)} на прийом їжі, а більшість страв цього тижня — на ${formatServings(commonServings ?? plannedServings, language)}. Раніше заплановані страви не зміняться без вашого підтвердження.`,
+              `You now plan ${formatServings(plannedServings, language)} per meal, while most dishes this week use ${formatServings(commonServings ?? plannedServings, language)}. Planned dishes do not change without your confirmation.`)}
+          </p>
+          <span className="flex shrink-0 flex-wrap gap-2">
+            <Button type="button" size="sm" onClick={() => setServingsDialog({ selected: recalculation, servings: plannedServings,
+              description: t('Позначено страви з попередньою кількістю порцій. Зніміть позначку з тих, які мають лишитися без змін.',
+                'Dishes with the previous serving count are selected. Clear the ones that should stay as they are.') })}>
+              {t('Перерахувати меню', 'Recalculate menu')}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={dismissServingsNotice}>{t('Залишити як є', 'Keep as is')}</Button>
+          </span>
+        </div>}
         {notice && <p role="status" className="mb-2 text-sm text-[#5C695F] dark:text-[#A9B8AC]">{notice}</p>}
         {view === 'day' && <div role="group" aria-label={t('День тижня', 'Day of the week')} className="mb-2.5 grid grid-cols-7 gap-1.5">
           {labelByDay.map(({ id, shortLabel, fullLabel }) => (
@@ -326,12 +492,19 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
                   </h3>
                   <time dateTime={menuDate(menuWeek, day.id).toISOString().slice(0, 10)} className="block text-xs text-[#4A584D] dark:text-[#C5D9C9]">{dayFormat.format(menuDate(menuWeek, day.id))}</time>
                 </div>
+                <div className="flex shrink-0 items-center">
+                {menuEntries.some((entry) => entry.day === day.id) && <button type="button" onClick={() => clearDay(day.id, day.fullLabel)}
+                  aria-label={`${t('Очистити день', 'Clear day')} · ${day.fullLabel}`} title={t('Очистити день', 'Clear day')}
+                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[#EDF4EE] hover:text-[#9E4535] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:hover:bg-[#202A22] dark:hover:text-[#F0A698]">
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>}
                 {selectedDays.includes(day.id) && selectedMeals.length > 0 && <button type="button" onClick={() => generate(day.id)}
                   aria-label={`${t('Перегенерувати день', 'Regenerate day')} · ${day.fullLabel}`}
                   title={t('Перегенерувати день', 'Regenerate day')}
                   className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[#EDF4EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:hover:bg-[#202A22]">
                   <RotateCcw className="size-4" aria-hidden="true" />
                 </button>}
+                </div>
               </div>
               <div className={cn('grid items-start gap-2', view === 'day' && 'sm:grid-cols-2 xl:grid-cols-4')}>
                 {visibleMeals.map((meal) => {
@@ -367,10 +540,12 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
                         onEdit={cooked ? undefined : () => setEditor(entry)} onDuplicate={() => { if (recipe) scheduleAgain(entry, recipe); }}
                         onTogglePin={() => updateMenu((entries) => entries.map((item) => item.id === entry.id
                           ? { ...item, pinned: item.pinned ? undefined : true } : item))}
-                        onExclude={() => removeDish(entry, true)} onRemove={() => removeDish(entry, false)}
+                        onExclude={() => removeDish(entry, true, title)} onRemove={() => removeDish(entry, false, title)}
                         onReuse={reusable ? () => scheduleCookedServings(entry, available) : undefined}
                         onMarkCooked={recipe && !entry.leftoverOf && !cooked
-                          ? () => setOpenDish({ recipe, servings: batchServings, entryId: entry.id, record: true }) : undefined} />;
+                          ? () => setOpenDish({ recipe, servings: batchServings, entryId: entry.id, record: true }) : undefined}
+                        onServingsStep={cooked || ready ? undefined : (delta) => void stepServings(entry, delta)}
+                        onReplace={cooked || entry.leftoverOf || batchServings > entry.servings ? undefined : () => void replaceDish(entry)} />;
                     })}
                   </section>;
                 })}
@@ -380,11 +555,17 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
         </div>
       </div>
 
+      {changeUndo && !undoItem && <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 mt-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 shadow-md dark:border-[#3A4B3E] dark:bg-[#202A22]">
+        <p className="text-sm">{t('Меню змінено.', 'Menu changed.')}</p>
+        <Button type="button" variant="outline" size="sm" onClick={undoChange}><Undo2 aria-hidden="true" />{t('Скасувати зміну', 'Undo change')}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setLastChange(null)}>{t('Сховати', 'Dismiss')}</Button>
+      </div>}
       {undoItem && <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 mt-3 flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 py-2 shadow-md dark:border-[#3A4B3E] dark:bg-[#202A22]">
         <p role="status" className="text-sm">{t('Страву видалено.', 'Dish removed.')}</p>
         <Button type="button" variant="outline" size="sm" onClick={undoRemove}><Undo2 aria-hidden="true" />{t('Скасувати видалення', 'Undo removal')}</Button>
       </div>}
       {(menuEntries.length > 0 || subtotalUah > 0) && <div className="mt-3"><MenuBudgetStatus quote={budgetQuote} budget={weeklyBudget} /></div>}
+      {dishes.length > 0 && <MenuWeeklyBudget breakdown={budgetBreakdown} budget={weeklyBudget} storeLabel={storeLabel} pantryUsed={usePantryForPlan} />}
       {planUnavailable && <p role="status" className="mt-3 text-sm">{t('Не вдалося завантажити список продуктів. Спробуйте оновити сторінку.', 'Could not load the grocery requirements. Try reloading the page.')}</p>}
       {!selectedStore && dishes.length > 0 && (
         <Button type="button" size="sm" variant="outline" className="mt-3" onClick={() => setSelectedStoreId(priceStore.id)}>
@@ -417,6 +598,20 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
             dependents.every(({ entry }) => proposed.some((row) => row.entry.id === entry.id && row.recipe));
         }}
         onSave={commit} onClose={() => setEditor(null)} />}
+      {confirm && <MenuConfirmDialog title={confirm.title} description={confirm.description} actions={confirm.actions}
+        onClose={() => setConfirm(null)}>
+        {confirm.details && <ul className="list-disc space-y-1 pl-5 text-sm">{confirm.details.map((line) => <li key={line}>{line}</li>)}</ul>}
+      </MenuConfirmDialog>}
+      {servingsDialog && <MenuServingsDialog rows={servingsRows} initialSelected={servingsDialog.selected} initialServings={servingsDialog.servings}
+        description={servingsDialog.description} weeklyBudget={weeklyBudget} estimate={estimateServings}
+        onApply={async (ids, servings) => {
+          const next = rescaleMenuServings(menuEntries, ids, servings, preparedMenuBatches);
+          if (next === menuEntries) return true;
+          const saved = await applyMenuChange(next, t('Порції оновлено. Покупки й вартість перераховано.', 'Servings updated. Shopping and cost recalculated.'));
+          if (saved) dismissServingsNotice();
+          return saved;
+        }}
+        onClose={() => setServingsDialog(null)} />}
       {openDish?.record ? <Dialog open onOpenChange={(open) => { if (!open) setOpenDish(null); }}>
         <DialogContent className="h-[min(44rem,90dvh)] max-w-2xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-none">
           <CookingRecordForm recipe={localizeRecipe(openDish.recipe, language)} attemptId={`menu-cooked:${menuWeek}:${openDish.entryId}`}

@@ -2,7 +2,7 @@ import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { isEntityId, isServingCount } from '@/src/lib/domainValidation';
 import { applyRecipeSubstitutions, restoreSubstitutionChoices, type RecipeSubstitutionChoices } from '@/src/lib/recipeSubstitutions';
 import { BATCH_COOKING_RECIPES } from '@/src/data/recipeThemes';
-import { DEFAULT_MENU_PREFERENCES, currentMenuMonth, fitsMenuPreferences, menuRecipePenalty, totalRecipeMinutes, type MenuPreferences } from '@/src/lib/menuPreferences';
+import { DEFAULT_MENU_PREFERENCES, currentMenuMonth, fitsMenuPreferences, menuRecipePenalty, totalRecipeMinutes, type MenuPreferences, type MenuRunMode, MENU_DIFFICULTY } from '@/src/lib/menuPreferences';
 import { roundUah } from '@/src/lib/retailMath';
 import { MEAL_OPTIONS, WEEK_DAYS } from '@/src/data/planner';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
@@ -173,6 +173,10 @@ export interface AutoMenuOptions {
   avoidEntries?: readonly MenuEntry[];
   preparedBatches?: PreparedBatches;
   requireCompleteMeals?: boolean;
+  /** A one-off strategy for this run; falls back to the saved preference mode. */
+  runMode?: MenuRunMode;
+  /** Ingredient ID to pantry weight (in stock: 1, expires before the end of the menu week: 2). */
+  pantryPriority?: ReadonlyMap<string, number>;
 }
 
 const unrestricted: RecipeRestrictions = { selectedAllergens: [], selectedDislikes: [], selectedDiet: 'no_limits' };
@@ -263,7 +267,8 @@ function mealChoices({ day, meal }: MealSlot, options: AutoMenuOptions, selectio
   const excluded = new Set(options.excludedRecipeIds);
   const candidates = options.recipes.filter((recipe) =>
     !excluded.has(recipe.id) && fitsMenuPreferences(recipe, preferences) && recipe.meals.includes(meal));
-  const score = new Map(candidates.map((recipe) => [recipe.id, menuRecipePenalty(recipe, month, children, selectedVibes) - (options.recipePreference?.(recipe) ?? 0) * 7]));
+  const score = new Map(candidates.map((recipe) => [recipe.id, menuRecipePenalty(recipe, month, children, selectedVibes) -
+    (options.recipePreference?.(recipe) ?? 0) * 7 + runModePenalty(recipe, options)]));
   const ranked = [...candidates].sort((a, b) => score.get(a.id)! - score.get(b.id)!);
   const costly = (dishes: PlannerRecipe[]): MealChoice => ({
     dishes, penalty: dishes.reduce((sum, dish) => sum + score.get(dish.id)!, 0) + (dishes.length - 1) * 5,
@@ -285,6 +290,22 @@ function mealChoices({ day, meal }: MealSlot, options: AutoMenuOptions, selectio
   return choices;
 }
 
+function recipeIngredientIds(recipe: PlannerRecipe) {
+  return new Set(recipe.pantryIds ?? recipe.ingredients.flatMap(({ ingredientId, pantryId }) => ingredientId ?? pantryId ?? []));
+}
+
+export function runModePenalty(recipe: PlannerRecipe, { runMode, pantryPriority }: Pick<AutoMenuOptions, 'runMode' | 'pantryPriority'>) {
+  if (runMode === 'quick') return Math.min(totalRecipeMinutes(recipe), 180) / 2 + (MENU_DIFFICULTY[recipe.difficulty] ?? 0) * 8;
+  if (runMode !== 'pantry' || !pantryPriority?.size) return 0;
+  let bonus = 0;
+  for (const id of recipeIngredientIds(recipe)) {
+    const ingredient = getIngredient(id);
+    if (ingredient?.category === 'seasonings' || ingredient?.kind) continue;
+    bonus += pantryPriority.get(id) ?? 0;
+  }
+  return -Math.min(bonus, 8) * 6;
+}
+
 interface SearchPlan {
   additions: MenuEntry[];
   selections: CookSelection[];
@@ -293,12 +314,15 @@ interface SearchPlan {
   penalty: number;
 }
 
-function planComparator(mode: MenuPreferences['mode']) {
-  const weights = mode === 'economy' ? [1.15, 12, 14, 0.55] : mode === 'variety' ? [0.32, 4, 6, 1.8] : [0.65, 8, 12, 1];
-  const score = ({ quote, penalty }: SearchPlan) => {
-    return quote.amountUah * weights[0] + quote.productsToBuy * weights[1] + quote.unusedPackShares * weights[2] +
-      quote.estimatedIngredients * 2 + penalty * weights[3];
-  };
+function planScore(mode: MenuRunMode) {
+  const weights = mode === 'economy' ? [1.15, 12, 14, 0.55] : mode === 'variety' ? [0.32, 4, 6, 1.8]
+    : mode === 'pantry' ? [0.8, 22, 16, 1.2] : mode === 'quick' ? [0.65, 8, 12, 1.6] : [0.65, 8, 12, 1];
+  return ({ quote, penalty }: Pick<SearchPlan, 'quote' | 'penalty'>) => quote.amountUah * weights[0] + quote.productsToBuy * weights[1] +
+    quote.unusedPackShares * weights[2] + quote.estimatedIngredients * 2 + penalty * weights[3];
+}
+
+function planComparator(mode: MenuRunMode) {
+  const score = planScore(mode);
   return (a: SearchPlan, b: SearchPlan) => b.filled - a.filled || a.quote.unresolved - b.quote.unresolved || score(a) - score(b);
 }
 
@@ -386,7 +410,7 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
     return `auto-${nextId++}`;
   };
   const ordered = preferences.useLeftovers ? openSlots : [...openSlots].sort((a, b) => bySlot.get(slotKey(a))!.length - bySlot.get(slotKey(b))!.length);
-  const compare = planComparator(preferences.mode);
+  const compare = planComparator(options.runMode ?? preferences.mode);
   let plans: SearchPlan[] = [{ additions: [], selections, quote, filled: 0, penalty: 0 }];
   for (const slot of ordered) {
     const choices = bySlot.get(slotKey(slot)) ?? [];
@@ -499,4 +523,57 @@ export function assessMenuCoverage(entries: readonly MenuEntry[], options: AutoM
     }
   }
   return { filled: slots.length - remaining.length, total: slots.length, counts, quote, suggestion, closestOverBudgetUah };
+}
+
+export type MenuReplacement =
+  | { status: 'replaced'; entries: MenuEntry[]; entry: MenuEntry; recipe: PlannerRecipe }
+  | { status: 'missing' | 'linked' | 'cooked' | 'none' };
+
+/** Replaces one planned dish in its slot and keeps every other meal of the week untouched. */
+export function replaceMenuDish(entries: readonly MenuEntry[], entryId: string, options: AutoMenuOptions): MenuReplacement {
+  const target = entries.find(({ id }) => id === entryId);
+  if (!target) return { status: 'missing' };
+  if (target.leftoverOf || entries.some(({ leftoverOf }) => leftoverOf === entryId)) return { status: 'linked' };
+  if (options.preparedBatches?.get(entryId)?.recipeId === target.recipeId) return { status: 'cooked' };
+  const { preferences = DEFAULT_MENU_PREFERENCES, month = currentMenuMonth(), children = 0, selectedVibes = [] } = options;
+  const base = entries.filter(({ id }) => id !== entryId);
+  const allRows = plannerRows(entries, options);
+  const rows = allRows.filter(({ entry }) => entry.id !== entryId);
+  const original = allRows.find(({ entry }) => entry.id === entryId)?.recipe ??
+    options.recipes.find(({ id }) => id === target.recipeId);
+  const companions = rows.filter(({ entry, recipe }) => recipe && sameSlot(entry, target));
+  const fitsRole = (recipe: PlannerRecipe) => {
+    if (!companions.length || !original) return canServeSolo(recipe, target.meal) || (!original && recipe.dishType !== 'sauce');
+    if (canPairAsSide(original) && !canServeSolo(original, target.meal)) return canPairAsSide(recipe);
+    if (canPairAsMain(original)) return canPairAsMain(recipe) || canServeSolo(recipe, target.meal);
+    return recipe.dishType === original.dishType || canServeSolo(recipe, target.meal);
+  };
+  const excluded = new Set(options.excludedRecipeIds);
+  const candidates = options.recipes.filter((recipe) => recipe.id !== target.recipeId && !excluded.has(recipe.id) &&
+    recipe.meals.includes(target.meal) && fitsMenuPreferences(recipe, preferences) &&
+    !companions.some((row) => row.entry.recipeId === recipe.id) && fitsRole(recipe));
+  const selections = getCookSelections(rows, undefined, options.preparedBatches);
+  const evaluate = quoteCache(options.evaluate, options.datedStock);
+  const mainIngredients = new Map(options.recipes.map((recipe) => [recipe.id, mainIngredient(recipe)]));
+  const score = planScore(options.runMode ?? preferences.mode);
+  const scheduling = { ...options, avoidEntries: [target] };
+  // Gaps elsewhere in the week must not block a swap: a candidate may not add unpriced items or exceed both the
+  // weekly limit and the cost of the dish it replaces.
+  const current = original ? evaluate([...selections, { recipe: original, servings: target.servings, day: target.day }]) : undefined;
+  const allowedUnresolved = Math.max(evaluate(selections).unresolved, current?.unresolved ?? 0);
+  let best: { recipe: PlannerRecipe; quote: MenuBudgetQuote; score: number } | undefined;
+  for (const recipe of candidates) {
+    const quote = evaluate([...selections, { recipe, servings: target.servings, day: target.day }]);
+    if ((!options.allowIncompletePrices && quote.unresolved > allowedUnresolved) ||
+        (quote.amountUah > options.weeklyBudget && (!current || quote.amountUah > current.amountUah))) continue;
+    const penalty = menuRecipePenalty(recipe, month, children, selectedVibes) - (options.recipePreference?.(recipe) ?? 0) * 7 +
+      runModePenalty(recipe, options) + schedulePenalty(target, recipe, base, scheduling, mainIngredients);
+    const value = score({ quote, penalty });
+    if (!best || quote.unresolved < best.quote.unresolved || (quote.unresolved === best.quote.unresolved && value < best.score)) {
+      best = { recipe, quote, score: value };
+    }
+  }
+  if (!best) return { status: 'none' };
+  const entry: MenuEntry = { ...target, recipeId: best.recipe.id, substitutions: best.recipe.ingredientVariant?.applied ?? {} };
+  return { status: 'replaced', entry, recipe: best.recipe, entries: entries.map((item) => item.id === entryId ? entry : item) };
 }

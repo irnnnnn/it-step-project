@@ -1,4 +1,4 @@
-import { Ban, CircleCheck, CopyPlus, Pencil, Pin, Trash2, Utensils } from 'lucide-react';
+import { Ban, CircleCheck, CopyPlus, Minus, Pencil, Pin, Plus, RefreshCw, Trash2, Utensils } from 'lucide-react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeButton';
@@ -28,15 +28,20 @@ interface MenuDishCardProps {
   onExclude: () => void;
   onReuse?: () => void;
   onMarkCooked?: () => void;
+  onServingsStep?: (delta: 1 | -1) => void;
+  onReplace?: () => void;
 }
 
 export function MenuDishCard({
   entry, recipe, title, conflict, batchServings, cookedServings, readyLeftover, variant,
-  calories, price, onOpen, onEdit, onDuplicate, onRemove, onTogglePin, onExclude, onReuse, onMarkCooked,
+  calories, price, onOpen, onEdit, onDuplicate, onRemove, onTogglePin, onExclude, onReuse, onMarkCooked, onServingsStep, onReplace,
 }: MenuDishCardProps) {
   const { language, t } = useSettings();
   const editLabel = t('Змінити або перенести', 'Edit or move');
-  const duplicateLabel = t('Запланувати ще раз', 'Schedule again');
+  const duplicateLabel = t('Копіювати на інший день', 'Copy to another day');
+  const replaceLabel = t('Замінити страву', 'Replace dish');
+  const fewerLabel = t('Менше порцій', 'Fewer servings');
+  const moreLabel = t('Більше порцій', 'More servings');
   const removeLabel = t('Видалити страву', 'Remove dish');
   const pinLabel = t('Зафіксувати страву', 'Pin dish');
   const excludeLabel = t('Виключити з поточного меню', 'Exclude from this menu');
@@ -60,7 +65,17 @@ export function MenuDishCard({
         <h5 className="px-2.5 pt-2.5">{cardTitle}</h5>
       )}
       <div className="space-y-1 px-2.5 py-2 text-xs tabular-nums text-[#5C695F] dark:text-[#A9B8AC]">
-        <p>{formatServings(entry.servings, language)}{calories !== undefined && ` · ${calories.toLocaleString(language, { maximumFractionDigits: 1 })} ${t('ккал', 'kcal')}`}</p>
+        <div className="flex flex-wrap items-center gap-1">
+          {onServingsStep && <button type="button" onClick={() => onServingsStep(-1)} disabled={entry.servings <= 1}
+            className={cn(actionClass, 'size-7 disabled:cursor-not-allowed disabled:opacity-40')} aria-label={`${fewerLabel} · ${title}`} title={fewerLabel}>
+            <Minus className="size-3.5" aria-hidden="true" />
+          </button>}
+          <p>{formatServings(entry.servings, language)}{calories !== undefined && ` · ${calories.toLocaleString(language, { maximumFractionDigits: 1 })} ${t('ккал', 'kcal')}`}</p>
+          {onServingsStep && <button type="button" onClick={() => onServingsStep(1)}
+            className={cn(actionClass, 'size-7')} aria-label={`${moreLabel} · ${title}`} title={moreLabel}>
+            <Plus className="size-3.5" aria-hidden="true" />
+          </button>}
+        </div>
         {recipe ? <p className="font-semibold text-[#487253] dark:text-[#9AC9A6]">
           {entry.leftoverOf ? (readyLeftover ? t('Готові порції', 'Cooked servings ready') : t('З готової партії', 'From a cooked batch')) : price}
         </p> : (
@@ -84,6 +99,9 @@ export function MenuDishCard({
             <CopyPlus className="size-4" aria-hidden="true" />
           </button>
         )}
+        {onReplace && <button type="button" onClick={onReplace} className={actionClass} aria-label={`${replaceLabel} · ${title}`} title={replaceLabel}>
+          <RefreshCw className="size-4" aria-hidden="true" />
+        </button>}
         <button type="button" onClick={onTogglePin} className={actionClass} aria-pressed={Boolean(entry.pinned)}
           aria-label={`${pinLabel} · ${title}`} title={pinLabel}>
           <Pin className={entry.pinned ? 'size-4 fill-current' : 'size-4'} aria-hidden="true" />
