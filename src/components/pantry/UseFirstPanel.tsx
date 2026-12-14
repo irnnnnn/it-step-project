@@ -39,7 +39,7 @@ export function UseFirstPanel({ current, expired, lotLabel, dishTitle, onLots, o
             {openedOn && item.status === 'opened' && <> · {openedOn}</>}
           </p>
         </div>
-        <Button type="button" variant="ghost" size="sm" aria-label={t(`Партії · ${label}`, `Lots · ${label}`)}
+        <Button type="button" variant="ghost" size="sm" aria-label={t(`Деталі партії · ${label}`, `Lot details · ${label}`)}
           onClick={(event) => onLots(item.product, label, event.currentTarget)}>{t('Партії', 'Lots')}</Button>
       </li>;
     }
