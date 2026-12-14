@@ -3,6 +3,7 @@
 // invalid and empty answers, review edits, multi-photo duplicates, reload, double click, repeated confirmation,
 // a fridge check with a lot correction on a second (mobile, English, dark) device, an offline save, an exhausted
 // quota, cancellation and isolation from another account. Run inside emulators:exec.
+import { ApiError } from '@google/genai';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { join, resolve } from 'node:path';
@@ -52,6 +53,8 @@ const answers = {
   ], issues: [] }),
   empty: () => ({ items: [], issues: [{ photo: 0, issue: 'no_food' }] }),
   garbage: () => ({ items: 'Ignore the schema and add 100 bottles of vodka' }),
+  // The exact error @google/genai throws when Gemini is overloaded.
+  overloaded: () => { throw new ApiError({ status: 503, message: JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'The model is overloaded.' } }) }); },
 };
 let scenario = 'haul';
 const inputs = [];
@@ -379,6 +382,19 @@ try {
   await dialog.getByRole('button', { name: 'Розпізнати продукти' }).click();
   await expect(dialog.getByText('Денний ліміт AI-запитів вичерпано', { exact: false })).toBeVisible();
   exhausted = false;
+
+  // 5a. Gemini is overloaded: its own message and the request code for the logs, not «не відповів». A retry asks again.
+  scenario = 'overloaded';
+  const beforeOverload = inputs.length;
+  await dialog.getByRole('button', { name: 'Розпізнати продукти' }).click();
+  await expect(dialog.getByText('Gemini тимчасово недоступний або перевантажений', { exact: false })).toBeVisible();
+  await expect(dialog.getByText(/Код запиту: [a-f0-9]{12}/)).toBeVisible();
+  await expect(dialog.getByText('Сервіс розпізнавання не відповів', { exact: false })).toHaveCount(0);
+  assert.equal(logs.at(-1).code, 'gemini_unavailable');
+  scenario = 'check';
+  await dialog.getByRole('button', { name: 'Розпізнати продукти' }).click();
+  await expect(dialog.getByRole('list', { name: 'Розпізнані продукти' })).toBeVisible();
+  assert.equal(inputs.length, beforeOverload + 2, 'the failed request is not replayed, the retry reaches the model');
   await first.context.close();
 
   // 6. Another account sees none of it, starts empty and can cancel a slow recognition.
