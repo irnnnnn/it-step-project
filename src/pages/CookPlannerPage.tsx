@@ -8,7 +8,6 @@ import {
   CalendarDays,
   Check,
   Coffee,
-  CookingPot,
   Minus,
   Moon,
   Plus,
@@ -27,7 +26,6 @@ import {
   WEEK_DAYS,
 } from '@/src/data/planner';
 import {
-  localizeAppliance,
   localizeMeal,
   localizeStore,
   localizeWeekDay,
@@ -45,7 +43,7 @@ import type {
   SupermarketId,
 } from '@/src/types/supermarket';
 import { Button } from '@/src/components/ui/button';
-import { FoodImage } from '@/src/components/common/FoodImage';
+import { InteractiveKitchen } from '@/src/components/cook/InteractiveKitchen';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
 import { DietStep, RecipeVibeStep } from '@/src/components/cook/DietAndStyleSteps';
 import { FoodRestrictionsStep } from '@/src/components/cook/AllergiesAndDislikesSteps';
@@ -164,9 +162,6 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
     : null;
   const localizedMeals = MEAL_OPTIONS.map((m) => localizeMeal(m, language));
   const localizedDays = WEEK_DAYS.map((d) => localizeWeekDay(d, language));
-  const localizedAppliances = KITCHEN_APPLIANCES.map((a) =>
-    localizeAppliance(a, language)
-  );
 
   return (
     <section className={cn("mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8", isPantryStep && "max-sm:py-4")}>
@@ -230,7 +225,7 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
 
       <motion.div
         key={activeStep}
-        initial={{ y: 6 }}
+        initial={activeStep === 'kitchen' ? false : { y: 6 }}
         animate={{ y: 0 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       >
@@ -687,149 +682,54 @@ export function CookPlannerPage({ onNavigate }: CookPlannerPageProps) {
           )}
 
           {activeStep === 'kitchen' && (
-            <div className="mt-10 space-y-10">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <section aria-labelledby="planner-kitchen-title" className="mx-auto mt-7 max-w-[50rem] space-y-4 sm:mt-9 sm:space-y-5">
+              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-5">
                 <div>
-                  <h2 className="font-serif text-2xl font-semibold text-[#222B24] dark:text-[#F1F5F1] sm:text-3xl">
+                  <h2 id="planner-kitchen-title" className="font-serif text-2xl font-semibold sm:text-3xl">
                     {t('Що є на кухні?', 'What’s in your kitchen?')}
                   </h2>
-                  <p className="mt-2 text-[15px] text-[#5C695F] dark:text-[#A9B8AC]">
+                  <p className="mt-2 max-w-[34rem] text-sm text-[var(--text-secondary)] sm:text-[15px]">
                     {t(
-                      'Натискайте на побутову техніку, яка є у вас вдома, щоб ми підбирали зручні рецепти.',
-                      'Tap the kitchen appliances you own so we only suggest practical cooking methods.'
+                      'Натисніть на техніку, яка є у вас вдома, щоб ми підібрали рецепти саме для вашої кухні.',
+                      'Tap the appliances you have at home so we can suggest recipes for your kitchen.'
                     )}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-4 text-sm font-medium shrink-0">
+                <div className="flex shrink-0 gap-4 text-sm font-semibold">
                   <button
                     type="button"
-                    onClick={() =>
-                      setSelectedAppliances(KITCHEN_APPLIANCES.map((a) => a.id))
-                    }
-                    className="text-[#568362] dark:text-[#82B38E] hover:text-[#487253] dark:hover:text-[#9AC9A6] cursor-pointer"
+                    onClick={() => setSelectedAppliances(KITCHEN_APPLIANCES.map(({ id }) => id))}
+                    className="min-h-11 cursor-pointer rounded-md text-[var(--sage-hover)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sage-primary)]"
                   >
                     {t('Обрати все', 'Select all')}
                   </button>
-                  <span
-                    aria-hidden="true"
-                    className="text-[#C2D1C5] dark:text-[#3A4B3E]"
-                  >
-                    ·
-                  </span>
                   <button
                     type="button"
                     onClick={() => setSelectedAppliances([])}
-                    className="text-[#5C695F] dark:text-[#A9B8AC] hover:text-[#222B24] dark:hover:text-[#F1F5F1] cursor-pointer"
+                    className="min-h-11 cursor-pointer rounded-md text-[var(--text-secondary)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--sage-primary)]"
                   >
                     {t('Очистити', 'Clear')}
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {localizedAppliances.map((appliance) => {
-                  const isSelected = selectedAppliances.includes(appliance.id);
-                  return (
-                    <button
-                      key={appliance.id}
-                      type="button"
-                      onClick={() =>
-                        toggleItem(
-                          setSelectedAppliances,
-                          appliance.id
-                        )
-                      }
-                      aria-pressed={isSelected}
-                      className={cn(
-                        'group relative flex flex-col overflow-hidden rounded-3xl border text-left transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362]',
-                        isSelected
-                          ? 'border-[#568362] dark:border-[#639470] bg-[#EDF4EE]/75 dark:bg-[#202A22]'
-                          : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA] dark:bg-[#181F1A] hover:border-[#7DA988] dark:hover:border-[#639470]'
-                      )}
-                    >
-                      <div className="relative w-full p-3 pb-0">
-                        <FoodImage src={appliance.imageSrc} alt={appliance.imageAlt} />
-                        <span
-                          className={cn(
-                            'absolute right-6 top-6 inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors',
-                            isSelected
-                              ? 'step-check-pop border-[#568362] dark:border-[#639470] bg-[#568362] dark:bg-[#639470] text-white'
-                              : 'border-[#E3EAE4] dark:border-[#2A372D] bg-[#FDFCFA]/95 dark:bg-[#181F1A]/95 text-[#5C695F] dark:text-[#A9B8AC]'
-                          )}
-                        >
-                          {isSelected ? (
-                            <Check className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <Plus className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </span>
-                      </div>
+              <InteractiveKitchen
+                selected={selectedAppliances}
+                onToggle={(id) => toggleItem(setSelectedAppliances, id)}
+              />
 
-                      <div className="p-5">
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-serif text-xl font-semibold text-[#222B24] dark:text-[#F1F5F1]">
-                            {appliance.name}
-                          </h3>
-                          <span
-                            className={cn(
-                              'text-xs font-semibold',
-                              isSelected
-                                ? 'text-[#568362] dark:text-[#82B38E]'
-                                : 'text-[#768479] dark:text-[#839387]'
-                            )}
-                          >
-                            {isSelected
-                              ? t('Є на кухні', 'In kitchen')
-                              : t('Додати', 'Add')}
-                          </span>
-                        </div>
-                        <p className="mt-1.5 text-sm leading-relaxed text-[#5C695F] dark:text-[#A9B8AC]">
-                          {appliance.description}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
+              <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
+                <Button type="button" variant="outline" onClick={() => goToStep('schedule')}>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  {t('Назад', 'Back')}
+                </Button>
+                <Button type="button" onClick={() => goToStep('diet')}>
+                  {t('Далі: Стиль харчування', 'Next: Eating style')}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
               </div>
-
-              <div className="flex flex-col justify-between gap-5 rounded-3xl bg-[#EDF4EE] dark:bg-[#202A22] p-6 sm:flex-row sm:items-center sm:p-8">
-                <div className="flex items-center gap-3 text-sm text-[#222B24] dark:text-[#F1F5F1] tabular-nums">
-                  <CookingPot
-                    className="h-5 w-5 text-[#568362] dark:text-[#82B38E]"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {t('Обрано техніки:', 'Selected appliances:')}{' '}
-                    <strong>{selectedAppliances.length}</strong> {t('із', 'of')}{' '}
-                    {KITCHEN_APPLIANCES.length}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="bg-[#FDFCFA] dark:bg-[#181F1A] hover:bg-[#FDFCFA]/80 dark:hover:bg-[#181F1A]/80"
-                    onClick={() => goToStep('schedule')}
-                  >
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                    <span>{t('Назад', 'Back')}</span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    size="lg"
-                    onClick={() => goToStep('diet')}
-                  >
-                    <span>
-                      {t('Далі: Стиль харчування', 'Next: Eating style')}
-                    </span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </div>
-              </div>
-            </div>
+            </section>
           )}
 
           {activeStep === 'diet' && (

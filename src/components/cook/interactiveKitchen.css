@@ -1,0 +1,189 @@
+.kitchen-scene {
+  --k-wall: #f4e5d1;
+  --k-wall-end: #e8d5bc;
+  --k-wall-light: #fff5e5;
+  --k-tile: #faf1e4;
+  --k-grout: #d8c2a8;
+  --k-floor: #e8d8c1;
+  --k-shadow: #634d37;
+  --k-wood: #bf8e64;
+  --k-wood-edge: #976947;
+  --k-wood-grain: #d5ac80;
+  --k-counter: #f8eedb;
+  --k-counter-edge: #d4b490;
+  --k-cabinet: #acbdaa;
+  --k-cabinet-base: #7f9780;
+  --k-cabinet-inset: #94ab94;
+  --k-plinth: #617b65;
+  --k-leaf: #618565;
+  --k-clay: #bb765c;
+  --k-clay-light: #d69a78;
+  --k-bowl: #c7ab78;
+  --k-cream: #f7ead5;
+  --k-tint: #d1dacc;
+  --k-trim: #6c7769;
+  --k-glass: #535d54;
+  --k-glass-edge: #728779;
+  --k-jar: #c6d5c8;
+  --k-dark: #3c453e;
+  --k-feet: #535b50;
+  --k-knob: #f4dfb5;
+  --k-screen: #293b33;
+  --k-signal: #c2e5ac;
+  --k-reflection: #e6edde;
+  --k-light-edge: #fff4df;
+  --k-burner: #c9bda2;
+  --k-control-bar: #677266;
+  --k-oven-glass: #75634d;
+  --k-rack: #deb687;
+  --k-check: #467352;
+  --k-selected: #a9c7a4;
+  --k-selected-dark: #53765b;
+  --k-selected-edge: #427050;
+  --k-label-bg: #2f4034;
+
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dark .kitchen-scene {
+  --k-wall: #433d32;
+  --k-wall-end: #302e25;
+  --k-wall-light: #77654d;
+  --k-tile: #5a5041;
+  --k-grout: #403c31;
+  --k-floor: #453b2e;
+  --k-shadow: #181c17;
+  --k-wood: #a57955;
+  --k-wood-edge: #74553f;
+  --k-wood-grain: #c39a70;
+  --k-counter: #d5b993;
+  --k-counter-edge: #a48868;
+  --k-cabinet: #627966;
+  --k-cabinet-base: #485e4e;
+  --k-cabinet-inset: #78917a;
+  --k-plinth: #394f41;
+  --k-leaf: #8aab77;
+  --k-clay: #b5755d;
+  --k-clay-light: #db9b7d;
+  --k-bowl: #ae905f;
+  --k-cream: #c6b69b;
+  --k-tint: #9bad94;
+  --k-trim: #6b7563;
+  --k-glass: #56655a;
+  --k-glass-edge: #93aa94;
+  --k-jar: #aabfac;
+  --k-dark: #26332c;
+  --k-feet: #34473b;
+  --k-knob: #e6c698;
+  --k-screen: #172c23;
+  --k-signal: #bcdf9d;
+  --k-reflection: #c6d6bf;
+  --k-light-edge: #e6d4b5;
+  --k-burner: #bea984;
+  --k-control-bar: #647263;
+  --k-oven-glass: #715a42;
+  --k-rack: #d2aa79;
+  --k-check: #4b7857;
+  --k-selected: #a6c29a;
+  --k-selected-dark: #536f55;
+  --k-selected-edge: #bdd6a7;
+  --k-label-bg: #212f27;
+}
+
+.kitchen-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.kitchen-shell {
+  fill: var(--k-cream);
+  stroke: var(--k-trim);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill 180ms ease, stroke 180ms ease;
+}
+
+.kitchen-tinted-shell { fill: var(--k-tint); }
+.kitchen-cooktop { fill: var(--k-glass); }
+
+.kitchen-appliance[data-selected="true"] .kitchen-shell {
+  fill: var(--k-selected);
+  stroke: var(--k-selected-edge);
+  stroke-width: 3;
+}
+
+.kitchen-appliance[data-selected="true"] .kitchen-cooktop {
+  fill: var(--k-selected-dark);
+}
+
+.kitchen-check {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.kitchen-appliance[data-selected="true"] .kitchen-check { opacity: 1; }
+
+.kitchen-hit {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.kitchen-hit:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--k-selected-edge);
+  outline-offset: -3px;
+}
+
+.kitchen-label {
+  position: absolute;
+  z-index: 1;
+  bottom: 3%;
+  left: 50%;
+  max-width: 100vw;
+  padding: .26rem .52rem;
+  transform: translate(-50%, 4px);
+  border-radius: .5rem;
+  background: var(--k-label-bg);
+  color: #fff;
+  font-size: .75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.kitchen-hit:focus-visible .kitchen-label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (hover: hover) {
+  .kitchen-hit:hover { z-index: 1; }
+  .kitchen-hit:hover .kitchen-label {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (hover: none) {
+  .kitchen-hit[data-touch-label="true"] { z-index: 1; }
+  .kitchen-hit[data-touch-label="true"] .kitchen-label {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kitchen-shell, .kitchen-check, .kitchen-label { transition: none; }
+}
