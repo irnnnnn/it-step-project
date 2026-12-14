@@ -15,6 +15,8 @@ const stored = (page, key) => page.evaluate((key) => JSON.parse(localStorage.get
 const snapshot = (version, data) => JSON.stringify({version, data});
 const button = (page,name) => page.getByRole('button',{name,exact:typeof name === 'string'});
 const heading = (page,name) => page.getByRole('heading',{name,exact:true});
+const recipeCount = 508;
+const pageSize = 24;
 const dishTitle = 'Запечена картопля з курячим філе та часником';
 const dishId = 'roasted-chicken-potatoes';
 const ragoutTitle = 'Рагу з овочів у томатному соусі';
@@ -69,7 +71,7 @@ try {
     await expect(page.getByRole('dialog',{name:'Додати продукти'})).toBeVisible();
     await button(page,'Закрити вікно').click();
     await button(page,'Переглянути всі рецепти').click();
-    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
+    await expect(page.getByText(`Показано ${pageSize} із ${recipeCount} рецептів`)).toBeVisible();
     await expect(page.getByRole('article').first()).toContainText('Потрібно придбати інгредієнти');
     await expect(page.getByRole('article').first()).toContainText('Легкий');
     await expect(page.getByText(/0% за запасами/)).toHaveCount(0);
@@ -78,17 +80,18 @@ try {
     await page.getByRole('checkbox',{name:'Усі інгредієнти є вдома'}).check();
     await expect(page.getByText(/Вимкніть фільтр наявності/)).toBeVisible();
     await button(page,'Скинути фільтри').click();
-    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
-    for (const count of [...Array.from({ length: 19 }, (_, index) => 48 + 24 * index), 508]) {
+    await expect(page.getByText(`Показано ${pageSize} із ${recipeCount} рецептів`)).toBeVisible();
+    for (let count = pageSize; count < recipeCount;) {
+      count = Math.min(count + pageSize, recipeCount);
       await button(page,'Показати більше рецептів').click();
-      await expect(page.getByText(`Показано ${count} із 508 рецептів`)).toBeVisible();
+      await expect(page.getByText(`Показано ${count} із ${recipeCount} рецептів`)).toBeVisible();
     }
     const titles = await page.getByRole('article').getByRole('heading').allTextContents();
-    assert.equal(new Set(titles).size,508);
+    assert.equal(new Set(titles).size, recipeCount);
     await page.getByRole('searchbox',{name:'Пошук рецептів'}).fill('Apfelstrudel');
     await expect(page.getByText('Показано 1 із 1 рецептів')).toBeVisible();
     await button(page,'Скинути фільтри').click();
-    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
+    await expect(page.getByText(`Показано ${pageSize} із ${recipeCount} рецептів`)).toBeVisible();
     const collection = page.getByRole('combobox',{name:'Добірка',exact:true});
     await collection.selectOption('traditional');
     await expect(page.getByText('Показано 24 із 51 рецептів')).toBeVisible();
@@ -99,7 +102,7 @@ try {
     await expect(card(page,'Льєжські вафлі')).toBeVisible();
     await button(page,'Скинути фільтри').click();
     await expect(collection).toHaveValue('any');
-    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
+    await expect(page.getByText(`Показано ${pageSize} із ${recipeCount} рецептів`)).toBeVisible();
     await go('/shopping-list');
     assert.equal(Object.keys((await stored(page,'cart'))?.data.entries ?? {}).length,0);
   }
@@ -111,7 +114,7 @@ try {
     await expect(page.getByRole('spinbutton', {name: 'Загальний час до, хв'})).toHaveCount(0);
     await button(themes, 'З того, що є вдома').click();
     await expect(page.getByText('Запаси порожні. Спочатку показуємо прості домашні страви.')).toBeVisible();
-    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
+    await expect(page.getByText(`Показано ${pageSize} із ${recipeCount} рецептів`)).toBeVisible();
     await button(themes, 'До 30 хвилин').click();
     await expect(button(themes, 'До 30 хвилин')).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('searchbox', {name: 'Пошук рецептів'}).fill('базилік, помідори');
@@ -181,7 +184,7 @@ try {
     await go('/pantry');
     await button(page,'Що можна приготувати?').click();
     if (!hasStock) await button(page,'Переглянути всі рецепти').click();
-    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
+    await expect(page.getByText(`Показано ${pageSize} із ${recipeCount} рецептів`)).toBeVisible();
     const found = await findDish(page);
     const matchStatus = hasStock ? /[1-9][0-9]?% за запасами/ : 'Потрібно придбати інгредієнти';
     await expect(found.getByText(matchStatus)).toBeVisible();
@@ -231,7 +234,7 @@ try {
     assert.deepEqual((await stored(reopened.page,'planner')).data.menuEntries,[{...dish,substitutions:{}}]);
     assert.deepEqual((await stored(reopened.page,'cookbook')).data.favoriteIds,[dishId]);
     await button(reopened.page,'Переглянути всі рецепти').click();
-    await expect(reopened.page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
+    await expect(reopened.page.getByText(`Показано ${pageSize} із ${recipeCount} рецептів`)).toBeVisible();
   }
   {
     const {page,go} = await setup({
@@ -693,7 +696,7 @@ try {
     }}));
     await go('/recipes');
     await expect(page.getByText(/Збереження даних у браузері недоступне/)).toBeVisible();
-    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
+    await expect(page.getByText(`Показано ${pageSize} із ${recipeCount} рецептів`)).toBeVisible();
     await go('/');
     await button(page,/Відкрити покроковий рецепт.*Український домашній борщ/).click();
     await button(page,'Почати готувати').click();
