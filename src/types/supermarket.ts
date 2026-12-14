@@ -73,8 +73,9 @@ export type KitchenApplianceId =
   | 'airfryer'
   | 'blender'
   | 'multicooker'
-  | 'grill'
   | 'waffle_iron';
+
+export type StoredKitchenApplianceId = KitchenApplianceId | 'grill';
 
 export interface KitchenAppliance {
   id: KitchenApplianceId;

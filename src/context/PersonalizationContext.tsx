@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { activeAppliances } from '@/src/data/planner';
 import { useAuth } from './AuthContext';
 import { useStoredUserState } from './useStoredUserState';
 import { ACCOUNT_DEFAULTS as defaults } from '@/src/lib/accountDefaults';
@@ -95,7 +96,9 @@ function readRecentViews(key: string): string[] {
 
 function AccountPreferences({ children }: { children: ReactNode }) {
   const [profile, saveProfile] = usePersonalDocument('profiles');
-  const [food, saveFood] = usePersonalDocument('foodPreferences');
+  const [storedFood, saveFood] = usePersonalDocument('foodPreferences');
+  const food = useMemo(() => storedFood.appliances?.includes('grill')
+    ? { ...storedFood, appliances: activeAppliances(storedFood.appliances) } : storedFood, [storedFood]);
   const [goals, saveGoals] = usePersonalDocument('nutritionGoals');
   const [household, saveHousehold] = usePersonalDocument('householdDefaults');
   const [shopping, saveShopping] = usePersonalDocument('shoppingPreferences');

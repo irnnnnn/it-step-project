@@ -1,12 +1,12 @@
 import { readGenerated, type GeneratedRecipe } from '@/src/lib/assistant/contract';
 import { getIngredient } from '@/src/data/ingredients';
-import { KITCHEN_APPLIANCES, MEAL_OPTIONS } from '@/src/data/planner';
+import { STORED_KITCHEN_APPLIANCES, MEAL_OPTIONS } from '@/src/data/planner';
 import type { PlannerRecipe, RecipeDifficulty, RecipeDishType } from '@/src/data/plannerRecipes';
 import { isBoundedInteger, isEntityId, isPositiveQuantity, isRecipeUnit, isServingCount } from '@/src/lib/domainValidation';
 import { asRecord } from '@/src/lib/localStorage';
 import { normalizeRecipeSearch } from '@/src/lib/recipeSearch';
 import type { RecipeIngredient, RecipeStep, RecipeSummary } from '@/src/types/navigation';
-import type { KitchenApplianceId, MealTypeId } from '@/src/types/supermarket';
+import type { StoredKitchenApplianceId, MealTypeId } from '@/src/types/supermarket';
 
 export const PERSONAL_RECIPES_KEY = 'smakota-personal-recipes';
 export const MAX_PERSONAL_RECIPE_SIZE = 48_000;
@@ -29,7 +29,7 @@ export interface OwnRecipe {
   difficulty: RecipeDifficulty;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
-  appliances: KitchenApplianceId[];
+  appliances: StoredKitchenApplianceId[];
   sourceId: string | null;
   useSourceImage: boolean;
 }
@@ -54,7 +54,7 @@ export function readOwnRecipe(raw: unknown): OwnRecipe | null {
   const category = MEAL_OPTIONS.find(({ id }) => id === meal);
   const type = PERSONAL_DISH_TYPES.find((value) => value === dishType);
   const level = PERSONAL_DIFFICULTIES.find((value) => value === difficulty);
-  const deviceIds = KITCHEN_APPLIANCES.map(({ id }) => id);
+  const deviceIds = STORED_KITCHEN_APPLIANCES.map(({ id }) => id);
   if (!name || summary === undefined || !category || !type || !level || !isServingCount(servings) ||
       (prepMinutes !== null && !isBoundedInteger(prepMinutes, 0, 1440)) ||
       (cookMinutes !== null && !isBoundedInteger(cookMinutes, 0, 1440)) ||
@@ -100,7 +100,7 @@ export function readPersonalRecipe(value: unknown): PersonalRecipe | null {
     return draft ? { kind, recipe: draft, archived } : null;
   }
   if (kind === 'ai') {
-    try { return { kind, recipe: readGenerated(recipe), archived }; } catch { return null; }
+    try { return { kind, recipe: readGenerated(recipe, undefined, true), archived }; } catch { return null; }
   }
   return null;
 }

@@ -553,7 +553,7 @@ try {
   await offline.route('http://127.0.0.1:9099/**', (route) => route.abort('internetdisconnected'));
   const offlinePage = await offline.newPage();
   await offlinePage.goto(origin + '/recipes');
-  await expect(offlinePage.getByText('Показано 24 із 500 рецептів')).toBeVisible();
+  await expect(offlinePage.getByText('Показано 24 із 508 рецептів')).toBeVisible();
   await offlinePage.goto(origin + '/pantry');
   await emptyPantry(offlinePage);
   await offline.close();

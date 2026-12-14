@@ -9113,7 +9113,7 @@
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "preparationTimeMinutes": 10,
-    "cookingTimeMinutes": 25,
+    "cookingTimeMinutes": 28,
     "baseServings": 4,
     "nutrition": {
       "kcal": 379,
@@ -9140,7 +9140,7 @@
       "garlic"
     ],
     "appliances": [
-      "grill"
+      "stove"
     ],
     "ingredients": [
       {
@@ -9203,11 +9203,11 @@
     "steps": [
       {
         "stepNumber": "01",
-        "instruction": "Обсушіть чотири рівні стейки. Натріть частиною олії, сіллю й перцем. Розігрійте гриль до сильного жару."
+        "instruction": "Обсушіть чотири рівні стейки. Натріть частиною олії, сіллю й перцем. Добре розігрійте важку сковороду, звичайну або ребристу."
       },
       {
         "stepNumber": "02",
-        "instruction": "Смажте з обох боків до 63 °C у центрі, орієнтуючись на термометр. Залиште відпочити щонайменше 3 хв."
+        "instruction": "Смажте на середньо-сильному нагріві по 3–5 хв на бік для стейків завтовшки 2 см. Якщо скоринка вже рум’яна, а центр ще не досяг 63 °C, зменште нагрів і доготуйте, контролюючи термометром. Залиште відпочити щонайменше 3 хв."
       },
       {
         "stepNumber": "03",
@@ -9215,8 +9215,8 @@
       }
     ],
     "english": {
-      "title": "Grilled Beef with Lemon and Parsley",
-      "imageAlt": "Grilled Beef with Lemon and Parsley",
+      "title": "Pan-Seared Beef with Lemon and Parsley",
+      "imageAlt": "Pan-Seared Beef with Lemon and Parsley",
       "shortDescription": "Main course made with everyday ingredients. Key ingredients are beef, lemon, parsley.",
       "ingredients": [
         {
@@ -9244,11 +9244,11 @@
       "steps": [
         {
           "stepNumber": "01",
-          "instruction": "Pat four even steaks dry. Rub with some oil, salt and pepper. Preheat the grill to high."
+          "instruction": "Pat four even steaks dry. Rub with some oil, salt and pepper. Heat a heavy flat or ridged skillet well."
         },
         {
           "stepNumber": "02",
-          "instruction": "Grill both sides to 63 °C in the center using a thermometer. Rest at least 3 min."
+          "instruction": "Sear over medium-high heat for 3–5 min per side for steaks 2 cm thick. If the crust is ready before the centre reaches 63 °C, reduce the heat and finish, checking with a thermometer. Rest at least 3 min."
         },
         {
           "stepNumber": "03",
@@ -16377,13 +16377,13 @@
     "difficulty": "easy",
     "dishType": "side",
     "category": "Вечеря",
-    "title": "Стрічки з баклажанів та кабачків на грилі",
+    "title": "Стрічки з баклажанів і кабачків на сковороді",
     "imageSrc": "/assets/recipes/expansion/grilled-aubergine-zucchini-ribbons.webp",
-    "imageAlt": "Стрічки з баклажанів та кабачків на грилі",
+    "imageAlt": "Стрічки з баклажанів і кабачків на сковороді",
     "aspectClassName": "aspect-[4/3]",
     "columnClassName": "",
     "preparationTimeMinutes": 12,
-    "cookingTimeMinutes": 25,
+    "cookingTimeMinutes": 30,
     "baseServings": 4,
     "nutrition": {
       "kcal": 169,
@@ -16414,7 +16414,7 @@
       "garlic"
     ],
     "appliances": [
-      "grill"
+      "stove"
     ],
     "ingredients": [
       {
@@ -16481,7 +16481,7 @@
       },
       {
         "stepNumber": "02",
-        "instruction": "Розігрійте гриль. Підсмажте овочі порціями по 2–4 хв на бік, доки вони стануть гнучкими, зі смужками підрум’янення."
+        "instruction": "Добре розігрійте широку сковороду, звичайну або ребристу. Смажте овочі в один шар порціями по 2–4 хв на бік на середньо-сильному нагріві, доки вони підрум’яняться та стануть гнучкими."
       },
       {
         "stepNumber": "03",
@@ -16489,8 +16489,8 @@
       }
     ],
     "english": {
-      "title": "Grilled Eggplant and Zucchini Ribbons",
-      "imageAlt": "Grilled Eggplant and Zucchini Ribbons",
+      "title": "Pan-Seared Eggplant and Zucchini Ribbons",
+      "imageAlt": "Pan-Seared Eggplant and Zucchini Ribbons",
       "shortDescription": "Homemade side made with everyday ingredients. Key ingredients are aubergine, zucchini, sour cream.",
       "ingredients": [
         {
@@ -16522,7 +16522,7 @@
         },
         {
           "stepNumber": "02",
-          "instruction": "Preheat the grill. Cook in batches for 2–4 min per side until pliable with grill marks."
+          "instruction": "Heat a wide flat or ridged skillet. Sear in single-layer batches over medium-high heat for 2–4 min per side, until browned and pliable."
         },
         {
           "stepNumber": "03",
@@ -33656,6 +33656,1405 @@
         {
           "stepNumber": "03",
           "instruction": "Rinse and stir in beans. Heat together 4 min, removing the lid if too much liquid remains."
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "brussels-yeasted-waffles",
+    "origin": "home",
+    "difficulty": "medium",
+    "dishType": "dessert",
+    "category": "Сніданок",
+    "title": "Класичні брюссельські вафлі",
+    "imageSrc": "/assets/recipes/expansion/brussels-yeasted-waffles.webp",
+    "imageAlt": "Класичні брюссельські вафлі",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "preparationTimeMinutes": 15,
+    "cookingTimeMinutes": 37,
+    "waitingTimeMinutes": 45,
+    "baseServings": 4,
+    "nutrition": {
+      "kcal": 457,
+      "proteinG": 13.1,
+      "fatG": 17.2,
+      "carbsG": 61.8
+    },
+    "shortDescription": "Домашній десерт зі звичних продуктів. Основні інгредієнти — борошно, молоко, сухі дріжджі.",
+    "meals": [
+      "breakfast"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "allergens": [
+      "gluten",
+      "dairy",
+      "eggs"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "waffle_iron"
+    ],
+    "ingredients": [
+      {
+        "name": "Борошно",
+        "ingredientId": "flour",
+        "amount": {
+          "value": 250,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Молоко",
+        "ingredientId": "milk",
+        "amount": {
+          "value": 360,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Сухі дріжджі",
+        "ingredientId": "dry_yeast",
+        "amount": {
+          "value": 5,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Яйця",
+        "ingredientId": "eggs",
+        "amount": {
+          "value": 2,
+          "unit": "piece"
+        }
+      },
+      {
+        "name": "Вершкове масло",
+        "ingredientId": "butter",
+        "amount": {
+          "value": 55,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Цукор",
+        "ingredientId": "sugar",
+        "amount": {
+          "value": 20,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Цукрова пудра",
+        "ingredientId": "icing_sugar",
+        "amount": {
+          "value": 16,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Сіль",
+        "ingredientId": "salt",
+        "amount": {
+          "value": 3,
+          "unit": "g"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Підігрійте молоко до ледь теплого стану. Змішайте його з дріжджами, цукром і борошном. Відділіть білки від жовтків. Додайте жовтки, сіль і розтоплене, трохи охолоджене масло."
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Збийте білки до м’яких піків. Обережно вмішайте їх у тісто, накрийте та залиште на 40–45 хв, доки на поверхні з’являться бульбашки."
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Розігрійте вафельницю. Не вимішуючи тісто повторно, наповніть форми приблизно на дві третини та печіть кожну партію 4–6 хв до золотистої скоринки."
+      },
+      {
+        "stepNumber": "04",
+        "instruction": "Перекладіть вафлі на решітку, щоб скоринка не відволожилася. Перед подачею посипте цукровою пудрою."
+      }
+    ],
+    "english": {
+      "title": "Classic Brussels Waffles",
+      "imageAlt": "Classic Brussels Waffles",
+      "shortDescription": "Homemade dessert made with everyday ingredients. Key ingredients are flour, milk, dry yeast.",
+      "ingredients": [
+        {
+          "name": "Flour"
+        },
+        {
+          "name": "Milk"
+        },
+        {
+          "name": "Dry yeast"
+        },
+        {
+          "name": "Eggs"
+        },
+        {
+          "name": "Butter"
+        },
+        {
+          "name": "Sugar"
+        },
+        {
+          "name": "Icing sugar"
+        },
+        {
+          "name": "Salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Warm the milk until just lukewarm. Stir in the yeast, sugar and flour. Separate the eggs, then add the yolks, salt and melted, slightly cooled butter."
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Whisk the whites to soft peaks. Fold them gently into the batter, cover and leave for 40–45 min until bubbles appear on the surface."
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Preheat the waffle maker. Without beating the batter again, fill the plates about two-thirds full and cook each batch for 4–6 min until golden."
+        },
+        {
+          "stepNumber": "04",
+          "instruction": "Cool the waffles briefly on a rack to keep the crust crisp. Dust with icing sugar before serving."
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "cottage-cheese-waffles",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
+    "category": "Сніданок",
+    "title": "Вафлі з кисломолочного сиру",
+    "imageSrc": "/assets/recipes/expansion/cottage-cheese-waffles.webp",
+    "imageAlt": "Вафлі з кисломолочного сиру",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "preparationTimeMinutes": 12,
+    "cookingTimeMinutes": 32,
+    "baseServings": 4,
+    "nutrition": {
+      "kcal": 291,
+      "proteinG": 16.1,
+      "fatG": 9.6,
+      "carbsG": 34.1
+    },
+    "shortDescription": "Основна страва зі звичних продуктів. Основні інгредієнти — кисломолочний сир, яйця, молоко.",
+    "meals": [
+      "breakfast"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "allergens": [
+      "dairy",
+      "eggs",
+      "gluten"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "waffle_iron"
+    ],
+    "ingredients": [
+      {
+        "name": "Кисломолочний сир",
+        "ingredientId": "cottage_cheese",
+        "amount": {
+          "value": 320,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Яйця",
+        "ingredientId": "eggs",
+        "amount": {
+          "value": 2,
+          "unit": "piece"
+        }
+      },
+      {
+        "name": "Молоко",
+        "ingredientId": "milk",
+        "amount": {
+          "value": 90,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Борошно",
+        "ingredientId": "flour",
+        "amount": {
+          "value": 130,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Цукор",
+        "ingredientId": "sugar",
+        "amount": {
+          "value": 20,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Розпушувач",
+        "ingredientId": "baking_powder",
+        "amount": {
+          "value": 6,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Олія соняшникова",
+        "ingredientId": "oil",
+        "amount": {
+          "value": 12,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Сіль",
+        "ingredientId": "salt",
+        "amount": {
+          "value": 2,
+          "unit": "g"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Розітріть кисломолочний сир виделкою. Додайте яйця, молоко, цукор і сіль. Окремо перемішайте борошно з розпушувачем."
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "З’єднайте обидві суміші до густого тіста. Дайте постояти 5 хв, поки розігрівається вафельниця. Тонко змастіть пластини олією."
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Викладайте тісто ложкою, залишаючи місце для підйому. Печіть по 4–6 хв, доки вафлі добре підрум’яняться й легко відходитимуть від пластин. Дайте їм трохи охолонути на решітці."
+      }
+    ],
+    "english": {
+      "title": "Cottage Cheese Waffles",
+      "imageAlt": "Cottage Cheese Waffles",
+      "shortDescription": "Main course made with everyday ingredients. Key ingredients are cottage cheese, eggs, milk.",
+      "ingredients": [
+        {
+          "name": "Cottage cheese"
+        },
+        {
+          "name": "Eggs"
+        },
+        {
+          "name": "Milk"
+        },
+        {
+          "name": "Flour"
+        },
+        {
+          "name": "Sugar"
+        },
+        {
+          "name": "Baking powder"
+        },
+        {
+          "name": "Sunflower oil"
+        },
+        {
+          "name": "Salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Mash the cottage cheese with a fork. Add eggs, milk, sugar and salt. Separately stir the baking powder into the flour."
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Combine into a thick batter. Let stand for 5 min while the waffle maker heats up. Brush the plates lightly with oil."
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Spoon in the batter, leaving room for it to rise. Cook each batch for 4–6 min until well browned and easy to lift out. Cool briefly on a rack."
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "crispy-potato-waffles",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "side",
+    "category": "Сніданок",
+    "title": "Хрусткі картопляні вафлі зі сметаною",
+    "imageSrc": "/assets/recipes/expansion/crispy-potato-waffles.webp",
+    "imageAlt": "Хрусткі картопляні вафлі зі сметаною",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "preparationTimeMinutes": 14,
+    "cookingTimeMinutes": 38,
+    "baseServings": 4,
+    "nutrition": {
+      "kcal": 289,
+      "proteinG": 8.2,
+      "fatG": 12.5,
+      "carbsG": 36.6
+    },
+    "shortDescription": "Домашній гарнір зі звичних продуктів. Основні інгредієнти — картопля, яйця, борошно.",
+    "meals": [
+      "breakfast"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "allergens": [
+      "eggs",
+      "gluten",
+      "dairy"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "waffle_iron"
+    ],
+    "ingredients": [
+      {
+        "name": "Картопля",
+        "ingredientId": "potato",
+        "amount": {
+          "value": 600,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Яйця",
+        "ingredientId": "eggs",
+        "amount": {
+          "value": 2,
+          "unit": "piece"
+        }
+      },
+      {
+        "name": "Борошно",
+        "ingredientId": "flour",
+        "amount": {
+          "value": 45,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Олія соняшникова",
+        "ingredientId": "oil",
+        "amount": {
+          "value": 20,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Сметана",
+        "ingredientId": "sour_cream",
+        "amount": {
+          "value": 110,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Кріп",
+        "ingredientId": "dill",
+        "amount": {
+          "value": 10,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Сіль",
+        "ingredientId": "salt",
+        "amount": {
+          "value": 4,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Чорний перець",
+        "ingredientId": "black_pepper",
+        "amount": {
+          "value": 1,
+          "unit": "g"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Почистьте картоплю й натріть на грубій тертці. Добре відтисніть рідину через чистий рушник. Змішайте картоплю з яйцями, борошном, сіллю та перцем."
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Добре розігрійте вафельницю і змастіть пластини олією. Викладіть суміш рівним шаром, злегка притискаючи ложкою, щоб заповнити заглибини."
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Випікайте партіями по 6–8 хв, поки картопля стане м’якою всередині, а краї — хрусткими. Перемішайте сметану з кропом і подавайте окремо."
+      }
+    ],
+    "english": {
+      "title": "Crisp Potato Waffles with Sour Cream",
+      "imageAlt": "Crisp Potato Waffles with Sour Cream",
+      "shortDescription": "Homemade side made with everyday ingredients. Key ingredients are potatoes, eggs, flour.",
+      "ingredients": [
+        {
+          "name": "Potatoes"
+        },
+        {
+          "name": "Eggs"
+        },
+        {
+          "name": "Flour"
+        },
+        {
+          "name": "Sunflower oil"
+        },
+        {
+          "name": "Sour cream"
+        },
+        {
+          "name": "Dill"
+        },
+        {
+          "name": "Salt"
+        },
+        {
+          "name": "Black pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Peel and coarsely grate the potatoes. Squeeze them well through a clean tea towel. Mix the potato with the eggs, flour, salt and pepper."
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Preheat the waffle maker well and brush its plates with oil. Spread the mixture in an even layer, pressing lightly with a spoon to fill the pockets."
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Cook in batches for 6–8 min until the potato is tender inside and crisp at the edges. Stir the dill into the sour cream and serve it on the side."
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "ripe-banana-waffles",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
+    "category": "Сніданок",
+    "title": "Вафлі зі стиглих бананів",
+    "imageSrc": "/assets/recipes/expansion/ripe-banana-waffles.webp",
+    "imageAlt": "Вафлі зі стиглих бананів",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "preparationTimeMinutes": 10,
+    "cookingTimeMinutes": 28,
+    "baseServings": 4,
+    "nutrition": {
+      "kcal": 287,
+      "proteinG": 8.6,
+      "fatG": 7.8,
+      "carbsG": 46.5
+    },
+    "shortDescription": "Основна страва зі звичних продуктів. Основні інгредієнти — банани, яйця, молоко.",
+    "meals": [
+      "breakfast"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian"
+    ],
+    "vibes": [
+      "home_classic",
+      "quick_simple"
+    ],
+    "allergens": [
+      "eggs",
+      "dairy",
+      "gluten"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "waffle_iron"
+    ],
+    "ingredients": [
+      {
+        "name": "Банани",
+        "ingredientId": "bananas",
+        "amount": {
+          "value": 260,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Яйця",
+        "ingredientId": "eggs",
+        "amount": {
+          "value": 2,
+          "unit": "piece"
+        }
+      },
+      {
+        "name": "Молоко",
+        "ingredientId": "milk",
+        "amount": {
+          "value": 90,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Борошно",
+        "ingredientId": "flour",
+        "amount": {
+          "value": 155,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Розпушувач",
+        "ingredientId": "baking_powder",
+        "amount": {
+          "value": 6,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Олія соняшникова",
+        "ingredientId": "oil",
+        "amount": {
+          "value": 18,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Кориця",
+        "ingredientId": "cinnamon",
+        "amount": {
+          "value": 2,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Сіль",
+        "ingredientId": "salt",
+        "amount": {
+          "value": 2,
+          "unit": "g"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Відкладіть кілька скибочок банана для подачі. Решту м’якоті розімніть виделкою. Додайте яйця, молоко і більшу частину олії."
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Змішайте борошно, розпушувач, корицю та сіль. Вмішайте в бананову суміш лише до зникнення сухих слідів борошна."
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Тонко змастіть рештою олії гарячі пластини. Печіть вафлі 4–5 хв на партію, доки тісто схопиться, а поверхня підрум’яниться. Подавайте з відкладеним бананом."
+      }
+    ],
+    "english": {
+      "title": "Ripe Banana Waffles",
+      "imageAlt": "Ripe Banana Waffles",
+      "shortDescription": "Main course made with everyday ingredients. Key ingredients are bananas, eggs, milk.",
+      "ingredients": [
+        {
+          "name": "Bananas"
+        },
+        {
+          "name": "Eggs"
+        },
+        {
+          "name": "Milk"
+        },
+        {
+          "name": "Flour"
+        },
+        {
+          "name": "Baking powder"
+        },
+        {
+          "name": "Sunflower oil"
+        },
+        {
+          "name": "Cinnamon"
+        },
+        {
+          "name": "Salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Save a few banana slices for serving. Mash the rest with a fork. Beat in the eggs, milk and most of the oil."
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Combine the flour, baking powder, cinnamon and salt. Stir into the banana mixture only until there are no dry streaks of flour."
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Brush the hot plates with the remaining oil. Cook each batch for 4–5 min until set and browned. Serve with the reserved banana slices."
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "rolled-oat-yogurt-waffles",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
+    "category": "Сніданок",
+    "title": "Вівсяні вафлі з йогуртом",
+    "imageSrc": "/assets/recipes/expansion/rolled-oat-yogurt-waffles.webp",
+    "imageAlt": "Вівсяні вафлі з йогуртом",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "preparationTimeMinutes": 10,
+    "cookingTimeMinutes": 30,
+    "waitingTimeMinutes": 10,
+    "baseServings": 4,
+    "nutrition": {
+      "kcal": 379,
+      "proteinG": 13.4,
+      "fatG": 14.4,
+      "carbsG": 49.3
+    },
+    "shortDescription": "Основна страва зі звичних продуктів. Основні інгредієнти — вівсяні пластівці, борошно, молоко.",
+    "meals": [
+      "breakfast"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "allergens": [
+      "gluten",
+      "dairy",
+      "eggs"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "waffle_iron"
+    ],
+    "ingredients": [
+      {
+        "name": "Вівсяні пластівці",
+        "ingredientId": "oats",
+        "amount": {
+          "value": 160,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Борошно",
+        "ingredientId": "flour",
+        "amount": {
+          "value": 70,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Молоко",
+        "ingredientId": "milk",
+        "amount": {
+          "value": 220,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Йогурт натуральний",
+        "ingredientId": "yogurt",
+        "amount": {
+          "value": 160,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Яйця",
+        "ingredientId": "eggs",
+        "amount": {
+          "value": 2,
+          "unit": "piece"
+        }
+      },
+      {
+        "name": "Вершкове масло",
+        "ingredientId": "butter",
+        "amount": {
+          "value": 30,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Розпушувач",
+        "ingredientId": "baking_powder",
+        "amount": {
+          "value": 6,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Цукор",
+        "ingredientId": "sugar",
+        "amount": {
+          "value": 15,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Сіль",
+        "ingredientId": "salt",
+        "amount": {
+          "value": 2,
+          "unit": "g"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Перемішайте вівсяні пластівці з молоком і половиною йогурту. Залиште на 10 хв розм’якнути. Решту йогурту залиште для подачі."
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Додайте яйця та розтоплене масло. Окремо змішайте борошно з розпушувачем, цукром і сіллю, потім коротко перемішайте з вівсяною сумішшю."
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Викладайте тісто в розігріту вафельницю та печіть 4–6 хв на партію. Відкривайте кришку, коли пара помітно вщухне. Подавайте з відкладеним йогуртом."
+      }
+    ],
+    "english": {
+      "title": "Rolled Oat Waffles with Yogurt",
+      "imageAlt": "Rolled Oat Waffles with Yogurt",
+      "shortDescription": "Main course made with everyday ingredients. Key ingredients are rolled oats, flour, milk.",
+      "ingredients": [
+        {
+          "name": "Rolled oats"
+        },
+        {
+          "name": "Flour"
+        },
+        {
+          "name": "Milk"
+        },
+        {
+          "name": "Plain yoghurt"
+        },
+        {
+          "name": "Eggs"
+        },
+        {
+          "name": "Butter"
+        },
+        {
+          "name": "Baking powder"
+        },
+        {
+          "name": "Sugar"
+        },
+        {
+          "name": "Salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Mix the rolled oats with the milk and half of the yogurt. Soak for 10 min, reserving the rest of the yogurt for serving."
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Add the eggs and melted butter. Separately mix the flour, baking powder, sugar and salt, then stir them briefly into the oat mixture."
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Spoon the batter into the preheated waffle maker and cook each batch for 4–6 min. Open the lid when the steam has noticeably eased. Serve with the reserved yogurt."
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "savory-cheese-scallion-waffles",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "main",
+    "category": "Сніданок",
+    "title": "Солоні вафлі з твердим сиром і зеленою цибулею",
+    "imageSrc": "/assets/recipes/expansion/savory-cheese-scallion-waffles.webp",
+    "imageAlt": "Солоні вафлі з твердим сиром і зеленою цибулею",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "preparationTimeMinutes": 12,
+    "cookingTimeMinutes": 32,
+    "baseServings": 4,
+    "nutrition": {
+      "kcal": 415,
+      "proteinG": 17.8,
+      "fatG": 21.3,
+      "carbsG": 37.7
+    },
+    "shortDescription": "Основна страва зі звичних продуктів. Основні інгредієнти — твердий сир, зелена цибуля, борошно.",
+    "meals": [
+      "breakfast"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "allergens": [
+      "dairy",
+      "gluten",
+      "eggs"
+    ],
+    "dislikableIngredients": [
+      "onion"
+    ],
+    "appliances": [
+      "waffle_iron"
+    ],
+    "ingredients": [
+      {
+        "name": "Твердий сир",
+        "ingredientId": "hard_cheese",
+        "amount": {
+          "value": 145,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Зелена цибуля",
+        "ingredientId": "spring_onion",
+        "amount": {
+          "value": 35,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Борошно",
+        "ingredientId": "flour",
+        "amount": {
+          "value": 170,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Молоко",
+        "ingredientId": "milk",
+        "amount": {
+          "value": 220,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Яйця",
+        "ingredientId": "eggs",
+        "amount": {
+          "value": 2,
+          "unit": "piece"
+        }
+      },
+      {
+        "name": "Олія соняшникова",
+        "ingredientId": "oil",
+        "amount": {
+          "value": 20,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Розпушувач",
+        "ingredientId": "baking_powder",
+        "amount": {
+          "value": 6,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Сіль",
+        "ingredientId": "salt",
+        "amount": {
+          "value": 2,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Чорний перець",
+        "ingredientId": "black_pepper",
+        "amount": {
+          "value": 1,
+          "unit": "g"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Дрібно наріжте зелену цибулю й натріть твердий сир. Збийте яйця з молоком та більшою частиною олії."
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Змішайте борошно, розпушувач, сіль і перець. Влийте яєчну суміш та вмішайте сир із зеленою цибулею."
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Розігрійте вафельницю і тонко змастіть пластини рештою олії. Випікайте вафлі невеликими порціями по 4–6 хв до хрусткого золотистого краю. Подавайте теплими."
+      }
+    ],
+    "english": {
+      "title": "Savory Cheese and Scallion Waffles",
+      "imageAlt": "Savory Cheese and Scallion Waffles",
+      "shortDescription": "Main course made with everyday ingredients. Key ingredients are hard cheese, spring onions, flour.",
+      "ingredients": [
+        {
+          "name": "Hard cheese"
+        },
+        {
+          "name": "Spring onions"
+        },
+        {
+          "name": "Flour"
+        },
+        {
+          "name": "Milk"
+        },
+        {
+          "name": "Eggs"
+        },
+        {
+          "name": "Sunflower oil"
+        },
+        {
+          "name": "Baking powder"
+        },
+        {
+          "name": "Salt"
+        },
+        {
+          "name": "Black pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Finely slice the scallions and grate the hard cheese. Whisk the eggs with the milk and most of the oil."
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Mix the flour, baking powder, salt and pepper. Pour in the egg mixture and fold in the cheese and scallions."
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Preheat the waffle maker and lightly brush the plates with the remaining oil. Cook small batches for 4–6 min until the edges are crisp and golden. Serve warm."
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "zucchini-dill-waffles",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "starter",
+    "category": "Перекус",
+    "title": "Кабачкові вафлі з кропом",
+    "imageSrc": "/assets/recipes/expansion/zucchini-dill-waffles.webp",
+    "imageAlt": "Кабачкові вафлі з кропом",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "preparationTimeMinutes": 15,
+    "cookingTimeMinutes": 37,
+    "baseServings": 4,
+    "nutrition": {
+      "kcal": 203,
+      "proteinG": 7.8,
+      "fatG": 7.2,
+      "carbsG": 27.3
+    },
+    "shortDescription": "Закуска зі звичних продуктів. Основні інгредієнти — кабачок, яйця, борошно.",
+    "meals": [
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "allergens": [
+      "eggs",
+      "gluten"
+    ],
+    "dislikableIngredients": [
+      "zucchini"
+    ],
+    "appliances": [
+      "waffle_iron"
+    ],
+    "ingredients": [
+      {
+        "name": "Кабачок",
+        "ingredientId": "zucchini",
+        "amount": {
+          "value": 450,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Яйця",
+        "ingredientId": "eggs",
+        "amount": {
+          "value": 2,
+          "unit": "piece"
+        }
+      },
+      {
+        "name": "Борошно",
+        "ingredientId": "flour",
+        "amount": {
+          "value": 120,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Олія соняшникова",
+        "ingredientId": "oil",
+        "amount": {
+          "value": 18,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Кріп",
+        "ingredientId": "dill",
+        "amount": {
+          "value": 16,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Розпушувач",
+        "ingredientId": "baking_powder",
+        "amount": {
+          "value": 5,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Сіль",
+        "ingredientId": "salt",
+        "amount": {
+          "value": 4,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Чорний перець",
+        "ingredientId": "black_pepper",
+        "amount": {
+          "value": 1,
+          "unit": "g"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Натріть кабачок, перемішайте з половиною солі й залиште на 5 хв. Добре відтисніть через чистий рушник."
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Додайте яйця, січений кріп, решту солі й перець. Підмішайте борошно з розпушувачем. Має вийти густа овочева маса, яку можна викладати ложкою."
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Змастіть гарячу вафельницю олією. Випікайте порціями по 5–7 хв, доки вафлі підрум’яняться та триматимуть форму. Готові вафлі перекладайте на решітку."
+      }
+    ],
+    "english": {
+      "title": "Zucchini and Dill Waffles",
+      "imageAlt": "Zucchini and Dill Waffles",
+      "shortDescription": "Appetizer made with everyday ingredients. Key ingredients are zucchini, eggs, flour.",
+      "ingredients": [
+        {
+          "name": "Zucchini"
+        },
+        {
+          "name": "Eggs"
+        },
+        {
+          "name": "Flour"
+        },
+        {
+          "name": "Sunflower oil"
+        },
+        {
+          "name": "Dill"
+        },
+        {
+          "name": "Baking powder"
+        },
+        {
+          "name": "Salt"
+        },
+        {
+          "name": "Black pepper"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Grate the zucchini and toss with half the salt. Leave for 5 min, then squeeze it well through a clean tea towel."
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Add the eggs, chopped dill, remaining salt and pepper. Fold in the flour and baking powder to make a thick, spoonable vegetable batter."
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Oil the hot waffle maker. Cook each batch for 5–7 min until browned and firm enough to lift. Transfer finished waffles to a rack."
+        }
+      ]
+    },
+    "credits": {
+      "generatedImage": true
+    }
+  },
+  {
+    "id": "cocoa-dark-chocolate-waffles",
+    "origin": "home",
+    "difficulty": "easy",
+    "dishType": "dessert",
+    "category": "Перекус",
+    "title": "Шоколадні вафлі з какао",
+    "imageSrc": "/assets/recipes/expansion/cocoa-dark-chocolate-waffles.webp",
+    "imageAlt": "Шоколадні вафлі з какао",
+    "aspectClassName": "aspect-[4/3]",
+    "columnClassName": "",
+    "preparationTimeMinutes": 12,
+    "cookingTimeMinutes": 32,
+    "baseServings": 4,
+    "nutrition": {
+      "kcal": 415,
+      "proteinG": 11.6,
+      "fatG": 19,
+      "carbsG": 52.2
+    },
+    "shortDescription": "Домашній десерт зі звичних продуктів. Основні інгредієнти — борошно, какао-порошок, чорний шоколад.",
+    "meals": [
+      "snack"
+    ],
+    "diets": [
+      "no_limits",
+      "vegetarian"
+    ],
+    "vibes": [
+      "home_classic"
+    ],
+    "allergens": [
+      "gluten",
+      "dairy",
+      "eggs"
+    ],
+    "dislikableIngredients": [],
+    "appliances": [
+      "waffle_iron"
+    ],
+    "ingredients": [
+      {
+        "name": "Борошно",
+        "ingredientId": "flour",
+        "amount": {
+          "value": 165,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Какао-порошок",
+        "ingredientId": "cocoa",
+        "amount": {
+          "value": 25,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Чорний шоколад",
+        "ingredientId": "dark_chocolate",
+        "amount": {
+          "value": 50,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Молоко",
+        "ingredientId": "milk",
+        "amount": {
+          "value": 235,
+          "unit": "ml"
+        }
+      },
+      {
+        "name": "Яйця",
+        "ingredientId": "eggs",
+        "amount": {
+          "value": 2,
+          "unit": "piece"
+        }
+      },
+      {
+        "name": "Вершкове масло",
+        "ingredientId": "butter",
+        "amount": {
+          "value": 40,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Цукор",
+        "ingredientId": "sugar",
+        "amount": {
+          "value": 32,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Розпушувач",
+        "ingredientId": "baking_powder",
+        "amount": {
+          "value": 6,
+          "unit": "g"
+        }
+      },
+      {
+        "name": "Сіль",
+        "ingredientId": "salt",
+        "amount": {
+          "value": 2,
+          "unit": "g"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "stepNumber": "01",
+        "instruction": "Дрібно посічіть шоколад. Змішайте борошно, какао, розпушувач, цукор і сіль та розітріть грудочки какао."
+      },
+      {
+        "stepNumber": "02",
+        "instruction": "Збийте яйця з молоком. Влийте розтоплене й охолоджене масло, відклавши трохи для пластин. Додайте сухі інгредієнти й коротко перемішайте. Більшу частину шоколаду вмішайте в тісто."
+      },
+      {
+        "stepNumber": "03",
+        "instruction": "Змастіть гарячі пластини рештою масла. Печіть партіями по 4–6 хв, поки вафлі стануть пружними, а пара вщухне. Зверху додайте відкладений шоколад."
+      }
+    ],
+    "english": {
+      "title": "Cocoa and Dark Chocolate Waffles",
+      "imageAlt": "Cocoa and Dark Chocolate Waffles",
+      "shortDescription": "Homemade dessert made with everyday ingredients. Key ingredients are flour, cocoa powder, dark chocolate.",
+      "ingredients": [
+        {
+          "name": "Flour"
+        },
+        {
+          "name": "Cocoa powder"
+        },
+        {
+          "name": "Dark chocolate"
+        },
+        {
+          "name": "Milk"
+        },
+        {
+          "name": "Eggs"
+        },
+        {
+          "name": "Butter"
+        },
+        {
+          "name": "Sugar"
+        },
+        {
+          "name": "Baking powder"
+        },
+        {
+          "name": "Salt"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": "01",
+          "instruction": "Chop the chocolate finely. Combine the flour, cocoa, baking powder, sugar and salt, breaking up any cocoa lumps."
+        },
+        {
+          "stepNumber": "02",
+          "instruction": "Whisk the eggs with the milk. Stir in the melted and cooled butter, reserving a little to grease the plates. Briefly mix in the dry ingredients, then fold in most of the chocolate."
+        },
+        {
+          "stepNumber": "03",
+          "instruction": "Grease the hot plates with the reserved butter. Cook each batch for 4–6 min until the waffles feel springy and the steam subsides. Top with the remaining chocolate."
         }
       ]
     },

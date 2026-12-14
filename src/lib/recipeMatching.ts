@@ -28,6 +28,7 @@ export function getCompatibleRecipe<T extends PlannerRecipe>(
 ): T | null {
   const { selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances } = restrictions;
   if (
+    recipe.requiresRetiredAppliance ||
     (recipe.personalSource && selectedAllergens.length > 0 && recipe.ingredients.some(({ ingredientId }) => !ingredientId)) ||
     (recipe.personalSource === 'ai' && selectedDislikes.length > 0) ||
     recipe.allergens.some((id) => selectedAllergens.includes(id)) ||

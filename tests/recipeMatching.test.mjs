@@ -75,24 +75,24 @@ test('applies all strict restrictions independently and requires every appliance
   assert.equal(getCompatibleRecipe(findRecipe('patatas-bravas'), { ...kitchen, selectedDiet: 'vegetarian' }), null);
 });
 
-test('selects documented grill instructions in both languages and rejects incomplete alternatives', async () => {
+test('selects documented oven instructions in both languages and rejects incomplete alternatives', async () => {
   const source = await loadRecipeDetails(findRecipe('souvlaki'));
-  const grill = { ...unrestricted, selectedAppliances: ['grill'] };
-  const result = getCompatibleRecipe(source, grill);
-  assert.match(result.steps[3].instruction, /над розжареним вугіллям/u);
-  assert.match(result.english.steps[3].instruction, /over glowing coals/u);
+  const oven = { ...unrestricted, selectedAppliances: ['oven'] };
+  const result = getCompatibleRecipe(source, oven);
+  assert.match(result.steps[3].instruction, /12–16 хв на верхній третині духовки/u);
+  assert.match(result.english.steps[3].instruction, /upper third rack for 12–16 minutes/u);
   assert.equal(result.steps[0], source.steps[0]);
   assert.equal(result.ingredients, source.ingredients);
-  assert.equal(getCompatibleRecipe(source, { ...grill, selectedAllergens: ['dairy'] }), null);
-  assert.equal(getCompatibleRecipe(source, { ...grill, selectedAppliances: ['stove', 'grill'] }), source);
+  assert.equal(getCompatibleRecipe(source, { ...oven, selectedAllergens: ['dairy'] }), null);
+  assert.equal(getCompatibleRecipe(source, { ...oven, selectedAppliances: ['stove', 'oven'] }), source);
   const [validMethod] = source.alternatives;
-  for (const steps of [[], [{ stepNumber: '04', uk: 'На грилі', en: ' ' }], [{ stepNumber: '99', uk: 'На грилі', en: 'On a grill' }]]) {
-    assert.equal(getCompatibleRecipe({ ...source, alternatives: [{ ...validMethod, steps }] }, grill), null);
+  for (const steps of [[], [{ stepNumber: '04', uk: 'У духовці', en: ' ' }], [{ stepNumber: '99', uk: 'У духовці', en: 'In the oven' }]]) {
+    assert.equal(getCompatibleRecipe({ ...source, alternatives: [{ ...validMethod, steps }] }, oven), null);
   }
 });
 
-test('scores all 500 catalog recipes and resolves every published alternative', () => {
-  assert.equal(PLANNER_RECIPES.length, 500);
+test('scores all 508 catalog recipes and resolves every published alternative', () => {
+  assert.equal(PLANNER_RECIPES.length, 508);
   for (const entry of PLANNER_RECIPES) {
     assert.equal(getCompatibleRecipe(entry, { ...unrestricted, selectedAppliances: entry.appliances }), entry);
     assert.equal(getRecipeMatch(entry, entry.baseServings, {}, null).percent, 0);

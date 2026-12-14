@@ -5,6 +5,7 @@ import type {
   DislikedFoodOption,
   HomePantryCategory,
   KitchenAppliance,
+  StoredKitchenApplianceId,
   MealOption,
   RecipeVibeOption,
   WeekDayOption,
@@ -105,20 +106,23 @@ export const KITCHEN_APPLIANCES: KitchenAppliance[] = [
     imageAlt: 'Світла мультиварка зі скляною кришкою та овочами на дерев’яній кухні',
   },
   {
-    id: 'grill',
-    name: 'Гриль на вугіллі',
-    description: 'Для страв, що готуються на решітці над розжареним вугіллям',
-    imageSrc: '',
-    imageAlt: '',
-  },
-  {
     id: 'waffle_iron',
     name: 'Вафельниця',
-    description: 'Для випікання бельгійських вафель',
-    imageSrc: '',
-    imageAlt: '',
+    description: 'Для солодких і солоних домашніх вафель',
+    imageSrc: '/src/assets/images/appliance-waffle-iron.webp',
+    imageAlt: 'Відкрита електрична вафельниця на світлій кухонній стільниці поруч із вафлями',
   },
 ];
+
+// Preserve the order of the existing Firestore enum and accept the retired ID in saved records.
+export const STORED_KITCHEN_APPLIANCES = KITCHEN_APPLIANCES.flatMap<{ id: StoredKitchenApplianceId }>(({ id }) =>
+  id === 'waffle_iron' ? [{ id: 'grill' }, { id }] : [{ id }]);
+
+export const activeAppliances = (saved: readonly StoredKitchenApplianceId[]) => saved.filter((id) => id !== 'grill');
+
+export function mentionsOutdoorHeat(instruction: string): boolean {
+  return /\b(?:charcoal|(?:hot|glowing|lit) coals?|open flame|over a flame|campfire)\b|вугілл|мангал|багатт|відкрит\p{L}* (?:вог|полум)/iu.test(instruction);
+}
 
 export const DIET_STYLES: DietStyleOption[] = [
   {

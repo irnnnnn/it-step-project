@@ -69,7 +69,7 @@ try {
     await expect(page.getByRole('dialog',{name:'Додати продукти'})).toBeVisible();
     await button(page,'Закрити вікно').click();
     await button(page,'Переглянути всі рецепти').click();
-    await expect(page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
     await expect(page.getByRole('article').first()).toContainText('Потрібно придбати інгредієнти');
     await expect(page.getByRole('article').first()).toContainText('Легкий');
     await expect(page.getByText(/0% за запасами/)).toHaveCount(0);
@@ -78,17 +78,17 @@ try {
     await page.getByRole('checkbox',{name:'Усі інгредієнти є вдома'}).check();
     await expect(page.getByText(/Вимкніть фільтр наявності/)).toBeVisible();
     await button(page,'Скинути фільтри').click();
-    await expect(page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
-    for (const count of [...Array.from({ length: 19 }, (_, index) => 48 + 24 * index), 500]) {
+    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
+    for (const count of [...Array.from({ length: 19 }, (_, index) => 48 + 24 * index), 508]) {
       await button(page,'Показати більше рецептів').click();
-      await expect(page.getByText(`Показано ${count} із 500 рецептів`)).toBeVisible();
+      await expect(page.getByText(`Показано ${count} із 508 рецептів`)).toBeVisible();
     }
     const titles = await page.getByRole('article').getByRole('heading').allTextContents();
-    assert.equal(new Set(titles).size,500);
+    assert.equal(new Set(titles).size,508);
     await page.getByRole('searchbox',{name:'Пошук рецептів'}).fill('Apfelstrudel');
     await expect(page.getByText('Показано 1 із 1 рецептів')).toBeVisible();
     await button(page,'Скинути фільтри').click();
-    await expect(page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
     const collection = page.getByRole('combobox',{name:'Добірка',exact:true});
     await collection.selectOption('traditional');
     await expect(page.getByText('Показано 24 із 51 рецептів')).toBeVisible();
@@ -99,7 +99,7 @@ try {
     await expect(card(page,'Льєжські вафлі')).toBeVisible();
     await button(page,'Скинути фільтри').click();
     await expect(collection).toHaveValue('any');
-    await expect(page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
     await go('/shopping-list');
     assert.equal(Object.keys((await stored(page,'cart'))?.data.entries ?? {}).length,0);
   }
@@ -111,7 +111,7 @@ try {
     await expect(page.getByRole('spinbutton', {name: 'Загальний час до, хв'})).toHaveCount(0);
     await button(themes, 'З того, що є вдома').click();
     await expect(page.getByText('Запаси порожні. Спочатку показуємо прості домашні страви.')).toBeVisible();
-    await expect(page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
     await button(themes, 'До 30 хвилин').click();
     await expect(button(themes, 'До 30 хвилин')).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('searchbox', {name: 'Пошук рецептів'}).fill('базилік, помідори');
@@ -181,7 +181,7 @@ try {
     await go('/pantry');
     await button(page,'Що можна приготувати?').click();
     if (!hasStock) await button(page,'Переглянути всі рецепти').click();
-    await expect(page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
     const found = await findDish(page);
     const matchStatus = hasStock ? /[1-9][0-9]?% за запасами/ : 'Потрібно придбати інгредієнти';
     await expect(found.getByText(matchStatus)).toBeVisible();
@@ -231,7 +231,7 @@ try {
     assert.deepEqual((await stored(reopened.page,'planner')).data.menuEntries,[{...dish,substitutions:{}}]);
     assert.deepEqual((await stored(reopened.page,'cookbook')).data.favoriteIds,[dishId]);
     await button(reopened.page,'Переглянути всі рецепти').click();
-    await expect(reopened.page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
+    await expect(reopened.page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
   }
   {
     const {page,go} = await setup({
@@ -693,7 +693,7 @@ try {
     }}));
     await go('/recipes');
     await expect(page.getByText(/Збереження даних у браузері недоступне/)).toBeVisible();
-    await expect(page.getByText('Показано 24 із 500 рецептів')).toBeVisible();
+    await expect(page.getByText('Показано 24 із 508 рецептів')).toBeVisible();
     await go('/');
     await button(page,/Відкрити покроковий рецепт.*Український домашній борщ/).click();
     await button(page,'Почати готувати').click();
@@ -926,7 +926,7 @@ try {
     await expect(details.getByText('Whole packs to buy',{exact:true})).toBeVisible();
   }
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: mobile and desktop menu layouts, week switching, copying, moves, portions, removal and undo, cooked batches and shopping updates, empty pantry and all 500 recipes, theme navigation with empty stock, compact mobile filters, responsive photo, cookbook integration, English details and serving controls, pagination, inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, pinned local regeneration, saved auto-plan settings, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, concurrent edits, transfers and cooking deductions, cooking progress, menu-to-basket arithmetic, price statuses, checked split-basket savings and trip cost, recipe price breakdown, measured transfer, and browser console diagnostics.');
+  console.log('Browser passed: mobile and desktop menu layouts, week switching, copying, moves, portions, removal and undo, cooked batches and shopping updates, empty pantry and all 508 recipes, theme navigation with empty stock, compact mobile filters, responsive photo, cookbook integration, English details and serving controls, pagination, inventory/basket combinations, unknown quantities, edit and clear, reload/reopen, legacy v1 and v4, pinned local regeneration, saved auto-plan settings, menu generation, safe filter reset, 320px English dark mode, preservation of newer snapshots, nutrition scaling, storage recovery, quota and deny failures, scoped substitutions, visible menu conflicts, partial-price drafts, concurrent edits, transfers and cooking deductions, cooking progress, menu-to-basket arithmetic, price statuses, checked split-basket savings and trip cost, recipe price breakdown, measured transfer, and browser console diagnostics.');
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));

@@ -1,5 +1,5 @@
 import { getIngredient } from '@/src/data/ingredients';
-import { COMMON_DISLIKES, DIET_STYLES, KITCHEN_APPLIANCES, MAJOR_ALLERGENS, MEAL_OPTIONS } from '@/src/data/planner';
+import { activeAppliances, COMMON_DISLIKES, DIET_STYLES, MAJOR_ALLERGENS, MEAL_OPTIONS, mentionsOutdoorHeat, STORED_KITCHEN_APPLIANCES } from '@/src/data/planner';
 import { isPantryQuantity, isPantryUnit } from '@/src/data/pantryStock';
 import { asRecord } from '@/src/lib/localStorage';
 import { isPantryDate } from '@/src/lib/pantryDetails';
@@ -17,7 +17,8 @@ export const MAX_GENERATED_RECIPES = 3;
 export const intents = ['ideas', 'recipe', 'substitute', 'plan', 'shopping'] as const;
 export type Intent = typeof intents[number];
 export type Turn = { role: 'user' | 'assistant'; text: string };
-const appliances = KITCHEN_APPLIANCES.map(({ id }) => id);
+const storedAppliances = STORED_KITCHEN_APPLIANCES.map(({ id }) => id);
+const appliances = activeAppliances(storedAppliances);
 const allergens = MAJOR_ALLERGENS.map(({ id }) => id);
 const dislikes = COMMON_DISLIKES.map(({ id }) => id);
 const diets = DIET_STYLES.map(({ id }) => id);
@@ -65,7 +66,7 @@ export function readRestrictions(value: unknown): RecipeRestrictions {
     selectedDislikes: pick(dislikes, v.selectedDislikes),
     selectedDiet: enumValue(v.selectedDiet, diets) ? v.selectedDiet : 'no_limits',
     accountDiet: enumValue(v.accountDiet, diets) ? v.accountDiet : undefined,
-    selectedAppliances: v.selectedAppliances === undefined ? undefined : pick(appliances, v.selectedAppliances),
+    selectedAppliances: v.selectedAppliances === undefined ? undefined : activeAppliances(pick(storedAppliances, v.selectedAppliances)),
     avoidedIngredients: unique(list(v.avoidedIngredients ?? [], MAX_AVOIDED_INGREDIENTS, ingredientId)),
   };
 }
@@ -120,7 +121,7 @@ function modelCopy(value: unknown, max: number) {
   return content;
 }
 
-export function readGenerated(value: unknown, copy = safeCopy) {
+export function readGenerated(value: unknown, copy = safeCopy, allowLegacy = false) {
   const v = asRecord(value);
   const title = copy(v.title, 100);
   const description = copy(v.description, 360);
@@ -134,8 +135,9 @@ export function readGenerated(value: unknown, copy = safeCopy) {
   });
   const steps = list(v.steps, 12, (step) => copy(step, 420));
   if (!title || !description || !servings || !minutes || ingredients.length < 2 || steps.length < 3 ||
-      new Set(ingredients.map(({ id }) => id)).size !== ingredients.length) throw new Error('invalid');
-  return { title, description, servings, minutes, ingredients, steps, appliances: pick(appliances, v.appliances) };
+      new Set(ingredients.map(({ id }) => id)).size !== ingredients.length ||
+      (!allowLegacy && steps.some(mentionsOutdoorHeat))) throw new Error('invalid');
+  return { title, description, servings, minutes, ingredients, steps, appliances: pick(allowLegacy ? storedAppliances : appliances, v.appliances) };
 }
 export type GeneratedRecipe = ReturnType<typeof readGenerated>;
 
@@ -163,7 +165,7 @@ function readSection(value: unknown, copy: typeof safeCopy) {
   return { title: heading, items: points };
 }
 
-function readAnswer(raw: unknown, copy: typeof safeCopy, onInvalid?: (field: OptionalField) => void) {
+function readAnswer(raw: unknown, copy: typeof safeCopy, onInvalid?: (field: OptionalField) => void, allowLegacy = false) {
   const v = asRecord(raw);
   const answer = copy(v.answer, MAX_MESSAGE);
   if (!answer) throw new Error('invalid');
@@ -175,10 +177,10 @@ function readAnswer(raw: unknown, copy: typeof safeCopy, onInvalid?: (field: Opt
       onInvalid(field);
     }
   }
-  const generated = v.generated == null ? undefined : optional('generated', () => readGenerated(v.generated, copy));
+  const generated = v.generated == null ? undefined : optional('generated', () => readGenerated(v.generated, copy, allowLegacy));
   const generatedRecipes = v.generatedRecipes == null ? undefined : optional('generatedRecipes', () => {
     if (!Array.isArray(v.generatedRecipes) || v.generatedRecipes.length > MAX_GENERATED_RECIPES) throw new Error('invalid');
-    return v.generatedRecipes.flatMap((row) => optional('generatedRecipes', () => readGenerated(row, copy)) ?? []);
+    return v.generatedRecipes.flatMap((row) => optional('generatedRecipes', () => readGenerated(row, copy, allowLegacy)) ?? []);
   });
   return {
     answer,
@@ -220,8 +222,8 @@ export function replyDrafts(reply: Reply) {
   return reply.generatedRecipes ?? (reply.generated ? [reply.generated] : []);
 }
 
-export function readReply(raw: unknown): Reply {
-  const parsed = readAnswer(raw, safeCopy);
+export function readReply(raw: unknown, allowLegacy = false): Reply {
+  const parsed = readAnswer(raw, safeCopy, undefined, allowLegacy);
   const { substitution: rows, servings, ingredientSubstitutions, catalogFallback, requestedRecipeCount } = asRecord(raw);
   return { ...parsed, servings: optionalInteger(servings, 1, 24),
     requestedRecipeCount: optionalInteger(requestedRecipeCount, 1, 99999),
