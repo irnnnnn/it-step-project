@@ -73,3 +73,6 @@ export function createGeminiModel(key: string, model: string) {
     return JSON.parse(response.text ?? '');
   };
 }
+
+/** The assistant's response schema, exported for the schema keyword regression test. */
+export { schema as assistantSchemaForTests };

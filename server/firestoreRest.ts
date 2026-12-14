@@ -152,7 +152,10 @@ export function createRestFirestore(options: {
   projectId: string;
   emulator: boolean;
   auth?: GoogleAuth;
+  /** Upper bound for one HTTP call. The old SDK had per-call deadlines; without one a stalled call would hang. */
+  requestTimeoutMs?: number;
 }): RestFirestore {
+  const requestTimeoutMs = options.requestTimeoutMs ?? 10_000;
   const host = options.emulator ? `http://${process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8088'}` : 'https://firestore.googleapis.com';
   const dbPath = `projects/${options.projectId}/databases/(default)`;
   const documentsBase = `${dbPath}/documents`;
@@ -180,7 +183,7 @@ export function createRestFirestore(options: {
         ...init,
         headers,
         redirect: 'error',
-        signal: controller.signal,
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(requestTimeoutMs)]),
       });
       if (response.ok) {
         return (await response.json()) as T;

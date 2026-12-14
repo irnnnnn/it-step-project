@@ -251,7 +251,12 @@ test('photo route: auth, validation, shared quota, replay protection, invalid an
 
     const text = JSON.stringify(logs);
     for (const secret of ['specific-private-uid', knownToken, one[0].data.slice(0, 40), 'Молоко']) assert.ok(!text.includes(secret));
-    assert.deepEqual(logs.map(({ outcome }) => outcome), ['auth', 'input', 'ok', 'replayed', 'invalid_response', 'provider_quota', 'request_quota']);
+    // Since stage 21.3 every rejected request is logged too (missing token, cross-site, oversized body), each with a precise code.
+    assert.deepEqual(logs.map(({ outcome }) => outcome),
+      ['auth', 'auth', 'auth', 'input', 'input', 'ok', 'replayed', 'invalid_response', 'provider_quota', 'request_quota']);
+    assert.deepEqual(logs.map(({ code }) => code), ['auth_missing', 'auth_rejected', 'auth_rejected', 'input_format', 'input_size',
+      'ok', 'replayed', 'response_schema', 'gemini_quota', 'quota_daily']);
+    assert.ok(logs.every(({ requestId }) => /^[a-f0-9]{12}$/.test(requestId)), 'every summary line carries the request id');
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 
