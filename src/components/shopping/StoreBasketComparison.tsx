@@ -1,5 +1,5 @@
-import { Store, TrendingDown } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ChevronDown, Store, TrendingDown } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import { useSettings } from '@/src/context/SettingsContext';
 import { PRICE_SNAPSHOT_CHECKED_ON } from '@/src/data/supermarkets';
 import { SupermarketLogo } from '@/src/components/cook/SupermarketLogo';
@@ -22,6 +22,9 @@ interface StoreBasketComparisonProps {
 export function StoreBasketComparison({ stores, selectedStore, comparison, customCount, loading, incompleteMenu = false, onSelect }: StoreBasketComparisonProps) {
   const { language, t } = useSettings();
   const [split, setSplit] = useState(false);
+  // The list is the main element: the store cards open on request, the selected store and every warning stay visible.
+  const [expanded, setExpanded] = useState(false);
+  const cardsId = useId();
   const [maximumStores, setMaximumStores] = useState(2);
   const [tripCost, setTripCost] = useState('');
   const eligible = split && !loading && !incompleteMenu && !customCount;
@@ -42,27 +45,54 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
   const savingFromSelected = active == null || cheapestUah === null ? 0 : roundUah(active - cheapestUah);
   const canCompare = !loading && !incompleteMenu && customCount === 0 && cheapestUah !== null;
 
+  const selectedQuote = quotes.find((quote) => quote.storeId === selectedStore.id);
+  const cheapestStore = canCompare ? stores.find((store) => quotes.some((quote) => quote.storeId === store.id && quote.complete && quote.comparableUah === cheapestUah)) : undefined;
+  const coverage = (quote: (typeof quotes)[number]) => <>
+    {quote.complete ? t('Повний кошик', 'Full basket') : quote.pricedCount ? t('Часткова сума', 'Partial total') : t('Цін немає', 'No prices')}
+    {t(` · оцінено ${quote.coveredCount} з ${requestedCount}`, ` · ${quote.coveredCount} of ${requestedCount} priced`)}
+  </>;
+  const sources = (quote: (typeof quotes)[number]) =>
+    t(`Перевірені — ${quote.verifiedCount}/${requestedCount} · довідкові — ${quote.referenceCount} · без ціни — ${quote.missing}`,
+      `Checked — ${quote.verifiedCount}/${requestedCount} · reference — ${quote.referenceCount} · unpriced — ${quote.missing}`);
+
   return (
-    <section className="mt-8" aria-labelledby="basket-comparison-heading">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <h2 id="basket-comparison-heading" className="flex items-center gap-2 font-serif text-xl font-semibold">
+    <section className="rounded-2xl border border-[#E3EAE4] bg-[#FDFCFA] p-3 sm:p-4 dark:border-[#2A372D] dark:bg-[#181F1A]" aria-labelledby="basket-comparison-heading">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <h2 id="basket-comparison-heading" className="flex min-h-11 items-center gap-2 font-serif text-base font-semibold sm:text-lg">
           <Store className="size-5 text-[#568362] dark:text-[#82B38E]" aria-hidden="true" />
           {t('Порівняння кошиків', 'Basket comparison')}
         </h2>
-        <p className="text-xs text-[#5C695F] dark:text-[#A9B8AC]">{t(`Останнє оновлення цін — ${date}`, `Prices last updated on ${date}`)}</p>
+        {!split && <button type="button" aria-expanded={expanded} aria-controls={cardsId} onClick={() => setExpanded(!expanded)}
+          className="-mr-1 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-xl px-2 text-sm font-semibold text-[#3F6A4B] hover:bg-[#EDF4EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:text-[#9AC9A6] dark:hover:bg-[#202A22]">
+          {expanded ? t('Згорнути', 'Collapse') : t(`Магазини (${stores.length})`, `Stores (${stores.length})`)}
+          <ChevronDown className={cn('size-4 transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} aria-hidden="true" />
+        </button>}
       </div>
-      <p className="mb-3 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
-        {t('Знімки цін для Одеси. Перевірені ціни взято з каталогів на вказані дати. Для інших позицій можуть бути довідкові оцінки.',
-           'Odesa price snapshots. Checked prices come from catalogs on the dates shown. Other items may have reference estimates.')}
-      </p>
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('Режим порівняння', 'Comparison mode')}>
+      {!split && <div className="mb-2">
+        <div className="flex items-center gap-3">
+          <select value={selectedStore.id} aria-label={t('Магазин для покупок', 'Shopping store')} onChange={(event) => {
+            const store = stores.find(({ id }) => id === event.target.value);
+            if (store) onSelect(store.id);
+          }} className="min-h-11 min-w-0 max-w-[60%] rounded-xl border border-[#D2DDD4] bg-[#FDFCFA] px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#202A22]">
+            {stores.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          {(requestedCount > 0 || loading) && <p className="font-serif text-lg font-semibold tabular-nums">
+            {loading ? '…' : selectedQuote?.pricedCount ? money(selectedQuote.totalUah) : '—'}
+          </p>}
+        </div>
+        <p className="mt-1 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+          {!loading && selectedQuote && requestedCount > 0 && <>{coverage(selectedQuote)}{selectedQuote.pricedCount > 0 && <> · {sources(selectedQuote)}</>} · </>}
+          {t(`ціни на ${date}`, `prices as of ${date}`)}
+        </p>
+      </div>}
+      <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={t('Режим порівняння', 'Comparison mode')}>
         {[false, true].map((value) => <button key={String(value)} type="button" aria-pressed={split === value}
-          onClick={() => setSplit(value)} className={cn('min-h-11 rounded-xl border px-3 text-sm focus-visible:ring-2 focus-visible:ring-[#568362]',
+          onClick={() => setSplit(value)} className={cn('min-h-11 cursor-pointer rounded-xl border px-3 text-sm focus-visible:ring-2 focus-visible:ring-[#568362]',
             split === value ? 'border-[#568362] bg-[#EDF4EE] dark:bg-[#26372A]' : 'border-[#E3EAE4] dark:border-[#3A4B3E]')}>
           {value ? t('Кілька магазинів', 'Multiple stores') : t('Один магазин', 'One store')}
         </button>)}
       </div>
-      {split ? <div className="mb-4 space-y-3 rounded-2xl border border-[#E3EAE4] p-4 dark:border-[#3A4B3E]">
+      {split ? <div className="mt-2 space-y-3 rounded-2xl border border-[#E3EAE4] p-4 dark:border-[#3A4B3E]">
         <div className="flex flex-wrap gap-3 text-sm">
           <label className="grid gap-1">{t('Максимум магазинів', 'Maximum stores')}
             <select value={maximumStores} onChange={(event) => setMaximumStores(Number(event.target.value))}
@@ -99,29 +129,36 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
                 'Splitting requires a measured amount and a checked price for every item within the selected store limit.')}
         </p>}
       </div> : <>
-      {incompleteMenu && <p className="mb-3 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+      {incompleteMenu && <p className="mb-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
         {t('Порівняння часткове до уточнення меню.', 'The comparison is partial until you review your menu.')}
       </p>}
-      {customCount > 0 && <p className="mb-3 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+      {customCount > 0 && <p className="mb-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
         {t(`Власних позицій без ціни — ${customCount}. Підсумки охоплюють товари з каталогу.`,
            `Custom items without a price — ${customCount}. Totals cover catalog products.`)}
       </p>}
-      {!loading && requestedCount > 0 && cheapestUah === null && <p className="mb-3 rounded-xl bg-[#EDF4EE] px-3 py-2 text-sm dark:bg-[#202A22]">
+      {!loading && requestedCount > 0 && cheapestUah === null && <p className="mb-2 rounded-xl bg-[#EDF4EE] px-3 py-2 text-sm dark:bg-[#202A22]">
         {usingCommonSubset
           ? t(`Спільні ціни є для ${comparableCount} із ${requestedCount} позицій. Для оцінки економії потрібні два повні кошики.`,
             `All chains have prices for ${comparableCount} of ${requestedCount} items. Savings require two complete baskets.`)
           : t('Для оцінки економії потрібні два повні кошики. Нижче показано доступні суми.',
             'Savings require two complete baskets. The available subtotals are shown below.')}
       </p>}
-      {canCompare && maximumSaving > 0 && <p className="mb-3 flex items-start gap-2 text-sm font-semibold text-[#487253] dark:text-[#9AC9A6]">
+      {canCompare && maximumSaving > 0 && <p className="mb-2 flex items-start gap-2 text-sm font-semibold text-[#487253] dark:text-[#9AC9A6]">
         <TrendingDown className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         {savingFromSelected > 0
           ? t(`Потенційна економія проти «${selectedStore.name}» — ${money(savingFromSelected)}`,
               `Potential savings compared with ${selectedStore.name} — ${money(savingFromSelected)}`)
           : t(`Потенційна економія проти найдорожчого варіанта — ${money(maximumSaving)}`,
               `Potential savings compared with the highest estimate — ${money(maximumSaving)}`)}
+        {cheapestStore && cheapestStore.id !== selectedStore.id && <span className="font-normal">
+          {t(` · найдешевше — ${cheapestStore.name}`, ` · cheapest — ${cheapestStore.name}`)}</span>}
       </p>}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+      <div id={cardsId} hidden={!expanded}>
+      <p className="mb-3 text-sm text-[#5C695F] dark:text-[#A9B8AC]">
+        {t('Знімки цін для Одеси. Перевірені ціни взято з каталогів на вказані дати. Для інших позицій можуть бути довідкові оцінки.',
+           'Odesa price snapshots. Checked prices come from catalogs on the dates shown. Other items may have reference estimates.')}
+      </p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {stores.map((store) => {
           const quote = quotes.find(({ storeId }) => storeId === store.id);
           const isSelected = store.id === selectedStore.id;
@@ -146,14 +183,8 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
                     {loading ? '…' : quote?.pricedCount ? money(quote.totalUah) : '—'}
                   </span>
                   {!loading && quote && <>
-                    <span id={`${quoteId}-coverage`} className="text-[11px] text-[#5C695F] dark:text-[#A9B8AC]">
-                      {quote.complete ? t('Повний кошик', 'Full basket') : quote.pricedCount ? t('Часткова сума', 'Partial total') : t('Цін немає', 'No prices')}
-                      {t(` · оцінено ${quote.coveredCount} з ${requestedCount}`, ` · ${quote.coveredCount} of ${requestedCount} priced`)}
-                    </span>
-                    {quote.pricedCount > 0 && <span className="text-[11px] leading-snug text-[#5C695F] dark:text-[#A9B8AC]">
-                      {t(`Перевірені — ${quote.verifiedCount}/${requestedCount} · довідкові — ${quote.referenceCount} · без ціни — ${quote.missing}`,
-                         `Checked — ${quote.verifiedCount}/${requestedCount} · reference — ${quote.referenceCount} · unpriced — ${quote.missing}`)}
-                    </span>}
+                    <span id={`${quoteId}-coverage`} className="text-[11px] text-[#5C695F] dark:text-[#A9B8AC]">{coverage(quote)}</span>
+                    {quote.pricedCount > 0 && <span className="text-[11px] leading-snug text-[#5C695F] dark:text-[#A9B8AC]">{sources(quote)}</span>}
                     {checkedWindow && <span className="text-[11px] text-[#5C695F] dark:text-[#A9B8AC]">{t(`Перевірено ${checkedWindow}`, `Checked ${checkedWindow}`)}</span>}
                     {usingCommonSubset && quote.comparableUah !== null && <span className="text-[11px] text-[#5C695F] dark:text-[#A9B8AC]">
                       {t(`Спільні позиції · ${money(quote.comparableUah)}`, `Common items · ${money(quote.comparableUah)}`)}
@@ -167,6 +198,7 @@ export function StoreBasketComparison({ stores, selectedStore, comparison, custo
             </button>
           );
         })}
+      </div>
       </div>
       </>}
     </section>

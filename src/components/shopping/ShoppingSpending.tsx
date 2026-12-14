@@ -30,7 +30,7 @@ export function useShoppingSpending(budgetUah: number) {
   }, [cartItems, customItems, unpricedPurchaseRows, purchasedItems, actualPrices, budgetUah]);
 }
 
-export function SpendingSummary({ budget, compact = false }: { budget: number; compact?: boolean }) {
+export function SpendingSummary({ budget, compact = false, showProgress = true }: { budget: number; compact?: boolean; showProgress?: boolean }) {
   const { language, t } = useSettings();
   const spending = useShoppingSpending(budget);
   const money = (kopecks: number) => formatBudgetMoney(kopecks / 100, language);
@@ -53,14 +53,14 @@ export function SpendingSummary({ budget, compact = false }: { budget: number; c
       className={cn('rounded-2xl border border-[#E3EAE4] bg-[#FDFCFA] dark:border-[#2A372D] dark:bg-[#181F1A]', compact ? 'p-3' : 'p-4 sm:p-5')}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className={cn('font-serif font-semibold', compact ? 'text-base' : 'text-xl')}>{t('Фактичні витрати', 'Actual spending')}</h2>
-        <p role="status" className="text-sm font-semibold tabular-nums">
+        {showProgress && <p role="status" className="text-sm font-semibold tabular-nums">
           {t(`Придбано ${spending.purchased} із ${spending.lines}`, `Purchased ${spending.purchased} of ${spending.lines}`)}
-        </p>
+        </p>}
       </div>
-      <div role="progressbar" aria-label={t('Прогрес покупок', 'Shopping progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
+      {showProgress && <div role="progressbar" aria-label={t('Прогрес покупок', 'Shopping progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
         className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#E3EAE4] dark:bg-[#2A372D]">
         <div className="h-full rounded-full bg-[#568362] transition-[width] motion-reduce:transition-none dark:bg-[#82B38E]" style={{ width: `${progress}%` }} />
-      </div>
+      </div>}
       <dl className="mt-2 space-y-1 text-sm">
         {rows.map(([label, value, note]) => <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2">
           <dt className={muted}>{label}</dt>
@@ -106,7 +106,7 @@ export function ActualPriceEditor({ line, packages, name }: { line: PurchaseCand
   if (!open) return (
     <div className="ml-11 flex flex-wrap items-center gap-2 pb-1 text-xs">
       <span className={saved ? 'font-semibold tabular-nums' : muted}>
-        {saved ? t(`Сплачено ${money(saved.totalKopecks)}`, `Paid ${money(saved.totalKopecks)}`) : t('Ціна невідома', 'Price unknown')}
+        {saved ? t(`Сплачено ${money(saved.totalKopecks)}`, `Paid ${money(saved.totalKopecks)}`) : t('Фактичну ціну не вказано', 'Actual price not entered')}
       </span>
       <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => {
         setText(saved ? String(saved.priceKopecks / 100) : '');
