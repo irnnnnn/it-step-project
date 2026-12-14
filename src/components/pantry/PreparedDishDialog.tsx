@@ -30,7 +30,7 @@ export function PreparedDishDialog({ mode, title, onClose, restoreFocus, onUsed 
   const left = dish ? remainingServings(dish, preparedUses) : 0;
   const expired = dish ? preparedStatus(dish, pantryDay) === 'expired' : false;
   const [name, setName] = useState(dish?.name ?? '');
-  const [servings, setServings] = useState(String(mode.kind === 'add' ? 2 : mode.kind === 'edit' ? left : Math.min(1, left)));
+  const [servings, setServings] = useState(String(mode.kind === 'add' ? 2 : mode.kind === 'edit' || expired ? left : Math.min(1, left)));
   const [cookedOn, setCookedOn] = useState(dish?.cookedOn ?? pantryDay);
   const [expiresOn, setExpiresOn] = useState(dish?.expiresOn ?? '');
   const [storage, setStorage] = useState<PreparedStorage>(dish?.storage ?? 'fridge');
