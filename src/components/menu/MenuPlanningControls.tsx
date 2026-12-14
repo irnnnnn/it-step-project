@@ -1,30 +1,49 @@
 import { SlidersHorizontal } from 'lucide-react';
 import { usePlanner } from '@/src/context/PlannerContext';
 import { useSettings } from '@/src/context/SettingsContext';
-import { MENU_DIFFICULTY, MENU_MODES, MENU_TIME_LIMITS } from '@/src/lib/menuPreferences';
+import { MENU_DIFFICULTY, MENU_MODES, MENU_RUN_MODES, MENU_TIME_LIMITS, type MenuRunMode } from '@/src/lib/menuPreferences';
 import { RECIPE_DIFFICULTIES } from '@/src/data/recipeCatalogLabels';
 
 const field = 'mt-1 min-h-11 w-full rounded-lg border border-[#D2DDD4] bg-[#FDFCFA] px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568362] dark:border-[#3A4B3E] dark:bg-[#181F1A]';
 
-export function MenuPlanningControls() {
+/**
+ * With runMode, the menu page also offers one-off strategies (quick, pantry). They apply to this session's auto-planning only:
+ * the synced menu preferences keep one of the three stored modes.
+ */
+export function MenuPlanningControls({ runMode, onRunMode }: { runMode?: MenuRunMode; onRunMode?: (mode: MenuRunMode | undefined) => void } = {}) {
   const { t, language } = useSettings();
   const { menuPreferences, setMenuPreferences, excludedRecipeIds, clearMenuExclusions } = usePlanner();
   const labels = {
     economy: t('Економний', 'Economy'),
     balanced: t('Збалансований', 'Balanced'),
     variety: t('Максимально різноманітний', 'Most varied'),
+    quick: t('Швидкий', 'Quick'),
+    pantry: t('Максимально із запасів', 'Use pantry first'),
   };
+  const modes = onRunMode ? MENU_RUN_MODES : MENU_MODES;
   return (
     <div className="space-y-3 rounded-2xl border border-[#E3EAE4] bg-[#FDFCFA] p-4 dark:border-[#3A4B3E] dark:bg-[#181F1A]">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="min-w-0 text-sm font-medium">
           {t('Режим меню', 'Menu mode')}
-          <select className={field} value={menuPreferences.mode} onChange={(event) => {
+          <select className={field} value={onRunMode ? runMode ?? menuPreferences.mode : menuPreferences.mode} onChange={(event) => {
             const mode = MENU_MODES.find((value) => value === event.target.value);
-            if (mode) setMenuPreferences((previous) => ({ ...previous, mode }));
+            if (mode) {
+              setMenuPreferences((previous) => ({ ...previous, mode }));
+              onRunMode?.(undefined);
+            } else {
+              onRunMode?.(MENU_RUN_MODES.find((value) => value === event.target.value));
+            }
           }}>
-            {MENU_MODES.map((mode) => <option key={mode} value={mode}>{labels[mode]}</option>)}
+            {modes.map((mode) => <option key={mode} value={mode}>{labels[mode]}</option>)}
           </select>
+          {runMode === 'quick' && <span className="mt-1 block text-xs font-normal text-[#5C695F] dark:text-[#A9B8AC]">
+            {t('Спершу коротші й простіші рецепти. Діє для підбору в цьому сеансі.', 'Shorter, simpler recipes first. Applies to auto-planning in this session.')}
+          </span>}
+          {runMode === 'pantry' && <span className="mt-1 block text-xs font-normal text-[#5C695F] dark:text-[#A9B8AC]">
+            {t('Спершу страви з наявних продуктів і тих, у яких скоро спливає термін. Діє для підбору в цьому сеансі.',
+              'Dishes with pantry items first, especially ones expiring soon. Applies to auto-planning in this session.')}
+          </span>}
         </label>
         <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-lg bg-[#EDF4EE] p-2.5 text-sm dark:bg-[#202A22] sm:self-end">
           <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#568362]" checked={menuPreferences.useLeftovers}

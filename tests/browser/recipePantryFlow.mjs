@@ -317,6 +317,8 @@ try {
     await expect(page.getByText('Приготувати · 4 порції')).toBeVisible();
     await button(page,'Вівторок').click();
     await button(page,'Перегенерувати день · Вівторок').click();
+    // Regenerating replaces a planned dish, so the change is confirmed first.
+    await button(page.getByRole('dialog',{name:'Оновити вівторок?'}),'Оновити день').click();
     await expect(page.getByText('День оновлено.')).toBeVisible();
     const regenerated = (await stored(page,'planner')).data.menuEntries;
     assert.deepEqual(regenerated.find(({day})=>day==='mon'),planned[0]);

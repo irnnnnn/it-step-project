@@ -4,6 +4,9 @@ import type { RecipeVibeId } from '@/src/types/supermarket';
 
 export const MENU_MODES = ['economy', 'balanced', 'variety'] as const;
 export type MenuMode = typeof MENU_MODES[number];
+// One-off strategies for a single auto-planning run. Only MENU_MODES are persisted and synced.
+export const MENU_RUN_MODES = ['balanced', 'economy', 'quick', 'pantry', 'variety'] as const;
+export type MenuRunMode = typeof MENU_RUN_MODES[number];
 
 export const MENU_TIME_LIMITS = [0, 30, 45, 60, 90, 120] as const;
 export type MenuTimeLimit = typeof MENU_TIME_LIMITS[number];
