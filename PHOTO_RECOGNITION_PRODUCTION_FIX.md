@@ -220,7 +220,31 @@
 
 ### Результати перевірок
 
-RESULTS_PLACEHOLDER
+Локально, Chromium, на гілці:
+
+| Перевірка | Результат |
+| --- | --- |
+| `npm run lint` (TypeScript, контент рецептів, індекс, аудит даних, генератор правил Firestore) | ✅ |
+| `npm test` | ✅ 320 пройшли, 0 упало, 3 TODO (давні сценарії морфології) |
+| `tests/photoRecognitionProduction.test.mjs` (новий) | ✅ 10 із 10 |
+| `npm run build`, `check-build-size` | ✅ `dist` 35 525 431 байт (на `main` 35 521 559), бюджет 200 МБ |
+| Чанк `PhotoRecognitionDialog` | 42 390 → 46 210 байт (gzip 14 620 → 15 713) через нові повідомлення. Інші чанки без змін |
+| `npm run test:browser` (усі 10 сценаріїв) | ✅ |
+| `test:firebase:guest`, `routeLayoutFlow`, `recommendationsFlow`, `productionSecurityFlow` | ✅ |
+| `npm run test:firebase` (правила й атомарні операції на емуляторі) | ✅ |
+| `firebasePantryLotsFlow`, `syncRecoveryFlow`, `firebaseReceiptFlow`, `firebaseShoppingFlow`, `firebaseUiStateStabilityFlow` (емулятор, окремими запусками) | ✅ |
+| Production CSP з емуляторами | ✅ |
+| `npm run test:assistant:browser` (помічник і `photoRecognitionFlow` з новим кроком «Gemini перевантажений») | ✅, «photo recognition flow: ok (8 fixture recognitions…)» |
+| `test:photos:browser` окремо | ✅ |
+
+Не вдалося виконати або не пройшло локально (у CI ці кроки запускаються):
+
+- **`firebaseAuthFlow`** зупиняється на вході через Google (`openGoogle`): мережа цього середовища блокує `apis.google.com`. Через це в ланцюжку `test:firebase:browser` наступні сценарії запущено окремо (вище).
+- **`receiptProductionFlow`** падає на рядку 84 однаково на гілці й на чистому `main` (перевірено окремою збіркою `main`). Цей PR не змінює OCR чеків.
+- **WebKit** у цьому середовищі не встановлено: WebKit-сценарії перевіряються лише в CI.
+- **Реальні виклики Gemini, Firebase Auth і Firestore у production** не виконувалися (розділ 3.3). Усі сценарії Gemini вище — на фікстурах, що відтворюють помилки SDK.
+
+Результати GitHub Actions: CI_PLACEHOLDER
 
 ## 8. Дії власниці після злиття
 
