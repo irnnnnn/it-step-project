@@ -169,6 +169,26 @@ try {
     assert.deepEqual(updated.appliances, ['airfryer', 'waffle_iron']);
     assert.deepEqual(updated.allergens, ['eggs']);
     console.log('Legacy equipment synchronized across two sessions, and editing retained the air fryer and allergies.');
+
+    await first.page.goto(origin + '/cook');
+    await button(first.page, 'Далі: Що є на кухні?').click();
+    const kitchen = (page) => page.getByRole('region', { name: 'Що є на кухні?', exact: true });
+    const cloudKitchen = async () => (await repo.get('plannerPreferences', 'main')).data;
+    await expect.poll(async () => (await cloudKitchen()).activeStep).toBe('kitchen');
+    await button(kitchen(first.page), 'Очистити').click();
+    await button(kitchen(first.page), 'Вафельниця').click();
+    await expect.poll(async () => (await cloudKitchen()).appliances).toEqual(['waffle_iron']);
+
+    await second.page.goto(origin + '/cook');
+    const secondWaffle = button(kitchen(second.page), 'Вафельниця');
+    await expect(secondWaffle).toHaveAttribute('aria-pressed', 'true');
+    await second.page.reload();
+    await expect(secondWaffle).toHaveAttribute('aria-pressed', 'true');
+    await secondWaffle.click();
+    await expect.poll(async () => (await cloudKitchen()).appliances).toEqual([]);
+    await expect(button(kitchen(first.page), 'Вафельниця')).toHaveAttribute('aria-pressed', 'false');
+    assert.deepEqual((await repo.get('foodPreferences', 'main')).data, updated);
+    console.log('Illustrated kitchen selection and removal synchronized through Firestore without changing account preferences.');
   } finally {
     await first.context.close();
     await second.context.close();
