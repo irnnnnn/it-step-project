@@ -42,15 +42,22 @@ const pill = 'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-ful
 const errorText: Record<RecognitionError | SourceProblem, Message> = {
   offline: ['Немає підключення до інтернету. Фото залишаться тут — спробуйте, коли з’єднання відновиться.', 'No internet connection. The photos stay here — try again when you are back online.'],
   auth: ['Увійдіть і підтвердьте електронну пошту, щоб розпізнавати продукти за фото.', 'Sign in and verify your email to recognise groceries from photos.'],
-  disabled: ['Розпізнавання за фото зараз недоступне. Додайте продукти вручну або відскануйте чек.', 'Photo recognition is unavailable right now. Add groceries manually or scan a receipt.'],
+  'auth-service': ['Не вдалося перевірити вхід: сервіс авторизації не відповів. Запаси не змінено; спробуйте за хвилину.', 'Your sign-in could not be checked: the sign-in service did not answer. The pantry was not changed; try again in a minute.'],
+  disabled: ['Розпізнавання за фото зараз вимкнене на сервері. Додайте продукти вручну або відскануйте чек.', 'Photo recognition is switched off on the server. Add groceries manually or scan a receipt.'],
+  config: ['Розпізнавання за фото не налаштоване на сервері (ключ Gemini або доступ до сховища лімітів). Це не залежить від фото; повідомте код запиту власниці застосунку.', 'Photo recognition is not configured on the server (the Gemini key or access to the limit store). It does not depend on the photos; share the request code with the app owner.'],
   quota: ['Денний ліміт AI-запитів вичерпано (він спільний із помічником). Спробуйте завтра або додайте продукти вручну.', 'The daily AI request limit is used up (it is shared with the assistant). Try tomorrow or add groceries manually.'],
-  rate: ['Попередній AI-запит ще виконується. Зачекайте хвилину й повторіть.', 'A previous AI request is still running. Wait a minute and try again.'],
-  'provider-quota': ['Сервіс розпізнавання тимчасово перевантажений. Спробуйте пізніше.', 'The recognition service is temporarily over its limit. Try again later.'],
-  response: ['Сервіс повернув відповідь, яку не вдалося перевірити. Запаси не змінено; спробуйте ще раз.', 'The service returned an answer that could not be checked. The pantry was not changed; try again.'],
+  rate: ['Попередній AI-запит ще виконується або був щойно. Зачекайте хвилину й повторіть.', 'A previous AI request is still running or has just finished. Wait a minute and try again.'],
+  'quota-service': ['Сервіс AI-лімітів тимчасово недоступний, тому запит не надіслано до Gemini. Ліміт не витрачено; спробуйте за хвилину.', 'The AI limit service is temporarily unavailable, so nothing was sent to Gemini. No limit was used; try again in a minute.'],
+  'provider-quota': ['Ліміт Gemini для застосунку тимчасово вичерпано. Спробуйте пізніше.', 'The app’s Gemini limit is used up for now. Try again later.'],
+  'provider-unavailable': ['Gemini тимчасово недоступний або перевантажений. Фото залишаться тут — спробуйте за кілька хвилин.', 'Gemini is temporarily unavailable or overloaded. The photos stay here — try again in a few minutes.'],
+  model: ['Модель Gemini відхилила запит із фото (модель недоступна або не підтримує такий запит). Це налаштування сервера; повідомте код запиту власниці застосунку.', 'The Gemini model rejected the photo request (the model is unavailable or does not support it). This is a server setting; share the request code with the app owner.'],
+  response: ['Сервіс повернув відповідь, яку не вдалося перевірити. Запаси не змінено; спробуйте ще раз або зробіть менше фото.', 'The service returned an answer that could not be checked. The pantry was not changed; try again or use fewer photos.'],
   unavailable: ['Сервіс розпізнавання не відповів. Спробуйте ще раз.', 'The recognition service did not respond. Try again.'],
-  timeout: ['Розпізнавання триває задовго або зв’язок перервався. Повторна спроба не витратить ще один запит, якщо сервер уже встиг відповісти.', 'Recognition took too long or the connection dropped. Retrying does not use another request if the server already answered.'],
+  server: ['Сервер застосунку повернув помилку замість відповіді. Спробуйте ще раз за хвилину.', 'The app server returned an error instead of an answer. Try again in a minute.'],
+  connection: ['З’єднання з сервером перервалося до відповіді. Перевірте інтернет і повторіть — повторна спроба не витратить ще один запит, якщо сервер уже відповів.', 'The connection to the server dropped before the answer. Check the internet and retry — a retry does not use another request if the server already answered.'],
+  timeout: ['Розпізнавання триває задовго. Спробуйте менше фото або повторіть — повторна спроба не витратить ще один запит, якщо сервер уже встиг відповісти.', 'Recognition took too long. Try fewer photos or retry — a retry does not use another request if the server already answered.'],
   blocked: ['Сервіс відмовився обробляти ці фото. Спробуйте інший знімок.', 'The service declined to process these photos. Try another shot.'],
-  size: ['Фото завелике навіть після стиснення. Спробуйте інший знімок.', 'The photo is too large even after compression. Try another shot.'],
+  size: ['Фото завелике навіть після стиснення. Спробуйте інший знімок або менше фото.', 'The photo is too large even after compression. Try another shot or fewer photos.'],
   format: ['Файл не є коректним зображенням JPEG, PNG або WebP.', 'The file is not a valid JPEG, PNG or WebP image.'],
   dimensions: ['Розмір зображення не підтримується. Спробуйте інший знімок.', 'The image size is not supported. Try another shot.'],
   input: ['Запит не пройшов перевірку. Почніть заново.', 'The request did not pass validation. Start again.'],
@@ -60,6 +67,8 @@ const errorText: Record<RecognitionError | SourceProblem, Message> = {
   decode: ['Не вдалося відкрити зображення. Спробуйте інше фото.', 'The image could not be opened. Try another photo.'],
   small: ['Фото замале: потрібно щонайменше 240 пікселів по короткій стороні.', 'The photo is too small: at least 240 pixels on the short side.'],
 };
+const retryable: readonly RecognitionError[] = ['timeout', 'offline', 'unavailable', 'connection', 'server', 'provider-unavailable',
+  'quota-service', 'auth-service'];
 const reasonText: Record<ReviewReason, Message> = {
   uncertain: ['Розпізнано неточно', 'Recognised with doubt'],
   ambiguous: ['Кілька можливих продуктів — оберіть', 'Several possible products — choose one'],
@@ -94,7 +103,9 @@ export function PhotoRecognitionDialog({ onClose, restoreFocus, onImported, onSi
   const [mode, setMode] = useState<PhotoMode>(saved?.mode ?? 'purchase');
   const [shots, setShots] = useState<Shot[]>([]);
   const [consent, setConsent] = useState(false);
-  const [problem, setProblem] = useState<Message | null>(null);
+  const [problemState, setProblemState] = useState<{ text: Message; id?: string } | null>(null);
+  const problem = problemState?.text ?? null;
+  const setProblem = (text: Message | null, id?: string) => setProblemState(text ? { text, id } : null);
   const [sessionId, setSessionId] = useState(saved?.sessionId ?? '');
   const [rows, setRows] = useState<PhotoRow[]>(saved?.rows ?? []);
   const [issues, setIssues] = useState(saved?.issues ?? []);
@@ -183,13 +194,21 @@ export function PhotoRecognitionDialog({ onClose, restoreFocus, onImported, onSi
       for (const shot of shots) images.push(await preparePhoto(shot.file, shot.rotation));
       if (controller.signal.aborted) return;
       requestId.current ??= crypto.randomUUID();
-      const token = await user.getIdToken();
+      let token: string;
+      try { token = await user.getIdToken(); } catch {
+        // Refreshing the Firebase ID token needs the network; without it the request cannot be signed.
+        setProblem(errorText[typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'auth']);
+        setStep('photos');
+        return;
+      }
       const outcome = await requestRecognition({ token, requestId: requestId.current, language, mode, signal: controller.signal,
         images: images.map(({ type, data }) => ({ type, data })) });
       if (controller.signal.aborted) return;
       if (!outcome.ok) {
-        setProblem(errorText[outcome.error]);
-        if (outcome.error !== 'timeout' && outcome.error !== 'offline' && outcome.error !== 'unavailable') resetRequest();
+        setProblem(errorText[outcome.error], outcome.requestId);
+        // Keep the request id for errors where the server may already have answered or nothing was spent,
+        // so a retry is served from the server's replay memory instead of a second model call.
+        if (!retryable.includes(outcome.error)) resetRequest();
         setStep('photos');
         return;
       }
@@ -209,7 +228,8 @@ export function PhotoRecognitionDialog({ onClose, restoreFocus, onImported, onSi
       setStep('review');
     } catch (error) {
       if (controller.signal.aborted) return;
-      setProblem(errorText[error instanceof PhotoError ? error.reason : 'unavailable']);
+      // Only photo preparation can throw here; requestRecognition reports its failures as values.
+      setProblem(errorText[error instanceof PhotoError ? error.reason : 'decode']);
       setStep('photos');
     } finally {
       if (abort.current === controller) abort.current = null;
@@ -311,7 +331,10 @@ export function PhotoRecognitionDialog({ onClose, restoreFocus, onImported, onSi
             </DialogDescription>
           </div>
 
-          {problem && <p role="alert" className="rounded-xl bg-[#FBEDEA] px-3 py-2 text-sm text-[#8E4234] dark:bg-[#3A2522] dark:text-[#F0A698]">{t(...problem)}</p>}
+          {problem && <p role="alert" className="rounded-xl bg-[#FBEDEA] px-3 py-2 text-sm text-[#8E4234] dark:bg-[#3A2522] dark:text-[#F0A698]">
+            {t(...problem)}
+            {problemState?.id && <span className="mt-1 block text-xs">{t('Код запиту', 'Request code')}: <span className="font-mono select-all">{problemState.id}</span></span>}
+          </p>}
 
           {!signedIn && step === 'photos' && <div className="space-y-3 rounded-2xl bg-[#EDF4EE]/70 p-4 text-sm dark:bg-[#202A22]">
             <p>{t(...errorText.auth)}</p>

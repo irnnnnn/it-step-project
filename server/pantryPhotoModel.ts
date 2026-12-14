@@ -3,9 +3,17 @@ import {
   CERTAINTIES, MAX_NAME_LENGTH, MAX_RECOGNIZED_ITEMS, PHOTO_CATEGORIES, PHOTO_ISSUES, QUANTITY_BASES, type PhotoRequest,
 } from '@/src/lib/pantryPhotos/contract';
 
+/** Server deadline for one recognition call. Photos produce long structured answers, so it is longer than chat. */
+export const photoGenerationTimeout = 45_000;
+/** Room for up to MAX_RECOGNIZED_ITEMS products (about 100 tokens each) plus minimal thinking. */
+export const photoMaxOutputTokens = 8192;
+
 export type RecognizePhotos = (input: Pick<PhotoRequest, 'language' | 'images'>, signal: AbortSignal) => Promise<unknown>;
 
-const text = { type: 'string', maxLength: MAX_NAME_LENGTH };
+// Only JSON Schema keywords that the Gemini API lists as supported for responseJsonSchema are used here
+// (type, enum, items, minItems, maxItems, minimum, maximum, anyOf, properties, required, description).
+// Length limits and the date pattern are enforced by readPhotoRecognition on the server instead.
+const text = { type: 'string', description: `Plain text, at most ${MAX_NAME_LENGTH} characters.` };
 const nullable = (schema: object) => ({ anyOf: [schema, { type: 'null' }] });
 
 export const photoSchema = {
@@ -23,7 +31,7 @@ export const photoSchema = {
             required: ['value', 'unit'] }),
           opened: nullable({ type: 'boolean' }),
           quantityBasis: { type: 'string', enum: [...QUANTITY_BASES] },
-          expiryOnLabel: nullable({ type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }),
+          expiryOnLabel: nullable({ type: 'string', description: 'Date printed on the package as YYYY-MM-DD.' }),
           certainty: { type: 'string', enum: [...CERTAINTIES] },
           alternatives: { type: 'array', items: text, maxItems: 3 },
           photos: { type: 'array', items: { type: 'integer', minimum: 0 }, maxItems: 3 },
@@ -79,13 +87,13 @@ export function createGeminiPhotoModel(key: string, model: string): RecognizePho
       ] }],
       config: {
         systemInstruction: photoInstructions, responseMimeType: 'application/json', responseJsonSchema: photoSchema,
-        mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH, maxOutputTokens: 4000, temperature: 0.1, abortSignal: signal,
+        mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH, maxOutputTokens: photoMaxOutputTokens, temperature: 0.1, abortSignal: signal,
         ...(model === 'gemini-3.1-flash-lite' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
       },
     });
     if (!response.text && (response.promptFeedback?.blockReason ||
         response.candidates?.some(({ finishReason }) => finishReason === 'SAFETY'))) throw new Error('provider-blocked');
-    if (response.candidates?.some(({ finishReason }) => finishReason === 'MAX_TOKENS')) throw new Error('invalid');
+    if (response.candidates?.some(({ finishReason }) => finishReason === 'MAX_TOKENS')) throw new Error('max-tokens');
     return JSON.parse(response.text ?? '');
   };
 }
