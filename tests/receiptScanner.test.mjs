@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { normalizeReceiptLine, packageAmountFromName, parseReceiptText } from '../src/lib/receipts/parse.ts';
-import { isNonFoodName, matchReceiptName, receiptReviewMatch, receiptStock } from '../src/lib/receipts/match.ts';
+import { isNonFoodName, matchReceiptName, preselectReceiptLine, receiptReviewMatch, receiptStock } from '../src/lib/receipts/match.ts';
 import { buildReceiptLots, isValidReceiptDraft, receiptAcquiredOn, receiptFingerprint, receiptLineKeys, receiptLotId } from '../src/lib/receipts/importPlan.ts';
 import { checkReceiptImage } from '../src/lib/receipts/ocr.ts';
-import { orderReceiptLines } from '../src/lib/receipts/ocrLayout.ts';
+import { mergeReceiptPages, orderReceiptLines } from '../src/lib/receipts/ocrLayout.ts';
 import { readPantryLot } from '../src/lib/pantryLots.ts';
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/receipts/${name}.txt`, import.meta.url), 'utf8');
@@ -279,4 +279,43 @@ test('explicitly unknown quantities round-trip without a unit or repeated lot id
   const [lot] = await buildReceiptLots([draft], fingerprint, '0', null, new Date('2026-12-14T12:00:00Z'));
   assert.deepEqual(readPantryLot(lot).stock, { quantity: null, unit: null });
   assert.equal(lot.id, await receiptLotId(fingerprint, 'buckwheat#1', '0'));
+});
+
+test('overlapping long receipt bands combine one physical row and retain adjacent identical purchases', () => {
+  const line = (text, y, confidence = 90) => ({ text, confidence, bbox: { x0: 15, x1: 340, y0: y, y1: y + 22 } });
+  const rows = mergeReceiptPages([
+    { from: 0, to: 1000, offset: 0, lines: [line('МОЛОКО 1Л 2 шт × 24,50 49,00 А', 956), line('ОГІРКИ ВАГ', 989, 82)] },
+    { from: 1000, to: 2000, offset: 920, lines: [line('ОГІРКИ ВАГ', 70, 94), line('0,500 кг × 28,00 14,00 А', 101),
+      line('МОЛОКО 1Л 2 шт × 24,50 49,00 А', 131), line('МОЛОКО 1Л 2 шт × 24,50 49,00 А', 162)] },
+  ]);
+  assert.equal(rows.length, 5);
+  assert.equal(rows[1].confidence, 94);
+  assert.deepEqual(parseReceiptText(rows).lines.map(({ quantity, total }) => [quantity, total]), [[2, 49], [0.5, 14], [2, 49], [2, 49]]);
+});
+
+test('thermal OCR repairs only known receipt positions and checks arithmetic to cents', () => {
+  const receipt = parseReceiptText('СІЛЬПО\nСМЕТАНА 15% 350\nr\nЗ wr x 41,90 125,70 А\nКАРТОПЛЯ МИТА ВАГ\n1,284 кг × 27,80 35,79 А\nСУМА 1 123,45');
+  assert.equal(receipt.total, 1123.45);
+  assert.deepEqual(receiptStock(receipt.lines[0]), { quantity: 1050, unit: 'g' });
+  assert.equal(receipt.lines[1].quantity, 1.284);
+  assert.equal(preselectReceiptLine(receipt.lines[1]), false);
+  assert.ok(receipt.lines[1].uncertain.includes('total'));
+  const [eggs] = parseReceiptText('ЯЙЦЯ C1 16WT 2 × 30,00 60,00 А').lines;
+  assert.equal(eggs.packageAmount, null, 'do not turn an OCR-damaged pack size into 16 eggs');
+  assert.equal(preselectReceiptLine(eggs), false);
+});
+
+test('OCR variation of a sale suffix does not resurrect a returned purchase', () => {
+  const receipt = parseReceiptText('АТБ\nПОМІДОРИ ВАІ\n0,385 кг × 89,00 34,27 А\nCTOPHO ПОМІДОРИ ВАГ\n-0,385 кг × 89,00 -34,27 А\nСУМА 0,00');
+  assert.deepEqual(receipt.lines, []);
+  assert.equal(receipt.linesTotal, 0);
+  assert.deepEqual(receipt.warnings, ['adjusted-items', 'no-lines']);
+});
+
+test('a decimal pack size on a wrapped product name is not treated as its price', () => {
+  const receipt = parseReceiptText('СІЛЬПО\nОЛІЯ СОНЯШН. 0,85\nЛ\n2 шт × 75,50 151,00 А\nСУМА 151,00');
+  assert.equal(receipt.lines.length, 1);
+  assert.equal(receipt.lines[0].total, 151);
+  assert.deepEqual(receiptStock(receipt.lines[0]), l(1.7));
+  assert.deepEqual(receipt.warnings, []);
 });

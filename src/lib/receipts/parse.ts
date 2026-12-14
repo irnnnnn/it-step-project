@@ -79,7 +79,7 @@ const SERVICE = [
   ur(/\b(invoice|receipt|дякуємо|спасибі|thank|бонус\p{L}*|бали|балів|картка\s+лояльн|www\.|https?:|\.ua\b|qr)\b/iu),
   /^[-=_*.~\s]+$/u,
 ];
-const TOTAL = ur(/^(сума|разом|всього|до\s+сплати|підсумок|итого|total)\b[^\d-]*(-?\d+[.,]\d{2})/iu);
+const TOTAL = ur(/^(сума|разом|всього|до\s+сплати|підсумок|итого|total)\b[^\d-]*(-?(?:\d{1,3}(?:\s+\d{3})+|\d+)[.,]\d{2})/iu);
 const ADJUSTMENT = /^(?:сторно|скасован\p{L}*|скасування|повернення|корекція|void|cancelled|canceled|refund)(?![\p{L}\d])\s*[:—-]?\s*/iu;
 const DISCOUNT = ur(/^(знижка|знижки|дисконт|акція|акц\.?|скидка|discount)\b/iu);
 const RECEIPT_DISCOUNT = ur(/\b(?:на\s+(?:весь\s+)?чек|загальна)\b/iu);
@@ -90,7 +90,7 @@ const QUANTITY_LINE = new RegExp(String.raw`^${MEASUREMENT}(?:\s*=?\s*(-?\d{1,6}
 const INLINE_QUANTITY = new RegExp(String.raw`(?<![\p{L}\d.,])${MEASUREMENT}\s*=?\s*$`, 'iu');
 const BARCODE = /^(?:#|арт\.?|артикул|код)?\s*:?\s*\d{6,14}\s*$/iu;
 
-const money = (text: string) => Math.round(Number(text.replace(',', '.')) * 100) / 100;
+const money = (text: string) => Math.round(Number(text.replace(/\s+/gu, '').replace(',', '.')) * 100) / 100;
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
 const LATIN_TO_CYRILLIC: Record<string, string> = {
@@ -147,6 +147,17 @@ export function normalizeReceiptLine(line: string, cyrillicReceipt = isCyrillicR
     .trim();
 }
 
+function normalizeReceiptNumbers(line: string) {
+  return line
+    // These letter shapes are accepted only in the printed quantity slot, before a unit and multiplier.
+    .replace(/(?<![\p{L}\d])([ІI|lЗ])(?=\s*(?:шт|wt|wr|wrt|ut|ur|шt|шr|шг|шгт)\.?\s*[xх×*])/giu,
+      (glyph) => /^[зЗ]$/u.test(glyph) ? '3' : '1')
+    .replace(/(?<![\p{L}\d])([lLІI])(?:ut|ur|wt|wr|wrt)(?=\s*[xх×*])/giu, '1 шт')
+    .replace(/(?<=\d)\s*(?:wt|wr|wrt|ut|ur|uт|шr|шг|шгт)\.?(?=\s*[xх×*])/giu, ' шт')
+    .replace(/(?<=\d[.,]\d{2})\s+4$/u, ' А') // A separated tax-group glyph, never a digit in the amount.
+    .replace(/(?<=\d)\s+r(?![\p{L}\d])/gu, ' г');
+}
+
 /** Package size from a product name: "900Г", "0,5л", "1.5 L", "10шт", "2x200г". */
 const unitOf = (text: string): ReceiptAmountUnit => {
   const unit = text.toLowerCase();
@@ -170,6 +181,16 @@ export function packageAmountFromName(name: string): ReceiptAmount | null {
 }
 
 const WEIGHED = ur(/\b(ваг|вагов\p{L}*|на\s+вагу|кг)\b/iu);
+const SALE_END = /\s+(?:ваг(?:ов\p{L}*)?|ваі|ват|вар|вag|bat|bai|gar|par)$/iu;
+const WRAPPED_UNIT = /^(?:г|r|л|n|мл|ml|кг|kg|шт)$/iu;
+
+function adjustmentKey(name: string) {
+  return name.toLowerCase().replace(SALE_END, '').replace(/[^\p{L}\d]+/gu, ' ').trim();
+}
+
+function needsPackageReview(name: string) {
+  return /\d{2,4}(?:[^\p{L}\d%]|[IІlr°]|wt|ut|wr)*$/iu.test(name);
+}
 
 function detectStore(lines: readonly string[]) {
   for (const line of lines.slice(0, 12)) {
@@ -216,7 +237,7 @@ type PrintedQuantity = ReturnType<typeof quantityFrom>;
 
 function reconciles(quantity: PrintedQuantity, total: number) {
   const amount = Math.abs(quantity.value * quantity.unitPrice);
-  const matches = (value: number) => Math.abs(value - Math.abs(total)) <= 0.02 + Math.abs(total) * 0.01;
+  const matches = (value: number) => Math.abs(Math.round(value * 100) - Math.round(Math.abs(total) * 100)) <= 1;
   // A receipt may print grams with the price per kilogram (or millilitres with the price per litre).
   return matches(amount) || ((quantity.unit === 'g' || quantity.unit === 'ml') && matches(amount / 1000));
 }
@@ -224,7 +245,7 @@ function reconciles(quantity: PrintedQuantity, total: number) {
 function receiptRows(input: string | readonly OcrLine[]) {
   const source = typeof input === 'string' ? input.split(/\r?\n/u).map((text) => ({ text, confidence: undefined })) : input;
   const cyrillic = isCyrillicReceipt(source.map(({ text }) => text).join('\n'));
-  return source.flatMap(({ text, confidence }) => normalizeReceiptLine(text, cyrillic)
+  return source.flatMap(({ text, confidence }) => normalizeReceiptNumbers(normalizeReceiptLine(text, cyrillic))
     // A printed tax group followed by another named, priced item marks a new row.
     .replace(/(\d[.,]\d{2}\s+[АБВГДЕМAB])\s+(?=\p{L}{2,}[^\n]*\d[.,]\d{2})/giu, '$1\n')
     .split('\n').filter(Boolean).map((line) => ({ text: line, confidence })));
@@ -262,8 +283,8 @@ export function parseReceiptText(input: string | readonly OcrLine[]): ParsedRece
 
   function adjust(name: string, quantity: PrintedQuantity | null, lineTotal: number | null) {
     hadAdjustment = true;
-    const key = name.toLowerCase();
-    const candidates = items.filter((item) => item.name.toLowerCase() === key);
+    const key = adjustmentKey(name);
+    const candidates = items.filter((item) => adjustmentKey(item.name) === key);
     const exact = candidates.reverse().find((item) => item.total !== null && lineTotal !== null &&
       Math.abs(item.total - Math.abs(lineTotal)) < 0.01 &&
       (!quantity || (item.quantityUnit === quantity.unit && item.quantity === round3(Math.abs(quantity.value)))));
@@ -289,13 +310,14 @@ export function parseReceiptText(input: string | readonly OcrLine[]): ParsedRece
     }
     if (!hasLetters(cleaned)) return;
     const packageAmount = packageAmountFromName(cleaned);
-    const weighed = Boolean((printed && printed.unit !== 'pcs') || (WEIGHED.test(cleaned) && !packageAmount));
+    const weighed = Boolean((printed && printed.unit !== 'pcs') || ((WEIGHED.test(cleaned) || SALE_END.test(cleaned)) && !packageAmount));
     const quantity = printed?.unit === 'pcs' && weighed ? null : printed;
     const uncertain: ReceiptField[] = [];
     if (quantity && lineTotal !== null && !reconciles(quantity, lineTotal)) {
       uncertain.push('quantity', 'total');
     }
     if (!quantity) uncertain.push('quantity');
+    if (quantity?.unit === 'pcs' && !packageAmount && needsPackageReview(cleaned)) uncertain.push('package');
     if (lineTotal === null) uncertain.push('total');
     if (/[^\p{L}\d\s%.,"'«»()/+&-]/u.test(cleaned) || !/\p{L}{3,}/u.test(cleaned)) uncertain.push('name');
     const confidence = confidenceAt(sources);
@@ -379,6 +401,7 @@ export function parseReceiptText(input: string | readonly OcrLine[]): ParsedRece
           if (last.weighed) last.packageAmount = null;
           last.unitPrice = parsed.unitPrice;
           last.uncertain = last.uncertain.filter((field) => field !== 'quantity');
+          if (parsed.unit === 'pcs' && !last.packageAmount && needsPackageReview(last.name)) last.uncertain.push('package');
           const confidence = rows[index].confidence;
           if (confidence !== undefined) last.confidence = Math.min(last.confidence ?? 100, confidence);
         } else if (!matchesPrevious && (parsed.total === null || couldBeNext)) {
@@ -402,6 +425,13 @@ export function parseReceiptText(input: string | readonly OcrLine[]): ParsedRece
     }
     const sum = MONEY_AT_END.exec(line);
     const before = sum ? line.slice(0, sum.index).trim() : line;
+    if (sum && hasLetters(before) && /\d[.,]\d{2}$/u.test(line) && WRAPPED_UNIT.test(lines[index + 1] ?? '')) {
+      // The litre/weight unit wrapped after a decimal pack size. Its price is still below this line.
+      pendingName = [...pendingName, { text: line, index }].slice(-3);
+      trailingItem = null;
+      discountTarget = null;
+      return;
+    }
     if (sum && hasLetters(before)) {
       // "Name   2 x 25,90   51,80" on one line.
       const inline = INLINE_QUANTITY.exec(before);
@@ -416,6 +446,12 @@ export function parseReceiptText(input: string | readonly OcrLine[]): ParsedRece
     }
     trailingItem = null;
     discountTarget = null;
+    const last = pendingName.at(-1);
+    if (last && /\d$/u.test(last.text.trim()) && WRAPPED_UNIT.test(line)) {
+      const symbol = line.toLowerCase();
+      pendingName = [...pendingName, { text: symbol === 'r' ? 'г' : symbol === 'n' ? 'л' : line, index }].slice(-3);
+      return;
+    }
     if (hasLetters(line)) {
       // Long names wrap onto at most two more lines.
       pendingName = [...pendingName, { text: line, index }].slice(-3);

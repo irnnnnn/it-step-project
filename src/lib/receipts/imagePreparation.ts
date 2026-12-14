@@ -64,6 +64,47 @@ function paperBounds(source: HTMLCanvasElement) {
   return w * h < source.width * source.height * 0.93 ? { x, y, w, h, cutoff } : null;
 }
 
+/** Fit both long edges of a light sheet before deskewing. Reject irregular regions and background objects. */
+function sheetGeometry(source: HTMLCanvasElement, cutoff: number) {
+  const { width, height, values } = thumbnail(source, 820);
+  const edges: Array<{ y: number; left: number; right: number }> = [];
+  for (let y = 1; y < height - 1; y++) {
+    let left = width, right = 0, light = 0;
+    for (let x = 1; x < width - 1; x++) {
+      const index = y * width + x;
+      if (values[index] < cutoff || values[index - 1] < cutoff || values[index + 1] < cutoff) continue;
+      left = Math.min(left, x); right = Math.max(right, x); light++;
+    }
+    if (right - left > width * 0.22 && light / (right - left) > 0.63) edges.push({ y, left, right });
+  }
+  if (edges.length < height * 0.45) return null;
+  const central = edges.slice(Math.floor(edges.length * 0.18), Math.ceil(edges.length * 0.82));
+  const gap = Math.max(2, Math.floor(central.length / 5));
+  const sorted = (numbers: number[]) => numbers.sort((a, b) => a - b);
+  const mid = (numbers: number[]) => sorted(numbers)[Math.floor(numbers.length / 2)];
+  const edgeSlope = (side: 'left' | 'right') => mid(central.slice(0, -gap).map((row, i) =>
+    (central[i + gap][side] - row[side]) / (central[i + gap].y - row.y)));
+  const leftSlope = edgeSlope('left'), rightSlope = edgeSlope('right');
+  if (Math.abs(leftSlope - rightSlope) > 0.035) return null;
+  const tilt = -Math.atan((leftSlope + rightSlope) / 2);
+  if (Math.abs(tilt) > 13 * Math.PI / 180) return null;
+  const cos = Math.cos(tilt), sin = Math.sin(tilt);
+  const project = (x: number, y: number) => ({ x: (x - width / 2) * cos + (y - height / 2) * sin,
+    y: -(x - width / 2) * sin + (y - height / 2) * cos });
+  const projectedLeft = central.map(({ left, y }) => project(left, y).x);
+  const projectedRight = central.map(({ right, y }) => project(right, y).x);
+  const left = mid(projectedLeft), right = mid(projectedRight);
+  const spread = (list: number[]) => list[Math.floor(list.length * 0.9)] - list[Math.floor(list.length * 0.1)];
+  if (Math.max(spread(projectedLeft), spread(projectedRight)) > (right - left) * 0.055) return null;
+  const vertical = sorted(edges.flatMap(({ left, right, y }) => [project(left, y).y, project(right, y).y]));
+  const margin = Math.max(3, (right - left) * 0.018);
+  const ratio = source.height / height;
+  const top = vertical[Math.floor(vertical.length * 0.008)] - margin;
+  const bottom = vertical[Math.ceil(vertical.length * 0.992) - 1] + margin;
+  return { angle: -tilt, x: (left - margin) * ratio, y: top * ratio,
+    w: (right - left + 2 * margin) * ratio, h: (bottom - top) * ratio, cutoff };
+}
+
 /** Estimate small skew from repeated horizontal alignments of ink edges, not from the paper edges. */
 function textSkew(source: HTMLCanvasElement) {
   const { width, height, values } = thumbnail(source, 850);
@@ -153,44 +194,97 @@ function readjust(source: HTMLCanvasElement, profile: OcrProfile, backgroundCuto
   context.putImageData(pixels, 0, 0);
 }
 
-export async function prepareReceiptImage(image: Blob, rotation: Rotation, profile: OcrProfile) {
+function renderSingleReceipt(bitmap: ImageBitmap, rotation: Rotation, profile: OcrProfile) {
+  const turned = rotation === 90 || rotation === 270;
+  const width = turned ? bitmap.height : bitmap.width;
+  const height = turned ? bitmap.width : bitmap.height;
+  const previewScale = Math.min(1, 1300 / Math.max(width, height));
+  const preview = surface(width * previewScale, height * previewScale);
+  preview.context.translate(preview.canvas.width / 2, preview.canvas.height / 2);
+  preview.context.rotate(rotation * Math.PI / 180);
+  preview.context.drawImage(bitmap, -bitmap.width * previewScale / 2, -bitmap.height * previewScale / 2,
+    bitmap.width * previewScale, bitmap.height * previewScale);
+  const detectedPaper = paperBounds(preview.canvas);
+  // Dark borders can help the default engine segment some receipts. Reserve aggressive cropping
+  // and local binarisation for the explicitly requested alternate pass.
+  const paper = profile === 'faded' ? detectedPaper : null;
+  const conservative = profile === 'document' && (detectedPaper !== null || rotation !== 0);
+  const bounds = paper ?? { x: 0, y: 0, w: preview.canvas.width, h: preview.canvas.height };
+  const sample = surface(bounds.w, bounds.h);
+  sample.context.drawImage(preview.canvas, bounds.x, bounds.y, bounds.w, bounds.h, 0, 0, sample.canvas.width, sample.canvas.height);
+  if (paper) readjust(sample.canvas, 'document', paper.cutoff);
+  const angle = conservative ? 0 : -textSkew(sample.canvas) * Math.PI / 180;
+  preview.canvas.width = preview.canvas.height = sample.canvas.width = sample.canvas.height = 0;
+  const w = bounds.w / previewScale, h = bounds.h / previewScale;
+  const c = Math.cos(angle), s = Math.abs(Math.sin(angle));
+  const desiredWidth = conservative ? Math.max(900, Math.min(w, 2400 * w / Math.max(w, h))) : Math.max(1000, Math.min(w, 1600));
+  const scale = Math.min(desiredWidth / w, (conservative ? 3600 : 4000) / Math.max(w, h), Math.sqrt(4_800_000 / (w * h)));
+  const frame = surface(w * scale, h * scale);
+  frame.context.translate((width / 2 - bounds.x / previewScale) * scale, (height / 2 - bounds.y / previewScale) * scale);
+  frame.context.rotate(rotation * Math.PI / 180);
+  frame.context.drawImage(bitmap, -bitmap.width * scale / 2, -bitmap.height * scale / 2, bitmap.width * scale, bitmap.height * scale);
+  readjust(frame.canvas, profile, paper?.cutoff);
+  if (!angle) return frame.canvas;
+  const { canvas, context } = surface((w * c + h * s) * scale, (h * c + w * s) * scale);
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.rotate(angle);
+  context.drawImage(frame.canvas, -frame.canvas.width / 2, -frame.canvas.height / 2);
+  frame.canvas.width = frame.canvas.height = 0;
+  return canvas;
+}
+
+export interface ReceiptPage {
+  offset: number;
+  from: number;
+  to: number;
+  render(): HTMLCanvasElement;
+}
+
+/** Keep reading resolution on long sheets by drawing bounded overlapping bands from the original. */
+export async function prepareReceiptPages(image: Blob, rotation: Rotation, profile: OcrProfile) {
   const bitmap = await createImageBitmap(image, { imageOrientation: 'from-image' });
+  let retained = false;
   try {
     const turned = rotation === 90 || rotation === 270;
-    const width = turned ? bitmap.height : bitmap.width;
-    const height = turned ? bitmap.width : bitmap.height;
-    const previewScale = Math.min(1, 1300 / Math.max(width, height));
+    const width = turned ? bitmap.height : bitmap.width, height = turned ? bitmap.width : bitmap.height;
+    if (height < 2650 && height < width * 3.1) {
+      retained = true;
+      const page: ReceiptPage = { from: 0, to: Infinity, offset: 0, render: () => renderSingleReceipt(bitmap, rotation, profile) };
+      return { pages: [page], close: () => bitmap.close() };
+    }
+    const previewScale = Math.min(1, 1000 / Math.max(width, height));
     const preview = surface(width * previewScale, height * previewScale);
     preview.context.translate(preview.canvas.width / 2, preview.canvas.height / 2);
     preview.context.rotate(rotation * Math.PI / 180);
     preview.context.drawImage(bitmap, -bitmap.width * previewScale / 2, -bitmap.height * previewScale / 2,
       bitmap.width * previewScale, bitmap.height * previewScale);
-    const detectedPaper = paperBounds(preview.canvas);
-    // Dark borders can help the default engine segment some receipts. Reserve aggressive cropping
-    // and local binarisation for the explicitly requested alternate pass.
-    const paper = profile === 'faded' ? detectedPaper : null;
-    const conservative = profile === 'document' && (detectedPaper !== null || rotation !== 0);
-    const bounds = paper ?? { x: 0, y: 0, w: preview.canvas.width, h: preview.canvas.height };
-    const sample = surface(bounds.w, bounds.h);
-    sample.context.drawImage(preview.canvas, bounds.x, bounds.y, bounds.w, bounds.h, 0, 0, sample.canvas.width, sample.canvas.height);
-    if (paper) readjust(sample.canvas, 'document', paper.cutoff);
-    const angle = conservative ? 0 : -textSkew(sample.canvas) * Math.PI / 180;
-    preview.canvas.width = preview.canvas.height = sample.canvas.width = sample.canvas.height = 0;
-    const w = bounds.w / previewScale, h = bounds.h / previewScale;
-    const c = Math.cos(angle), s = Math.abs(Math.sin(angle));
-    const desiredWidth = conservative ? Math.max(900, Math.min(w, 2400 * w / Math.max(w, h))) : Math.max(1000, Math.min(w, 1600));
-    const scale = Math.min(desiredWidth / w, (conservative ? 3600 : 4000) / Math.max(w, h), Math.sqrt(4_800_000 / (w * h)));
-    const frame = surface(w * scale, h * scale);
-    frame.context.translate((width / 2 - bounds.x / previewScale) * scale, (height / 2 - bounds.y / previewScale) * scale);
-    frame.context.rotate(rotation * Math.PI / 180);
-    frame.context.drawImage(bitmap, -bitmap.width * scale / 2, -bitmap.height * scale / 2, bitmap.width * scale, bitmap.height * scale);
-    readjust(frame.canvas, profile, paper?.cutoff);
-    if (!angle) return frame.canvas;
-    const { canvas, context } = surface((w * c + h * s) * scale, (h * c + w * s) * scale);
-    context.translate(canvas.width / 2, canvas.height / 2);
-    context.rotate(angle);
-    context.drawImage(frame.canvas, -frame.canvas.width / 2, -frame.canvas.height / 2);
-    frame.canvas.width = frame.canvas.height = 0;
-    return canvas;
-  } finally { bitmap.close(); }
+    const paper = paperBounds(preview.canvas);
+    const fitted = paper && sheetGeometry(preview.canvas, paper.cutoff);
+    const angle = fitted ? fitted.angle : -textSkew(preview.canvas) * Math.PI / 180;
+    const cos = Math.cos(angle), sin = Math.abs(Math.sin(angle));
+    const alignedWidth = width * cos + height * sin, alignedHeight = height * cos + width * sin;
+    const bounds = fitted ? { w: fitted.w / previewScale, h: fitted.h / previewScale, x: fitted.x / previewScale, y: fitted.y / previewScale }
+      : { w: alignedWidth, h: alignedHeight, x: -alignedWidth / 2, y: -alignedHeight / 2 };
+    preview.canvas.width = preview.canvas.height = 0;
+    const scale = Math.min(1050 / bounds.w, 13_000 / bounds.h);
+    const outputHeight = Math.round(bounds.h * scale);
+    const outputWidth = Math.round(bounds.w * scale);
+    const slices = Math.ceil(outputHeight / 2000);
+    const pages: ReceiptPage[] = Array.from({ length: slices }, (_, index) => {
+      const from = Math.round(index * outputHeight / slices);
+      const to = Math.round((index + 1) * outputHeight / slices);
+      const offset = Math.max(0, from - 80);
+      const end = Math.min(outputHeight, to + 80);
+      return { from, to, offset, render() {
+        const { canvas, context } = surface(outputWidth, end - offset);
+        context.translate(-bounds.x * scale, -bounds.y * scale - offset);
+        context.rotate(angle + rotation * Math.PI / 180);
+        context.drawImage(bitmap, -bitmap.width * scale / 2, -bitmap.height * scale / 2, bitmap.width * scale, bitmap.height * scale);
+        readjust(canvas, profile);
+        return canvas;
+      } };
+    });
+    retained = true;
+    return { pages, close: () => bitmap.close() };
+  } finally { if (!retained) bitmap.close(); }
 }
