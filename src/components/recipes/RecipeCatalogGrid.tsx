@@ -87,6 +87,8 @@ export const RecipeCatalogGrid = memo(function RecipeCatalogGrid({ entries, visi
                 <RecipeShoppingEstimate match={match} />
                 {match.recommendation && (
                   <div className="mt-2 text-xs text-muted-foreground">
+                    {match.recommendation.leftover && <p>{t(`Уже приготовано: ${match.recommendation.leftover.servings} порц. у холодильнику.`,
+                      `Already cooked: ${match.recommendation.leftover.servings} servings in the fridge.`)}</p>}
                     {match.recommendation.usesExpiring.length > 0 && <p>{t('Використає продукти, термін яких наближається.', 'Uses ingredients that expire soon.')}</p>}
                     {match.recommendation.similar && <p>{t('Спільні інгредієнти з обраними стравами.', 'Shares ingredients with saved dishes.')}</p>}
                     {match.recommendation.explicitPreference && <p>{t('Враховано твої харчові вподобання.', 'Matches your stated food preferences.')}</p>}

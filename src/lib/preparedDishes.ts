@@ -314,3 +314,31 @@ export interface CookingLeftover {
   storage: PreparedStorage;
   expiresOn: string | null;
 }
+
+/** Ready portions of a catalog recipe that can still be eaten today without breaking a planned meal. */
+export interface ReadyLeftover {
+  servings: number;
+  cookedOn: string;
+  expiresOn: string | null;
+}
+
+/**
+ * Prepared dishes worth recommending today. Excluded: hand-entered dishes (no recipe to check against restrictions), dishes past
+ * the user's date, fridge dishes without a date kept longer than general guidance, and portions already reserved by the menu.
+ */
+export function readyLeftovers(dishes: readonly PreparedDish[], uses: readonly PreparedUse[], meals: readonly PlannedPreparedMeal[], today: string) {
+  const ready = new Map<string, ReadyLeftover>();
+  for (const dish of dishes) {
+    const status = preparedStatus(dish, today);
+    if (!dish.recipeId || status === 'expired' || status === 'check' || !isUsableOn(dish, today)) continue;
+    const free = remainingServings(dish, uses) - reservedServings(dish.id, meals, uses);
+    if (free < 1) continue;
+    const previous = ready.get(dish.recipeId);
+    ready.set(dish.recipeId, previous ? {
+      servings: previous.servings + free,
+      cookedOn: previous.cookedOn < dish.cookedOn ? previous.cookedOn : dish.cookedOn,
+      expiresOn: [previous.expiresOn, dish.expiresOn].filter((date): date is string => date !== null).sort()[0] ?? null,
+    } : { servings: free, cookedOn: dish.cookedOn, expiresOn: dish.expiresOn });
+  }
+  return ready;
+}

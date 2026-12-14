@@ -9,13 +9,17 @@ import { applyRecipeSubstitutions, type RecipeSubstitutionChoices } from '@/src/
 import { groupRecommendations, type Recommendation, type RecommendationSection } from '@/src/lib/recommendations';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import type { RecipeSummary } from '@/src/types/navigation';
-import { formatIngredientAmount } from '@/src/lib/recipePortions';
+import { formatIngredientAmount, formatServings } from '@/src/lib/recipePortions';
 import { FoodImage } from '@/src/components/common/FoodImage';
 import { Button } from '@/src/components/ui/button';
 import { FavoriteRecipeButton } from '@/src/components/recipes/FavoriteRecipeButton';
 import { RecipeGoalContribution } from '@/src/components/recipes/RecipeGoalContribution';
+import { useCart } from '@/src/context/CartContext';
+
+const previousDay = (day: string) => new Date(Date.parse(day + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
 
 const headings = {
+  leftovers: ['Уже приготовано — залишилось розігріти', 'Already cooked — just reheat'],
   expiring: ['Використай продукти, термін придатності яких наближається', 'Use ingredients that expire soon'],
   personal: ['Рекомендуємо саме тобі', 'Recommended for you'],
   ready: ['Можна приготувати прямо зараз', 'Ready to cook now'],
@@ -138,11 +142,21 @@ function RecommendationReasons({ entry }: { entry: Recommendation }) {
   const expiry = usesExpiring[0];
   const item = expiry && getIngredient(expiry.id);
   const messages: string[] = [];
+  const { leftover } = entry;
+  const { pantryDay } = useCart();
+  if (leftover) {
+    messages.push(t(`У вас уже є ${formatServings(leftover.servings, 'uk')} цієї страви`, `You already have ${formatServings(leftover.servings, 'en')} of this dish`));
+    if (leftover.cookedOn === previousDay(pantryDay)) messages.push(t('Можна використати вчорашні залишки', 'You can use yesterday’s leftovers'));
+    if (leftover.expiresOn) messages.push(t(`Ваша дата «вжити до» · ${leftover.expiresOn}`, `Your use-by date · ${leftover.expiresOn}`));
+  }
   if (expiry && item) messages.push(t(
     `Скоро спливає термін · ${item.label} · ${formatIngredientAmount(expiry.used, language, 'measured')}`,
     `Expires soon · ${item.labelEn} · ${formatIngredientAmount(expiry.used, language, 'measured')}`,
   ));
   const covered = matched.requiredIngredients - matched.missingIngredients;
+  if (!leftover && matched.missingIngredients === 1 && matched.unknownQuantities === 0 && covered > 0) {
+    messages.push(t('Для цієї страви майже нічого не потрібно докуповувати', 'You need to buy almost nothing for this dish'));
+  }
   if (covered > 0) messages.push(t(`У запасах достатньо для ${covered} з ${matched.requiredIngredients} інгредієнтів`,
     `Enough in the pantry for ${covered} of ${matched.requiredIngredients} ingredients`));
   if (entry.affordable && entry.checkout && entry.checkout.amount > 0) {
