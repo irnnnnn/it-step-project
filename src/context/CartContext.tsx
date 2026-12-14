@@ -31,9 +31,10 @@ import {
   type CartEntry, type CustomShoppingItem, type ShoppingListItemDetail,
 } from '@/src/lib/shoppingBasket';
 import type { SupermarketId, SupermarketInfo } from '@/src/types/supermarket';
-import { getCookedMenuBatches, inventoryAmount, isInventoryQuantity, newInventoryId, pantryItemIds, previewConsumption, reverseConsumption, reverseLotConsumption,
+import { getCookedMenuBatches, inventoryAmount, isInventoryQuantity, newInventoryId, pantryItemIds,
   type CookedDish, type CookingDraft, type IngredientUse, type PurchaseCandidate, type PurchaseTransfer, type StockDeduction,
 } from '@/src/lib/inventoryTransactions';
+import { recordCookingState, undoCookingState } from '@/src/lib/preparedCooking';
 import { finishShoppingTrip, getPurchasedItems, getUnpricedPurchaseRows, purchaseRefKey, transferPurchaseLots } from '@/src/lib/purchaseTransfers';
 import { lineTotalKopecks, purchaseKey, type ActualPrice, type PriceBasis, type ShoppingTrip } from '@/src/lib/shoppingTrips';
 import { PRODUCT_CATEGORY_EN } from '@/src/data/translations';
@@ -574,39 +575,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (!draft.menuEntryId || draft.menuWeek !== saved?.menuWeek || findBatch(prev) ||
           !saved?.menuEntries.some(({ id, recipeId, leftoverOf }) => id === draft.menuEntryId && recipeId === draft.recipeId && !leftoverOf)) return prev;
       }
-      const { deductions, pantryStock, pantryLots } = previewConsumption(prev.pantryStock, ingredients,
-        { details: prev.pantryDetails, today: pantryDate(), lots: prev.pantryLots });
-      if (JSON.stringify(deductions) !== JSON.stringify(expected)) return prev;
-      const record: CookedDish = { ...draft, deductions, reversed: false };
-      let preparedDishes = prev.preparedDishes;
-      if (kept) {
-        const added = addDish({ dishes: prev.preparedDishes, uses: prev.preparedUses }, kept);
-        if (!added || added === 'duplicate') return prev;
-        preparedDishes = added.dishes;
-      }
-      const saved = { ...prev, pantryStock, preparedDishes, cookingHistory: [record, ...prev.cookingHistory] };
-      return pantryLots ? withPantryLots(saved, pantryLots) : saved;
+      return recordCookingState(prev, draft, ingredients, expected, kept, pantryDate());
     }, false, 'cook');
     return next.cookingHistory.find(({ id }) => id === draft.id) ?? findBatch(next) ?? null;
   }, [setState, readPlan, legacyMenuWeek]);
 
   const undoCookingDeduction = useCallback<CartContextValue['undoCookingDeduction']>(async (id) => {
-    const next = await setState((prev) => {
-      const dish = prev.cookingHistory.find((item) => item.id === id);
-      if (!dish || dish.reversed || !dish.deductions.length) return prev;
-      const cookingHistory = prev.cookingHistory.map((item) => item.id === id ? { ...item, reversed: true } : item);
-      // Kept portions nobody touched yet go with the undone cooking; once some were eaten the food clearly exists, so it stays.
-      const linked = prev.preparedDishes.find((item) => item.cookingId === id);
-      const prepared = linked && removeDish({ dishes: prev.preparedDishes, uses: prev.preparedUses }, linked.id);
-      const preparedState = prepared ? { preparedDishes: prepared.dishes, preparedUses: prepared.uses } : {};
-      if (prev.pantryLots) {
-        const lots = reverseLotConsumption(prev.pantryLots, dish.deductions);
-        return lots ? withPantryLots({ ...prev, ...preparedState, cookingHistory }, lots) : prev;
-      }
-      const pantryStock = reverseConsumption(prev.pantryStock, dish.deductions);
-      if (!pantryStock) return prev;
-      return { ...prev, ...preparedState, pantryStock, cookingHistory };
-    }, false, 'undo-cook');
+    const next = await setState((prev) => undoCookingState(prev, id), false, 'undo-cook');
     return next.cookingHistory.some((dish) => dish.id === id && dish.reversed);
   }, [setState]);
 

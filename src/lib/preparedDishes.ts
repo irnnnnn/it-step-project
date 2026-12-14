@@ -193,11 +193,11 @@ export interface PreparedUseRequest {
 /** Records eaten or discarded portions. Never more than are left; the same request twice is a duplicate. */
 export function recordPreparedUse(state: PreparedChange, request: PreparedUseRequest, now: Date): PreparedChange | 'duplicate' | null {
   if (state.uses.some(({ id }) => id === request.id)) return 'duplicate';
-  const dish = state.dishes.find(({ id }) => id === request.dishId);
-  if (!dish || !isEntityId(request.id) || !isServingCount(request.servings) || request.servings > remainingServings(dish, state.uses)) return null;
   if (request.entryId && state.uses.some((use) => !use.reversed && use.entryId === request.entryId && use.menuWeek === request.menuWeek)) {
     return 'duplicate';
   }
+  const dish = state.dishes.find(({ id }) => id === request.dishId);
+  if (!dish || !isEntityId(request.id) || !isServingCount(request.servings) || request.servings > remainingServings(dish, state.uses)) return null;
   const linked = Boolean(request.entryId && request.menuWeek && isMenuWeek(request.menuWeek));
   const use: PreparedUse = { id: request.id, dishId: dish.id, servings: request.servings, kind: request.kind, at: now.toISOString(),
     menuWeek: linked ? request.menuWeek! : null, entryId: linked ? request.entryId! : null, reversed: false };
