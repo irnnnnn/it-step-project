@@ -18,21 +18,21 @@ export function AppliedSubstitutionNotes({ recipe, className }: { recipe: Recipe
   if (!rows.length) return null;
   return (
     <section aria-label={t('Підтверджені заміни', 'Confirmed substitutions')} className={className}>
-      <ul className="space-y-2 rounded-xl bg-[#EDF4EE] p-3 text-sm dark:bg-[#202A22]">
+      <div className="space-y-2 rounded-xl bg-[#EDF4EE] p-3 text-sm dark:bg-[#202A22]">
         {rows.map(({ index, rule }) => {
           const patched = Boolean(rule.patches?.[variant.source.id] ?? rule.patches?.['*']);
           const from = original[index]?.name ?? '';
           return (
-            <li key={index}>
+            <div key={index}>
               <p className="font-semibold">{from} → {rule.name[language]}</p>
               {!patched && <p>{t(`У кроках, де згадано «${from}», використовуйте «${rule.name.uk}».`, `Where the steps mention “${from}”, use “${rule.name.en}”.`)}</p>}
               <p>{rule.instructions[language]}</p>
               {rule.method && <p className="font-medium">{rule.method[language]}</p>}
               {rule.safety && <p className="font-medium">{rule.safety[language]}</p>}
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </section>
   );
 }
