@@ -7,6 +7,7 @@ import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { ACCOUNT_DEFAULTS } from '../../src/lib/accountDefaults.ts';
 import { cloudCacheKey } from '../../src/lib/firebase/cloudSync.ts';
 import { createUserRepository } from '../../src/lib/firebase/repository.ts';
+import { PLANNER_STORAGE_KEY } from '../../src/lib/plannerStorage.ts';
 import { openAccountCloud, openAccountSection } from './accountNavigation.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -57,6 +58,7 @@ async function newDevice(engine, mobile) {
 async function addIngredient(page, ingredient, quantity) {
   await button(page, 'Додати продукти').first().click();
   const picker = page.getByRole('dialog', { name: 'Додати продукти', exact: true });
+  await picker.getByRole('searchbox').fill(ingredient);
   await picker.getByRole('checkbox', { name: ingredient, exact: true }).check();
   await picker.getByText('Вказати кількість (необов’язково)', { exact: true }).click();
   await picker.getByRole('textbox', { name: 'Кількість · ' + ingredient }).fill(quantity);
@@ -75,6 +77,35 @@ async function observe(page, selector) {
     const observer = new MutationObserver(sample);
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     window.endObservation = () => { observer.disconnect(); return [...changes]; };
+  }, selector);
+}
+
+async function watchActiveSurface(page, selector) {
+  await page.evaluate((selector) => {
+    const surface = document.querySelector(selector);
+    if (!surface) throw new Error('Active surface not found: ' + selector);
+    const frames = [];
+    const sample = () => {
+      const current = document.querySelector(selector);
+      const state = {
+        sameSurface: current === surface,
+        heading: document.querySelector('main h2')?.textContent,
+        progress: document.querySelector('main [role="progressbar"]')?.getAttribute('aria-valuenow'),
+        pressed: [...(current?.querySelectorAll('button[aria-pressed="true"]') ?? [])].map((button) => button.getAttribute('aria-label')),
+        scroll: window.scrollY,
+      };
+      if (JSON.stringify(state) !== JSON.stringify(frames.at(-1))) frames.push(state);
+    };
+    let frame;
+    const paint = () => { sample(); frame = requestAnimationFrame(paint); };
+    paint();
+    const observer = new MutationObserver(sample);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    window.stopSurfaceObservation = () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      return frames;
+    };
   }, selector);
 }
 
@@ -189,6 +220,64 @@ try {
     await expect(button(kitchen(first.page), 'Вафельниця')).toHaveAttribute('aria-pressed', 'false');
     assert.deepEqual((await repo.get('foodPreferences', 'main')).data, updated);
     console.log('Illustrated kitchen selection and removal synchronized through Firestore without changing account preferences.');
+    await button(kitchen(first.page), 'Аерогриль').click();
+    await expect(button(kitchen(second.page), 'Аерогриль')).toHaveAttribute('aria-pressed', 'true');
+
+    const readCache = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), cacheKey);
+    const savedStep = (cache) => JSON.parse(cache.snapshots[PLANNER_STORAGE_KEY]).data.activeStep;
+    const waitForRevision = async (page) => {
+      const { revision } = await repo.readSignal();
+      await expect.poll(async () => (await readCache(page)).signal.revision).toBeGreaterThanOrEqual(revision);
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    };
+    const regressions = [];
+    await first.page.evaluate(() => window.scrollTo({ top: 240, behavior: 'instant' }));
+    await watchActiveSurface(first.page, '[aria-labelledby="planner-kitchen-title"]');
+    await button(kitchen(second.page), 'Назад').click();
+    await expect.poll(async () => (await cloudKitchen()).activeStep).toBe('schedule');
+    await waitForRevision(first.page);
+    await button(second.page, 'Далі: Що є на кухні?').click();
+    await expect.poll(async () => (await cloudKitchen()).activeStep).toBe('kitchen');
+    await waitForRevision(first.page);
+    const remoteNavigation = await first.page.evaluate(() => window.stopSurfaceObservation());
+    console.log('Remote planner navigation frames:', JSON.stringify(remoteNavigation));
+    if (remoteNavigation.length !== 1 || remoteNavigation[0].scroll === 0 ||
+        !remoteNavigation[0].pressed.includes('Аерогриль')) regressions.push({ remoteNavigation });
+
+    const commits = '**/documents:commit*';
+    const denyPlanner = (route) => route.request().postData()?.includes('/plannerPreferences/main')
+      ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({
+        error: { code: 403, message: 'injected by test', status: 'PERMISSION_DENIED' },
+      }) }) : route.continue();
+    await first.context.route(commits, denyPlanner);
+    await button(kitchen(first.page), 'Вафельниця').click();
+    await expect.poll(async () => Object.values((await readCache(first.page)).failures).map(({ code }) => code))
+      .toContain('permission-denied');
+    await button(kitchen(first.page), 'Далі: Стиль харчування').click();
+    await expect(first.page.getByRole('heading', { name: 'Оберіть стиль харчування' })).toBeVisible();
+    await expect.poll(async () => savedStep(await readCache(first.page))).toBe('diet');
+    await watchActiveSurface(first.page, 'main h2');
+    await second.page.goto(origin + '/pantry');
+    await addIngredient(second.page, 'Буряк', '180');
+    await expect(button(firstPantry, 'Партії · Буряк')).toContainText('180 г');
+    await waitForRevision(first.page);
+    const failedDraft = await first.page.evaluate(() => window.stopSurfaceObservation());
+    console.log('Failed-draft reconciliation frames:', JSON.stringify(failedDraft));
+    const local = await readCache(first.page);
+    const draftStep = savedStep(local);
+    if (failedDraft.length !== 1 || draftStep !== 'diet') regressions.push({ failedDraft, draftStep });
+    assert.deepEqual(regressions, [], 'Background synchronization changed the active planner surface');
+    assert.equal(local.operations.length, 2);
+    assert.equal((await cloudKitchen()).activeStep, 'kitchen');
+    await first.context.unroute(commits, denyPlanner);
+    await first.page.reload();
+    await expect(first.page.getByRole('heading', { name: 'Оберіть стиль харчування' })).toBeVisible();
+    await first.page.goto(origin + '/account');
+    await openAccountCloud(first.page);
+    await button(first.page.locator('[data-sync-failure="permission-denied"]'), 'Повторити').click();
+    await expect.poll(async () => (await cloudKitchen()).activeStep).toBe('diet');
+    await expect.poll(async () => (await readCache(first.page)).operations.length).toBe(0);
+    assert.deepEqual((await cloudKitchen()).appliances, ['airfryer', 'waffle_iron']);
   } finally {
     await first.context.close();
     await second.context.close();

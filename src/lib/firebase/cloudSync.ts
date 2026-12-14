@@ -558,6 +558,7 @@ export class CloudSync {
         }
       })()]);
       const overlay = { ...cloud };
+      const unprojectable = new Set<string>();
       for (const operation of operations) {
         if (operation.critical) continue;
         try {
@@ -569,25 +570,30 @@ export class CloudSync {
             const archived = cloud[id] === null && current === null;
             if (archived && (record.collection === 'pantryLots' || (record.collection === 'menuEntries' && !isMenuUndo(record, operation.menuUndo)) ||
               (record.collection === 'pantry' && (change.before || operation.stockRestores?.[record.id] !== stockRevisions[record.id])))) continue;
-            const rebased = rebaseRecord(withoutDefaultExpectation(change, current), current, false, operation.resolutions?.[id]);
-            overlay[id] = 'next' in rebased ? rebased.next : change.after;
+            const expected = withoutDefaultExpectation(change, current);
+            const rebased = rebaseRecord(expected, current, false, operation.resolutions?.[id]);
+            // While a conflict is awaiting review, display the locally edited fields
+            // without reverting unrelated fields. Server conflict checks still run in send().
+            const draft = 'next' in rebased ? rebased : rebaseRecord(expected, current, true);
+            if ('next' in draft) overlay[id] = draft.next;
           }
         } catch {
           // An unrepresentable local change stays in its original durable operation.
+          if (cache.failures[operation.id]?.status === 'error') unprojectable.add(operation.key);
         }
       }
       const rows = Object.values(overlay).filter((record): record is SyncRecord => record !== null);
       const snapshots = projectSnapshots(rows, cache.snapshots);
-      for (const operation of operations) {
-        if (!operation.critical && cache.failures[operation.id]?.status === 'error') {
-          // Keep the failed draft in the queue without hiding a menu archive behind its stale snapshot.
-          if (operation.key === PLANNER_STORAGE_KEY &&
-              Object.entries(cloud).some(([key, record]) => record === null && key.startsWith('menuEntries/'))) continue;
-          const marker = cloud['pantryMigration/main'];
-          if (operation.key === CART_STORAGE_KEY && marker?.collection === 'pantryMigration' && marker.data.complete &&
-              !readCart(operation.after[CART_STORAGE_KEY] ?? null).pantryLots) continue;
-          snapshots[operation.key] = repairCachedMenuLinks(operation.after, cloud)[operation.key];
-        }
+      for (const key of unprojectable) {
+        // Preserve the latest local draft when it cannot be encoded. Never let it
+        // hide a cloud archive or switch a migrated pantry back to legacy stock.
+        if (key === PLANNER_STORAGE_KEY &&
+            Object.entries(cloud).some(([id, record]) => record === null && id.startsWith('menuEntries/'))) continue;
+        const marker = cloud[markerKey];
+        if (key === CART_STORAGE_KEY && marker?.collection === 'pantryMigration' && marker.data.complete &&
+            !readCart(cache.snapshots[CART_STORAGE_KEY] ?? null).pantryLots) continue;
+        const raw = repairCachedMenuLinks(cache.snapshots, cloud)[key];
+        if (raw !== undefined) snapshots[key] = raw;
       }
       const saved = await this.lock(() => {
         if (this.closed) return true;

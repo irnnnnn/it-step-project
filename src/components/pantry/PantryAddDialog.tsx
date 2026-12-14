@@ -22,6 +22,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
   const [lotProduct, setLotProduct] = useState<{ id: string; label: string }>();
   const [lotAdded, setLotAdded] = useState(false);
   const returning = useRef(false);
+  const [initialStock] = useState(pantryStock);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [amounts, setAmounts] = useState<Record<string, { input: string; unit: PantryUnit }>>({});
@@ -29,10 +30,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const submitting = useRef(false);
-  const [submitted, setSubmitted] = useState<{
-    stock: typeof pantryStock;
-    suggestions: ReturnType<typeof getPantryAddSuggestions>;
-  }>();
+  const [submittedStock, setSubmittedStock] = useState<typeof pantryStock>();
   const searchInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const catalogScroll = useRef<HTMLDivElement>(null);
@@ -50,18 +48,19 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
     else searchInput.current?.focus({ preventScroll: true });
   }, [lotProduct]);
   const searching = query.trim().length > 0;
-  const liveSuggestions = useMemo(() => {
+  // Keep the open catalog in its original order while another tab adds stock.
+  // Stock levels and available actions still follow the shared storage.
+  const [suggestions] = useState(() => {
     const usage = { ...pantryAddCounts };
     for (const { reversed, deductions } of cookingHistory) {
       if (reversed) continue;
       for (const id of new Set(deductions.map(({ pantryId }) => pantryId))) usage[id] = (usage[id] ?? 0) + 1;
     }
     return getPantryAddSuggestions(recentPantryIds, usage);
-  }, [recentPantryIds, pantryAddCounts, cookingHistory]);
+  });
   // The context publishes new stock before the storage transaction's completion callback.
   // Hold this form's presentation through that callback so pending rows don't switch modes.
-  const suggestions = submitted?.suggestions ?? liveSuggestions;
-  const visibleStock = submitted?.stock ?? pantryStock;
+  const visibleStock = submittedStock ?? pantryStock;
   const results = useMemo(() => searching ? searchPantryItems(query) : [], [query, searching]);
   const groups = useMemo(() => groupPantryItems(searching ? results : suggestions.remaining, language), [searching, results, suggestions, language]);
   const availableSelection = selected.filter((id) => !Object.hasOwn(visibleStock, id));
@@ -72,7 +71,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
     event.preventDefault();
     if (pending || submitting.current || invalid || !availableSelection.length) return;
     submitting.current = true;
-    setSubmitted({ stock: pantryStock, suggestions: liveSuggestions });
+    setSubmittedStock(pantryStock);
     setPending(true);
     setError(false);
     const items = Object.fromEntries(availableSelection.map((id): [string, PantryStock] => {
@@ -84,7 +83,7 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
     catch { setError(true); }
     finally {
       submitting.current = false;
-      setSubmitted(undefined);
+      setSubmittedStock(undefined);
       setPending(false);
     }
   }
@@ -94,23 +93,33 @@ export function PantryAddDialog({ onClose, onAdded, restoreFocus }: {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {items.map(({ id, label }) => {
           const stocked = Object.hasOwn(visibleStock, id);
+          const wasStocked = Object.hasOwn(initialStock, id);
+          const lotLabel = t(`Додати партію · ${label}`, `Add lot · ${label}`);
+          const openLot = () => {
+            savedScrollTop.current = catalogScroll.current?.scrollTop ?? 0;
+            setLotAdded(false);
+            setLotProduct({ id, label });
+          };
+          const optionClass = 'flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-[#E3EAE4] px-2.5 py-2 text-sm dark:border-[#3A4B3E]';
+          if (stocked && !wasStocked) return (
+            <button key={id} type="button" aria-label={lotLabel} title={lotLabel} disabled={pending} onClick={openLot}
+              className={`${optionClass} cursor-pointer text-left`}>
+              <Plus className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="min-w-0 break-words leading-snug">{label}</span>
+            </button>
+          );
           if (stocked) return (
             <div key={id} className="flex min-w-0 flex-col items-start justify-between gap-1 rounded-xl border border-border px-2.5 py-2 text-sm">
               <span className="min-w-0 break-words leading-snug">{label}</span>
               <Button type="button" variant="secondary" size="sm" disabled={pending}
                 className="h-auto min-h-10 w-full whitespace-normal px-2 leading-tight"
-                aria-label={t(`Додати партію · ${label}`, `Add lot · ${label}`)}
-                onClick={() => {
-                  savedScrollTop.current = catalogScroll.current?.scrollTop ?? 0;
-                  setLotAdded(false);
-                  setLotProduct({ id, label });
-                }}>
+                aria-label={lotLabel} onClick={openLot}>
                 <Plus className="size-3.5 shrink-0" aria-hidden="true" />{t('Додати партію', 'Add lot')}
               </Button>
             </div>
           );
           return (
-            <label key={id} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-[#E3EAE4] px-2.5 py-2 text-sm has-checked:border-[#568362] has-checked:bg-[#EDF4EE] dark:border-[#3A4B3E] dark:has-checked:border-[#82B38E] dark:has-checked:bg-[#202A22]">
+            <label key={id} className={`${optionClass} ${wasStocked ? 'min-h-[4.5rem]' : ''} cursor-pointer has-checked:border-[#568362] has-checked:bg-[#EDF4EE] dark:has-checked:border-[#82B38E] dark:has-checked:bg-[#202A22]`}>
               <input type="checkbox" disabled={pending} checked={selected.includes(id)}
                 onChange={(event) => {
                   const checked = event.target.checked;

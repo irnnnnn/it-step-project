@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useState,
   type Dispatch,
   type SetStateAction,
 } from 'react';
@@ -31,8 +32,9 @@ interface PlannerContextValue extends Omit<PlannerState, 'selectedAppliances'> {
   selectedAppliances: KitchenApplianceId[];
   recipeRestrictions: RecipeRestrictions;
   plannedServings: number;
+  hasSavedPlanner: boolean;
   readPlan: () => Pick<PlannerState, 'menuEntries' | 'menuWeek' | 'legacyMenuWeek' | 'usePantryForPlan'> & { recipeRestrictions: RecipeRestrictions } | null;
-  setActiveStep: PlannerSetter<'activeStep'>;
+  setActiveStep: (step: PlannerStepId, fromStep?: PlannerStepId) => void;
   markSummaryReached: () => void;
   setDiners: PlannerSetter<'diners'>;
   setSelectedMeals: PlannerSetter<'selectedMeals'>;
@@ -72,7 +74,8 @@ function getRestrictions({ selectedAllergens, selectedDislikes, selectedDiet, se
 }
 
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
-  const [state, persist, latest] = useStoredUserState(schema);
+  const [state, persist, latest, hasSavedPlanner] = useStoredUserState(schema);
+  const [pendingNavigation, setPendingNavigation] = useState<{ step: PlannerStepId }>();
   const { enabled, food, goals, household, shopping } = usePersonalization();
 
   useEffect(() => {
@@ -91,7 +94,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   }, [latest, enabled, food]);
   const { keyFor, storage } = useUserDataScope();
   const cartKey = keyFor(CART_STORAGE_KEY);
-  const actions = useMemo<Omit<PlannerContextValue, keyof PlannerState | 'recipeRestrictions' | 'readPlan' | 'plannedServings'>>(() => {
+  const actions = useMemo<Omit<PlannerContextValue, keyof PlannerState | 'recipeRestrictions' | 'readPlan' | 'plannedServings' | 'hasSavedPlanner'>>(() => {
     const setState: Dispatch<SetStateAction<PlannerState>> = (next) => {
       void persist((prev) => typeof next === 'function' ? next(prev) : next);
     };
@@ -101,11 +104,19 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         [key]: typeof next === 'function' ? next(prev[key]) : next,
       }));
     }
+    // Links to the wizard need the requested step on its first render, while
+    // the existing IndexedDB guard serializes the write with other updates.
+    const persistNavigation = (step: PlannerStepId, apply: (previous: PlannerState) => PlannerState) => {
+      const navigation = { step };
+      setPendingNavigation(navigation);
+      void persist(apply).finally(() => {
+        setPendingNavigation((pending) => pending === navigation ? undefined : pending);
+      });
+    };
 
-    const setActiveStep: PlannerSetter<'activeStep'> = (next) => {
-      setState((prev) => {
-        const activeStep = typeof next === 'function' ? next(prev.activeStep) : next;
-        const leavingKitchen = prev.activeStep === 'kitchen' &&
+    const setActiveStep: PlannerContextValue['setActiveStep'] = (activeStep, fromStep) => {
+      persistNavigation(activeStep, (prev) => {
+        const leavingKitchen = (fromStep ?? prev.activeStep) === 'kitchen' &&
           PLANNER_STEPS.findIndex(({ id }) => id === activeStep) > KITCHEN_STEP_INDEX;
         return {
           ...prev,
@@ -257,7 +268,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           return { ...previous, recipeSubstitutions: next };
         });
       },
-      resetPlanner: () => setState((prev) => {
+      resetPlanner: () => persistNavigation('supermarket', (prev) => {
         const next = { ...restorePlanner({}), menuWeek: prev.menuWeek,
           legacyMenuWeek: prev.legacyMenuWeek, savedMenuWeeks: prev.savedMenuWeeks };
         return enabled ? applyAccountMenuDefaults(next, food, household, shopping, goals.goal) : next;
@@ -272,8 +283,10 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     return enabled ? accountRecipeRestrictions(current, food) : current;
   }, [selectedAllergens, selectedDislikes, selectedDiet, selectedAppliances, hasSelectedAppliances, enabled, food]);
   const plannedServings = household.servings ?? getPlannedServings(state.diners);
-  const value = useMemo<PlannerContextValue>(() => ({ ...state, ...actions, selectedAppliances, recipeRestrictions, readPlan, plannedServings }),
-    [state, actions, selectedAppliances, recipeRestrictions, readPlan, plannedServings]);
+  const value = useMemo<PlannerContextValue>(() => ({
+    ...state, ...actions, activeStep: pendingNavigation?.step ?? state.activeStep,
+    selectedAppliances, recipeRestrictions, readPlan, plannedServings, hasSavedPlanner: hasSavedPlanner || Boolean(pendingNavigation),
+  }), [state, actions, pendingNavigation, selectedAppliances, recipeRestrictions, readPlan, plannedServings, hasSavedPlanner]);
 
   return (
     <PlannerContext.Provider value={value}>{children}</PlannerContext.Provider>

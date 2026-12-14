@@ -196,6 +196,52 @@ try {
       await button(picker, loc('Додати вибране', 'Add selected')).click();
       await expect(picker).toHaveCount(0);
       await expect(button(page, loc('Партії · Буряк', 'Lots · Beetroot'))).toContainText(loc('225 г', '225 g'));
+
+      const otherTab = await context.newPage();
+      try {
+        const otherPicker = await openPantryPicker(otherTab, loc);
+        for (const name of [loc('Яйця', 'Eggs'), loc('Помідори', 'Tomatoes'), loc('Огірки', 'Cucumbers')]) {
+          await otherPicker.getByRole('checkbox', { name, exact: true }).check();
+        }
+        picker = await openPantryPicker(page, loc);
+        const salt = picker.getByRole('checkbox', { name: loc('Сіль', 'Salt'), exact: true });
+        await salt.check();
+        await picker.evaluate(async (dialog) => {
+          await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+        });
+        await salt.evaluate((input) => {
+          const dialog = input.closest('[role="dialog"]');
+          const list = input.closest('.overscroll-contain');
+          const frames = [];
+          const sample = () => {
+            const state = {
+              dialog: dialog.isConnected, list: list.isConnected, selected: input.isConnected && input.checked,
+              scroll: list.scrollTop, top: Math.round(input.getBoundingClientRect().top),
+            };
+            if (JSON.stringify(state) !== JSON.stringify(frames.at(-1))) frames.push(state);
+          };
+          list.scrollTop = 180;
+          let frame;
+          const paint = () => { sample(); frame = requestAnimationFrame(paint); };
+          paint();
+          const observer = new MutationObserver(sample);
+          observer.observe(dialog, { subtree: true, childList: true, attributes: true });
+          window.stopCatalogObservation = () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+            return frames;
+          };
+        });
+        await button(otherPicker, loc('Додати вибране', 'Add selected')).click();
+        await expect(otherPicker).toHaveCount(0);
+        await expect(button(picker, loc('Додати партію · Яйця', 'Add lot · Eggs'))).toBeVisible();
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const catalog = await page.evaluate(() => window.stopCatalogObservation());
+        check(catalog.length === 1 && catalog[0].scroll > 0 && catalog[0].selected,
+          'An update from another tab must not move the open pantry catalog or reset the current selection', catalog);
+      } finally {
+        await otherTab.close();
+      }
     } finally {
       if (process.env.SMAKOTA_UI_TRACE) await context.tracing.stop({ path: `${process.env.SMAKOTA_UI_TRACE}-${engine.name()}.zip` });
       await context.close();
