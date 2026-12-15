@@ -3,7 +3,8 @@ import { hasCalendarSensitiveStock } from '@/src/lib/groceryRequirements';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Plus, Refrigerator, RotateCcw, ShoppingBag, SlidersHorizontal, Trash2, Undo2, Users } from 'lucide-react';
 import { MenuPreparedDialog, type PreparedOption } from '@/src/components/menu/MenuPreparedDialog';
-import { preparedDishIdFromRef, preparedDishTitle } from '@/src/lib/preparedDishes';
+import { canPlanPreparedOn, preparedDishIdFromRef, preparedDishTitle } from '@/src/lib/preparedDishes';
+import { pantryDate } from '@/src/lib/pantryDetails';
 import { newInventoryId } from '@/src/lib/inventoryTransactions';
 import { useCart } from '@/src/context/CartContext';
 import { usePlanner, type RemovedMenuDish } from '@/src/context/PlannerContext';
@@ -154,7 +155,8 @@ export function MenuPage({ onNavigate }: { onNavigate: (route: AppRoute) => void
     const available = source.available - planned;
     const dish = preparedDishes.find(({ id }) => id === source.dishId);
     const recipe = source.catalogRecipe ? getCompatibleRecipe(source.recipe, recipeRestrictions) : source.recipe;
-    if (!dish || !recipe || available < 1 || !source.days.has(day)) return [];
+    // Only today and later: a passed day cannot be planned with food that is in the fridge now.
+    if (!dish || !recipe || available < 1 || !source.days.has(day) || !canPlanPreparedOn(dish, menuDate(menuWeek, day).toISOString().slice(0, 10), pantryDate())) return [];
     return [{ ref, source, available, title: preparedDishTitle(dish, catalogById, language) || t('Готова страва', 'Prepared dish') }];
   });
   const dishesBySlot = useMemo(() => {

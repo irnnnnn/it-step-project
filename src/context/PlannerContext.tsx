@@ -16,7 +16,8 @@ import { useUserDataScope } from './UserDataScope';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { canUseLeftover, restoreMenuEntries, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
 import { copyPreviousMenu, isMenuWeek, menuDate, shiftMenuWeek } from '@/src/lib/menuWeeks';
-import { isUsableOn, plannedPreparedMeals, plannerWeeks, preparedDishIdFromRef, remainingServings, reservedServings } from '@/src/lib/preparedDishes';
+import { pantryDate } from '@/src/lib/pantryDetails';
+import { canPlanPreparedOn, isUsableOn, plannedPreparedMeals, plannerWeeks, preparedDishIdFromRef, remainingServings, reservedServings } from '@/src/lib/preparedDishes';
 import { getCookedMenuBatches, newInventoryId } from '@/src/lib/inventoryTransactions';
 import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
 import type { KitchenApplianceId } from '@/src/types/supermarket';
@@ -245,7 +246,9 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           if (fromFridge) {
             const stored = cart.ok ? readCart(cart.value) : null;
             const dish = stored?.preparedDishes.find(({ id: dishId }) => dishId === preparedDishIdFromRef(draft.leftoverOf));
-            if (!stored || !dish || !isUsableOn(dish, menuDate(previous.menuWeek, draft.day).toISOString().slice(0, 10))) return previous;
+            const day = menuDate(previous.menuWeek, draft.day).toISOString().slice(0, 10);
+            const placed = !existing || existing.day !== draft.day || existing.leftoverOf !== draft.leftoverOf;
+            if (!stored || !dish || !(placed ? canPlanPreparedOn(dish, day, pantryDate()) : isUsableOn(dish, day))) return previous;
             const weeks = plannerWeeks({ ...previous, menuEntries: previous.menuEntries.filter((item) => item.id !== draft.id) });
             const reserved = reservedServings(dish.id, plannedPreparedMeals(weeks), stored.preparedUses);
             if (remainingServings(dish, stored.preparedUses) - reserved < draft.servings) return previous;

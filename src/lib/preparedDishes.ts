@@ -139,6 +139,14 @@ export function isUsableOn(dish: PreparedDish, day: string) {
   return day >= dish.cookedOn && !isPantryExpired(dish.expiresOn, day);
 }
 
+/**
+ * A dish can be newly placed into the menu only from today on: food in the fridge cannot be planned
+ * into a day that has passed, and a dish expired today must not reappear in yesterday's slots.
+ */
+export function canPlanPreparedOn(dish: PreparedDish, day: string, today: string) {
+  return day >= today && isUsableOn(dish, day);
+}
+
 export interface PreparedDishInput {
   id: string;
   recipeId: string | null;

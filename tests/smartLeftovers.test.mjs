@@ -5,7 +5,7 @@ import { previewConsumption } from '../src/lib/inventoryTransactions.ts';
 import { makePantryLot } from '../src/lib/pantryLots.ts';
 import { recordCookingState, undoCookingState } from '../src/lib/preparedCooking.ts';
 import {
-  addPreparedDish, createPreparedDish, editPreparedDish, isUsableOn, plannedPreparedMeals, plannerWeeks, preparedDishIdFromRef, preparedDishRef,
+  addPreparedDish, canPlanPreparedOn, createPreparedDish, editPreparedDish, isUsableOn, plannedPreparedMeals, plannerWeeks, preparedDishIdFromRef, preparedDishRef,
   preparedMenuSources, preparedStatus, readyLeftovers, recordPreparedUse, remainingServings, removePreparedDish, reservedServings, reversePreparedUse,
 } from '../src/lib/preparedDishes.ts';
 import { getResolvedMenuSelections, regenerateMenu, resolveMenuEntries } from '../src/lib/mealPlan.ts';
@@ -110,6 +110,19 @@ test('6. an expired dish is never offered, planned or recommended; a dateless fr
   assert.equal(preparedStatus(old, today), 'check');
   assert.equal(readyLeftovers([old], [], [], today).size, 0, 'old dateless fridge food is not recommended');
   assert.equal(preparedStatus({ ...old, storage: 'freezer' }, today), 'ok');
+});
+
+test('6a. a prepared dish is never newly planned into a day that has already passed, even if it was usable then', () => {
+  // Cooked on Monday, good until Monday; on Tuesday Monday's slots must not offer it (date-independent regression).
+  const dish = createPreparedDish({ id: id(5), recipeId: soup.id, name: null, servings: 2, cookedOn: '2026-12-14', expiresOn: '2026-12-14', storage: 'fridge' }, now);
+  assert.equal(isUsableOn(dish, '2026-12-14'), true, 'the dish was usable on its own day');
+  assert.equal(canPlanPreparedOn(dish, '2026-12-14', '2026-12-15'), false, 'yesterday is not plannable');
+  assert.equal(canPlanPreparedOn(dish, '2026-12-15', '2026-12-15'), false, 'expired today');
+  const fresh = { ...dish, expiresOn: '2026-12-17' };
+  assert.equal(canPlanPreparedOn(fresh, '2026-12-14', '2026-12-15'), false);
+  assert.equal(canPlanPreparedOn(fresh, '2026-12-15', '2026-12-15'), true, 'today is plannable');
+  assert.equal(canPlanPreparedOn(fresh, '2026-12-17', '2026-12-15'), true, 'the last usable day is plannable');
+  assert.equal(canPlanPreparedOn(fresh, '2026-12-18', '2026-12-15'), false);
 });
 
 test('7-9. planning ready food for the next day costs nothing, buys nothing and never reserves more than is left', () => {
