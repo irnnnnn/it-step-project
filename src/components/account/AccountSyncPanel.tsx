@@ -23,6 +23,8 @@ const groupLabel: Partial<Record<SyncRecord['collection'], [string, string]>> = 
   shoppingTrips: ['Історія покупок', 'Purchase history'],
   cookingProgress: ['Кроки приготування', 'Cooking progress'],
   cookingHistory: ['Історія приготування', 'Cooking history'],
+  preparedDishes: ['Готові страви', 'Prepared dishes'],
+  preparedDishUses: ['Готові страви', 'Prepared dishes'],
 };
 
 const idle = () => () => {};

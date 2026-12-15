@@ -196,6 +196,18 @@ export async function previewGuestImport(storage: Pick<UserStorage, 'read'>, leg
     }
   }
 
+  for (const dish of cart.preparedDishes) {
+    add({ collection: 'preparedDishes', id: dish.id, data: {
+      recipeId: dish.recipeId, name: dish.name, servings: dish.servings, cookedOn: dish.cookedOn, expiresOn: dish.expiresOn,
+      storage: dish.storage, cookingId: dish.cookingId, createdAt: dish.createdAt, updatedAt: dish.updatedAt,
+    } });
+  }
+  for (const use of cart.preparedUses) {
+    add({ collection: 'preparedDishUses', id: use.id, data: {
+      dishId: use.dishId, servings: use.servings, kind: use.kind, at: use.at, week: use.menuWeek, entryId: use.entryId, reversed: use.reversed,
+    } });
+  }
+
   for (const dish of cart.cookingHistory) {
     const historyId = await compositeId(dish.id);
     const priorEntryId = !dish.menuWeek && /^smakota-cooking:.*:entry:([a-z0-9_-]+)$/i.exec(dish.id)?.[1];

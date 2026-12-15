@@ -935,6 +935,45 @@ test('actual prices and purchase history are owner-only, validated and synced th
   await assertSucceeds(setDoc(path(alice, 'alice', 'shoppingTripItems', 'unknown-price'), envelope({ ...item, totalKopecks: null, amount: null, unit: null })));
 });
 
+test('prepared dishes and their uses are owner-only, validated and synced through the cooking signal', async () => {
+  const first = repository(user('alice'));
+  const second = repository(user('alice'));
+  const dishId = '00000000-0000-4000-8000-000000000001';
+  const dish = { recipeId: 'potato-soup', name: null, servings: 4, cookedOn: '2026-12-14', expiresOn: null, storage: 'fridge',
+    cookingId: 'cook-1', createdAt: '2026-12-14T10:00:00.000Z', updatedAt: '2026-12-14T10:00:00.000Z' };
+  const use = { dishId, servings: 1, kind: 'eaten', at: '2026-12-14T12:00:00.000Z', week: '2026-12-14', entryId: 'meal-1', reversed: false };
+  const before = (await first.readSignal())?.versions.cookingHistory ?? 0;
+  await first.applySync([
+    { before: null, after: { collection: 'preparedDishes', id: dishId, data: dish } },
+    { before: null, after: { collection: 'preparedDishUses', id: 'use-1', data: use } },
+  ], { operationId: 'keep-leftovers', kind: 'adjust' });
+  const signal = await second.readSignal();
+  assert.ok(signal.versions.cookingHistory > before, 'another device sees the cooking signal advance');
+  assert.ok(!Object.hasOwn(signal.versions, 'preparedDishes'), 'the signal document keeps its shape for older clients');
+  assert.deepEqual((await second.get('preparedDishes', dishId)).data, dish);
+  // A second device records its own use as a separate document: concurrent uses merge instead of overwriting.
+  await second.applySync([{ before: null, after: { collection: 'preparedDishUses', id: 'use-2', data: { ...use, entryId: null, week: null, kind: 'discarded' } } }],
+    { operationId: 'other-device-use', kind: 'adjust' });
+  assert.equal((await first.get('preparedDishUses', 'use-1')).data.kind, 'eaten');
+  assert.equal((await first.get('preparedDishUses', 'use-2')).data.kind, 'discarded');
+
+  const alice = user('alice');
+  for (const db of [user('bob'), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDoc(path(db, 'alice', 'preparedDishes', dishId)));
+    await assertFails(getDocs(query(collection(db, 'users/alice/preparedDishUses'), limit(2))));
+    await assertFails(setDoc(path(db, 'alice', 'preparedDishes', 'other'), envelope(dish)));
+  }
+  await assertFails(setDoc(path(alice, 'alice', 'preparedDishes', 'nameless'), envelope({ ...dish, recipeId: null })));
+  await assertFails(setDoc(path(alice, 'alice', 'preparedDishes', 'date-order'), envelope({ ...dish, expiresOn: '2026-12-01' })));
+  await assertFails(setDoc(path(alice, 'alice', 'preparedDishes', 'storage'), envelope({ ...dish, storage: 'pantry' })));
+  await assertFails(setDoc(path(alice, 'alice', 'preparedDishes', 'zero'), envelope({ ...dish, servings: 0 })));
+  await assertFails(setDoc(path(alice, 'alice', 'preparedDishes', 'extra'), envelope({ ...dish, ingredients: [] })));
+  await assertFails(setDoc(path(alice, 'alice', 'preparedDishUses', 'half-link'), envelope({ ...use, entryId: null })));
+  await assertFails(setDoc(path(alice, 'alice', 'preparedDishUses', 'kind'), envelope({ ...use, kind: 'sold' })));
+  await assertSucceeds(setDoc(path(alice, 'alice', 'preparedDishes', 'manual'), envelope({ ...dish, recipeId: null, name: 'Вареники', storage: 'freezer', expiresOn: '2027-01-14' })));
+  await assertSucceeds(setDoc(path(alice, 'alice', 'preparedDishUses', 'unlinked'), envelope({ ...use, week: null, entryId: null })));
+});
+
 test('cookbook records are UID-scoped, bounded, and use the existing collections sync signal', async () => {
   const alice = user('alice');
   const bob = user('bob');

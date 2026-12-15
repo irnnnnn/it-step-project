@@ -17,15 +17,19 @@ interface MenuDishCardProps {
   batchServings: number;
   cookedServings?: number;
   readyLeftover?: boolean;
+  /** Ready food from the fridge: nothing is bought or cooked for it. */
+  fromFridge?: boolean;
+  eaten?: boolean;
+  onMarkEaten?: () => void;
   variant: 'week' | 'day' | 'list';
   calories?: number;
   price?: string;
   onOpen: () => void;
   onEdit?: () => void;
-  onDuplicate: () => void;
+  onDuplicate?: () => void;
   onRemove: () => void;
   onTogglePin: () => void;
-  onExclude: () => void;
+  onExclude?: () => void;
   onReuse?: () => void;
   onMarkCooked?: () => void;
   onServingsStep?: (delta: 1 | -1) => void;
@@ -33,7 +37,7 @@ interface MenuDishCardProps {
 }
 
 export function MenuDishCard({
-  entry, recipe, title, conflict, batchServings, cookedServings, readyLeftover, variant,
+  entry, recipe, title, conflict, batchServings, cookedServings, readyLeftover, fromFridge, eaten, onMarkEaten, variant,
   calories, price, onOpen, onEdit, onDuplicate, onRemove, onTogglePin, onExclude, onReuse, onMarkCooked, onServingsStep, onReplace,
 }: MenuDishCardProps) {
   const { language, t } = useSettings();
@@ -47,6 +51,7 @@ export function MenuDishCard({
   const excludeLabel = t('Виключити з поточного меню', 'Exclude from this menu');
   const reuseLabel = t('Запланувати готові порції', 'Schedule cooked servings');
   const cookedLabel = t('Позначити приготованим', 'Mark as cooked');
+  const eatenLabel = t('Позначити зʼїденим', 'Mark as eaten');
   const cardTitle = <span className={cn('block break-words font-serif font-semibold leading-snug', variant === 'week' ? 'text-sm' : 'text-base')}>{title}</span>;
   const bodyClass = cn('flex min-w-0 gap-2 px-2.5 pt-2.5', variant === 'list' && 'items-center', variant === 'day' && 'items-start');
 
@@ -77,7 +82,8 @@ export function MenuDishCard({
           </button>}
         </div>
         {recipe ? <p className="font-semibold text-[#487253] dark:text-[#9AC9A6]">
-          {entry.leftoverOf ? (readyLeftover ? t('Готові порції', 'Cooked servings ready') : t('З готової партії', 'From a cooked batch')) : price}
+          {fromFridge ? (eaten ? t('Зʼїдено · з холодильника', 'Eaten · from the fridge') : t('З холодильника · без покупок', 'From the fridge · nothing to buy'))
+            : entry.leftoverOf ? (readyLeftover ? t('Готові порції', 'Cooked servings ready') : t('З готової партії', 'From a cooked batch')) : price}
         </p> : (
           <p className="font-medium text-[#8E4234] dark:text-[#F0A698]">
             {conflict === 'missing' ? t('Рецепт відсутній у каталозі. Замініть або видаліть страву.', 'The recipe is missing from the catalog. Replace or remove this dish.')
@@ -94,7 +100,7 @@ export function MenuDishCard({
         {onEdit && <button type="button" onClick={onEdit} className={actionClass} aria-label={`${editLabel} · ${title}`} title={editLabel}>
           <Pencil className="size-4" aria-hidden="true" />
         </button>}
-        {recipe && (
+        {recipe && onDuplicate && (
           <button type="button" onClick={onDuplicate} className={actionClass} aria-label={`${duplicateLabel} · ${title}`} title={duplicateLabel}>
             <CopyPlus className="size-4" aria-hidden="true" />
           </button>
@@ -112,9 +118,12 @@ export function MenuDishCard({
         {onMarkCooked && <button type="button" onClick={onMarkCooked} className={actionClass} aria-label={`${cookedLabel} · ${title}`} title={cookedLabel}>
           <CircleCheck className="size-4" aria-hidden="true" />
         </button>}
-        <button type="button" onClick={onExclude} className={actionClass} aria-label={`${excludeLabel} · ${title}`} title={excludeLabel}>
+        {onMarkEaten && <button type="button" onClick={onMarkEaten} className={actionClass} aria-label={`${eatenLabel} · ${title}`} title={eatenLabel}>
+          <CircleCheck className="size-4" aria-hidden="true" />
+        </button>}
+        {onExclude && <button type="button" onClick={onExclude} className={actionClass} aria-label={`${excludeLabel} · ${title}`} title={excludeLabel}>
           <Ban className="size-4" aria-hidden="true" />
-        </button>
+        </button>}
         <button type="button" onClick={onRemove} className={`${actionClass} ml-auto hover:text-[#9E4535] dark:hover:text-[#F0A698]`} aria-label={`${removeLabel} · ${title}`} title={removeLabel}>
           <Trash2 className="size-4" aria-hidden="true" />
         </button>

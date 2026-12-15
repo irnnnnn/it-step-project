@@ -742,6 +742,48 @@ service cloud.firestore {
           && allStockWritten(uid, id, request.resource.data.data.stockIds);
     }
 
+    match /users/{uid}/preparedDishes/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["recipeId","name","servings","cookedOn","expiresOn","storage","cookingId","createdAt","updatedAt"])
+        && (d.recipeId == null || (entityId(d.recipeId)))
+        && (d.name == null || (d.name is string && d.name.size() >= 1 && d.name.size() <= 160))
+        && (d.servings is int && d.servings >= 1 && d.servings <= 1000)
+        && (d.cookedOn is string && d.cookedOn.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))
+        && (d.expiresOn == null || (d.expiresOn is string && d.expiresOn.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
+        && (d.storage in ["fridge","freezer"])
+        && (d.cookingId == null || (d.cookingId is string && d.cookingId.size() >= 1 && d.cookingId.size() <= 500))
+        && (d.createdAt is string && d.createdAt.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$'))
+        && (d.updatedAt is string && d.updatedAt.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$'))
+        && (d.recipeId != null || d.name != null) && (d.expiresOn == null || d.expiresOn >= d.cookedOn);
+      }
+      allow get: if owner(uid) && entityId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
+    match /users/{uid}/preparedDishUses/{id} {
+      function valid(d, id) {
+        return d is map
+        && exact(d, ["dishId","servings","kind","at","week","entryId","reversed"])
+        && (entityId(d.dishId))
+        && (d.servings is int && d.servings >= 1 && d.servings <= 1000)
+        && (d.kind in ["eaten","discarded"])
+        && (d.at is string && d.at.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$'))
+        && (d.week == null || (weekKey(d.week)))
+        && (d.entryId == null || (entityId(d.entryId)))
+        && (d.reversed is bool)
+        && (d.week == null) == (d.entryId == null);
+      }
+      allow get: if owner(uid) && entityId(id);
+      allow list: if owner(uid) && paged();
+      allow create: if owner(uid) && creating() && entityId(id) && valid(request.resource.data.data, id) && !request.resource.data.deleted;
+      allow update: if owner(uid) && updating() && entityId(id) && valid(request.resource.data.data, id)
+          && (!request.resource.data.deleted || request.resource.data.data == resource.data.data);
+    }
+
     match /users/{uid}/system/entitlements {
       allow get: if owner(uid);
     }

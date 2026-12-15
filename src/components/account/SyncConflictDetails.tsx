@@ -26,6 +26,8 @@ const types: Partial<Record<SyncRecord['collection'], Labels>> = {
   cookingHistory: ['Історія приготування', 'Cooking history'],
   cookingProgress: ['Прогрес приготування', 'Cooking progress'],
   cookingDeductions: ['Списання продуктів', 'Ingredient deductions'],
+  preparedDishes: ['Готова страва', 'Prepared dish'],
+  preparedDishUses: ['Використання готової страви', 'Prepared dish use'],
   shoppingItems: ['Позиція списку покупок', 'Shopping list item'],
   shoppingLists: ['Список покупок', 'Shopping list'],
   shoppingPurchases: ['Фактична ціна покупки', 'Actual purchase price'],
@@ -100,7 +102,7 @@ export function SyncConflictDetails({ records, stagedAt, critical, locked, onCho
   function title(record: SyncRecord) {
     const { data } = record;
     if (record.collection === 'personalRecipes') return decodePersonalRecipe(record.data.content, record.data.archived)?.recipe.title ?? null;
-    if ('recipeId' in data) return nameOf(data.recipeId);
+    if ('recipeId' in data && data.recipeId) return nameOf(data.recipeId);
     if ('displayName' in data) return data.displayName;
     if ('name' in data && data.name) return data.name;
     if ('pantryId' in data && data.pantryId) return nameOf(data.pantryId);

@@ -3,6 +3,7 @@ import type { PantryStock } from '@/src/data/pantryStock';
 import type { PlannerRecipe } from '@/src/data/plannerRecipes';
 import type { SupermarketInfo } from '@/src/types/supermarket';
 import type { RecipeSummary } from '@/src/types/navigation';
+import type { ReadyLeftover } from '@/src/lib/preparedDishes';
 import type { CookedDish } from './inventoryTransactions';
 import type { UserPayload } from './firebase/userSchema';
 import { createRecipeMatcher, getCompatibleRecipe, type RecipeMatch, type RecipeRestrictions } from './recipeMatching';
@@ -32,6 +33,8 @@ interface Settings {
   mealsPerDay: number | null;
   weeklyBudget: number | null;
   today: string;
+  /** Ready portions in the fridge by catalog recipe id, already limited to usable, unreserved food. */
+  leftovers?: ReadonlyMap<string, ReadyLeftover>;
 }
 
 function ingredientIds(recipe: PlannerRecipe) {
@@ -171,7 +174,10 @@ export function createRecommendationModel(settings: Settings) {
         (daysSince !== null && daysSince < 4 ? 7 : 0) : 0) +
       (nutrition.fit ?? 0) * 8;
 
-    const result = { recipe, score, servings, matched, usesExpiring, nutrition, duration, checkout, affordable, daysSince,
+    // Food that is already cooked: eating it first wastes nothing and costs nothing. Restrictions were checked above.
+    const leftover = settings.leftovers?.get(recipe.id) ?? null;
+    const leftoverScore = leftover ? 20 + (leftover.expiresOn && (Date.parse(leftover.expiresOn) - todayMs) / dayMs <= 2 ? 4 : 0) : 0;
+    const result = { recipe, score: score + leftoverScore, servings, matched, usesExpiring, leftover, nutrition, duration, checkout, affordable, daysSince,
       favorite, similar, explicitPreference, novelty, incompleteAllergens };
     cache.set(input, result);
     return result;
@@ -186,6 +192,7 @@ export interface Recommendation {
   servings: number;
   matched: RecipeMatch;
   usesExpiring: { id: string; expiresOn: string; opened: boolean; used: ReturnType<typeof normalizeStock>; remaining: number; share: number }[];
+  leftover: ReadyLeftover | null;
   nutrition: ReturnType<typeof nutritionEvidence>;
   duration: number;
   checkout: { amount: number; estimated: boolean } | null;
@@ -199,6 +206,7 @@ export interface Recommendation {
 }
 
 const sectionFilters = {
+  leftovers: (entry: Recommendation) => entry.leftover !== null,
   expiring: (entry: Recommendation) => entry.usesExpiring.length > 0,
   personal: () => true,
   ready: ({ matched }: Recommendation) => matched.fullyCovered,

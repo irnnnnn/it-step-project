@@ -4,6 +4,7 @@ import { SUPERMARKETS } from '@/src/data/supermarkets';
 import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import type { RecipeRestrictions } from '@/src/lib/recipeMatching';
 import { createRecommendationModel } from '@/src/lib/recommendations';
+import { plannedPreparedMeals, plannerWeeks, readyLeftovers } from '@/src/lib/preparedDishes';
 import { useCart } from './CartContext';
 import { useCookbook } from './CookbookContext';
 import { usePersonalization } from './PersonalizationContext';
@@ -13,9 +14,13 @@ const catalog = new Map(PLANNER_RECIPES.map((recipe) => [recipe.id, recipe]));
 
 export function useRecommendations(restrictions: RecipeRestrictions, usePlanStock = false) {
   const { food, goals, recommendations, household, shopping } = usePersonalization();
-  const { usableStock, planningPantryStock, currentPantry, datedPlanningPantry, pantryDetails, pantryDay, selectedStore, cookingHistory } = useCart();
+  const { usableStock, planningPantryStock, currentPantry, datedPlanningPantry, pantryDetails, pantryDay, selectedStore, cookingHistory,
+    preparedDishes, preparedUses } = useCart();
   const { cookbook } = useCookbook();
-  const { plannedServings, diners, selectedMeals, weeklyBudget } = usePlanner();
+  const { plannedServings, diners, selectedMeals, weeklyBudget, menuWeek, menuEntries, savedMenuWeeks } = usePlanner();
+  const leftovers = useMemo(() => readyLeftovers(preparedDishes, preparedUses,
+    plannedPreparedMeals(plannerWeeks({ menuWeek, menuEntries, savedMenuWeeks })), pantryDay),
+  [preparedDishes, preparedUses, menuWeek, menuEntries, savedMenuWeeks, pantryDay]);
   const pantry = usePlanStock ? planningPantryStock : usableStock;
   const dated = usePlanStock ? datedPlanningPantry : currentPantry;
   const servings = usePlanStock ? plannedServings : household.servings ??
@@ -27,7 +32,7 @@ export function useRecommendations(restrictions: RecipeRestrictions, usePlanStoc
   return useMemo(() => createRecommendationModel({
     pantry, dated, details: pantryDetails, store: selectedStore ?? SUPERMARKETS[0], food, goals,
     preferences: recommendations, history: cookingHistory, favoriteIds: cookbook.favoriteIds,
-    recipes: catalog, restrictions, servings, mealsPerDay, weeklyBudget: budget, today: pantryDay,
+    recipes: catalog, restrictions, servings, mealsPerDay, weeklyBudget: budget, today: pantryDay, leftovers,
   }), [pantry, dated, pantryDetails, selectedStore, food, goals, recommendations, cookingHistory, cookbook.favoriteIds,
-    restrictions, servings, mealsPerDay, budget, pantryDay]);
+    restrictions, servings, mealsPerDay, budget, pantryDay, leftovers]);
 }

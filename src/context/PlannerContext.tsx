@@ -15,7 +15,8 @@ import { getPlannedServings } from '@/src/lib/groceryRequirements';
 import { useUserDataScope } from './UserDataScope';
 import { useStoredUserState } from '@/src/context/useStoredUserState';
 import { canUseLeftover, restoreMenuEntries, updateMenuDraft, type MenuEntry, type MenuEntryDraft } from '@/src/lib/mealPlan';
-import { copyPreviousMenu, isMenuWeek, shiftMenuWeek } from '@/src/lib/menuWeeks';
+import { copyPreviousMenu, isMenuWeek, menuDate, shiftMenuWeek } from '@/src/lib/menuWeeks';
+import { isUsableOn, plannedPreparedMeals, plannerWeeks, preparedDishIdFromRef, remainingServings, reservedServings } from '@/src/lib/preparedDishes';
 import { getCookedMenuBatches, newInventoryId } from '@/src/lib/inventoryTransactions';
 import { CART_STORAGE_KEY, readCart } from '@/src/lib/cartStorage';
 import type { KitchenApplianceId } from '@/src/types/supermarket';
@@ -238,8 +239,18 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
           if (existing && cooked?.get(existing.id)?.recipeId === existing.recipeId) return previous;
           const choices = draft.substitutions ?? (existing?.recipeId === draft.recipeId ? existing.substitutions : undefined) ??
             previous.recipeSubstitutions[draft.recipeId];
-          const source = draft.leftoverOf ? previous.menuEntries.find((item) => item.id === draft.leftoverOf) : undefined;
-          if (draft.leftoverOf) {
+          const fromFridge = preparedDishIdFromRef(draft.leftoverOf) !== null;
+          const source = draft.leftoverOf && !fromFridge ? previous.menuEntries.find((item) => item.id === draft.leftoverOf) : undefined;
+          // Portions of a prepared dish: never more than are left after every other planned, uneaten meal, and only on usable days.
+          if (fromFridge) {
+            const stored = cart.ok ? readCart(cart.value) : null;
+            const dish = stored?.preparedDishes.find(({ id: dishId }) => dishId === preparedDishIdFromRef(draft.leftoverOf));
+            if (!stored || !dish || !isUsableOn(dish, menuDate(previous.menuWeek, draft.day).toISOString().slice(0, 10))) return previous;
+            const weeks = plannerWeeks({ ...previous, menuEntries: previous.menuEntries.filter((item) => item.id !== draft.id) });
+            const reserved = reservedServings(dish.id, plannedPreparedMeals(weeks), stored.preparedUses);
+            if (remainingServings(dish, stored.preparedUses) - reserved < draft.servings) return previous;
+          }
+          if (draft.leftoverOf && !fromFridge) {
             if (!source || !canUseLeftover(source, draft)) return previous;
             const otherPortions = previous.menuEntries.reduce((sum, item) =>
               sum + (item.id !== draft.id && item.leftoverOf === source.id && canUseLeftover(source, item) ? item.servings : 0), 0);

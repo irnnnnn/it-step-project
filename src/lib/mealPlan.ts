@@ -12,6 +12,7 @@ import { withMenuConflicts, type MenuBudgetEvaluator, type MenuBudgetQuote } fro
 import { getCompatibleRecipe, type RecipeRestrictions } from '@/src/lib/recipeMatching';
 import type { MealTypeId, RecipeVibeId, WeekDayId } from '@/src/types/supermarket';
 import { getIngredient } from '@/src/data/ingredients';
+import { PREPARED_REF_PREFIX, type PreparedMenuSource } from '@/src/lib/preparedDishes';
 
 export interface MealSlot {
   day: WeekDayId;
@@ -79,6 +80,7 @@ export function resolveMenuEntries(
   restrictions: RecipeRestrictions,
   resolveIngredients?: (recipe: PlannerRecipe, entry: MenuEntry) => PlannerRecipe,
   preparedBatches?: PreparedBatches,
+  preparedDishes?: ReadonlyMap<string, PreparedMenuSource>,
 ) {
   const compatible = new Map<string, PlannerRecipe | null>();
   const rows = entries.map((entry): ResolvedRow => {
@@ -100,8 +102,23 @@ export function resolveMenuEntries(
   const batchServings = new Map<string, number>();
   const consumers = rows.filter(({ entry }) => entry.leftoverOf).sort((a, b) =>
     (dayOrder.get(a.entry.day)! - dayOrder.get(b.entry.day)!) || (mealOrder.get(a.entry.meal)! - mealOrder.get(b.entry.meal)!));
+  const preparedUsed = new Map<string, number>();
   for (const { entry } of consumers) {
     if (!entry.leftoverOf) continue;
+    const stored = preparedDishes?.get(entry.leftoverOf);
+    if (stored || entry.leftoverOf.startsWith(PREPARED_REF_PREFIX)) {
+      // Ready food from the fridge: no ingredients, no purchase, limited by the portions left and the user's dates.
+      const consumed = stored?.consumedEntryIds.has(entry.id) ?? false;
+      const total = (preparedUsed.get(entry.leftoverOf) ?? 0) + (consumed ? 0 : entry.servings);
+      const recipe = stored && (stored.catalogRecipe ? getCompatibleRecipe(stored.recipe, restrictions) : stored.recipe);
+      if (!stored || !recipe || (!consumed && (!stored.days.has(entry.day) || total > stored.available))) {
+        byId.set(entry.id, { entry, recipe: null, conflict: stored && !recipe ? 'restrictions' : 'leftover' });
+        continue;
+      }
+      preparedUsed.set(entry.leftoverOf, total);
+      byId.set(entry.id, { entry, recipe, conflict: null });
+      continue;
+    }
     const parent = byId.get(entry.leftoverOf);
     const serves = (batchServings.get(entry.leftoverOf) ?? parent?.entry.servings ?? 0) + entry.servings;
     const prepared = preparedBatches?.get(entry.leftoverOf);
@@ -463,7 +480,8 @@ export function fillEmptyMenuSlots(entries: MenuEntry[], options: AutoMenuOption
 }
 
 export function regenerateMenu(entries: MenuEntry[], options: AutoMenuOptions, day?: WeekDayId) {
-  const retained = new Set(entries.filter((entry) => entry.pinned ||
+  // Ready food from the fridge was planned by hand on purpose; regeneration never drops it.
+  const retained = new Set(entries.filter((entry) => entry.pinned || entry.leftoverOf?.startsWith(PREPARED_REF_PREFIX) ||
     options.preparedBatches?.get(entry.leftoverOf ?? entry.id)?.recipeId === entry.recipeId ||
     (day ? entry.day !== day : entry.source !== 'automatic'))
     .map(({ id }) => id));
