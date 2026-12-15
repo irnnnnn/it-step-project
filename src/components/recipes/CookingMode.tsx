@@ -8,6 +8,7 @@ import { useCart } from '@/src/context/CartContext';
 import { HOME_PANTRY_ITEMS } from '@/src/data/planner';
 import { Button } from '@/src/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/src/components/ui/dialog';
+import { AppliedSubstitutionNotes } from '@/src/components/recipes/AppliedSubstitutionNotes';
 import { useCookingScreenLock } from '@/src/components/recipes/useCookingScreenLock';
 import { useCriticalAction } from '@/src/components/account/criticalMessages';
 import {
@@ -344,6 +345,7 @@ export function CookingMode({
           <h2 id="cooking-steps-heading" ref={heading} tabIndex={-1} className="font-serif text-2xl font-semibold outline-none">
             {t('Усі кроки', 'All steps')}
           </h2>
+          <AppliedSubstitutionNotes recipe={recipe} className="mt-3" />
           <ol className="mt-3 space-y-2">
             {recipe.steps.map((item, position) => {
               const done = completed.includes(item.stepNumber);

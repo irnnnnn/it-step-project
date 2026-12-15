@@ -28,6 +28,7 @@ import { RecipeIngredientList } from '@/src/components/recipes/RecipeIngredientL
 import { MAX_SERVINGS } from '@/src/lib/domainValidation';
 import { CookingRecordForm } from '@/src/components/recipes/CookingRecordForm';
 import { IngredientSubstitutionDialog } from '@/src/components/recipes/IngredientSubstitutionDialog';
+import { AppliedSubstitutionNotes } from '@/src/components/recipes/AppliedSubstitutionNotes';
 import { ScheduleSubstitutedRecipe } from '@/src/components/menu/ScheduleSubstitutedRecipe';
 import { calculateGroceries } from '@/src/lib/groceryRequirements';
 import { getCompatibleRecipe } from '@/src/lib/recipeMatching';
@@ -393,7 +394,7 @@ function RecipeDetails({
                 </Button>
               </div>
 
-              {nutrition && totalNutrition ? <table className="mt-4 w-full border-t border-[#E3EAE4] dark:border-[#2A372D] text-xs tabular-nums sm:text-sm">
+              {nutrition && totalNutrition && recipe.ingredientVariant?.nutrition !== 'partial' ? <table className="mt-4 w-full border-t border-[#E3EAE4] dark:border-[#2A372D] text-xs tabular-nums sm:text-sm">
                 <caption className="caption-bottom pt-2 text-left text-xs font-normal text-[var(--text-secondary)]">
                   {t('Орієнтовна поживна цінність', 'Estimated nutrition')}
                 </caption>
@@ -413,17 +414,17 @@ function RecipeDetails({
                     </tr>
                   ))}
                 </tbody>
-              </table> : <p className="mt-4 text-xs text-muted-foreground">{t('Дані КБЖВ відсутні.', 'Nutrition information is unavailable.')}</p>}
+              </table> : <p className="mt-4 text-xs text-muted-foreground">{recipe.ingredientVariant?.nutrition === 'partial'
+                ? t('Після заміни КБЖВ недоступна: для частини продуктів немає перевірених даних.', 'Nutrition is unavailable after this substitution: verified data is missing for some products.')
+                : t('Дані КБЖВ відсутні.', 'Nutrition information is unavailable.')}</p>}
               {targets.length > 0 && <div className="mt-2 space-y-1">
                 <RecipeGoalContribution nutrition={localized.nutrition} targets={targets} showAmounts={false} />
                 <a href="/recipes?sort=nutrition" className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline">
                   {t('Переглянути страви за моїми цілями', 'Browse recipes by my nutrition targets')}
                 </a>
               </div>}
-              {recipe.ingredientVariant && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
-                {recipe.ingredientVariant.nutrition === 'partial'
-                  ? t('Для частини замін бракує даних КБЖУ.', 'Nutrition data is incomplete for some substitutions.')
-                  : t('КБЖУ з урахуванням замін. Значення орієнтовні.', 'Estimated nutrition includes your substitutions.')}
+              {recipe.ingredientVariant?.nutrition === 'estimated' && nutrition && <p className="mt-2 text-xs text-[#5C695F] dark:text-[#A9B8AC]">
+                {t('КБЖУ з урахуванням замін. Значення орієнтовні.', 'Estimated nutrition includes your substitutions.')}
               </p>}
             </motion.div>
           </div>
@@ -451,6 +452,7 @@ function RecipeDetails({
                 {t('Для цього рецепта поки немає перевірених замін.', 'There are currently no verified substitutions for this recipe.')}
               </p>}
               <RecipePriceBreakdown recipe={recipe} servings={servings} stock={priceStock} dated={currentPantry} store={selectedStore ?? SUPERMARKETS[0]} />
+              <AppliedSubstitutionNotes recipe={recipe} className="mt-3" />
               {recipe.ingredientVariant && <div className="mt-3 space-y-2 text-sm">
                 {entry && !useAttempt && <p role="status" className="text-xs text-[#487253] dark:text-[#9AC9A6]">{t('Список покупок враховує заміни.', 'Your shopping list includes these substitutions.')}</p>}
                 {scheduledRecipe && <Button type="button" variant="outline" size="sm" onClick={() => setScheduleOpen(true)}>
@@ -585,7 +587,7 @@ function RecipeDetails({
     {copyOpen && <PersonalRecipeEditor initial={copyCatalogRecipe(source as PlannerRecipe, localizeRecipe(source, language))}
       onClose={() => setCopyOpen(false)} onSaved={() => { setCopyOpen(false); setCopied(true); }} />}
     {substitutionIndex !== null && <IngredientSubstitutionDialog source={source} index={substitutionIndex} servings={servings}
-      choices={choices} scope={cooking || (!entry && isLiveAttempt) ? 'cooking' : entry ? 'menu' : 'recipe'} onApply={applySubstitution} onClose={() => setSubstitutionIndex(null)} />}
+      choices={choices} scope={cooking || (!entry && isLiveAttempt) ? 'cooking' : entry ? 'menu' : 'recipe'} menuEntryId={entry?.id} onApply={applySubstitution} onClose={() => setSubstitutionIndex(null)} />}
     {scheduleOpen && scheduledRecipe && <ScheduleSubstitutedRecipe recipe={scheduledRecipe} servings={servings} onClose={() => setScheduleOpen(false)} onSave={() => setScheduleOpen(false)} />}
   </>);
 }

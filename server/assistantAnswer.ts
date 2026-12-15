@@ -10,6 +10,9 @@ import { asksAboutPantry, asksForNewRecipe, asksForOnlyIngredients, proteinGroup
   requestedServings } from '@/src/lib/assistant/query';
 import { parseFoodRequest } from '@/src/lib/food/request';
 
+// These verified rules apply only to cold or serving uses. Without a recipe, a hot cooking request excludes them.
+const coldOnlyRules = new Set(['plain-greek-yogurt', 'greek-yogurt-for-mayonnaise', 'olive-oil-for-dressing']);
+
 export type Generate = (input: object, signal: AbortSignal) => Promise<unknown>;
 export type AnswerEvent = {
   outcome: 'provider_ok' | 'optional_field_rejected' | 'draft_rejected' | 'catalog_fallback' | 'partial_match_fallback' | 'no_catalog_match' |
@@ -122,6 +125,7 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
     steps: sourceSteps.length ? sourceSteps : undefined,
     substitutions: substitutions.map((rule) => ({
       from: name(rule.from), to: rule.name[language], ratio: rule.ratio, instructions: rule.instructions[language],
+      worksFor: rule.context[language], notFor: rule.notFor[language], ...(rule.safety ? { safety: rule.safety[language] } : {}),
     })),
     draftIngredients: draftIngredients.map((id) => ({ id, name: name(id) })),
   };
@@ -208,7 +212,7 @@ export async function answerAssistant(input: AssistantRequest, generate: Generat
   const recipeSwaps = source && intent === 'substitute' ? verifiedSubstitutions(source, finalRestrictions)
     .filter(({ rule }) => !specified.length || specified.includes(rule.from)) : [];
   const ingredientSwaps = !selected && intent === 'substitute' ? standaloneSubstitutions(specified, finalRestrictions)
-    .filter((rule) => rule.id !== 'plain-greek-yogurt' || !/(?:соус|тушку|кип'ят|кипят|горяч|гаряч|запі|запе|hot|bake|simmer|boil)/iu.test(message)) : [];
+    .filter((rule) => !coldOnlyRules.has(rule.id) || !/(?:соус|тушку|кип'ят|кипят|горяч|гаряч|запі|запе|hot|bake|simmer|boil)/iu.test(message)) : [];
   if (intent === 'substitute') {
     answer = recipeSwaps.length || ingredientSwaps.length
       ? copy('Ось перевірений варіант заміни й умови, за яких він підходить.', 'Here is a verified substitution and when it works.')
