@@ -15,13 +15,17 @@ const draft = obj({
   steps: array(string, 10),
 }, ['title', 'description', 'servings', 'minutes', 'appliances', 'ingredients', 'steps']);
 
+const restrictionsSchema = obj({ selectedAllergens: array(string, 12), avoidedIngredients: array(string, 24),
+  selectedDiet: string, selectedDislikes: array(string, 14), selectedAppliances: array(appliance, appliance.enum.length) });
+const planParameters = obj({ days: integer, meals: array(string, 4), adults: integer, children: integer, servings: integer, budget: integer,
+  maxMinutes: integer });
+
 const schema = obj({
   answer: string,
   recipeIds: array(string, MAX_RECIPE_CARDS),
   sections: array(obj({ title: string, items: array(string, 6) }, ['title', 'items']), 3),
-  restrictions: obj({ selectedAllergens: array(string, 12), avoidedIngredients: array(string, 24),
-    selectedDiet: string, selectedDislikes: array(string, 14), selectedAppliances: array(appliance, appliance.enum.length) }),
-  plan: obj({ days: integer, meals: array(string, 4), adults: integer, children: integer, servings: integer, budget: integer, maxMinutes: integer }),
+  restrictions: restrictionsSchema,
+  plan: planParameters,
   generatedRecipes: array(draft, MAX_GENERATED_RECIPES),
 }, ['answer', 'recipeIds']);
 
@@ -56,23 +60,90 @@ in the ingredient list and avoid repeating them in steps. Fully cook meat, fish 
 preservation, raw poultry, or foraging. Exact prices and nutrition are calculated only by the app when it has data.
 Report tool limitations and uncertainty where needed. Return only the JSON requested by the schema.`;
 
-export function createGeminiModel(key: string, model: string) {
-  const ai = new GoogleGenAI({ apiKey: key, httpOptions: { retryOptions: { attempts: 1 } } });
-  return async function generate(input: object, signal: AbortSignal) {
-    const text = JSON.stringify(input);
-    if (Buffer.byteLength(text) > MAX_MODEL_BYTES) throw new Error('context-limit');
-    const response = await ai.models.generateContent({
-      model,
-      contents: [{ role: 'user', parts: [{ text }] }],
-      config: { systemInstruction: instructions, responseMimeType: 'application/json', responseJsonSchema: schema,
-        maxOutputTokens: 2300, temperature: 0.3, abortSignal: signal,
-        ...(model === 'gemini-3.1-flash-lite' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}) },
-    });
-    if (!response.text && (response.promptFeedback?.blockReason ||
-        response.candidates?.some(({ finishReason }) => finishReason === 'SAFETY'))) throw new Error('provider-blocked');
-    return JSON.parse(response.text ?? '');
+// Planning only translates the request into parameters: Smakota builds the menu, prices and shopping itself. Its
+// own smaller schema and output budget keep the call short and leave out drafts and sections it never uses.
+const planSchema = obj({
+  answer: string,
+  restrictions: restrictionsSchema,
+  plan: planParameters,
+}, ['answer']);
+
+/** Used only after Gemini rejects the schema request with 400 INVALID_ARGUMENT: the same fields described in words. */
+const plainJsonShape = `Return one JSON object and no other text. Required: "answer" (string), "recipeIds" (array of candidate IDs).
+Optional: "sections" ([{"title": string, "items": [string]}], up to 3), "restrictions" ({"selectedAllergens", "avoidedIngredients",
+"selectedDislikes", "selectedAppliances": arrays of IDs, "selectedDiet": ID}), "plan" ({"days", "adults", "children", "servings",
+"budget", "maxMinutes": integers, "meals": array of meal IDs}), "generatedRecipes" (up to ${MAX_GENERATED_RECIPES} objects with
+"title", "description", "servings", "minutes", "appliances", "ingredients": [{"id", "quantity", "unit": g|ml|piece|tbsp|tsp}], "steps").`;
+
+export type AssistantAttempt = 'schema' | 'plain-json';
+export type ModelTrace = {
+  /** Sent before each request: which attempt, how large the request is and how many output tokens it may use. */
+  onRequest?: (facts: { attempt: AssistantAttempt; requestBytes: number; maxOutputTokens: number; schema: 'full' | 'plan' | 'none' }) => void;
+  /** Gemini answered: the size of its text, the finish reason and the token counts it reported. Never the text. */
+  onResponse?: (facts: { attempt: AssistantAttempt; responseBytes: number; finishReason?: string; outputTokens?: number;
+    promptTokens?: number; thoughtTokens?: number }) => void;
+  /** The schema request was rejected with INVALID_ARGUMENT and one plain JSON request follows. */
+  onFallback?: (error: unknown) => void;
+};
+export type AssistantGenerate = (input: object, signal: AbortSignal, trace?: ModelTrace) => Promise<unknown>;
+
+export const assistantMaxOutputTokens = { full: 2300, plan: 700 } as const;
+
+/** Builds the exact generateContent parameters. Exported so tests can check the HTTP body without a network. */
+export function assistantRequest(model: string, input: object, attempt: AssistantAttempt, signal?: AbortSignal) {
+  const text = JSON.stringify(input);
+  const plan = (input as { intent?: unknown }).intent === 'plan';
+  return {
+    model,
+    contents: [{ role: 'user', parts: [{ text }] }],
+    config: {
+      systemInstruction: attempt === 'schema' ? instructions : instructions + '\n' + plainJsonShape,
+      responseMimeType: 'application/json',
+      ...(attempt === 'schema' ? { responseJsonSchema: plan ? planSchema : schema } : {}),
+      maxOutputTokens: plan ? assistantMaxOutputTokens.plan : assistantMaxOutputTokens.full, temperature: 0.3,
+      // Minimal thinking keeps chat fast. Only for the model it is known to work with; the plain JSON retry leaves it out.
+      ...(attempt === 'schema' && model === 'gemini-3.1-flash-lite' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
+      ...(signal ? { abortSignal: signal } : {}),
+    },
   };
 }
 
-/** The assistant's response schema, exported for the schema keyword regression test. */
-export { schema as assistantSchemaForTests };
+const invalidArgument = (error: unknown) => (error as { status?: unknown } | null)?.status === 400;
+
+export function createGeminiModel(key: string, model: string): AssistantGenerate {
+  const ai = new GoogleGenAI({ apiKey: key, httpOptions: { retryOptions: { attempts: 1 } } });
+  async function call(input: object, attempt: AssistantAttempt, signal: AbortSignal, trace: ModelTrace) {
+    const request = assistantRequest(model, input, attempt, signal);
+    const requestBytes = Buffer.byteLength(request.contents[0].parts[0].text);
+    if (requestBytes > MAX_MODEL_BYTES) throw new Error('context-limit');
+    trace.onRequest?.({ attempt, requestBytes, maxOutputTokens: request.config.maxOutputTokens,
+      schema: attempt === 'plain-json' ? 'none' : (input as { intent?: unknown }).intent === 'plan' ? 'plan' : 'full' });
+    const response = await ai.models.generateContent(request);
+    const finishReason = response.candidates?.[0]?.finishReason;
+    const usage = response.usageMetadata;
+    trace.onResponse?.({ attempt, responseBytes: Buffer.byteLength(response.text ?? ''),
+      ...(typeof finishReason === 'string' && { finishReason }),
+      ...(typeof usage?.candidatesTokenCount === 'number' && { outputTokens: usage.candidatesTokenCount }),
+      ...(typeof usage?.promptTokenCount === 'number' && { promptTokens: usage.promptTokenCount }),
+      ...(typeof usage?.thoughtsTokenCount === 'number' && { thoughtTokens: usage.thoughtsTokenCount }) });
+    if (!response.text && (response.promptFeedback?.blockReason ||
+        response.candidates?.some(({ finishReason: reason }) => reason === 'SAFETY'))) throw new Error('provider-blocked');
+    if (finishReason === 'MAX_TOKENS') throw new Error('max-tokens');
+    const text = (response.text ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+    return JSON.parse(text);
+  }
+  return async function generate(input, signal, trace = {}) {
+    try {
+      return await call(input, 'schema', signal, trace);
+    } catch (error) {
+      // A 400 is rejected before generation and is not billed. Exactly one plain JSON request follows, within the
+      // same quota lease and deadline; any other failure is reported as is, without a retry.
+      if (!invalidArgument(error) || signal.aborted) throw error;
+      trace.onFallback?.(error);
+      return await call(input, 'plain-json', signal, trace);
+    }
+  };
+}
+
+/** The assistant's response schemas, exported for the schema keyword regression tests. */
+export { schema as assistantSchemaForTests, planSchema as assistantPlanSchemaForTests };

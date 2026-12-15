@@ -52,6 +52,7 @@ assert.equal(html.includes('AssistantPage-'), false);
 
 let count = 0;
 let simulatedFailures = 0;
+let simulatedOverloads = 0;
 const assistantEnv = {
   NODE_ENV: 'development', ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0', ASSISTANT_AUTH_EMULATOR: '1',
   VITE_FIREBASE_API_KEY: apiKey, VITE_FIREBASE_PROJECT_ID: 'demo-smakota',
@@ -70,6 +71,11 @@ const { app } = createAssistantApp(assistantEnv, { quota, generate: async (input
     signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
   });
   if (input.request.includes('simulate failure') && simulatedFailures++ === 0) throw new Error('private provider failure');
+  // Gemini overloaded once: the SDK error carries the HTTP status and the Google status word.
+  if (input.request.includes('simulate overload') && simulatedOverloads++ === 0) {
+    throw Object.assign(new Error(JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'The model is overloaded.' } })), { status: 503 });
+  }
+  if (input.request.includes('simulate overload')) return { answer: 'Після перевантаження: тушкуй під кришкою.', recipeIds: [] };
   if (input.request.includes('simulate failure')) return {
     answer: 'Якщо овочі підсихають, додай трохи води.',
     sections: [{ title: 'Тушкування', items: ['Зменш вогонь.', 'Накрий сковорідку кришкою.'] }],
@@ -324,10 +330,21 @@ async function runUi(engine, mobile, email, otherEmail) {
 
     await page.goto(origin + '/assistant');
     await send('simulate failure');
-    await expect(page.getByRole('alert').getByText('Помічник не відповів. Спробуй ще раз.')).toBeVisible();
+    // A temporary server error has its own message and the request code that matches X-Request-Id in the logs.
+    await expect(page.getByRole('alert').getByText('Тимчасова помилка сервера помічника. Спробуй ще раз.')).toBeVisible();
+    await expect(page.getByRole('alert').getByText('Код запиту:')).toBeVisible();
+    await expect(page.getByRole('alert').locator('code')).toHaveText(/^[0-9a-f]{12}$/);
     await button(page, 'Повторити').click();
     await expect(page.getByRole('heading', { name: 'Тушкування' })).toBeVisible();
     await expect(page.getByText('Накрий сковорідку кришкою.')).toBeVisible();
+    // Gemini overloaded: a distinct message, the request code, and a retry that replaces the failed turn instead of duplicating it.
+    await send('simulate overload');
+    await expect(page.getByRole('alert').getByText('Сервіс Gemini зараз недоступний або перевантажений', { exact: false })).toBeVisible();
+    await expect(page.getByRole('alert').locator('code')).toHaveText(/^[0-9a-f]{12}$/);
+    await button(page, 'Повторити').click();
+    await expect(page.getByText('Після перевантаження: тушкуй під кришкою.')).toBeVisible();
+    await expect(page.getByText('simulate overload', { exact: true })).toHaveCount(1);
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await context.setOffline(true);
     await page.getByRole('textbox', { name: 'Твоє запитання' }).fill('offline prompt');
     await button(page, 'Надіслати').click();

@@ -1,6 +1,6 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { MAX_REQUEST_BYTES, readRequest, type AssistantRequest } from '@/src/lib/assistant/contract';
+import { MAX_REQUEST_BYTES, readRequest, replyDrafts, type AssistantRequest } from '@/src/lib/assistant/contract';
 import { inferIntent } from '@/src/lib/assistant/food';
 import { answerAssistant, type AnswerEvent, type Generate } from './assistantAnswer';
 export { answerAssistant } from './assistantAnswer';
@@ -8,6 +8,8 @@ import { createFirebaseVerifier } from './assistantAuth';
 import { readAssistantConfig } from './assistantConfig';
 import { logAssistantDiagnostic, runAssistantDiagnostics } from './assistantDiagnostics';
 import { createGeminiModel } from './assistantModel';
+import { assistantStageTimer, classifyAssistantFailure, upstreamFacts, type AssistantClientError, type AssistantCode,
+  type AssistantStageEvent, type StageExtra } from './assistantStages';
 import { productionSecurityHeaders } from './securityHeaders';
 import { generationTimeout, quotaOwner, type AssistantQuota, type QuotaDecision, type QuotaLimits } from './assistantQuotaPolicy';
 import { createGeminiPhotoModel, photoGenerationTimeout, type RecognizePhotos } from './pantryPhotoModel';
@@ -31,6 +33,13 @@ function quotaBackend(env: NodeJS.ProcessEnv, limits: QuotaLimits): Promise<Assi
   }).catch(() => undefined);
 }
 
+function withDeadline<T>(pending: Promise<T>, ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([pending, new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('quota-timeout')), ms);
+  })]).finally(() => clearTimeout(timer));
+}
+
 async function acquireBeforeDeadline(quota: AssistantQuota, uid: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const pending = Promise.resolve().then(() => quota.acquire(uid));
@@ -51,7 +60,7 @@ async function acquireBeforeDeadline(quota: AssistantQuota, uid: string) {
 
 type RequestOutcome = { outcome: 'provider_error' | 'provider_quota' | 'provider_blocked' | 'context_limit' |
   'invalid_response' | 'timeout' | 'cancelled' |
-  'request_quota' | 'cooldown' | 'quota_unavailable' };
+  'request_quota' | 'cooldown' | 'quota_unavailable'; code?: AssistantCode; upstreamStatus?: number };
 type PhotoOutcome = { outcome: RequestOutcome['outcome'] | 'ok' | 'replayed' | 'auth' | 'auth_service' | 'disabled' | 'input';
   code: PhotoCode; items?: number };
 export type PhotoEvent = { event: 'pantry_photo_request'; provider: 'gemini' | 'fixture'; requestId: string; durationMs: number;
@@ -69,10 +78,11 @@ function outcomeFor(code: PhotoCode): PhotoOutcome['outcome'] {
   }
 }
 type Dependencies = { verify?: Verify; generate?: Generate; quota?: AssistantQuota; recognize?: RecognizePhotos;
-  log?: (event: { event: 'assistant_request'; provider: 'gemini' | 'fixture'; durationMs: number;
+  log?: (event: { event: 'assistant_request'; provider: 'gemini' | 'fixture'; requestId: string; durationMs: number;
     intent: AssistantRequest['intent'] } & (AnswerEvent | RequestOutcome)) => void;
+  logStage?: (event: AssistantStageEvent) => void;
   logPhoto?: (event: PhotoEvent) => void; logPhotoStage?: (event: PhotoStageEvent) => void;
-  /** Tests only: a shorter model deadline. */ photoTimeoutMs?: number };
+  /** Tests only: a shorter model deadline. */ photoTimeoutMs?: number; assistantTimeoutMs?: number };
 
 /** Results kept for a short time so a retried or repeated request with the same id never calls the model again. */
 const replayTtl = 15 * 60_000;
@@ -89,17 +99,51 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     next();
   });
-  router.post('/assistant', express.json({ limit: MAX_REQUEST_BYTES, strict: true, inflate: false }), async (req, res) => {
-    if (req.get('sec-fetch-site') === 'cross-site') return res.status(403).json({ error: 'auth' });
-    if (!verify || !generate || !quota) return res.status(503).json({ error: 'disabled' });
+  const assistantTimeoutMs = overrides.assistantTimeoutMs ?? generationTimeout;
+  const emitAssistantStage = (event: AssistantStageEvent) => {
+    if (overrides.logStage) overrides.logStage(event);
+    else if (!overrides.generate) console.info(JSON.stringify(event));
+  };
+  router.post('/assistant', (_req, res, next) => {
+    // Assigned before the body is parsed, so every line of the request, even a rejected body, carries the same id.
+    res.locals.assistantRequestId = newRequestId();
+    res.set('X-Request-Id', res.locals.assistantRequestId);
+    next();
+  }, express.json({ limit: MAX_REQUEST_BYTES, strict: true, inflate: false }), async (req, res) => {
+    const requestId: string = res.locals.assistantRequestId;
+    const modelName = overrides.generate ? 'fixture' : model;
+    const stage = assistantStageTimer(requestId, emitAssistantStage);
+    const fail = (status: number, error: AssistantClientError) => res.status(status).json({ error, requestId });
+    if (req.get('sec-fetch-site') === 'cross-site') {
+      stage('auth', 'error', 'cross_site');
+      return fail(403, 'auth');
+    }
+    if (!verify || !generate || !quota) {
+      stage('auth', 'error', 'route_disabled');
+      return fail(503, 'disabled');
+    }
     const token = /^Bearer ([A-Za-z0-9._-]{20,8192})$/.exec(req.get('authorization') ?? '')?.[1];
-    if (!token) return res.status(401).json({ error: 'auth' });
+    if (!token) {
+      stage('auth', 'error', 'auth_missing');
+      return fail(401, 'auth');
+    }
     let input: AssistantRequest;
-    try { input = readRequest(req.body); } catch { return res.status(400).json({ error: 'input' }); }
+    try { input = readRequest(req.body); } catch {
+      stage('input', 'error', 'input_invalid');
+      return fail(400, 'input');
+    }
+    stage('input', 'ok', 'ok', { intent: input.intent, requestBytes: Number(req.get('content-length')) || undefined });
 
     let uid: string | null;
-    try { uid = await verify(token); } catch { return res.status(503).json({ error: 'unavailable' }); }
-    if (!uid) return res.status(401).json({ error: 'auth' });
+    try { uid = await verify(token); } catch {
+      stage('auth', 'error', 'auth_service_unavailable');
+      return res.destroyed ? undefined : fail(503, 'auth-service');
+    }
+    if (!uid) {
+      stage('auth', 'error', 'auth_rejected');
+      return fail(401, 'auth');
+    }
+    stage('auth', 'ok', 'ok');
     const redact = (text: string) => text.replaceAll(token, '[removed]').replaceAll(uid, '[removed]')
       .replace(/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+/gi, '[email]')
       .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/g, '[token]');
@@ -108,51 +152,58 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
     if (res.destroyed) return;
     const started = performance.now();
     if (input.intent === 'ideas') input.intent = inferIntent(input.message);
-    const report = (stage: AnswerEvent | RequestOutcome) => {
+    const report = (outcome: AnswerEvent | RequestOutcome) => {
       const event = { event: 'assistant_request' as const, provider: overrides.generate ? 'fixture' as const : 'gemini' as const,
-        durationMs: Math.round(performance.now() - started), intent: input.intent, ...stage };
+        requestId, durationMs: Math.round(performance.now() - started), intent: input.intent, ...outcome };
       if (overrides.log) overrides.log(event);
       else if (!overrides.generate) console.info(JSON.stringify(event));
     };
     let lease: QuotaDecision;
     try {
-      const backend = await quota;
+      // Opening the quota store (first request on a new instance) and the reservation share one deadline.
+      const backend = await withDeadline(quota, quotaTimeout);
       if (!backend) {
+        stage('quota', 'error', 'quota_backend_missing');
         report({ outcome: 'quota_unavailable' });
-        return res.status(503).json({ error: 'disabled' });
+        return fail(503, 'config');
       }
       lease = await acquireBeforeDeadline(backend, uid);
-    } catch {
+    } catch (error) {
+      const timedOut = error instanceof Error && error.message === 'quota-timeout';
+      stage('quota', 'error', timedOut ? 'quota_timeout' : 'quota_backend_error', timedOut ? { timeout: true } : {});
       report({ outcome: 'quota_unavailable' });
-      if (!res.destroyed) return res.status(503).json({ error: 'unavailable' });
-      return;
+      return res.destroyed ? undefined : fail(503, 'quota-service');
     }
     if (res.destroyed) return;
     if (lease.error) {
+      stage('quota', 'error', lease.error === 'quota' ? 'quota_daily' : 'quota_rate');
       report({ outcome: lease.error === 'quota' ? 'request_quota' : 'cooldown' });
-      return res.status(429).json({ error: lease.error });
+      return fail(429, lease.error);
     }
-    if (Date.now() + generationTimeout >= lease.expiresAt) {
+    if (Date.now() + assistantTimeoutMs >= lease.expiresAt) {
+      stage('quota', 'error', 'quota_lease_short');
       report({ outcome: 'quota_unavailable' });
-      return res.status(503).json({ error: 'unavailable' });
+      return fail(503, 'quota-service');
     }
+    stage('quota', 'ok', 'ok');
     const disconnect = new AbortController();
-    res.once('close', () => disconnect.abort());
-    const signal = AbortSignal.any([disconnect.signal, AbortSignal.timeout(generationTimeout)]);
+    res.once('close', () => { if (!res.writableFinished) disconnect.abort(); });
+    const deadline = AbortSignal.timeout(assistantTimeoutMs);
+    const signal = AbortSignal.any([disconnect.signal, deadline]);
+    const facts: StageExtra = { model: modelName, intent: input.intent };
     try {
-      const data = await answerAssistant(input, generate, signal, report);
+      const data = await answerAssistant(input, generate, signal, report, { stage, facts });
+      stage('result', 'ok', 'ok', { catalog: data.recipeIds.length, drafts: replyDrafts(data).length });
       if (!res.destroyed) res.json(data);
     } catch (error) {
-      const status = (error as { status?: number } | undefined)?.status;
-      const reason = error instanceof Error ? error.message : undefined;
-      const invalid = error instanceof SyntaxError || reason === 'invalid';
-      report({ outcome: res.destroyed ? 'cancelled' : signal.aborted ? 'timeout' : status === 429 ? 'provider_quota'
-        : invalid ? 'invalid_response' : reason === 'provider-blocked' ? 'provider_blocked'
-          : reason === 'context-limit' ? 'context_limit' : 'provider_error' });
+      const failure = classifyAssistantFailure(error, { timedOut: deadline.aborted, disconnected: disconnect.signal.aborted && !deadline.aborted });
+      stage(failure.stage, 'error', failure.code, { ...facts, ...upstreamFacts(failure) });
+      const outcome: RequestOutcome['outcome'] = failure.code === 'cancelled' ? 'cancelled' : failure.code === 'gemini_timeout' ? 'timeout'
+        : failure.code === 'gemini_quota' ? 'provider_quota' : failure.code === 'gemini_blocked' ? 'provider_blocked'
+          : failure.code === 'context_limit' ? 'context_limit' : failure.stage !== 'model' ? 'invalid_response' : 'provider_error';
+      report({ outcome, code: failure.code, ...(failure.upstreamStatus && { upstreamStatus: failure.upstreamStatus }) });
       if (res.destroyed) return;
-      res.status(status === 429 ? 429 : invalid ? 502 : 503).json({
-        error: status === 429 ? 'provider-quota' : invalid ? 'response' : 'unavailable',
-      });
+      fail(failure.httpStatus === 499 ? 503 : failure.httpStatus, failure.error);
     } finally {
       // Keep the lease through its deadline when the upstream outcome is unknown after cancellation.
       if (!signal.aborted) { try { await lease.release(); } catch { /* Deadline remains enforced. */ } }
@@ -341,6 +392,10 @@ export function createAssistantRouter(env = process.env, overrides: Dependencies
         requestId: res.locals.photoRequestId, durationMs: 0, photos: 0, outcome: 'input', code };
       if (overrides.logPhoto) overrides.logPhoto(event);
       else if (!overrides.recognize) console.info(JSON.stringify(event));
+    }
+    if (req.path === '/assistant' && typeof res.locals.assistantRequestId === 'string') {
+      assistantStageTimer(res.locals.assistantRequestId, emitAssistantStage)('input', 'error', 'input_invalid');
+      return res.status(large ? 413 : 400).json({ error: 'input', requestId: res.locals.assistantRequestId });
     }
     res.status(large ? 413 : 400).json({ error: 'input' });
   });
