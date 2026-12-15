@@ -747,7 +747,9 @@ test('the HTTP route selects Firestore and cannot reset usage by changing body i
     assert.equal(accepted.status, 200, await accepted.clone().text());
     const rejected = await send('signed-test-identity-eeee', 'new-body-identity');
     assert.equal(rejected.status, 429);
-    assert.deepEqual(await rejected.json(), { error: 'quota' });
+    // Only the error word and the request id (equal to X-Request-Id) are returned.
+    assert.deepEqual(await rejected.json(), { error: 'quota', requestId: rejected.headers.get('x-request-id') });
+    assert.match(rejected.headers.get('x-request-id') ?? '', /^[0-9a-f]{12}$/);
     assert.equal(modelCalls, 1);
   } finally { await new Promise((resolve) => server.close(resolve)); close(); }
 });

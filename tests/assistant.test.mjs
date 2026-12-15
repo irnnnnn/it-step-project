@@ -146,6 +146,16 @@ test('five requested dinners keep distinct days and show full, empty and partial
   assert.ok(occupied.added.every(({ day }) => day !== 'mon'));
 });
 
+/** Every assistant error carries the request id from X-Request-Id, so the user can quote it; nothing else is added. */
+async function errorBody(response) {
+  const body = await response.json();
+  const header = response.headers.get('x-request-id');
+  assert.match(header ?? '', /^[0-9a-f]{12}$/);
+  assert.deepEqual(Object.keys(body).sort(), ['error', 'requestId']);
+  assert.equal(body.requestId, header);
+  return { error: body.error };
+}
+
 test('endpoint checks authorization, hides sensitive text and handles malformed replies, quota and oversized requests', async () => {
   let remaining = 3;
   const quota = {
@@ -181,9 +191,9 @@ test('endpoint checks authorization, hides sensitive text and handles malformed 
     const response = await post({ ...idea, message: 'Ideas specific-private-uid a@example.test ' + knownToken }, knownToken);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await (await post({ ...idea, message: 'invalid' }, knownToken)).json(), { error: 'response' });
-    assert.deepEqual(await (await post({ ...idea, message: 'provider quota' }, knownToken)).json(), { error: 'provider-quota' });
-    assert.deepEqual(await (await post(idea, knownToken)).json(), { error: 'quota' });
+    assert.deepEqual(await errorBody(await post({ ...idea, message: 'invalid' }, knownToken)), { error: 'response' });
+    assert.deepEqual(await errorBody(await post({ ...idea, message: 'provider quota' }, knownToken)), { error: 'provider-quota' });
+    assert.deepEqual(await errorBody(await post(idea, knownToken)), { error: 'quota' });
     assert.equal(modelRequests, 3);
   } finally { await new Promise((resolve) => server.close(resolve)); quota.close(); }
 });
@@ -215,9 +225,10 @@ test('assistant uses conservative default limits and fails closed on authorizati
       ASSISTANT_RUN_DIAGNOSTICS: '0' }, dependencies: { verify, generate, quota: broken }, error: 'disabled' },
     { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0', ASSISTANT_USER_DAILY: '0' },
       dependencies: { verify, generate, quota: broken }, error: 'disabled' },
-    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0' }, dependencies: { verify, generate, quota: broken }, error: 'unavailable' },
+    // A failing quota store and a lease too short for the model deadline are named as quota service problems.
+    { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0' }, dependencies: { verify, generate, quota: broken }, error: 'quota-service' },
     { env: { ASSISTANT_ENABLED: '1', ASSISTANT_RUN_DIAGNOSTICS: '0' }, dependencies: { verify, generate,
-      quota: { acquire: () => ({ expiresAt: Date.now() + 500, release() {} }), close() {} } }, error: 'unavailable' },
+      quota: { acquire: () => ({ expiresAt: Date.now() + 500, release() {} }), close() {} } }, error: 'quota-service' },
   ];
   for (const item of config) {
     const { app, close } = createAssistantApp(item.env, item.dependencies);
@@ -229,7 +240,7 @@ test('assistant uses conservative default limits and fails closed on authorizati
         body: JSON.stringify(idea),
       });
       assert.equal(response.status, 503);
-      assert.deepEqual(await response.json(), { error: item.error });
+      assert.deepEqual(await errorBody(response), { error: item.error });
     } finally { await new Promise((resolve) => server.close(resolve)); close(); }
   }
   assert.equal(generated, 0);

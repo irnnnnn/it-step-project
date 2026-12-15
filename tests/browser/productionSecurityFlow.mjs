@@ -79,7 +79,10 @@ try {
   assert.equal(api.status, 503);
   assert.equal(api.headers.get('cache-control'), 'no-store');
   assert.equal(api.headers.get('access-control-allow-origin'), null);
-  assert.deepEqual(await api.json(), { error: 'disabled' });
+  // The body adds only the request id, which matches X-Request-Id; nothing about the server configuration leaks.
+  const requestId = api.headers.get('x-request-id');
+  assert.match(requestId ?? '', /^[0-9a-f]{12}$/);
+  assert.deepEqual(await api.json(), { error: 'disabled', requestId });
 
   for (const engine of process.env.SMAKOTA_TEST_WEBKIT === '1' ? [chromium, webkit] : [chromium]) {
     const browser = await engine.launch(engine === chromium ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});

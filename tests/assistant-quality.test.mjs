@@ -240,15 +240,23 @@ test('rejects unsafe optional fields independently and emits events without priv
     const usable = await send();
     assert.equal(usable.status, 200);
     assert.equal(replyDrafts(readReply(await usable.json())).length, 1);
-    assert.deepEqual(await (await send()).json(), { error: 'unavailable' });
-    assert.deepEqual(await (await send()).json(), { error: 'provider-quota' });
-    assert.deepEqual(await (await send()).json(), { error: 'quota' });
+    // Error bodies add only the request id, which matches the X-Request-Id header.
+    const error = async (response) => {
+      const { requestId, ...rest } = await response.json();
+      assert.equal(requestId, response.headers.get('x-request-id'));
+      assert.match(requestId, /^[0-9a-f]{12}$/);
+      return rest;
+    };
+    assert.deepEqual(await error(await send()), { error: 'unavailable' });
+    assert.deepEqual(await error(await send()), { error: 'provider-quota' });
+    assert.deepEqual(await error(await send()), { error: 'quota' });
     assert.equal(requests, 3);
     assert.deepEqual(events.map(({ outcome }) => outcome), [
       'provider_ok', 'optional_field_rejected', 'optional_field_rejected', 'no_catalog_match', 'reply',
       'provider_error', 'provider_quota', 'request_quota',
     ]);
-    assert.ok(events.every((event) => event.event === 'assistant_request' && event.provider === 'fixture' && event.durationMs >= 0));
+    assert.ok(events.every((event) => event.event === 'assistant_request' && event.provider === 'fixture' && event.durationMs >= 0 &&
+      /^[0-9a-f]{12}$/.test(event.requestId)));
     assert.doesNotMatch(JSON.stringify(events), /private-|secret prompt marker/u);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });

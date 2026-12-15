@@ -34,10 +34,17 @@ const errorMessages: Record<string, [string, string]> = {
   offline: ['Немає підключення до інтернету.', 'There is no internet connection.'],
   rate: ['Зачекай, поки завершиться попередній запит, і спробуй знову за хвилину.', 'Let the previous request finish and try again in a minute.'],
   quota: ['Денний ліміт запитів вичерпано. Спробуй знову завтра.', 'The daily request limit has been reached. Try again tomorrow.'],
-  'provider-quota': ['Ліміт помічника тимчасово вичерпано.', 'The assistant temporarily reached its usage limit.'],
+  'provider-quota': ['Ліміт Gemini для помічника тимчасово вичерпано. Спробуй трохи пізніше.', 'The assistant’s Gemini limit is temporarily used up. Try again a little later.'],
+  'provider-unavailable': ['Сервіс Gemini зараз недоступний або перевантажений. Спробуй ще раз за хвилину.', 'Gemini is unavailable or overloaded right now. Try again in a minute.'],
+  model: ['Gemini не прийняв запит помічника. Це помилка налаштування, а не твого повідомлення — повідом код запиту власниці застосунку.', 'Gemini did not accept the assistant’s request. This is a setup problem, not your message — share the request code with the app owner.'],
+  timeout: ['Помічник не встиг відповісти вчасно. Спробуй ще раз або спрости запит.', 'The assistant did not answer in time. Try again or simplify the request.'],
   response: ['Помічник повернув відповідь, яку не вдалося перевірити.', 'The assistant returned a response that could not be checked.'],
+  blocked: ['Gemini відмовився відповідати на цей запит. Переформулюй його.', 'Gemini declined to answer this request. Rephrase it.'],
+  'auth-service': ['Не вдалося перевірити вхід: сервіс авторизації тимчасово недоступний. Спробуй ще раз.', 'Sign-in could not be checked: the authentication service is temporarily unavailable. Try again.'],
+  'quota-service': ['Сервіс обліку запитів тимчасово недоступний. Спробуй ще раз за хвилину.', 'The request limit service is temporarily unavailable. Try again in a minute.'],
+  config: ['Помічник налаштований не повністю. Повідом код запиту власниці застосунку.', 'The assistant is not fully configured. Share the request code with the app owner.'],
   input: ['Скороти повідомлення і повтори спробу.', 'Shorten the message and try again.'],
-  unavailable: ['Помічник не відповів. Спробуй ще раз.', 'The assistant did not respond. Try again.'],
+  unavailable: ['Тимчасова помилка сервера помічника. Спробуй ще раз.', 'A temporary assistant server error. Try again.'],
 };
 
 function newConversation(): Conversation {
@@ -80,6 +87,8 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // The server's request id for the failed request, shown so the owner can find it in Cloud Run Logs.
+  const [errorCode, setErrorCode] = useState<string>();
   const [rename, setRename] = useState(false);
   const [confirmHistory, setConfirmHistory] = useState<'disable' | 'clear' | 'delete'>();
   const [savedFeedback, setSavedFeedback] = useState(false);
@@ -144,7 +153,7 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
       await persist({ ...chat, title: chat.title || message.slice(0, 80), messages: [...before, row].slice(-24) });
       return;
     }
-    if (!navigator.onLine) { setError('offline'); return; }
+    if (!navigator.onLine) { setErrorCode(undefined); setError('offline'); return; }
     const row: ConversationMessage = { text: message, intent, recipeId, personalized: consent };
     const next = { ...chat, title: chat.title || message.slice(0, 80), messages: [...before, row].slice(-24) };
     const controller = new AbortController();
@@ -152,6 +161,7 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
     retryPrompt.current = { text: message, replaceLast: true };
     setBusy(true);
     setError(undefined);
+    setErrorCode(undefined);
     setInput('');
     void persist(next);
 
@@ -180,6 +190,7 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
         fatG: profile.goals.fatG, carbsG: profile.goals.carbsG } } : {}),
     } : undefined;
     // A locally personalized rank can implicitly reveal a preference. Without consent, retrieval is server-side and generic.
+    const clientDeadline = AbortSignal.timeout(39_000);
     try {
       const idToken = await token();
       if (controller.signal.aborted) return;
@@ -187,18 +198,28 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
         method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + idToken },
         body: JSON.stringify({ message, intent, language, history: recent, recipeId,
           candidates: consent ? candidates : [], context }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(39_000)]),
+        // Longer than the server's own budget (quota 3 s + model 30 s), so the server's precise error arrives first.
+        signal: AbortSignal.any([controller.signal, clientDeadline]),
       });
       const data = await response.json().catch(() => null);
       if (running.current !== controller || controller.signal.aborted) return;
-      if (!response.ok) { setError(data?.error ?? (response.status === 404 ? 'disabled' : 'unavailable')); return; }
+      const code = response.headers.get('x-request-id') ?? (typeof data?.requestId === 'string' ? data.requestId : null);
+      setErrorCode(code && /^[0-9a-f]{12}$/.test(code) ? code : undefined);
+      if (!response.ok) {
+        const known = typeof data?.error === 'string' && data.error in errorMessages ? data.error : undefined;
+        setError(known ?? (response.status === 404 ? 'disabled' : response.status === 429 ? 'rate' : response.status === 504 ? 'timeout' : 'unavailable'));
+        return;
+      }
       if (!data) { setError('disabled'); return; }
       let reply;
       try { reply = readReply(data); } catch { setError('response'); return; }
       setSelected({});
       await persist({ ...next, messages: [...before, { ...row, reply }].slice(-24) });
     } catch {
-      if (!controller.signal.aborted && running.current === controller) setError(navigator.onLine ? 'unavailable' : 'offline');
+      if (!controller.signal.aborted && running.current === controller) {
+        setErrorCode(undefined);
+        setError(!navigator.onLine ? 'offline' : clientDeadline.aborted ? 'timeout' : 'unavailable');
+      }
     } finally {
       if (running.current === controller) {
         running.current = null;
@@ -335,8 +356,10 @@ function AssistantChat({ token, onNavigate }: { token: () => Promise<string>; on
         {busy && <p role="status" className="text-sm text-primary">{t('Готуємо відповідь…', 'Preparing a reply…')}</p>}
         {error && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-secondary p-3 text-sm">
           <p role={error === 'stopped' ? 'status' : 'alert'}>{error === 'stopped' ? t('Генерацію зупинено.', 'Generation stopped.')
-            : t(...(errorMessages[error] ?? errorMessages.unavailable))}</p>
-          {retryPrompt.current && error !== 'auth' && error !== 'disabled' && <Button className="min-h-11" type="button" variant="outline"
+            : t(...(errorMessages[error] ?? errorMessages.unavailable))}
+            {error !== 'stopped' && errorCode && <span className="ml-1 text-muted-foreground">
+              {t('Код запиту:', 'Request code:')} <code className="select-all font-mono">{errorCode}</code></span>}</p>
+          {retryPrompt.current && !['auth', 'disabled', 'config', 'quota'].includes(error) && <Button className="min-h-11" type="button" variant="outline"
             onClick={() => {
               const attempt = retryPrompt.current;
               if (attempt) void submit(attempt.text, attempt.replaceLast);
